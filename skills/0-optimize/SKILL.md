@@ -1,6 +1,6 @@
 ---
 name: 0-optimize
-description: 以整个工程源码为范围做全站 PSI 式降复杂度与性能优化：全景测绘、4象限双场景基线、Opportunities/Diagnostics/Passed 诊断并经用户拍板后分批原子重构，收尾做同口径复测与金鱼评审。常规功能开发与局部小修不使用。
+description: 全工程源码级降复杂度与性能优化：静态结构与动态性能双基线、4象限 Opportunities/Diagnostics/Passed 诊断，经拍板后分批原子重构并同口径复测。常规功能开发与局部小修不使用。
 disable-model-invocation: true
 ---
 
@@ -17,8 +17,8 @@ disable-model-invocation: true
 ## 1. 全站测绘与双源基线（只读）
 
 - 读取项目 `AGENTS.md` / `CLAUDE.md`、`docs/workflow.md`、`docs/decisions.md`，记录开工提交与 `git status`（同文件已有未提交改动按 `0-build` 保留基线差异）。
-- 运行 `python <本技能目录>/scripts/baseline_snapshot.py --out <before.json>` 获取技术栈、大文件热点、依赖与本机性能工具快照。
-- 按 [references/audit-profiles.md](references/audit-profiles.md) 启用适用的 **4 象限**（不适用标 `N/A`），采集双场景同口径实测基线（Web 禁测 dev server）。
+- **静态结构快照**：运行 `python <本技能目录>/scripts/baseline_snapshot.py --out <before.json>` 获取技术栈、大文件热点、依赖与可用工具摘要（若返回 `truncated: true`，须调大 `--max-files` 或声明未全量扫描，禁止直接下全工程完整性结论）。
+- **动态性能基线**：按 [references/audit-profiles.md](references/audit-profiles.md) 启用适用的 **4 象限**（不适用标 `N/A`），用实测工具采集双场景运行时指标（Web 禁测 dev server）。
 
 ## 2. PSI 式诊断与方案拍板（门禁）
 

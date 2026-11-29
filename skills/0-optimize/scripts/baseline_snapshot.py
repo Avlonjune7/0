@@ -257,13 +257,30 @@ def compute_delta(before: dict, after: dict):
     return {k: a_sum.get(k, 0) - b_sum.get(k, 0) for k in keys}
 
 
+def compact_view(snapshot: dict) -> dict:
+    s = snapshot["summary"]
+    out = {
+        "files_scanned": snapshot["files_scanned"],
+        "truncated": snapshot["truncated"],
+        "stacks": snapshot["stacks"],
+        "suggested_quadrants": snapshot["suggested_quadrants"],
+        "summary": {k: s[k] for k in ("source_files", "total_lines", "non_empty_lines", "large_files_gt_500", "total_dependencies")},
+        "top_files": snapshot["top_files"][:5],
+        "available_tools": snapshot["available_tools"],
+    }
+    if "delta" in snapshot:
+        out["delta"] = snapshot["delta"]
+    return out
+
+
 def main():
     parser = argparse.ArgumentParser(description="Collect a deterministic project baseline snapshot for 0-optimize.")
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="project root (default: cwd)")
     parser.add_argument("--top", type=int, default=10, help="number of largest source files to list (default: 10)")
     parser.add_argument("--max-files", type=int, default=5000, help="max files to scan (default: 5000)")
-    parser.add_argument("--out", type=Path, help="optional path to save snapshot JSON")
+    parser.add_argument("--out", type=Path, help="optional path to save full snapshot JSON (stdout prints compact summary)")
     parser.add_argument("--compare", type=Path, help="optional baseline JSON path to compute delta")
+    parser.add_argument("--summary", action="store_true", help="print compact summary instead of full JSON")
     args = parser.parse_args()
 
     try:
@@ -279,7 +296,8 @@ def main():
         return 1
 
     sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
-    print(json.dumps(snapshot, ensure_ascii=False, indent=2))
+    view = compact_view(snapshot) if (args.summary or args.out or args.compare) else snapshot
+    print(json.dumps(view, ensure_ascii=False, indent=2))
     return 0
 
 

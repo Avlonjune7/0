@@ -62,9 +62,13 @@ def main() -> int:
             for c in changes:
                 print(f"  {c}")
             if not args.check:
+                tmp = root / f".{name}.tmp"
+                if tmp.exists():
+                    shutil.rmtree(tmp)
+                shutil.copytree(src, tmp, ignore=shutil.ignore_patterns(*SKIP, "*.pyc"))
                 if dst.exists():
                     shutil.rmtree(dst)
-                shutil.copytree(src, dst, ignore=shutil.ignore_patterns(*SKIP, "*.pyc"))
+                tmp.rename(dst)
     if not dirty:
         print("all targets match the repository")
     return 1 if (dirty and args.check) else 0

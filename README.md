@@ -106,9 +106,10 @@ python scripts/deploy.py --check   # 只报告三处与仓库的漂移，有漂�
 python scripts/deploy.py           # 镜像同步
 ```
 
-回归测试：
+回归测试与静态审计：
 
 ```powershell
+python scripts/audit_skills.py                     # 审计 9 个技能的篇幅红线、调用策略、触发关键词与链接
 python -B -m unittest discover -s tests -v
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tests\test_sync_upload.ps1
 ```
