@@ -38,15 +38,21 @@ project/
 ├── AGENTS.md            # 项目约束和按需读取指针
 ├── README.md            # 介绍、运行入口、模块导航
 ├── DESIGN.md            # 唯一 UI 规范，无 UI 不创建
+├── deploy/              # 部署模板与配置样例（按需）
+├── scripts/             # 高频构建/运维脚本（按需）
+├── tests/               # 跨模块集成/E2E 测试（按需）
+├── .tmp/                # 唯一本地临时目录，已忽略（按需）
 ├── docs/
 │   ├── workflow.md      # 文档位置、状态、读取与更新时机
 │   ├── decisions.md     # 决策日志，有实际决定时再建
 │   ├── specs/           # 有实际规格时再建
-│   └── tasks/           # 有实际复杂任务时再建
+│   ├── tasks/           # 有实际复杂任务时再建
+│   └── archive/         # 已完成任务与历史报告（按需）
 └── 实际代码目录/
     └── 实际模块/README.md  # 仅深度建档或复杂模块需要时创建
 ```
 
+- 根目录仅留入口文档、源码主干、语言/容器构建契约与必要隐藏配置；外围目录按需创建，不预建空目录；仓库卫生与归档红线见 [setup-guide.md](references/setup-guide.md#25-仓库卫生与目录边界)。
 - 代码目录沿用现状。已有 `AGENTS.md` / `CLAUDE.md` 按现有分工维护；只有 `CLAUDE.md` 时复用它；两者都没有时创建 `AGENTS.md`。
 - `AGENTS.md` 写一段简短指针，说明何时读 workflow、决策日志、`DESIGN.md` 和模块说明。其他 0-* 技能依靠这段指针定位资料。
 - 用 [workflow 模板](assets/workflow.md) 记录规格与任务位置、tracker、状态约定和决策日志格式。存在 GitHub remote 不等于项目使用 GitHub Issues。尚未创建的目录写为约定路径，不生成虚假链接。

@@ -4,14 +4,20 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import stat
 import subprocess
 
 
 SKIP_DIRECTORIES = {
     ".git", ".hg", ".svn", ".venv", "venv", "node_modules", "vendor", "__pycache__",
-    ".next", ".nuxt", ".pytest_cache", "build", "dist", "coverage", "target",
+    ".next", ".nuxt", ".pytest_cache", ".tmp", "build", "dist", "coverage", "target",
 }
+ALLOWED_ROOT_DOT_DIRS = {
+    ".git", ".hg", ".svn", ".github", ".gitlab", ".vscode", ".idea", ".devcontainer", ".tmp",
+}
+ARCHIVE_SUFFIXES = {".zip", ".tar", ".gz", ".tgz", ".7z", ".rar"}
+DATED_NAME_RE = re.compile(r"(?:^|[-_.])20\d{2}-?\d{2}-?\d{2}(?:$|[-_.])")
 DOCUMENT_SUFFIXES = {".md", ".mdx", ".rst", ".adoc"}
 DOCUMENT_NAMES = {"readme", "license", "changelog", "authors", "contributing"}
 CONFIG_NAMES = {
@@ -142,8 +148,24 @@ def scan(root, max_files):
     documents = []
     configs = []
     source_dirs = set()
+    docs_top_level_dated_or_txt = []
+    archive_bundles = []
     file_count = 0
     truncated = False
+
+    root_dot_dirs = []
+    with os.scandir(root) as it:
+        for entry in it:
+            if not entry.name.startswith("."):
+                continue
+            try:
+                entry_info = entry.stat(follow_symlinks=False)
+            except (FileNotFoundError, NotADirectoryError):
+                continue
+            if _is_reparse_or_link(entry_info):
+                continue
+            if stat.S_ISDIR(entry_info.st_mode) and entry.name.casefold() not in ALLOWED_ROOT_DOT_DIRS:
+                root_dot_dirs.append(entry.name)
 
     for path in paths:
         name = path.name.casefold()
@@ -155,6 +177,11 @@ def scan(root, max_files):
             break
         file_count += 1
         suffix = path.suffix.casefold()
+        if len(path.parts) == 2 and path.parts[0].casefold() == "docs":
+            if suffix == ".txt" or DATED_NAME_RE.search(path.stem):
+                docs_top_level_dated_or_txt.append(path.as_posix())
+        if suffix in ARCHIVE_SUFFIXES:
+            archive_bundles.append(path.as_posix())
         if suffix in DOCUMENT_SUFFIXES or name in DOCUMENT_NAMES:
             documents.append(path.as_posix())
         elif name in CONFIG_NAMES or name.startswith(CONFIG_PREFIXES) or path.parts[:2] == (".github", "workflows"):
@@ -172,6 +199,11 @@ def scan(root, max_files):
         "documents": sorted(documents),
         "configurations": sorted(configs),
         "candidate_source_dirs": sorted(source_dirs),
+        "hygiene_signals": {
+            "root_dot_dirs": sorted(root_dot_dirs),
+            "docs_top_level_dated_or_txt": sorted(docs_top_level_dated_or_txt),
+            "archive_bundles": sorted(archive_bundles),
+        },
     }
 
 
