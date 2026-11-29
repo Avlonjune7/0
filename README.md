@@ -66,28 +66,17 @@
 ---
 
 <details>
-<summary>辅助脚本与 checks.json（5 个独立 Python 工具）</summary>
+<summary>辅助脚本（4 个独立 Python 工具）</summary>
 
 - `skills/0-setup/scripts/scan_project.py`：扫描项目文档、配置与候选源码目录
 - `skills/0-setup/scripts/check_links.py`：批量校验 Markdown 本地相对链接
 - `skills/0-review/scripts/collect_changes.py`：收集待审查变更
-- `skills/0-build/scripts/run_checks.py`：并发执行授权的检查清单（默认单命令超时 300s）
 - `skills/0-optimize/scripts/baseline_snapshot.py`：采集与对比全站性能与复杂度基线快照
 
 ```powershell
 python skills/0-setup/scripts/scan_project.py --root D:/project/example
 python skills/0-review/scripts/collect_changes.py --root D:/project/example
 python skills/0-setup/scripts/check_links.py --root D:/project/example README.md docs/workflow.md
-python skills/0-build/scripts/run_checks.py --root D:/project/example --commands checks.json --jobs 2
-```
-
-`checks.json` 示例：
-
-```json
-[
-  { "name": "单元测试", "argv": ["python", "-m", "unittest", "discover", "-s", "tests"] },
-  { "name": "差异格式检查", "argv": ["git", "diff", "--check"] }
-]
 ```
 
 </details>
@@ -108,6 +97,13 @@ python skills/0-build/scripts/run_checks.py --root D:/project/example --commands
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\sync.ps1 -Message "更新技能"
+```
+
+反向分发：**本仓库 `skills/` → cc-switch 源目录、`~/.codex/skills`、`~/.gemini/config/skills`**（只镜像这 9 个技能，不动其他技能）。
+
+```powershell
+python scripts/deploy.py --check   # 只报告三处与仓库的漂移，有漂移时退出码 1
+python scripts/deploy.py           # 镜像同步
 ```
 
 回归测试：

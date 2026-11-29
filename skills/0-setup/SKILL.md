@@ -20,7 +20,7 @@ disable-model-invocation: true
 
 ## 1. 识别现状
 
-- 运行 `python scripts/scan_project.py [--root <dir>]` 列出文档、配置与候选源码目录，按 [setup-guide.md](references/setup-guide.md#1-现状调查) 核对适用指令、已有改动和项目入口。
+- 运行 `python <本技能目录>/scripts/scan_project.py [--root <dir>]` 列出文档、配置与候选源码目录，按 [setup-guide.md](references/setup-guide.md#1-现状调查) 核对适用指令、已有改动和项目入口。
 - 完整初始化时缺少本地 Git、仓库边界存疑或要求接入远端，读 [git-setup.md](references/git-setup.md)；已有仓库和 worktree 直接复用。
 - 列出工作清单：模式、需补齐的文档、复用的已有来源、尚不能确认的事实；已有规格、计划、架构和 tracker 原样复用。
 
@@ -41,7 +41,7 @@ disable-model-invocation: true
 ## 4. 核对并交付
 
 1. 所述职责、接口和命令可追溯到实际配置或实现，区分“配置存在”与“实际运行通过”（纯文档改动不启服务、不跑全套测试）。
-2. 运行 `python scripts/check_links.py [--root <dir>] <md files...>` 批量核验本地链接，清除模板提示、虚构命令和重复规则。
+2. 运行 `python <本技能目录>/scripts/check_links.py [--root <dir>] <md files...>` 批量核验本地链接，清除模板提示、虚构命令和重复规则。
 3. 查看 diff 确认改动限于文档与约定；项目无变化时再次运行应无修改。
 
 交付不超过 8 行：采用的模式、新建/更新项、核对方式、遗留缺口。完成即停止，不自动进入规划或开发。

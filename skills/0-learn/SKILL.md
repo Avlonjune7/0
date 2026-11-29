@@ -45,5 +45,5 @@ disable-model-invocation: true
 ## 3. 提案与写入
 
 1. 输出精简提案：列出每条经验的**目标文件、精确增删内容、选择该落点的理由**。
-2. 等待用户明确确认（或删改意见）后再写入；涉及个人 skill（`me-*` / `0-*`）时，确认提案即同时授权写入并直接提交推送到 `https://github.com/Avlonjune7/0`（无需二次确认，且不同步本机 Agent 目录，由用户通过 cc-switch 同步）；单项目文档不自动提交或推送。
+2. 等待用户明确确认（或删改意见）后再写入；涉及个人 skill（`me-*` / `0-*`）时，确认提案即同时授权写入并直接提交推送到 `https://github.com/Avlonjune7/0`（无需二次确认），推送后运行仓库 `python scripts/deploy.py` 同步到 cc-switch 源目录与本机 Codex / Antigravity 技能目录；单项目文档不自动提交或推送。
 3. 写入后复核目标文件格式、无重复条目与无敏感信息，再按上述授权收尾。

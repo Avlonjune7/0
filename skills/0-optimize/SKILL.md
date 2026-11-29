@@ -17,14 +17,14 @@ disable-model-invocation: true
 ## 1. 全站测绘与双源基线（只读）
 
 - 读取项目 `AGENTS.md` / `CLAUDE.md`、`docs/workflow.md`、`docs/decisions.md`，记录开工提交与 `git status`（同文件已有未提交改动按 `0-build` 保留基线差异）。
-- 运行 `python scripts/baseline_snapshot.py --out <before.json>` 获取技术栈、大文件热点、依赖与本机性能工具快照。
+- 运行 `python <本技能目录>/scripts/baseline_snapshot.py --out <before.json>` 获取技术栈、大文件热点、依赖与本机性能工具快照。
 - 按 [references/audit-profiles.md](references/audit-profiles.md) 启用适用的 **4 象限**（不适用标 `N/A`），采集双场景同口径实测基线（Web 禁测 dev server）。
 
 ## 2. PSI 式诊断与方案拍板（门禁）
 
 - 顶部输出 **4 象限红/黄/绿体检总览卡**，诊断严格分三段：**Opportunities（量化预估收益，按收益降序）** → **Diagnostics（架构与复杂度根因）** → **Passed（已达标免动区）**。
 - 按「收益 / 风险 / 改动面」组织 Top N 原子批次（目标、模块与调用方、`AC-1`…、回滚方式）；先用大白话列业务影响与待拍板项，技术细节后置。
-- 跨 3 个及以上模块或高风险重构，派无当前会话历史的独立只读子代理（Codex 用 `fork_turns: "none"`）复核方案，不传本会话推测；获用户批准后再动手。
+- 跨 3 个及以上模块或高风险重构，派独立评审子代理（Codex 委派 `reviewer` 并设 `fork_turns: "none"`；其他平台用无会话历史的只读子代理）复核方案，不传本会话推测；获用户批准后再动手。
 
 ## 3. 分批原子实施
 
@@ -33,6 +33,6 @@ disable-model-invocation: true
 
 ## 4. 同口径复测、金鱼评审与交付
 
-- 用同一组测试/基准命令和 `python scripts/baseline_snapshot.py --compare <before.json>` 复跑，输出**改前 vs 改后 4 象限对比卡**。
-- 派独立只读金鱼子代理对照 `git diff` 做一轮收尾评审（深度审查可用 `0-review`），修复证据成立的问题并定向复测；同步受影响 README/模块说明与 `docs/decisions.md`。
+- 用同一组测试/基准命令和 `python <本技能目录>/scripts/baseline_snapshot.py --compare <before.json>` 复跑，输出**改前 vs 改后 4 象限对比卡**。
+- 派独立评审子代理（Codex 委派 `reviewer` 并设 `fork_turns: "none"`；其他平台用无会话历史的只读子代理）对照 `git diff` 做一轮收尾评审（深度审查可用 `0-review`），修复证据成立的问题并定向复测；同步受影响 README/模块说明与 `docs/decisions.md`。
 - 交付不超过 12 行：优化范围与批次、改前/改后关键指标对比、测试与评审结果、遗留缺口与回退说明。

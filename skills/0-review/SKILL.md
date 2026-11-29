@@ -11,11 +11,11 @@ disable-model-invocation: true
 - 按 `AGENTS.md` / `CLAUDE.md` 的指针或直接读取已有 `docs/workflow.md`（涉及 UI 读根 `DESIGN.md`），记录审查对象、版本和基线。
 - 需求依据：用户要求、已批准规格（AC 编号）、关联 issue、决策日志。缺少规格时继续可证实的部分，注明哪些无法判断。
 - **设计审查**：定位规格、技术方案或实施计划及相关章节。
-- **代码审查**：按 [git-scope.md](references/git-scope.md) 区分已提交范围和工作区，用 `python scripts/collect_changes.py [--root <dir>] [--base <ref> --head <ref>]` 收集改动清单。
+- **代码审查**：按 [git-scope.md](references/git-scope.md) 区分已提交范围和工作区，用 `python <本技能目录>/scripts/collect_changes.py [--root <dir>] [--base <ref> --head <ref>]` 收集改动清单。
 
 ## 2. 派出金鱼
 
-- 局部、低风险的审查可由主会话直接完成，并注明未做独立评审。其余派无会话历史的只读子代理（Codex 下用 `fork_turns: "none"`；其他平台使用无历史的独立只读子代理）。
+- 局部、低风险的审查可由主会话直接完成，并注明未做独立评审。其余派独立评审子代理（Codex 委派 `reviewer` 并设 `fork_turns: "none"`；其他平台用无会话历史的只读子代理）。
 - 只交给它：范围与基线、原始需求原文或规格路径、改动清单或文档路径、可用的验证命令。不给本会话推测、既有审查意见和拟定结论；给路径，不贴全文。
 - 评审角度，每角度优先报高影响问题（常规不超过 5 条；严重问题超出时须全部列出），输出前先沿调用链尝试自证伪（核对上游校验、类型约束与兜底机制），无法推翻再报告，每条附位置、依据、触发条件和影响：
 
