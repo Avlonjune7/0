@@ -1,6 +1,6 @@
 ---
 name: 0-setup
-description: 为新项目或已有代码库接入 Git、建立或补齐项目文档入口与开发约定，或集中核对文档与当前源码的漂移并修订过期说明。普通功能开发、局部修复和独立 UI 设计不使用。
+description: 为新项目或已有代码库接入 Git、建立或补齐项目文档入口与开发约定，或集中核对文档与当前源码的漂移、检查目录卫生并修订过期说明。普通功能开发、局部修复和独立 UI 设计不使用。
 disable-model-invocation: true
 ---
 
@@ -19,7 +19,7 @@ disable-model-invocation: true
 
 - **轻量接入（推荐）**：复用或接入本地 Git，补齐 `AGENTS.md`、`docs/workflow.md`、根 `README`；只读配置、入口、契约和已有文档，不全量扫描源码。
 - **深度建档**：明确要求全库模块文档或接手缺少说明的大中型代码库时启用，按 [setup-guide.md](references/setup-guide.md#3-深度建档大中型代码库按需) 执行。
-- **漂移核对与同步**：检查或同步过期文档时，按 [doc-sync.md](references/doc-sync.md) 执行，跳过初始化与 Git 接入。
+- **漂移核对与目录体检**：检查过期文档与目录卫生（多余缓存、带日期旧报告、历史压缩包）时，按 [doc-sync.md](references/doc-sync.md) 执行，跳过初始化与 Git 接入。
 
 说明范围后直接写入可逆文档；业务代码、依赖、提交、推送、部署和远端接入均不默认执行。
 
