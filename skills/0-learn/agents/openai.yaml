@@ -1,7 +1,7 @@
 interface:
-  display_name: "0-learn 经验沉淀"
-  short_description: "复盘本次纠正与排障根因，按严格落点路由提议沉淀到 me-* 或项目文档"
-  default_prompt: "使用 $0-learn 复盘当前会话中已验证的经验与纠正，按落点路由给出精简沉淀提案。"
+  display_name: "0-learn 经验沉淀与效率体检"
+  short_description: "自动统计最近会话 Token/耗时效率，复盘纠正与排障根因，按路由沉淀并一键审计同步三端"
+  default_prompt: "使用 $0-learn 运行会话效率体检并复盘当前会话中已验证的经验与纠正，按落点路由给出精简沉淀提案。"
 
 policy:
   allow_implicit_invocation: false
