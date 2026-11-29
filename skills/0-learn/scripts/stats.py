@@ -1,17 +1,12 @@
-"""Zero-token session efficiency & observability analyzer for Codex local rollouts.
-
-Streams recent JSONL session transcripts in ~/.codex/sessions line-by-line to measure:
-- Peak(K): single-turn maximum input context tokens (true context bloat indicator)
-- In(K): cumulative session input tokens and Cache% hit rate
-- Cmds / Fail: shell commands executed and non-zero exit code failures (retry indicator)
-- Tools / SubAg / Time(s): tool calls, subagent spawns, and total turn duration
-"""
+"""Summarize the current Codex thread, an explicit Antigravity transcript, or a Codex trend."""
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
+from uuid import UUID
 
-SESSIONS_DIR = Path.home() / ".codex" / "sessions"
+SESSIONS_DIR = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "sessions"
 
 
 def analyze_file(path: Path) -> dict | None:
@@ -63,7 +58,7 @@ def analyze_file(path: Path) -> dict | None:
     cache_pct = (cached_in / total_in * 100) if total_in else 0.0
     return {
         "time": path.stem[8:24].replace("T", " "),
-        "project": (cwd or "-")[:16],
+        "project": cwd or "-",
         "peak_k": peak_in / 1000,
         "in_k": total_in / 1000,
         "cache_pct": cache_pct,
@@ -76,22 +71,71 @@ def analyze_file(path: Path) -> dict | None:
     }
 
 
+def current_rollouts(root: Path) -> list[Path]:
+    try:
+        thread_id = UUID(os.environ.get("CODEX_THREAD_ID", ""))
+    except ValueError:
+        return []
+    return sorted(root.rglob(f"rollout-*-{thread_id}.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
+
+
+def print_antigravity_metrics(path: Path) -> None:
+    fields = ("input_tokens", "cache_read_tokens", "output_tokens")
+    totals = {}
+    try:
+        with path.open(encoding="utf-8", errors="replace") as log:
+            for line in log:
+                try:
+                    record = json.loads(line)
+                except ValueError:
+                    continue
+                if not isinstance(record, dict) or record.get("type") != "PLANNER_RESPONSE":
+                    continue
+                for field in fields:
+                    value = record.get(field)
+                    if type(value) is int and value >= 0:
+                        totals[field] = totals.get(field, 0) + value
+    except OSError as error:
+        print(f"Skipping Antigravity metrics: {error}")
+        return
+    if totals:
+        print("[Antigravity transcript: recorded token totals]")
+        print(" ".join(f"{field}={totals.get(field, 'N/A')}" for field in fields))
+    else:
+        print("No recorded Antigravity token metrics; skipping statistics.")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("-n", "--limit", type=int, default=1, help="number of recent sessions to analyze (default: 1 for current session; use 10 for trend)")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("-n", "--limit", type=int, help="analyze this many recent Codex sessions instead of the current one")
+    mode.add_argument("--transcript", type=Path, help="Antigravity transcriptPath supplied for the current conversation")
     ap.add_argument("--project", type=str, default="", help="filter sessions by project directory name substring (case-insensitive)")
     ap.add_argument("--sessions-dir", type=Path, default=SESSIONS_DIR, help="Codex sessions root directory")
     args = ap.parse_args()
 
+    if args.transcript is not None:
+        if args.project:
+            ap.error("--project applies only to Codex sessions")
+        print_antigravity_metrics(args.transcript.expanduser())
+        return 0
+    if args.limit is not None and args.limit < 1:
+        ap.error("--limit must be positive")
     if not args.sessions_dir.is_dir():
         print(f"No Codex sessions directory found at {args.sessions_dir}")
         return 0
 
-    files = sorted(args.sessions_dir.rglob("rollout-*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
+    if args.limit is not None:
+        files = sorted(args.sessions_dir.rglob("rollout-*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
+    else:
+        files = current_rollouts(args.sessions_dir)
+        if not files:
+            print("Current Codex conversation log unavailable; skipping statistics.")
+            return 0
     rows = []
     proj_filter = args.project.lower()
     for f in files:
-        if len(rows) >= args.limit:
+        if len(rows) >= (args.limit or 1):
             break
         r = analyze_file(f)
         if r and (not proj_filter or proj_filter in r["project"].lower()):
@@ -106,7 +150,7 @@ def main() -> int:
     print("-" * 96)
     for r in rows:
         cf = f"{r['cmds']}/{r['fail']}"
-        print(f"{r['time']:<16} {r['project']:<16} {r['peak_k']:>8.1f} {r['in_k']:>8.1f} {r['cache_pct']:>6.1f}% {r['out_tok']:>6} {r['tools']:>5} {cf:>9} {r['agents']:>5} {r['sec']:>8.1f}")
+        print(f"{r['time']:<16} {r['project']:<16.16} {r['peak_k']:>8.1f} {r['in_k']:>8.1f} {r['cache_pct']:>6.1f}% {r['out_tok']:>6} {r['tools']:>5} {cf:>9} {r['agents']:>5} {r['sec']:>8.1f}")
     print("-" * 96)
     n = len(rows)
     avg_peak = sum(r["peak_k"] for r in rows) / n

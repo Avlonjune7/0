@@ -1,6 +1,9 @@
 import importlib.util
 import json
+import os
 from pathlib import Path
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -18,6 +21,22 @@ def load_module(name: str, rel_path: str):
 deploy_mod = load_module("deploy_mod", "scripts/deploy.py")
 audit_mod = load_module("audit_mod", "skills/0-learn/scripts/audit_skills.py")
 stats_mod = load_module("stats_mod", "skills/0-learn/scripts/stats.py")
+
+
+def run_stats(sessions_dir: Path, *args: str, thread_id: str | None = None) -> str:
+    env = os.environ.copy()
+    if thread_id is None:
+        env.pop("CODEX_THREAD_ID", None)
+    else:
+        env["CODEX_THREAD_ID"] = thread_id
+    return subprocess.run(
+        [sys.executable, "-B", stats_mod.__file__, "--sessions-dir", str(sessions_dir), *args],
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=True,
+    ).stdout
 
 
 class DeployAuditStatsTest(unittest.TestCase):
@@ -77,6 +96,69 @@ class DeployAuditStatsTest(unittest.TestCase):
             self.assertEqual(res["fail"], 1)
             self.assertEqual(res["agents"], 1)
             self.assertEqual(res["tools"], 2)
+
+    def test_stats_selects_current_thread_and_reserves_recent_selection_for_explicit_limit(self):
+        with TemporaryDirectory(prefix="stats-selection-") as tmp:
+            root = Path(tmp)
+            thread_a = "11111111-1111-4111-8111-111111111111"
+            thread_b = "22222222-2222-4222-8222-222222222222"
+            missing_thread = "33333333-3333-4333-8333-333333333333"
+            for index, (thread, project) in enumerate(((thread_a, "project-a"), (thread_b, "project-b"))):
+                log = root / "2026" / "11" / "29" / f"rollout-2026-11-29T22-00-00-{thread}.jsonl"
+                log.parent.mkdir(parents=True, exist_ok=True)
+                events = [
+                    {"type": "session_meta", "payload": {"id": thread}},
+                    {"type": "turn_context", "payload": {"cwd": project}},
+                    {"type": "token_usage_record", "payload": {"thread_token_usage": {"input_tokens": 1000}}},
+                ]
+                log.write_text("\n".join(json.dumps(event) for event in events), encoding="utf-8")
+                timestamp = 1764453600 + index
+                os.utime(log, (timestamp, timestamp))
+
+            current = run_stats(root, thread_id=thread_a)
+            self.assertIn("project-a", current)
+            self.assertNotIn("project-b", current)
+
+            filtered = run_stats(root, "--project", "project-b", thread_id=thread_a)
+            self.assertNotIn("project-b", filtered)
+            self.assertNotIn("project-a", filtered)
+
+            for thread_id in (None, missing_thread):
+                with self.subTest(thread_id=thread_id):
+                    unavailable = run_stats(root, thread_id=thread_id)
+                    self.assertNotIn("project-a", unavailable)
+                    self.assertNotIn("project-b", unavailable)
+
+            recent = run_stats(root, "-n", "1", thread_id=thread_a)
+            self.assertIn("project-b", recent)
+            self.assertNotIn("project-a", recent)
+
+            missing_transcript = run_stats(root, "--transcript", str(root / "missing.jsonl"), thread_id=thread_a)
+            self.assertNotIn("project-a", missing_transcript)
+            self.assertNotIn("project-b", missing_transcript)
+
+    def test_stats_reads_explicit_antigravity_transcript(self):
+        with TemporaryDirectory(prefix="stats-transcript-") as tmp:
+            root = Path(tmp)
+            transcript = root / "transcript.jsonl"
+            events = [
+                {"type": "USER_INPUT", "input_tokens": 9000},
+                {"type": "PLANNER_RESPONSE", "input_tokens": 100, "cache_read_tokens": 300, "output_tokens": 14},
+                {"type": "PLANNER_RESPONSE", "input_tokens": 25, "cache_read_tokens": 40, "output_tokens": None},
+                {"type": "PLANNER_RESPONSE"},
+            ]
+            transcript.write_text("\n".join(json.dumps(event) for event in events), encoding="utf-8")
+
+            output = run_stats(
+                root / "no-codex-sessions",
+                "--transcript",
+                str(transcript),
+                thread_id="11111111-1111-4111-8111-111111111111",
+            )
+            self.assertIn("Antigravity", output)
+            self.assertIn("input_tokens=125", output)
+            self.assertIn("cache_read_tokens=340", output)
+            self.assertIn("output_tokens=14", output)
 
 
 if __name__ == "__main__":
