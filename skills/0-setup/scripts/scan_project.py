@@ -207,6 +207,33 @@ def scan(root, max_files):
     }
 
 
+def compact_view(report: dict) -> dict:
+    docs = report["documents"]
+    cfgs = report["configurations"]
+    srcs = report["candidate_source_dirs"]
+    key_docs = [d for d in docs if "/" not in d or d in ("docs/workflow.md", "docs/decisions.md")]
+    if len(key_docs) < 10:
+        for d in docs:
+            if d not in key_docs:
+                key_docs.append(d)
+            if len(key_docs) >= 10:
+                break
+    return {
+        "scan_method": report["scan_method"],
+        "files_scanned": report["files_scanned"],
+        "truncated": report["truncated"],
+        "counts": {
+            "documents": len(docs),
+            "configurations": len(cfgs),
+            "candidate_source_dirs": len(srcs),
+        },
+        "key_documents": key_docs[:10],
+        "configurations": cfgs[:12],
+        "candidate_source_dirs": srcs[:12],
+        "hygiene_signals": report["hygiene_signals"],
+    }
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=("List project documents, common configuration paths, and directories containing source "
@@ -216,14 +243,20 @@ def main():
     )
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="directory to scan (default: current directory)")
     parser.add_argument("--max-files", type=int, default=2000, help="maximum eligible files to classify (default: 2000)")
+    parser.add_argument("--out", type=Path, help="optional path to save full scan JSON (stdout prints compact summary)")
+    parser.add_argument("--summary", action="store_true", help="print compact summary (<30 lines) instead of full file lists")
     args = parser.parse_args()
     if args.max_files < 1:
         parser.error("--max-files must be positive")
     try:
         report = scan(Path(os.path.abspath(args.root)), args.max_files)
+        if args.out:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            args.out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
     except (OSError, ValueError) as error:
         parser.exit(2, f"{error}\n")
-    print(json.dumps(report, indent=2))
+    view = compact_view(report) if (args.summary or args.out) else report
+    print(json.dumps(view, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

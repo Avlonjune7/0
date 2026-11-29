@@ -78,7 +78,8 @@ def analyze_file(path: Path) -> dict | None:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("-n", "--limit", type=int, default=10, help="number of recent sessions to analyze (default: 10)")
+    ap.add_argument("-n", "--limit", type=int, default=1, help="number of recent sessions to analyze (default: 1 for current session; use 10 for trend)")
+    ap.add_argument("--project", type=str, default="", help="filter sessions by project directory name substring (case-insensitive)")
     ap.add_argument("--sessions-dir", type=Path, default=SESSIONS_DIR, help="Codex sessions root directory")
     args = ap.parse_args()
 
@@ -88,11 +89,12 @@ def main() -> int:
 
     files = sorted(args.sessions_dir.rglob("rollout-*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
     rows = []
+    proj_filter = args.project.lower()
     for f in files:
         if len(rows) >= args.limit:
             break
         r = analyze_file(f)
-        if r:
+        if r and (not proj_filter or proj_filter in r["project"].lower()):
             rows.append(r)
 
     if not rows:

@@ -20,7 +20,7 @@ disable-model-invocation: true
 
 ## 1. 识别现状
 
-- 运行 `python <本技能目录>/scripts/scan_project.py [--root <dir>]` 列出文档、配置与候选源码目录，按 [setup-guide.md](references/setup-guide.md#1-现状调查) 核对适用指令、已有改动和项目入口。
+- 运行 `python <本技能目录>/scripts/scan_project.py --summary [--root <dir>]`（大中型项目或深度建档需全量清单时加 `--out <scan.json>`）获取文档/配置计数、关键入口与候选源码目录，按 [setup-guide.md](references/setup-guide.md#1-现状调查) 核对适用指令与已有改动。
 - 完整初始化时缺少本地 Git、仓库边界存疑或要求接入远端，读 [git-setup.md](references/git-setup.md)；已有仓库和 worktree 直接复用。
 - 列出工作清单：模式、需补齐的文档、复用的已有来源、尚不能确认的事实；已有规格、计划、架构和 tracker 原样复用。
 

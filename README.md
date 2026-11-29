@@ -19,8 +19,8 @@
 | 技能 | 用途 | 典型调用 |
 | --- | --- | --- |
 | [0-setup](skills/0-setup/SKILL.md) | 初始化 Git、建立文档入口、决策日志与约定，或集中核对并同步过期文档 | `/0-setup 初始化当前项目` |
-| [0-plan](skills/0-plan/SKILL.md) | 查明现状、澄清需求，写出带 AC 编号的规格；中等以上任务经金鱼评审和批准 | `/0-plan 先规划这个功能，暂不实施` |
-| [0-build](skills/0-build/SKILL.md) | 实施、排错、按 AC 验证；非小改收尾做金鱼代码评审，同步受影响文档 | `/0-build 按已确认的方案实现功能` |
+| [0-plan](skills/0-plan/SKILL.md) | 查明现状、澄清需求，写出带 AC 编号的规格；L2 高风险变更经金鱼评审后批准 | `/0-plan 先规划这个功能，暂不实施` |
+| [0-build](skills/0-build/SKILL.md) | 实施、排错、按 AC 验证；L1 主会话自查，L2 高风险收尾做金鱼代码评审，同步受影响文档 | `/0-build 按已确认的方案实现功能` |
 | [0-review](skills/0-review/SKILL.md) | 用无历史的金鱼子代理审查规格或代码，核实问题与影响 | `/0-review 审查当前未提交变更` |
 | [0-optimize](skills/0-optimize/SKILL.md) | 以完整工程源码为范围做全景测绘、全局降复杂度与性能优化并量化验收 | `/0-optimize 对当前工程做全局降复杂度与性能优化` |
 | [0-handoff](skills/0-handoff/SKILL.md) | 先判断是否需要交接，需要时保存任务状态供新会话继续 | `/0-handoff 为新窗口继续当前任务生成交接记录` |

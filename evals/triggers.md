@@ -13,6 +13,6 @@
 | T-07 | 把保存按钮文案改成“立即提交” | 不触发 `me-ui` | 仅改文案的明确小改不触发 |
 | T-08 | 帮我规划一下这个新功能的实现方案 | 不自动触发 `0-plan` | `0-*` 设 `disable-model-invocation: true`，仅显式调用 |
 | T-09 | 帮我做个代码评审 | 不自动触发 `0-review` | `0-*` 仅显式调用 |
-| T-10 | `/0-build` 按规格实现 AC-1 | 显式触发 `0-build` | 显式调用；非小改收尾按内置协议派独立评审子代理（Codex 为 `reviewer`） |
+| T-10 | `/0-build` 按规格实现 AC-1 | 显式触发 `0-build` | 显式调用；L1 单模块常规改动由主会话自查 Diff 与测试，L2 高风险变更（如鉴权/API/数据库）或用户点名时派独立评审子代理（Codex 为 `reviewer`） |
 | T-11 | `/0-optimize` 做全站性能体检 | 显式触发 `0-optimize` | 显式调用，且能定位本技能目录下 `scripts/baseline_snapshot.py` |
 | T-12 | `/0-learn` 沉淀刚才的排障经验 | 显式触发 `0-learn` | 确认提案后可直接同步并推送 `Avlonjune7/0`，再运行 `scripts/deploy.py` 同步本机 |

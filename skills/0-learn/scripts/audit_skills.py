@@ -88,6 +88,11 @@ def audit(skills_dir: Path) -> list[str]:
             if kw not in desc:
                 errors.append(f"{name}: description missing trigger keyword {kw!r}")
 
+        if name in ("0-plan", "0-build"):
+            for stale in ("非小改", "中等以上任务"):
+                if stale in text or (yaml_path.is_file() and stale in yaml_path.read_text(encoding="utf-8")):
+                    errors.append(f"{name}: contains stale review threshold phrase {stale!r} (use L1/L2 risk tiers)")
+
     repo_root = skills_dir.parent if (skills_dir.parent / "README.md").is_file() else skills_dir
     md_files = []
     if repo_root != skills_dir:

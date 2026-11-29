@@ -147,6 +147,18 @@ class ScanProjectTests(unittest.TestCase):
         report = json.loads(process.stdout)
         self.assertEqual(report["documents"], ["local.md"])
 
+    def test_600_files_summary_and_out_keeps_stdout_compact(self):
+        for i in range(600):
+            self.write(f"docs/doc_{i:03d}.md")
+        out_file = self.workspace / "full_scan.json"
+        run = self.scan(None, "--out", str(out_file))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        summary = json.loads(run.stdout)
+        self.assertEqual(summary["counts"]["documents"], 600)
+        self.assertLessEqual(len(summary["key_documents"]), 10)
+        full = json.loads(out_file.read_text(encoding="utf-8"))
+        self.assertEqual(len(full["documents"]), 600)
+
 
 if __name__ == "__main__":
     unittest.main()
