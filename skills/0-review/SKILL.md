@@ -11,7 +11,7 @@ disable-model-invocation: true
 - 按 `AGENTS.md` / `CLAUDE.md` 的指针或直接读取已有 `docs/workflow.md`（涉及 UI 读根 `DESIGN.md`），记录审查对象、版本和基线。
 - 需求依据：用户要求、已批准规格（AC 编号）、关联 issue、决策日志。缺少规格时继续可证实的部分，注明哪些无法判断。
 - **设计审查**：定位规格、技术方案或实施计划及相关章节。
-- **代码审查**：按 [git-scope.md](references/git-scope.md) 区分已提交范围和工作区，用 [collect_changes.py](scripts/collect_changes.py) 收集改动清单（`--help` 查看参数）。
+- **代码审查**：按 [git-scope.md](references/git-scope.md) 区分已提交范围和工作区，用 `python scripts/collect_changes.py [--root <dir>] [--base <ref> --head <ref>]` 收集改动清单。
 
 ## 2. 派出金鱼
 

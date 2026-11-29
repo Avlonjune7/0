@@ -10,7 +10,7 @@
 - **`0-*` 工作流**：均为手动触发（Codex 用 `$0-xxx`；Antigravity / Claude Code 用 `/0-xxx`）。
 - **`me-*` 偏好**：按任务自动匹配，也可手动调用。
 
-> `0-plan`、`0-build` 与 `0-optimize` 会按需联动其他 `0-*` 协议与脚本（未安装对应技能时自动降级为原生命令），建议 `0-*` 七个一起安装；其他使用者可只安装 `0-*`，跳过含本机路径偏好的 `me-*`。
+> `0-plan`、`0-build` 与 `0-optimize` 内置精简金鱼评审协议，可独立运行无需额外跳转读取其他技能；深度独立审查交由 `0-review`。其他使用者可只安装 `0-*`，跳过含本机路径偏好的 `me-*`。
 
 ---
 
@@ -49,7 +49,7 @@
 | 技能 | 用途 | 触发方式 |
 | --- | --- | --- |
 | [me-ui](skills/me-ui/SKILL.md) | 组件与设计系统、页面验收、浏览器与前端性能偏好 | 按任务匹配，也可手动调用 |
-| [me-tools](skills/me-tools/SKILL.md) | CLI、Windows PATH 与脚本执行排障、静态检查、Go 与 Android 便携构建偏好 | 按任务匹配，也可手动调用 |
+| [me-tools](skills/me-tools/SKILL.md) | CLI、Windows PATH 与 .zip 打包排障、脚本检查、Go/Android 便携构建及 Debian/宝塔/systemd 私有仓部署偏好 | 按任务匹配，也可手动调用 |
 
 ---
 
