@@ -1,0 +1,83 @@
+import importlib.util
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+WORKSPACE = Path(__file__).resolve().parents[1]
+
+
+def load_module(name: str, rel_path: str):
+    path = WORKSPACE / rel_path
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+deploy_mod = load_module("deploy_mod", "scripts/deploy.py")
+audit_mod = load_module("audit_mod", "skills/0-learn/scripts/audit_skills.py")
+stats_mod = load_module("stats_mod", "skills/0-learn/scripts/stats.py")
+
+
+class DeployAuditStatsTest(unittest.TestCase):
+    def test_audit_passes_on_repository_skills(self):
+        self.assertEqual(audit_mod.audit(WORKSPACE / "skills"), [])
+
+    def test_audit_detects_missing_trigger_keyword_and_size_limit(self):
+        with TemporaryDirectory(prefix="audit-test-") as tmp:
+            root = Path(tmp)
+            deploy_mod.deploy(targets=[root], check=False)
+            me_ui = root / "me-ui" / "SKILL.md"
+            me_ui.write_text("---\nname: me-ui\ndescription: short desc without keywords\n---\n" + ("line\n" * 35), encoding="utf-8")
+            errors = audit_mod.audit(root)
+            self.assertTrue(any("exceeds limit" in e for e in errors))
+            self.assertTrue(any("missing trigger keyword" in e for e in errors))
+
+    def test_deploy_fails_on_missing_explicit_target(self):
+        with TemporaryDirectory(prefix="deploy-missing-") as tmp:
+            missing = Path(tmp) / "does-not-exist"
+            self.assertEqual(deploy_mod.deploy(targets=[missing], check=True), 1)
+            self.assertEqual(deploy_mod.deploy(targets=[missing], check=False), 1)
+
+    def test_deploy_syncs_and_check_passes_with_backup_cleanup(self):
+        with TemporaryDirectory(prefix="deploy-sync-") as tmp:
+            target = Path(tmp)
+            self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 1)
+            self.assertEqual(deploy_mod.deploy(targets=[target], check=False), 0)
+            self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 0)
+            # Modify one file and verify re-deploy replaces it and leaves no .bak/.tmp
+            (target / "me-ui" / "SKILL.md").write_text("corrupted", encoding="utf-8")
+            self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 1)
+            self.assertEqual(deploy_mod.deploy(targets=[target], check=False), 0)
+            self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 0)
+            leftovers = [p.name for p in target.iterdir() if p.name.startswith(".")]
+            self.assertEqual(leftovers, [])
+
+    def test_stats_measures_peak_context_and_failed_commands(self):
+        with TemporaryDirectory(prefix="stats-test-") as tmp:
+            log = Path(tmp) / "rollout-2026-11-29T22-00-00-test.jsonl"
+            events = [
+                {"type": "turn_context", "payload": {"cwd": "D:/project/demo"}},
+                {"type": "response_item", "payload": {"type": "custom_tool_call", "name": "exec"}},
+                {"type": "response_item", "payload": {"type": "function_call", "name": "spawn_agent"}},
+                {"type": "event_msg", "payload": {"type": "item_completed", "item": {"type": "CommandExecution", "exit_code": 0}}},
+                {"type": "event_msg", "payload": {"type": "item_completed", "item": {"type": "CommandExecution", "exit_code": 1}}},
+                {"type": "token_usage_record", "payload": {"usage": {"input_tokens": 40000}, "thread_token_usage": {"input_tokens": 40000, "cached_input_tokens": 30000, "output_tokens": 200}}},
+                {"type": "token_usage_record", "payload": {"usage": {"input_tokens": 95000}, "thread_token_usage": {"input_tokens": 135000, "cached_input_tokens": 108000, "output_tokens": 600}}},
+                {"type": "event_msg", "payload": {"type": "task_complete", "duration_ms": 12500}},
+            ]
+            log.write_text("\n".join(json.dumps(e) for e in events), encoding="utf-8")
+            res = stats_mod.analyze_file(log)
+            self.assertIsNotNone(res)
+            self.assertAlmostEqual(res["peak_k"], 95.0)
+            self.assertAlmostEqual(res["in_k"], 135.0)
+            self.assertAlmostEqual(res["cache_pct"], 80.0)
+            self.assertEqual(res["cmds"], 2)
+            self.assertEqual(res["fail"], 1)
+            self.assertEqual(res["agents"], 1)
+            self.assertEqual(res["tools"], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
