@@ -1,0 +1,7 @@
+interface:
+  display_name: "me-tools 个人工具与部署偏好"
+  short_description: "CLI 安装、Windows PATH/打包排障、脚本检查、Go/Android 构建与 Debian 部署偏好"
+  default_prompt: "按 $me-tools 个人工具与部署偏好处理当前环境排障、构建或服务器部署任务。"
+
+policy:
+  allow_implicit_invocation: true

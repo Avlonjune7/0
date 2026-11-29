@@ -1,0 +1,7 @@
+interface:
+  display_name: "me-ui 个人 UI 约定"
+  short_description: "React/Vue 组件选型、DESIGN.md、页面验收与前端性能路由"
+  default_prompt: "按 $me-ui 个人 UI 约定处理当前组件选型、DESIGN.md 或页面验收任务。"
+
+policy:
+  allow_implicit_invocation: true

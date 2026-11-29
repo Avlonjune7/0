@@ -5,9 +5,10 @@
 - Astryx 页面用项目版本指引验收（如 `astryx docs is-my-code-good`）；Vue 页面按 shadcn-vue 配置核对主题与交互。
 
 ## 浏览器分工
-- 用户指定工具优先；否则优先使用当前客户端原生内置浏览器能力（Antigravity 内置 browser / Codex 官方 browser 插件）。
+- 用户指定工具优先；否则：真实登录态页面或线上表单/接口关联排查优先 `browser-skill`，本地页面与独立测试优先 `playwright-cli`。
 - 同一页面只由一个工具控制，滚动问题在实际容器内验证，结束时清理本任务会话。
 
 ## 性能与评审路由
 - 有性能要求、明确症状或改动加载/渲染路径时先测量建基线，再优化并同条件复测。
+- React / Next.js 性能排查按问题按需读 `vercel-react-best-practices` 对应规则，不整本加载。
 - 视觉/体验评审用 `impeccable` 的 `critique`，技术质量与无障碍专项用 `audit`。外部技能不可用时直接降级并说明缺口，不反复查找。

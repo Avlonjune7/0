@@ -26,7 +26,7 @@ disable-model-invocation: true
 - 顶部输出 **4 象限红/黄/绿体检总览卡**。
 - 诊断严格分三段：**Opportunities（量化预估收益：省多少 ms / MB / 查询数 / 行数，按收益降序）** → **Diagnostics（架构与复杂度根因）** → **Passed（已达标免动区，明确不改）**。
 - 按「收益 / 风险 / 改动面」组织 Top N 原子批次（目标、涉及模块与调用方、`AC-1`…、回滚方式）；先用大白话列出业务影响与待拍板项，技术细节后置。
-- 跨 3 个及以上模块或高风险重构，按 `0-review` 规格评审协议派金鱼子代理独立复核方案；获用户批准后再动手。
+- 跨 3 个及以上模块或高风险重构，按 [0-review](../0-review/SKILL.md) 规格评审协议派金鱼子代理（无当前会话历史的独立只读子代理）独立复核方案；获用户批准后再动手。
 
 ## 3. 分批原子实施
 
@@ -36,7 +36,7 @@ disable-model-invocation: true
 
 ## 4. 同口径复测、金鱼评审与交付
 
-- 用同一组测试/基准命令和 `baseline_snapshot.py --compare <before.json>` 复跑，输出**改前 vs 改后 4 象限对比卡**（已安装 `0-build` 时多条互不干扰命令可用其 `run_checks.py`）。
-- 按 `0-review` 代码评审协议做一轮金鱼评审（已安装 `0-review` 时优先用其 `collect_changes.py`，否则用 `git diff` 收集改动），修复证据成立的问题并定向复测。
+- 用同一组测试/基准命令和 `baseline_snapshot.py --compare <before.json>` 复跑，输出**改前 vs 改后 4 象限对比卡**（已安装 `0-build` 时多条互不干扰命令可用其 [run_checks.py](../0-build/scripts/run_checks.py)）。
+- 按 [0-review](../0-review/SKILL.md) 代码评审协议做一轮金鱼评审（已安装 `0-review` 时优先用其 [collect_changes.py](../0-review/scripts/collect_changes.py)，否则用 `git diff` 收集改动），修复证据成立的问题并定向复测。
 - 同步受影响的 README、模块说明，关键架构取舍追加到 `docs/decisions.md`。
 - 交付不超过 12 行：优化范围与批次、改前/改后关键指标对比、测试与金鱼评审结果、遗留缺口与回退说明。
