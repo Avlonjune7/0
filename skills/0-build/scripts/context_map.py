@@ -19,6 +19,7 @@ CODE_EXTS = frozenset({
     ".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".go", ".rs",
 })
 TEST_HINTS = ("test_", "_test.", ".test.", ".spec.")
+CONVENTIONAL_TEST_DIRS = ("tests", "test", "__tests__")
 
 RE_TS_JS = re.compile(
     r"^\s*(?:export\s+(?:default\s+)?)?(?:declare\s+)?(?:async\s+)?"
@@ -38,8 +39,11 @@ RE_RS = re.compile(
     r"impl(?:<[^>]*>)?\s+[^{]+)"
 )
 RE_PY_FALLBACK = re.compile(r"^\s*(?:async\s+def|def|class)\s+\w+[^:]*:")
-RE_JS_IMPORT = re.compile(r"""^\s*import\s+.*?\s+from\s+['"]([^'"]+)['"]""")
-RE_GO_IMPORT = re.compile(r'^\s*"([^"]+)"')
+RE_JS_IMPORT = re.compile(r"""^\s*import\s+(?:.*?\s+from\s+)?['"]([^'"]+)['"]""")
+RE_GO_IMPORT_SINGLE = re.compile(r'^\s*import\s+(?:(?:_|\.|[\w]+)\s+)?"([^"]+)"')
+RE_GO_IMPORT_BLOCK_START = re.compile(r"^\s*import\s*\(")
+RE_GO_IMPORT_BLOCK_ITEM = re.compile(r'^\s*(?:(?:_|\.|[\w]+)\s+)?"([^"]+)"')
+RE_RS_USE = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?use\s+([^;{]+);")
 
 
 def is_test_file(path: Path) -> bool:
@@ -90,15 +94,30 @@ def extract_regex(text: str, ext: str) -> tuple[list[str], list[tuple[int, str]]
     imports: list[str] = []
     symbols: list[tuple[int, str]] = []
     pattern = RE_GO if ext == ".go" else RE_RS if ext == ".rs" else RE_TS_JS
+    in_go_import_block = False
     for i, line in enumerate(text.splitlines(), 1):
         if ext in (".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue"):
             m_imp = RE_JS_IMPORT.match(line)
             if m_imp:
                 imports.append(m_imp.group(1))
         elif ext == ".go":
-            m_imp = RE_GO_IMPORT.match(line)
+            if in_go_import_block:
+                if line.strip().startswith(")"):
+                    in_go_import_block = False
+                else:
+                    m_imp = RE_GO_IMPORT_BLOCK_ITEM.match(line)
+                    if m_imp:
+                        imports.append(m_imp.group(1))
+            elif RE_GO_IMPORT_BLOCK_START.match(line):
+                in_go_import_block = True
+            else:
+                m_imp = RE_GO_IMPORT_SINGLE.match(line)
+                if m_imp:
+                    imports.append(m_imp.group(1))
+        elif ext == ".rs":
+            m_imp = RE_RS_USE.match(line)
             if m_imp:
-                imports.append(m_imp.group(1))
+                imports.append(m_imp.group(1).strip())
         m = pattern.match(line)
         if m:
             sig = re.sub(r"\s+", " ", m.group(0).strip()).rstrip("{;").strip()
@@ -110,8 +129,15 @@ def extract_regex(text: str, ext: str) -> tuple[list[str], list[tuple[int, str]]
 
 def walk_code_files(root: Path, targets: list[str], max_files: int) -> tuple[list[Path], list[Path]]:
     all_tests: list[Path] = []
+    seen_tests: set[Path] = set()
     selected: list[Path] = []
     seen: set[Path] = set()
+    sibling_dirs: set[Path] = set()
+
+    def add_test(p: Path) -> None:
+        if p not in seen_tests:
+            seen_tests.add(p)
+            all_tests.append(p)
 
     def scan_dir(base: Path, collect_non_test: bool) -> None:
         for dirpath, dirnames, filenames in os.walk(base):
@@ -121,25 +147,45 @@ def walk_code_files(root: Path, targets: list[str], max_files: int) -> tuple[lis
                 if p.suffix.lower() not in CODE_EXTS:
                     continue
                 if is_test_file(p.relative_to(root)):
-                    all_tests.append(p)
+                    add_test(p)
                 elif collect_non_test and p not in seen and len(selected) < max_files:
                     seen.add(p)
                     selected.append(p)
 
+    def scan_dir_shallow_tests(base: Path) -> None:
+        try:
+            entries = sorted(base.iterdir())
+        except OSError:
+            return
+        for p in entries:
+            if p.is_file() and p.suffix.lower() in CODE_EXTS and is_test_file(p.relative_to(root)):
+                add_test(p)
+
     if targets:
         for raw in targets:
+            if len(selected) >= max_files:
+                break
             p = (root / raw).resolve() if not Path(raw).is_absolute() else Path(raw).resolve()
+            try:
+                p.relative_to(root)
+            except ValueError:
+                continue
             if p.is_file() and p.suffix.lower() in CODE_EXTS and p not in seen:
                 seen.add(p)
                 selected.append(p)
+                sibling_dirs.add(p.parent)
             elif p.is_dir():
                 scan_dir(p, collect_non_test=True)
-        # Lightweight pass to locate related tests across root
-        scan_dir(root, collect_non_test=False)
+        for sdir in sorted(sibling_dirs):
+            scan_dir_shallow_tests(sdir)
+        for tname in CONVENTIONAL_TEST_DIRS:
+            tdir = root / tname
+            if tdir.is_dir():
+                scan_dir(tdir, collect_non_test=False)
     else:
         scan_dir(root, collect_non_test=True)
 
-    return selected, sorted(dict.fromkeys(all_tests))
+    return selected, sorted(all_tests)
 
 
 def match_related_tests(selected: list[Path], all_tests: list[Path], root: Path) -> list[str]:
@@ -157,13 +203,18 @@ def match_related_tests(selected: list[Path], all_tests: list[Path], root: Path)
 def build_map(root: Path, targets: list[str], max_files: int) -> dict:
     selected, all_tests = walk_code_files(root, targets, max_files)
     entries = []
+    has_approx = False
     for p in selected:
         try:
             text = p.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
         ext = p.suffix.lower()
-        imports, symbols = extract_python(text) if ext == ".py" else extract_regex(text, ext)
+        if ext == ".py":
+            imports, symbols = extract_python(text)
+        else:
+            has_approx = True
+            imports, symbols = extract_regex(text, ext)
         entries.append({
             "path": p.relative_to(root).as_posix(),
             "lines": len(text.splitlines()),
@@ -173,13 +224,17 @@ def build_map(root: Path, targets: list[str], max_files: int) -> dict:
     return {
         "root": root.name,
         "file_count": len(entries),
+        "approximate": has_approx,
         "files": entries,
         "related_tests": match_related_tests(selected, all_tests, root)[:12],
     }
 
 
 def format_text(data: dict, max_lines: int) -> str:
-    out = [f"[Context Map] root={data['root']} files={data['file_count']} (budget {max_lines} lines)"]
+    header = f"[Context Map] root={data['root']} files={data['file_count']} (budget {max_lines} lines)"
+    out = [header]
+    if data.get("approximate"):
+        out.append("Note: non-Python imports/signatures are approximate; verify callers or public contracts with rg.")
     truncated = 0
     for entry in data["files"]:
         if len(out) >= max_lines - 2:
@@ -207,9 +262,9 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("paths", nargs="*", help="optional target files or directories relative to --root")
     ap.add_argument("--root", type=Path, default=Path.cwd(), help="project root directory")
-    ap.add_argument("--max-lines", type=int, default=120, help="maximum output lines (default: 120)")
-    ap.add_argument("--max-files", type=int, default=40, help="maximum source files to inspect (default: 40)")
-    ap.add_argument("--json", action="store_true", help="emit JSON instead of compact text")
+    ap.add_argument("--max-lines", type=int, default=120, help="maximum text output lines (default: 120; text mode only)")
+    ap.add_argument("--max-files", type=int, default=40, help="maximum source files to inspect across files and dirs (default: 40)")
+    ap.add_argument("--json", action="store_true", help="emit compact JSON instead of text (not truncated by --max-lines)")
     args = ap.parse_args()
 
     root = args.root.resolve()
@@ -218,7 +273,7 @@ def main() -> int:
         return 1
     data = build_map(root, args.paths, max(1, args.max_files))
     if args.json:
-        print(json.dumps(data, ensure_ascii=False, indent=2))
+        print(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
     else:
         print(format_text(data, max(10, args.max_lines)))
     return 0
