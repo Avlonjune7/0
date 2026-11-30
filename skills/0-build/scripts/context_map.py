@@ -49,7 +49,7 @@ RE_RS_USE = re.compile(r"^\s*(?:pub(?:\([^)]*\))?\s+)?use\s+([^;{]+);")
 def is_test_file(path: Path) -> bool:
     name = path.name.lower()
     parts = {p.lower() for p in path.parts}
-    return any(h in name for h in TEST_HINTS) or "tests" in parts or "__tests__" in parts
+    return any(h in name for h in TEST_HINTS) or any(d in parts for d in CONVENTIONAL_TEST_DIRS)
 
 
 def _fmt_py_func(node: ast.FunctionDef | ast.AsyncFunctionDef) -> str:

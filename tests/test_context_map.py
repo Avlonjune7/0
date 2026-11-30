@@ -107,6 +107,16 @@ class ContextMapTest(unittest.TestCase):
             self.assertEqual(data["related_tests"], ["test_app.py", "tests/test_app_extra.py"])
             self.assertNotIn("unrelated/deep/test_app_deep.py", data["related_tests"])
 
+    def test_conventional_test_dir_recognized_for_matching_stem(self):
+        with TemporaryDirectory(prefix="ctx-test-dir-") as tmp:
+            root = Path(tmp).resolve()
+            (root / "auth.js").write_text("export function login() {}\n", encoding="utf-8")
+            (root / "test").mkdir()
+            (root / "test" / "auth.js").write_text("export function runTest() {}\n", encoding="utf-8")
+
+            data = context_map_mod.build_map(root, ["auth.js"], max_files=10)
+            self.assertEqual(data["related_tests"], ["test/auth.js"])
+
     def test_max_files_applies_to_explicit_files_dirs_and_deduplicates(self):
         with TemporaryDirectory(prefix="ctx-max-files-") as tmp:
             root = Path(tmp).resolve()
