@@ -46,8 +46,18 @@ def drift(src: Path, dst: Path) -> list[str]:
     return out
 
 
+def recover_if_interrupted(dst: Path) -> bool:
+    """If a previous run crashed after renaming dst -> .bak, restore .bak before comparing or replacing."""
+    bak = dst.parent / f".{dst.name}.bak"
+    if not dst.exists() and bak.exists():
+        bak.rename(dst)
+        return True
+    return False
+
+
 def safe_replace_dir(src: Path, dst: Path) -> None:
     """Copy to a sibling temp directory, swap via backup, and roll back if swap fails."""
+    recover_if_interrupted(dst)
     parent = dst.parent
     tmp = parent / f".{dst.name}.tmp"
     bak = parent / f".{dst.name}.bak"
@@ -70,20 +80,26 @@ def safe_replace_dir(src: Path, dst: Path) -> None:
             shutil.rmtree(bak, ignore_errors=True)
 
 
-def resolve_targets(explicit: list[Path] | None) -> tuple[list[Path], list[Path]]:
+def resolve_targets(explicit: list[Path] | None, check: bool = False) -> tuple[list[Path], list[Path]]:
     if explicit:
         found = [p for p in explicit if p.is_dir()]
         missing = [p for p in explicit if not p.is_dir()]
         return found, missing
     found = [p for p in PRIMARY_TARGETS if p.is_dir()]
+    # For optional platforms (e.g. ~/.claude/skills), activate when ~/.claude exists (or the skills dir already exists).
     for opt in OPTIONAL_TARGETS:
         if opt.is_dir() and opt not in found:
             found.append(opt)
+        elif opt.name == "skills" and (HOME / ".claude") == opt.parent and opt.parent.is_dir():
+            if not check:
+                opt.mkdir(parents=True, exist_ok=True)
+            if opt not in found:
+                found.append(opt)
     return found, []
 
 
 def deploy(targets: list[Path] | None = None, check: bool = False) -> int:
-    active, missing_explicit = resolve_targets(targets)
+    active, missing_explicit = resolve_targets(targets, check=check)
     if missing_explicit:
         for m in missing_explicit:
             print(f"ERROR: target directory does not exist: {m}")
@@ -96,6 +112,8 @@ def deploy(targets: list[Path] | None = None, check: bool = False) -> int:
     for root in active:
         for name in SKILLS:
             src, dst = REPO_SKILLS / name, root / name
+            if not check and root.is_dir():
+                recover_if_interrupted(dst)
             changes = drift(src, dst)
             if not changes:
                 continue
