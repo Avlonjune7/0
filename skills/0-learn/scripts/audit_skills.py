@@ -21,7 +21,7 @@ EXPECTED_SKILLS = ("0-setup", "0-plan", "0-build", "0-review", "0-optimize", "0-
 
 TRIGGER_KEYWORDS = {
     "me-tools": [".zip", "EdgeOne Pages", "Windows SQLite", "Debian/宝塔/systemd/私有仓服务部署更新", "普通项目日常命令不触发"],
-    "me-ui": ["React/Vue（Astryx / shadcn-vue）", "新建页面", "页面验收", "前端性能测量", "仅改文案"],
+    "me-ui": ["React/Vue（Astryx / shadcn-vue）", "新建页面", "界面设计与评审", "页面验收", "前端性能测量", "仅改文案"],
 }
 
 
