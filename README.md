@@ -48,7 +48,7 @@
 
 | 技能 | 用途 | 触发方式 |
 | --- | --- | --- |
-| [me-ui](skills/me-ui/SKILL.md) | 组件与设计系统、页面验收、浏览器与前端性能偏好 | 按任务匹配，也可手动调用 |
+| [me-ui](skills/me-ui/SKILL.md) | 个人 UI 设计工作流（设计节奏、组件与 `DESIGN.md`、实机验收与自查） | 按任务匹配，也可手动调用 |
 | [me-tools](skills/me-tools/SKILL.md) | CLI、Windows PATH 与 .zip 打包排障、脚本检查、Go/Android 便携构建及 Debian/宝塔/systemd 私有仓部署偏好 | 按任务匹配，也可手动调用 |
 
 ---
