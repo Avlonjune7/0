@@ -159,6 +159,18 @@ class DeployAuditStatsTest(unittest.TestCase):
             self.assertIn("input_tokens=125", output)
             self.assertIn("cache_read_tokens=340", output)
             self.assertIn("output_tokens=14", output)
+            self.assertIn("cache_pct=73.1%", output)
+
+    def test_stats_diagnose_rows_flags_efficiency_bottlenecks(self):
+        healthy = [{"in_k": 80.0, "cache_pct": 88.0, "out_tok": 1200, "tools": 8}]
+        self.assertEqual(stats_mod.diagnose_rows(healthy), [])
+
+        noisy = [{"in_k": 100.0, "cache_pct": 60.0, "out_tok": 9500, "tools": 30}]
+        hints = stats_mod.diagnose_rows(noisy)
+        self.assertEqual(len(hints), 3)
+        self.assertTrue(any("low cache hit" in h for h in hints))
+        self.assertTrue(any("high output/reasoning" in h for h in hints))
+        self.assertTrue(any("high tool churn" in h for h in hints))
 
 
 if __name__ == "__main__":

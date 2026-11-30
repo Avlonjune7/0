@@ -100,9 +100,31 @@ def print_antigravity_metrics(path: Path) -> None:
         return
     if totals:
         print("[Antigravity transcript: recorded token totals]")
-        print(" ".join(f"{field}={totals.get(field, 'N/A')}" for field in fields))
+        parts = [f"{field}={totals.get(field, 'N/A')}" for field in fields]
+        total_in = totals.get("input_tokens", 0) + totals.get("cache_read_tokens", 0)
+        if total_in > 0 and "cache_read_tokens" in totals:
+            parts.append(f"cache_pct={totals['cache_read_tokens'] / total_in * 100:.1f}%")
+        print(" ".join(parts))
     else:
         print("No recorded Antigravity token metrics; skipping statistics.")
+
+
+def diagnose_rows(rows: list[dict]) -> list[str]:
+    meaningful = [r for r in rows if r["in_k"] >= 20.0]
+    if not meaningful:
+        return []
+    n = len(meaningful)
+    avg_cache = sum(r["cache_pct"] for r in meaningful) / n
+    avg_out = sum(r["out_tok"] for r in meaningful) / n
+    avg_tools = sum(r["tools"] for r in meaningful) / n
+    hints: list[str] = []
+    if avg_cache < 75.0:
+        hints.append(f"low cache hit ({avg_cache:.1f}% < 75%): avoid mid-session tool/prefix changes or excessive cold subagents")
+    if avg_out >= 8000:
+        hints.append(f"high output/reasoning ({avg_out:.0f} tok >= 8000): lower explorer/worker reasoning_effort or split task slice")
+    if avg_tools >= 25:
+        hints.append(f"high tool churn ({avg_tools:.1f} calls >= 25): run 0-build context_map.py first or offload broad search to explorer")
+    return hints
 
 
 def main() -> int:
@@ -160,6 +182,11 @@ def main() -> int:
     avg_tools = sum(r["tools"] for r in rows) / n
     avg_sec = sum(r["sec"] for r in rows) / n
     print(f"{'AVERAGE':<33} {avg_peak:>8.1f} {avg_in:>8.1f} {avg_cache:>6.1f}% {avg_out:>6.0f} {avg_tools:>5.1f} {'':>15} {avg_sec:>8.1f}")
+    hints = diagnose_rows(rows)
+    if hints:
+        print("[Efficiency Hints]")
+        for h in hints:
+            print(f"- {h}")
     return 0
 
 
