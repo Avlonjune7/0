@@ -29,7 +29,7 @@ disable-model-invocation: true
 目录树、白名单、文档职责与模块写法见 [setup-guide.md](references/setup-guide.md#2-文档职责与布局)：
 
 - 仅创建有内容的文件，不预建空目录或生成虚假链接；已有 `AGENTS.md` / `CLAUDE.md` 按现状复用，均无时新建 `AGENTS.md`。
-- `AGENTS.md` 写一段简短指针，说明何时读 `docs/workflow.md`、决策日志、`DESIGN.md` 和模块说明。
+- `AGENTS.md` 写一段简短指针，说明何时读 `docs/workflow.md`、决策日志、`DESIGN.md`、`docs/API.md`（按需）和模块说明。
 - 用 [workflow 模板](assets/workflow.md) 记录规格与任务位置、tracker、状态约定和决策日志格式；存在 GitHub remote 不等于使用 GitHub Issues。
 
 ## 3. 建立事实依据与写入
