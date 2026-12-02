@@ -1,15 +1,17 @@
-"""Mirror this repository's 0-* and me-* skills into local agent skill directories.
+"""Mirror this repository's 0-* and me-* skills and global agent config into local agent directories.
 
-Only the nine managed skill folders are touched; other skills in the targets stay as they are.
-Primary targets: cc-switch, Codex (~/.codex/skills), Antigravity (~/.gemini/config/skills).
-Optional targets (synced automatically when parent directory exists): Claude Code (~/.claude/skills), Gemini CLI (~/.gemini/skills).
+By default, syncs both:
+1. The nine managed skill folders (cc-switch, Codex, Antigravity, optional Claude Code / Gemini CLI).
+2. Global AGENTS.md / CLAUDE.md, subagent definitions, execpolicy rules, and git-guard hooks (via scripts/install.py).
 """
 import argparse
+import importlib.util
 import shutil
 import sys
 from pathlib import Path
 
-REPO_SKILLS = Path(__file__).resolve().parents[1] / "skills"
+REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_SKILLS = REPO_ROOT / "skills"
 SKILLS = ["0-setup", "0-plan", "0-build", "0-review", "0-optimize", "0-handoff", "0-learn", "me-ui", "me-tools"]
 HOME = Path.home()
 PRIMARY_TARGETS = [
@@ -55,8 +57,24 @@ def recover_if_interrupted(dst: Path) -> bool:
     return False
 
 
+def sync_in_place(src: Path, dst: Path) -> None:
+    """Fallback when Windows holds a directory handle on dst (cannot rename dir, can update files)."""
+    dst.mkdir(parents=True, exist_ok=True)
+    src_files = files(src)
+    dst_files = files(dst)
+    for rel in sorted(dst_files - src_files):
+        (dst / rel).unlink(missing_ok=True)
+    for rel in sorted(src_files):
+        target = dst / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src / rel, target)
+    for d in sorted((p for p in dst.rglob("*") if p.is_dir()), reverse=True):
+        if not any(d.iterdir()):
+            d.rmdir()
+
+
 def safe_replace_dir(src: Path, dst: Path) -> None:
-    """Copy to a sibling temp directory, swap via backup, and roll back if swap fails."""
+    """Copy to a sibling temp directory, swap via backup, and fall back to in-place sync on Windows lock."""
     recover_if_interrupted(dst)
     parent = dst.parent
     tmp = parent / f".{dst.name}.tmp"
@@ -69,6 +87,12 @@ def safe_replace_dir(src: Path, dst: Path) -> None:
         if dst.exists():
             dst.rename(bak)
         tmp.rename(dst)
+    except PermissionError:
+        if not dst.exists() and bak.exists():
+            bak.rename(dst)
+        if tmp.exists():
+            shutil.rmtree(tmp, ignore_errors=True)
+        sync_in_place(src, dst)
     except Exception:
         if not dst.exists() and bak.exists():
             bak.rename(dst)
@@ -86,7 +110,6 @@ def resolve_targets(explicit: list[Path] | None, check: bool = False) -> tuple[l
         missing = [p for p in explicit if not p.is_dir()]
         return found, missing
     found = [p for p in PRIMARY_TARGETS if p.is_dir()]
-    # For optional platforms (e.g. ~/.claude/skills), activate when ~/.claude exists (or the skills dir already exists).
     for opt in OPTIONAL_TARGETS:
         if opt.is_dir() and opt not in found:
             found.append(opt)
@@ -128,12 +151,30 @@ def deploy(targets: list[Path] | None = None, check: bool = False) -> int:
     return 1 if (dirty and check) else 0
 
 
+def deploy_global(check: bool = False) -> int:
+    install_script = REPO_ROOT / "scripts" / "install.py"
+    if not install_script.is_file():
+        return 0
+    spec = importlib.util.spec_from_file_location("install_mod", install_script)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.run_install(check=check)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--check", action="store_true", help="report drift only; exit 1 when any target differs")
-    ap.add_argument("--target", action="append", type=Path, help="explicit target skill root(s) (repeatable)")
+    ap.add_argument("--target", action="append", type=Path, help="explicit target skill root(s) (implies --skills-only)")
+    ap.add_argument("--skills-only", action="store_true", help="sync only the 9 managed skill folders")
+    ap.add_argument("--global-only", action="store_true", help="sync only global AGENTS.md, hooks, rules, and subagents")
     args = ap.parse_args()
-    return deploy(args.target, check=args.check)
+
+    rc = 0
+    if not args.global_only:
+        rc |= deploy(args.target, check=args.check)
+    if not args.skills_only and not args.target:
+        rc |= deploy_global(check=args.check)
+    return 1 if rc else 0
 
 
 if __name__ == "__main__":

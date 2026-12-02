@@ -1,0 +1,72 @@
+# Global Codex execpolicy guardrails (~/.codex/rules/default.rules)
+# Enforced natively by Codex before command execution, including inside code_mode (exec).
+
+prefix_rule(
+    # Options such as -A and -u can be followed by an explicit path.
+    # The PreToolUse hook checks the complete argument list for these forms.
+    pattern = ["git", "add", [".", ":/", "*"]],
+    decision = "forbidden",
+    justification = "全局 Git 护栏：禁止整库路径暂存；请按明确文件路径暂存。",
+    match = ["git add .", "git add :/"],
+    not_match = ["git add -A -- src/app.py", "git add -u -- src/app.py"],
+)
+
+prefix_rule(
+    pattern = ["git", "commit", ["-a", "--all", "-am"]],
+    decision = "forbidden",
+    justification = "全局 Git 护栏：禁止 git commit -a 暂存全部已跟踪改动；请按明确路径暂存后再提交。",
+)
+
+prefix_rule(
+    pattern = ["git", "push", ["--force", "-f", "--force-with-lease"]],
+    decision = "forbidden",
+    justification = "全局 Git 护栏：禁止 git push 强推（含 --force / --force-with-lease）；如确需强推请由用户亲自执行。",
+)
+
+prefix_rule(
+    pattern = ["git", "push", "origin", ["--force", "-f", "--force-with-lease"]],
+    decision = "forbidden",
+    justification = "全局 Git 护栏：禁止 git push origin 强推（含 --force / --force-with-lease）；如确需强推请由用户亲自执行。",
+)
+
+prefix_rule(
+    pattern = ["git", "reset", "--hard"],
+    decision = "forbidden",
+    justification = "全局 Git 护栏：禁止 git reset --hard；请改用安全方式或由用户亲自执行。",
+)
+
+prefix_rule(
+    pattern = ["git", "clean", ["-f", "-fd", "-fx", "-fxd", "--force"]],
+    decision = "forbidden",
+    justification = "全局 Git 护栏：禁止 git clean -f；请按明确路径清理或由用户亲自执行。",
+)
+
+prefix_rule(
+    pattern = ["git", ["checkout", "restore"], "."],
+    decision = "forbidden",
+    justification = "全局 Git 护栏：禁止整库丢弃工作区改动（git checkout/restore .）。",
+)
+
+prefix_rule(
+    pattern = ["git", "checkout", "--", "."],
+    decision = "forbidden",
+    justification = "全局 Git 护栏：禁止整库丢弃工作区改动（git checkout -- .）。",
+)
+
+prefix_rule(
+    pattern = [["format", "format.com", "diskpart"]],
+    decision = "forbidden",
+    justification = "全局安全护栏：禁止磁盘格式化或分区命令。",
+)
+
+prefix_rule(
+    pattern = ["cipher", "/w"],
+    decision = "forbidden",
+    justification = "全局安全护栏：禁止磁盘擦除命令。",
+)
+
+prefix_rule(
+    pattern = ["reg", "delete", ["HKLM", "HKCU", "HKCR", "hklm", "hkcu", "hkcr"]],
+    decision = "forbidden",
+    justification = "全局安全护栏：禁止高危注册表根键删除命令。",
+)

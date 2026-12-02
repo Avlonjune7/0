@@ -1,12 +1,20 @@
 # 0
 
-个人技能集合，分为 **项目工作流（`0-*`，7 个）** 与 **个人偏好（`me-*`，2 个）** 两类。每个技能均可独立使用，沿用项目现有结构，不要求每次开发都走完整流程。
+个人 Agent 配置单仓，统一管理：
+- **全局规则、子代理与安全护栏**：[AGENTS.md](AGENTS.md)、[agents/](agents/)、[rules/default.rules](rules/default.rules)、[hooks/git_guard.py](hooks/git_guard.py)（原 `codex-global-agent` 已并入本仓）。
+- **个人技能集合**：**项目工作流（`0-*`，7 个）** 与 **个人偏好（`me-*`，2 个）**，均可独立使用。
 
-## 快速安装与触发
+## 快速安装与一键同步
 
-将 `skills/` 下的目录复制到对应工具的技能目录（或软链接）：
+```powershell
+# 一键同步全局规则/护栏/子代理 + 9 个技能到 Codex / Antigravity / Claude / cc-switch
+python scripts/deploy.py
 
-- **Codex / Claude Code / Antigravity**：全局技能目录通常为 `~/.codex/skills/`、`~/.claude/skills/` 或 `~/.gemini/config/skills/`。
+# 零漂移检查（不改文件）
+python scripts/deploy.py --check
+```
+
+- 按需只同步部分内容：`python scripts/deploy.py --skills-only` 或 `python scripts/deploy.py --global-only`；新电脑调优 Codex 可运行 `python scripts/install.py --tune-codex`。
 - **`0-*` 工作流**：均为手动触发（Codex 用 `$0-xxx`；Antigravity / Claude Code 用 `/0-xxx`）。
 - **`me-*` 偏好**：按任务自动匹配，也可手动调用。
 
