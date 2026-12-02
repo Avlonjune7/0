@@ -12,6 +12,6 @@
 ## 私有仓 deploy.sh
 
 - **适用范围**：个人私有仓库 GitHub Releases 首次部署与升级统一用 `/root/deploy/deploy.sh`（`0700`，软链 `/usr/local/bin/deploy`）；日常执行 `deploy <项目> [latest|<tag>|--force|rollback|backups]`。
-- **脚本更新与拉取**：仅更新脚本本身时从 Secret Gist `https://gist.githubusercontent.com/Avlonjune7/fa97a788a78c759754d32aa9ad0c6ae7/raw/deploy.sh` 手动拉取（公开仓无需走 Gist）；Linux 服务器不装 `gh`，首次获取脚本与下载私有 Release 附件均用 `curl` 携带只读 PAT 调 GitHub API。
-- **首次部署**：直接给一段一键初始化命令块（建用户/目录/env/`systemd` 后调用 `deploy <项目>`），不另写手动上传 ZIP 或重复的手动升级/回滚流程；仓库文档不写入 Secret Gist 地址。
+- **拉取与依赖**：Linux 不装 `gh`，拉取脚本与私有附件均用 `curl`；更新或补装从 Secret Gist `https://gist.githubusercontent.com/Avlonjune7/fa97a788a78c759754d32aa9ad0c6ae7/raw/deploy.sh` 拉取（不写入仓库文档）。
+- **首次部署**：用 `bash -euo pipefail <<'SCRIPT'` 包裹整段初始化命令（禁在交互式 SSH 顶层裸写 `set -e` 防断连），先按需补装 `deploy.sh` 再建用户/env/`systemd` 并调 `deploy <项目>`，不另写手动上传/回滚步骤。
 - **配置与机制**：项目配置放 `/root/deploy/env/<项目>.env`（`root` 持有、`0600`/`0400`，单仓 `Contents: read` PAT）；支持 `binary` 与 `release_dir`（`ENTRYPOINT` 补 `0755`、`current` 须为软链并用 `mv -Tf` 切换），具备 `flock` 锁、SHA-256 校验、验活写状态、轮换备份、失败自动回滚（`AUTO_ROLLBACK=0` 可关）及断网离线回滚。
