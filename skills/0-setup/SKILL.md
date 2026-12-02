@@ -6,42 +6,21 @@ disable-model-invocation: true
 
 # 0-setup
 
-让后续会话快速定位运行入口、模块边界、规格、决策和任务，并保持文档与源码一致。沿用项目既有语言要求。
+让后续会话快速定位运行入口、约束与命令，并保持文档与源码一致。个人项目默认极简，不制造多余文档链条。
 
 ## 模式
 
-未给路径时用当前工作目录；未指明模式时用原生交互选项询问（推荐首位：**轻量接入**），非交互环境用编号列表确认或走默认：
+未指明模式时默认 **极简接入**：
+- **极简接入（个人项目默认）**：复用或接入本地 Git，只补齐 **1 个精简 `AGENTS.md`（≤ 25 行：项目用途、运行/测试命令、关键目录与硬红线）** 和必要 `README.md`；不预建 `docs/workflow.md`、`docs/decisions.md`、`docs/specs/` 或 `docs/tasks/`。
+- **深度建档（中大型项目按需）**：明确要求全库模块文档或完整流程文档时，按 [setup-guide.md](references/setup-guide.md) 执行。
+- **漂移核对与同步**：检查或同步过期文档时，按 [doc-sync.md](references/doc-sync.md) 执行，跳过初始化。
 
-- **轻量接入（推荐）**：复用或接入本地 Git，补齐 `AGENTS.md`、`docs/workflow.md`、根 `README`；只读配置、入口、契约和已有文档，不全量扫描源码。
-- **深度建档**：明确要求全库模块文档或接手缺少说明的大中型代码库时，按 [setup-guide.md](references/setup-guide.md#3-深度建档大中型代码库按需) 执行。
-- **漂移核对与同步**：检查或同步过期文档时，直接按 [doc-sync.md](references/doc-sync.md) 执行，跳过初始化与 Git 接入。
+说明范围后直接写入可逆文档；业务代码、依赖、提交、推送和远端接入不默认执行。
 
-说明范围后直接写入可逆文档；业务代码、依赖、提交、推送、部署和远端接入均不默认执行。
+## 执行步骤
 
-## 1. 识别现状
-
-- 运行 `python <本技能目录>/scripts/scan_project.py --summary [--root <dir>]`（大中型项目或深度建档需全量清单时加 `--out <scan.json>`）获取文档/配置计数、关键入口与候选源码目录，按 [setup-guide.md](references/setup-guide.md#1-现状调查) 核对适用指令与已有改动。
-- 完整初始化时缺少本地 Git、仓库边界存疑或要求接入远端，读 [git-setup.md](references/git-setup.md)；已有仓库和 worktree 直接复用。
-- 列出工作清单：模式、需补齐的文档、复用的已有来源、尚不能确认的事实；已有规格、计划、架构和 tracker 原样复用。
-
-## 2. 约定布局
-
-目录树、白名单、文档职责与模块写法见 [setup-guide.md](references/setup-guide.md#2-文档职责与布局)：
-
-- 仅创建有内容的文件，不预建空目录或生成虚假链接；已有 `AGENTS.md` / `CLAUDE.md` 按现状复用，均无时新建 `AGENTS.md`。
-- `AGENTS.md` 写一段简短指针，说明何时读 `docs/workflow.md`、决策日志、`DESIGN.md`、`docs/API.md`（按需）和模块说明。
-- 用 [workflow 模板](assets/workflow.md) 记录规格与任务位置、tracker、状态约定和决策日志格式；存在 GitHub remote 不等于使用 GitHub Issues。
-
-## 3. 建立事实依据与写入
-
-- **轻量接入**：只写已核实的入口与边界；**空项目**只记录用户已确认的目标，缺关键用途时询问，不虚构技术栈或命令。
-- 读取受限、依赖缺失或调查失败时继续独立部分，对应范围标为未完成。
-- 模块文档参考 [模块模板](assets/module-readme.md) 并删去提示；原地修改保留人工说明与已确认决策，只写配置变量名、用途与来源。
-
-## 4. 核对并交付
-
-1. 所述职责、接口和命令可追溯到实际配置或实现，区分“配置存在”与“实际运行通过”（纯文档改动不启服务、不跑全套测试）。
-2. 运行 `python <本技能目录>/scripts/check_links.py [--root <dir>] <md files...>` 批量核验本地链接，清除模板提示、虚构命令和重复规则。
-3. 查看 diff 确认改动限于文档与约定；项目无变化时再次运行应无修改。
-
-交付不超过 8 行：采用的模式、新建/更新项、核对方式、遗留缺口。完成即停止，不自动进入规划或开发。
+1. **查现状**：只读项目根配置（`package.json` / `go.mod` / `pyproject.toml` 等）、入口文件和已有文档，不全量扫描源码；缺少本地 Git 时读 [git-setup.md](references/git-setup.md)。
+2. **写文档**：仅创建有内容的文件；已有 `AGENTS.md` / `CLAUDE.md` 按现状复用，上游开源仓已有 `AGENTS.md` 时写 `GEMINI.md`；不虚构未核实的技术栈或命令。
+3. **核对交付**：
+   - 运行 `python <本技能目录>/scripts/check_links.py [--root <dir>] <md files...>` 核验本地链接。
+   - 交付不超过 6 行：模式、新建/更新项、核对方式、遗留缺口。完成即停止。

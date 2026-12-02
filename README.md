@@ -66,20 +66,16 @@
 ---
 
 <details>
-<summary>辅助脚本（7 个独立 Python 工具）</summary>
+<summary>辅助脚本（4 个独立 Python 工具）</summary>
 
-- `skills/0-setup/scripts/scan_project.py`：扫描项目文档、配置与候选源码目录
 - `skills/0-setup/scripts/check_links.py`：批量校验 Markdown 本地相对链接
-- `skills/0-build/scripts/context_map.py`：一键提取目标源码骨架（导出签名、导入与关联测试），替代多轮探索读取
-- `skills/0-review/scripts/collect_changes.py`：收集待审查变更
 - `skills/0-optimize/scripts/baseline_snapshot.py`：采集与对比全站静态复杂度快照
 - `skills/0-learn/scripts/stats.py`：零 Token 统计最近会话的输入/输出 Token、缓存命中率、工具/子代理调用与耗时
 - `skills/0-learn/scripts/audit_skills.py`：审计 9 个技能的篇幅红线、调用策略、触发关键词与链接
 
 ```powershell
-python skills/0-setup/scripts/scan_project.py --root D:/project/example
-python skills/0-review/scripts/collect_changes.py --root D:/project/example
-python skills/0-setup/scripts/check_links.py --root D:/project/example README.md docs/workflow.md
+python skills/0-setup/scripts/check_links.py --root D:/project/example README.md AGENTS.md
+python skills/0-learn/scripts/audit_skills.py
 ```
 
 </details>

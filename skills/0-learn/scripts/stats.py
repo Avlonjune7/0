@@ -123,7 +123,7 @@ def diagnose_rows(rows: list[dict]) -> list[str]:
     if avg_out >= 8000:
         hints.append(f"high output/reasoning ({avg_out:.0f} tok >= 8000): lower explorer/worker reasoning_effort or split task slice")
     if avg_tools >= 25:
-        hints.append(f"high tool churn ({avg_tools:.1f} calls >= 25): run 0-build context_map.py first or offload broad search to explorer")
+        hints.append(f"high tool churn ({avg_tools:.1f} calls >= 25): use rg/targeted reads or offload broad search to explorer")
     return hints
 
 
