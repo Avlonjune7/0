@@ -7,6 +7,7 @@
 
 ## 默认体系接入
 - **Astryx（React）**：接入前核对 `react` / `react-dom` 满足 React 19+ 与 peer dependencies，低版本先评估升级影响；遵循所用版本文档，允许其初始化/升级工具维护自身生成的项目指引区块。
+  - 页面优先从 `astryx build` / `astryx template` 取合规骨架，再按 `DESIGN.md` 与个人禁令裁剪（去冗余副标题、放开全宽）；个人字号、控件高度、细描边与无内阴影等偏好统一落到 Astryx 主题 Token 或公共封装层，不在业务页写原生 `<div>`、外部 `.css` 或硬编码 `#hex`/`px` 覆盖。
 - **shadcn-vue（Vue）**：Reka UI 底层交互封装在统一组件层，页面通过统一入口调用。
 
 ## `DESIGN.md` 与 Token 落地
