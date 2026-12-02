@@ -3,11 +3,11 @@
 ## 验收范围与节奏
 - 按改动面实机核对（局部看入口、公共组件抽查代表页、布局/交互验关键状态），对照根 `DESIGN.md`；**一次看图列全问题、批量修复再复验**。
 - 默认视口：桌面 `1440×900` 与 `1280×800`，响应式加测 `390×844`；表格留白先调列宽，调页宽时同视口核对同级页左右边缘。
-- Astryx 页按项目指引验收（`astryx docs is-my-code-good`），改主题配合 `theme editor show --png` 或实机截图，并核对无 `components/ui` 基础壳子、原生 `<button>`/`<input>`/`<table>` 或自建 `.css`；Vue 页按 shadcn-vue 核对。
+- Astryx 页按项目指引验收（`astryx docs is-my-code-good`），改主题配合 `theme editor show --png` 或实机截图，并核对无 `components/ui` 基础壳子与新增原生 `<button>`/`<input>`/`<table>`（新页面同时避开自建 `.css`）；Vue 页按 shadcn-vue 核对。
 
 ## 浏览器验收
 - 用户指定工具优先，否则用当前宿主内置浏览器（Codex `browser` 插件 / Antigravity `browser` 子代理），有项目 E2E 脚本直接复用。
-- 单页只由一个会话控制，滚动在实际容器内验，结束后清理本任务页面/会话。
+- 单页只由一个会话控制，滚动在实际容器内验；Codex 端结束后关闭本任务页面，Antigravity 端保留空闲 `browser` 子代理不强杀。
 
 ## 质量自查与性能基线
 1. **层级与密度**：主次清晰、对齐工整、视觉权重匹配实时状态（平静克制、异常醒目、批量态按需浮现）。

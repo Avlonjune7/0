@@ -5,7 +5,7 @@
   - 接入前核对 `react` / `react-dom` 满足 React 19+ 与 peer dependencies；允许其初始化/升级工具维护项目指引区块。
   - **严禁自建基础组件**：禁止建 `src/components/ui/` 或对按钮、输入、表格、卡片、弹窗、标签等做二次包装，业务页直接从 `@astryxdesign/core` 引入。
   - **先搜后建**：新建任何组件文件前必须先跑 `astryx search` 确认官方无对应组件或变体；仅跨页复用 ≥ 2 次的纯业务复合块才允许抽文件。
-  - **模板起步 + Token 调风格**：先从 `astryx build` / `astryx template` 取骨架，再按 `DESIGN.md` 裁剪；视觉偏好只落到 Astryx 主题 Token，不在业务页写原生 `<div>`、外部 `.css` 或硬编码 `#hex`/`px`。
+  - **模板起步 + Token 调风格**：新页面先从 `astryx build` / `astryx template` 取骨架，再按 `DESIGN.md` 裁剪，视觉偏好落到主题 Token（不写硬编码 `#hex`/`px`）；既有项目以项目自身 `verify` 门禁为准，硬禁 `components/ui` 与原生 `<button>`/`<input>`/`<table>`。
 - **shadcn-vue（Vue）**：Reka UI 底层交互封装在统一组件层，页面通过统一入口调用。
 - **既有项目**：遇组件混用时不臆断迁移，先按书面约定或用户确认的目标收敛；禁止在页面级覆盖重做公共控件。
 
