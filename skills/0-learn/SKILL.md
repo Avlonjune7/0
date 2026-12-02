@@ -23,8 +23,8 @@ disable-model-invocation: true
 4. 仅当「跨项目高频 + 独立多步骤 + 放 `me-*` 会冲突/臃肿」同时满足时，才提议新建 skill。
 
 ## 3. 反膨胀红线、提案与同步闭环
-- **去重与控长**：改前先读目标文件，**能合并就合并，能删就删**（清理已被代码裁判或新模型覆盖的旧项）；单条新沉淀控制在 **1–2 行（≤ 120 字）**；实查本机引用，严禁写入敏感信息。总篇幅红线由 `audit_skills.py` 硬拦截。
-- **提案格式**：1 行效率体检结论 + 每条的「目标文件、`改前 → 改后（净增 ±X 字）`、精确增删内容、落点理由」。
+- **去重与主动收缩**：改前先 `git pull` 单仓并读目标文件，**能合并就合并、能删就删**（单条 ≤ 2 行 / 120 字；不手改各端副本，删前核对跨端兼容不误删 Codex/Antigravity/PS 5.1 条款）；严禁写敏感信息，篇幅红线由 `audit_skills.py` 拦截。
+- **提案格式**：1 行效率体检 + 每条「目标文件、`改前 → 改后（净增 ±X 字）`、精确增删、理由」+ **1 条可删/可合并瘦身项**（目标净增 ≤ 0，确需净增须说明）。
 - **确认即授权闭环**：
-  - 涉及 `Avlonjune7/0`：写入 → `python -B -m unittest discover -s tests` + `python skills/0-learn/scripts/audit_skills.py` → 提交推送 `main` → `python scripts/deploy.py` 一键同步多端。
+  - `Avlonjune7/0`：写入 → `python -B -m unittest discover -s tests` + `python skills/0-learn/scripts/audit_skills.py` → 推送 `main` → `python scripts/deploy.py` 同步多端。
   - 单项目文档：写入并核对格式，不自动提交或推送。
