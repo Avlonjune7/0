@@ -1,0 +1,256 @@
+"""Integration tests for scripts/sync.py."""
+
+from __future__ import annotations
+
+import hashlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+SYNC_SCRIPT = REPO_ROOT / "scripts" / "sync.py"
+WORKFLOW_SKILLS = ("0-setup", "0-plan", "0-build", "0-review", "0-optimize", "0-handoff", "0-learn")
+PERSONAL_SKILLS = ("me-ui", "me-tools")
+
+
+def run_git(directory: Path, *args: str) -> str:
+    proc = subprocess.run(
+        ["git", "-C", str(directory), *args],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise AssertionError(f"git {' '.join(args)} failed: {proc.stderr.strip()}")
+    return proc.stdout.strip()
+
+
+def run_sync(script: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, str(script), *args],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+
+
+def file_sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+class SyncUploadTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.fixture = Path(tempfile.mkdtemp(prefix="zero-sync-test-"))
+        self.addCleanup(shutil.rmtree, self.fixture, True)
+
+        self.source = self.fixture / "installed skills"
+        self.checkout = self.fixture / "checkout"
+        self.remote = self.fixture / "remote.git"
+        self.source.mkdir()
+        self.checkout.mkdir()
+        self.remote.mkdir()
+
+        script_dir = self.checkout / "scripts"
+        script_dir.mkdir()
+        self.script = script_dir / "sync.py"
+        shutil.copy2(SYNC_SCRIPT, self.script)
+
+        run_git(self.remote, "init", "--bare", "-b", "main")
+        run_git(self.checkout, "init", "-b", "main")
+        run_git(self.checkout, "config", "user.name", "Sync Test")
+        run_git(self.checkout, "config", "user.email", "sync-test@example.invalid")
+        run_git(self.checkout, "config", "core.autocrlf", "false")
+        run_git(self.checkout, "remote", "add", "origin", str(self.remote))
+        (self.checkout / "README.md").write_text("# Fixture", encoding="utf-8")
+        run_git(self.checkout, "add", "--", "README.md", "scripts/sync.py")
+        run_git(self.checkout, "commit", "-m", "Bootstrap fixture")
+        self.initial = run_git(self.checkout, "rev-parse", "HEAD")
+
+        for name in WORKFLOW_SKILLS:
+            folder = self.source / name
+            (folder / "agents").mkdir(parents=True)
+            (folder / "SKILL.md").write_text(
+                f"---\nname: {name}\ndescription: Fixture.\n---\n",
+                encoding="utf-8",
+            )
+            (folder / "agents" / "openai.yaml").write_text(
+                "policy:\n  allow_implicit_invocation: false\n",
+                encoding="utf-8",
+            )
+        for name in PERSONAL_SKILLS:
+            folder = self.source / name
+            folder.mkdir(parents=True)
+            (folder / "SKILL.md").write_text(
+                f"---\nname: {name}\ndescription: Fixture.\n---\n",
+                encoding="utf-8",
+            )
+
+        (self.source / "me-ui" / "references").mkdir(parents=True)
+        self.personal_ref = self.source / "me-ui" / "references" / "components.md"
+        self.target_ref = self.checkout / "skills" / "me-ui" / "references" / "components.md"
+        self.personal_ref.write_text("Personal UI reference", encoding="utf-8")
+
+        extra_name = "\u6307\u5357 with spaces.md"
+        self.source_extra = self.source / "0-setup" / extra_name
+        self.target_extra = self.checkout / "skills" / "0-setup" / extra_name
+        self.source_extra.write_text("Document to remove later", encoding="utf-8")
+
+        cache_dir = self.source / "0-setup" / "__pycache__"
+        cache_dir.mkdir()
+        (cache_dir / "helper.pyc").write_text("Generated file", encoding="utf-8")
+
+    def assert_rejected(self, args: list[str], expected_error: str) -> None:
+        proc = run_sync(self.script, *args)
+        self.assertNotEqual(proc.returncode, 0, f"Expected sync to reject: {expected_error}")
+        self.assertIn(expected_error, proc.stderr)
+
+    def test_full_sync_lifecycle_and_guards(self) -> None:
+        index_path = self.checkout / ".git" / "index"
+        initial_index_hash = file_sha256(index_path)
+
+        # 1. Preview leaves index, worktree, FETCH_HEAD, and HEAD untouched.
+        preview = run_sync(self.script, "--skills-root", str(self.source), "--preview")
+        self.assertEqual(preview.returncode, 0, preview.stderr)
+        preview_lines = [line for line in preview.stdout.splitlines() if line.strip()]
+        self.assertEqual(len(preview_lines), 18)
+        self.assertEqual(file_sha256(index_path), initial_index_hash)
+        self.assertFalse((self.checkout / "skills").exists())
+        self.assertFalse((self.checkout / ".git" / "FETCH_HEAD").exists())
+        self.assertEqual(run_git(self.checkout, "rev-parse", "HEAD"), self.initial)
+
+        # 2. First sync commits and pushes to empty remote; excludes __pycache__.
+        first_run = run_sync(
+            self.script,
+            "--skills-root",
+            str(self.source),
+            "--message",
+            "First skill synchronization",
+        )
+        self.assertEqual(first_run.returncode, 0, first_run.stderr)
+        first = run_git(self.checkout, "rev-parse", "HEAD")
+        self.assertNotEqual(first, self.initial)
+        self.assertEqual(run_git(self.remote, "rev-parse", "refs/heads/main"), first)
+        self.assertTrue(self.target_extra.exists())
+        self.assertFalse((self.checkout / "skills" / "0-setup" / "__pycache__").exists())
+        self.assertTrue((self.checkout / "skills" / "me-ui" / "SKILL.md").exists())
+        self.assertTrue((self.checkout / "skills" / "me-tools" / "SKILL.md").exists())
+        self.assertTrue(self.target_ref.exists())
+
+        # 3. Offline --no-push sync commits updates & deletions without reachable origin.
+        source_entry = self.source / "0-build" / "SKILL.md"
+        source_entry.write_text(source_entry.read_text(encoding="utf-8") + "\n# A real change\n", encoding="utf-8")
+        self.source_extra.unlink()
+        self.personal_ref.unlink()
+        personal_entry = self.source / "me-tools" / "SKILL.md"
+        personal_entry.write_text(
+            personal_entry.read_text(encoding="utf-8") + "\n# Updated tool preference\n",
+            encoding="utf-8",
+        )
+        (self.source / "me-tools" / "agents").mkdir(parents=True)
+        personal_policy = "policy:\n  allow_implicit_invocation: true\n"
+        (self.source / "me-tools" / "agents" / "openai.yaml").write_text(personal_policy, encoding="utf-8")
+
+        run_git(self.checkout, "remote", "set-url", "origin", str(self.fixture / "missing.git"))
+        second_run = run_sync(
+            self.script,
+            "--skills-root",
+            str(self.source),
+            "--no-push",
+            "--message",
+            "Change and delete skill files",
+        )
+        self.assertEqual(second_run.returncode, 0, second_run.stderr)
+        second = run_git(self.checkout, "rev-parse", "HEAD")
+        self.assertNotEqual(second, first)
+        self.assertFalse(self.target_extra.exists())
+        self.assertFalse(self.target_ref.exists())
+        self.assertEqual(
+            (self.checkout / "skills" / "me-tools" / "SKILL.md").read_text(encoding="utf-8"),
+            personal_entry.read_text(encoding="utf-8"),
+        )
+        self.assertEqual(
+            (self.checkout / "skills" / "me-tools" / "agents" / "openai.yaml").read_text(encoding="utf-8"),
+            personal_policy,
+        )
+        self.assertEqual(run_git(self.remote, "rev-parse", "refs/heads/main"), first)
+
+        # 4. Subsequent run pushes pending commit; repeated sync creates no empty commit.
+        run_git(self.checkout, "remote", "set-url", "origin", str(self.remote))
+        push_run = run_sync(self.script, "--skills-root", str(self.source))
+        self.assertEqual(push_run.returncode, 0, push_run.stderr)
+        self.assertEqual(run_git(self.remote, "rev-parse", "refs/heads/main"), second)
+        noop_run = run_sync(self.script, "--skills-root", str(self.source))
+        self.assertEqual(noop_run.returncode, 0, noop_run.stderr)
+        self.assertEqual(run_git(self.checkout, "rev-parse", "HEAD"), second)
+
+        # 5. Workflow policy guards.
+        workflow_policy = self.source / "0-build" / "agents" / "openai.yaml"
+        saved_policy = workflow_policy.read_text(encoding="utf-8")
+        workflow_policy.unlink()
+        self.assert_rejected(["--skills-root", str(self.source), "--no-push"], "0-build requires agents/openai.yaml")
+        workflow_policy.write_text(personal_policy, encoding="utf-8")
+        self.assert_rejected(
+            ["--skills-root", str(self.source), "--no-push"],
+            "0-build must retain policy.allow_implicit_invocation: false",
+        )
+        workflow_policy.write_text(saved_policy, encoding="utf-8")
+
+        # 6. Dirty checkout guard preserves untracked work.
+        untracked = self.checkout / "other-session.txt"
+        untracked.write_text("Untracked work", encoding="utf-8")
+        self.assert_rejected(["--skills-root", str(self.source), "--no-push"], "checkout has local changes")
+        self.assertEqual(untracked.read_text(encoding="utf-8"), "Untracked work")
+        untracked.unlink()
+
+        # 7. Private file guard.
+        private_file = self.source / "0-plan" / ".env.local"
+        private_file.write_text("Fixture only", encoding="utf-8")
+        self.assert_rejected(["--skills-root", str(self.source), "--no-push"], "private-looking file")
+        private_file.unlink()
+
+        # 8. skip-worktree guard.
+        skip_target = self.checkout / "skills" / "0-plan" / "SKILL.md"
+        saved_skip = skip_target.read_text(encoding="utf-8")
+        run_git(self.checkout, "update-index", "--skip-worktree", "--", "skills/0-plan/SKILL.md")
+        skip_target.write_text("Local skip-worktree edit", encoding="utf-8")
+        (self.source / "0-plan" / "SKILL.md").write_text(saved_skip + "\n# Source change\n", encoding="utf-8")
+        self.assert_rejected(["--skills-root", str(self.source), "--no-push"], "skip-worktree")
+        self.assertEqual(skip_target.read_text(encoding="utf-8"), "Local skip-worktree edit")
+        run_git(self.checkout, "update-index", "--no-skip-worktree", "--", "skills/0-plan/SKILL.md")
+        skip_target.write_text(saved_skip, encoding="utf-8")
+        (self.source / "0-plan" / "SKILL.md").write_text(saved_skip, encoding="utf-8")
+
+        # 9. Nested .gitignore omission guard.
+        nested_ignore = self.source / "0-plan" / ".gitignore"
+        nested_hidden = self.source / "0-plan" / "ignored.txt"
+        nested_ignore.write_text("ignored.txt\n", encoding="utf-8")
+        nested_hidden.write_text("Should not be silently omitted", encoding="utf-8")
+        self.assert_rejected(["--skills-root", str(self.source), "--no-push"], "not staged")
+        self.assertEqual(run_git(self.checkout, "rev-parse", "HEAD"), second)
+        run_git(self.checkout, "reset", "--hard", "HEAD")
+        run_git(self.checkout, "clean", "-fd")
+        nested_ignore.unlink()
+        nested_hidden.unlink()
+
+        # 10. Remote-ahead rejection preserves HEAD and clean worktree.
+        other = self.fixture / "other checkout"
+        run_git(self.fixture, "clone", "--branch", "main", str(self.remote), str(other))
+        run_git(other, "config", "user.name", "Sync Test")
+        run_git(other, "config", "user.email", "sync-test@example.invalid")
+        (other / "remote-change.md").write_text("Remote work", encoding="utf-8")
+        run_git(other, "add", "--", "remote-change.md")
+        run_git(other, "commit", "-m", "Advance remote")
+        run_git(other, "push", "origin", "main")
+        source_entry.write_text(source_entry.read_text(encoding="utf-8") + "\n# Another change\n", encoding="utf-8")
+        self.assert_rejected(["--skills-root", str(self.source)], "origin/main has commits absent")
+        self.assertEqual(run_git(self.checkout, "rev-parse", "HEAD"), second)
+        self.assertEqual(run_git(self.checkout, "status", "--porcelain"), "")
+
+
+if __name__ == "__main__":
+    unittest.main()

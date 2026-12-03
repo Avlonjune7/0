@@ -62,8 +62,8 @@ python skills/0-learn/scripts/audit_skills.py
 python -B -m unittest discover -s tests
 
 # 从本机 cc-switch 反向同步技能回本仓并推送（可选）
-.\scripts\sync.ps1 -Preview
-.\scripts\sync.ps1 -Message "更新技能"
+python scripts/sync.py --preview
+python scripts/sync.py --message "更新技能"
 ```
 
 保留的 4 个辅助脚本：`check_links.py`（链接校验）、`baseline_snapshot.py`（复杂度快照）、`stats.py`（会话效率统计）、`audit_skills.py`（技能审计）。工作流思路参考 [Matt Pocock Skills](https://github.com/mattpocock/skills) 与 [Elephant–Goldfish Model](https://github.com/google/elephant-goldfish-model) 并按个人项目精简。

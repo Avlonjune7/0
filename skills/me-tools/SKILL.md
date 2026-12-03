@@ -5,7 +5,7 @@ description: CLI安装、Windows PATH/ps1排障、.zip上传打包（EdgeOne Pag
 
 # me-tools
 
-- 查文档优先专用 CLI 或 Context7；独立 `.py` 用 `python`（回退 `uv run python`），临时环境用 `uv` / `uvx`。
+- 查文档优先专用 CLI/Context7；新脚本默认标准库 `.py`（`python` 或 `uv`，不新写 `.ps1`），临时环境用 `uv`/`uvx`。
 - 改脚本按可用工具检查：sh/bash 用 ShellCheck，PowerShell 用 PSScriptAnalyzer，Actions 用 actionlint。
 - 缺工具用项目/官方方案并说明缺口；装新工具或改已装技能须授权。高频步骤写入脚本和 README。
 
