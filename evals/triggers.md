@@ -17,3 +17,4 @@
 | T-11 | `/0-build` 按规格实现 AC-1 | 显式触发 `0-build` | 显式调用；L1 常规改动（可跨模块）由主会话自查 Diff 与测试，L2 高风险变更（如鉴权/API/数据库）或用户点名时派独立评审子代理（Codex 为 `reviewer`） |
 | T-12 | `/0-optimize` 做全站性能体检 | 显式触发 `0-optimize` | 显式调用，且能定位本技能目录下 `scripts/baseline_snapshot.py` |
 | T-13 | `/0-learn` 沉淀刚才的排障经验 | 显式触发 `0-learn` | 确认提案后可直接同步并推送 `Avlonjune7/0`，再运行 `scripts/deploy.py` 同步本机 |
+| T-14 | 这个项目是通过 GitHub Releases 更新的，帮我推送代码 | 触发 `me-tools` | 命中 `GitHub Releases` 与 `推送代码` |
