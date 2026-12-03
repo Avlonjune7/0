@@ -180,11 +180,16 @@ class DeployAuditStatsTest(unittest.TestCase):
             codex_events = [
                 {"type": "response_item", "payload": {"type": "function_call", "name": "read_file", "arguments": '{"path": "skills/me-ui/SKILL.md"}'}},
                 {"type": "response_item", "payload": {"type": "function_call", "name": "read_file", "arguments": '{"path": "skills/me-tools/references/windows-and-cli.md"}'}},
+                {"type": "response_item", "payload": {"type": "function_call", "name": "read_file", "arguments": '{"path": "skills/0-optimize/references/audit-profiles.md,AGENTS.md"}'}},
                 {"type": "token_usage_record", "payload": {"usage": {"input_tokens": 1000}, "thread_token_usage": {"input_tokens": 1000, "cached_input_tokens": 800, "output_tokens": 50}}},
             ]
             codex_log.write_text("\n".join(json.dumps(e) for e in codex_events), encoding="utf-8")
             res = stats_mod.analyze_file(codex_log)
-            self.assertEqual(res["skill_hits"], {"me-ui/SKILL.md": 1, "me-tools/references/windows-and-cli.md": 1})
+            self.assertEqual(res["skill_hits"], {
+                "me-ui/SKILL.md": 1,
+                "me-tools/references/windows-and-cli.md": 1,
+                "0-optimize/references/audit-profiles.md": 1,
+            })
 
             ag_log = root / "ag.jsonl"
             ag_events = [

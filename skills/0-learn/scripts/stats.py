@@ -8,7 +8,7 @@ from pathlib import Path
 from uuid import UUID
 
 SESSIONS_DIR = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "sessions"
-SKILL_REF_RE = re.compile(r"(?:^|[/\\\"'\s])skills[/\\]((?:0|me)-[a-z0-9-]+)[/\\](SKILL\.md|references[/\\][^/\\\"'\s]+\.md)", re.I)
+SKILL_REF_RE = re.compile(r"(?:^|[/\\\"'\s])skills[/\\]((?:0|me)-[a-z0-9-]+)[/\\](SKILL\.md|references[/\\][\w.-]+\.md)", re.I)
 CMD_EXIT_RE = re.compile(r"Command exited with code (-?\d+)")
 
 
