@@ -1,88 +1,90 @@
 # 0
 
-个人 Agent 配置单仓：用 1 份配置统一管理全局规则、子代理角色、安全护栏与 9 个技能，零漂移同步到 OpenAI Codex、Google Antigravity、Claude Code 与 cc-switch。
+个人 Agent 配置仓库，集中维护全局规则、Codex 子代理、Git 护栏和 9 个技能。
 
 ```text
-0/ (AGENTS.md + agents/ + rules/ + hooks/ + skills/)
-  └─ python scripts/deploy.py
-       ├─ ~/.codex/            (规则 / 子代理 / execpolicy / 护栏 / 技能)
-       ├─ ~/.gemini/config/    (规则 / 护栏 / 技能)
-       ├─ ~/.claude/           (CLAUDE.md / 技能)
-       └─ cc-switch            (技能同步)
+输入  AGENTS.md、agents/、rules/、hooks/、skills/
+同步  python scripts/deploy.py
+输出  Codex、Antigravity、Claude Code 和 cc-switch 的本地配置或技能
 ```
 
 ## Quick Start
 
+需要 Git 和 Python 3.11 或更新版本。先在 PowerShell 运行只读检查，再同步本机配置。
+
 ```powershell
 git clone https://github.com/Avlonjune7/0.git
 cd 0
-
-# 全量同步到 4 个目标端
-python scripts/deploy.py
-
-# 零漂移校验（只检查不改文件，有差异退出码 1）
-python scripts/deploy.py --check
+python -B scripts/deploy.py --check
 ```
 
-| 命令 | 说明 |
+`--check` 列出差异，有差异时退出码为 1。确认本机配置可以应用仓库版本后再运行同步。
+
+```powershell
+python -B scripts/deploy.py
+python -B scripts/deploy.py --check
+```
+
+## 核心用法
+
+| 目标 | 同步内容 |
 | --- | --- |
-| `python scripts/deploy.py --skills-only` | 仅同步 9 个技能 |
-| `python scripts/deploy.py --global-only` | 仅同步全局规则、子代理与护栏 |
-| `python scripts/install.py --tune-codex` | 新环境调优 Codex 配置 |
+| Codex | 全局规则、子代理、命令策略、Git 护栏、技能 |
+| Antigravity | 全局规则、Git 护栏、技能 |
+| Claude Code | 已有 `~/.claude` 时同步 `CLAUDE.md` 和技能 |
+| cc-switch | 本机配置的技能目录存在时同步技能 |
+| Gemini CLI | 已有 `~/.gemini/skills` 时同步技能 |
 
-## 结构与技能
+| 命令 | 用途 |
+| --- | --- |
+| `python -B scripts/deploy.py --skills-only` | 只同步仓库维护的 9 个技能目录 |
+| `python -B scripts/deploy.py --global-only` | 只同步全局规则、子代理、策略和护栏 |
+| `python -B scripts/deploy.py --skills-only --check` | 只检查技能文件差异 |
 
-### 核心配置
+技能同步会以仓库版本更新各目标中的受管技能目录。本机修改如需保留，先用下方预览命令核对。
+
+### 仓库入口
 
 | 路径 | 用途 |
 | --- | --- |
-| [AGENTS.md](AGENTS.md) | 全局规则（同步至 Codex / Antigravity / Claude） |
-| [agents/](agents/) | Codex 子代理：[explorer](agents/explorer.toml)（只读检索）、[worker](agents/worker.toml)（实施）、[reviewer](agents/reviewer.toml)（无历史独立评审） |
-| [rules/default.rules](rules/default.rules) | Codex `execpolicy` 护栏：硬拦截整库暂存、强推、`reset --hard`、`clean -f` 及高危系统命令 |
-| [hooks/git_guard.py](hooks/git_guard.py) | Codex 与 Antigravity 共用 `PreToolUse` 安全护栏 |
+| [AGENTS.md](AGENTS.md) | 各 Agent 共用的工作约定 |
+| [agents/](agents/) | Codex 的只读检索、实施和独立审查角色 |
+| [rules/default.rules](rules/default.rules) | Codex 命令执行规则 |
+| [hooks/git_guard.py](hooks/git_guard.py) | Codex 和 Antigravity 的 Git 命令护栏 |
+| [scripts/deploy.py](scripts/deploy.py) | 从仓库同步规则与技能到本机 |
 
-### 工作流技能（手动触发：Codex `$0-xxx` / Antigravity & Claude `/0-xxx`）
+### 技能入口
 
-| 技能 | 用途 |
+Codex 用 `$技能名` 手动调用工作流技能。Antigravity 和 Claude Code 用 `/技能名`。
+
+| 技能 | 处理的任务 |
 | --- | --- |
-| [0-setup](skills/0-setup/SKILL.md) | 接入 Git 与文档入口（默认仅建 `AGENTS.md`），支持深度建档与漂移同步 |
-| [0-plan](skills/0-plan/SKILL.md) | 澄清需求并输出带 `AC-*` 验收条件的规格与切片 |
-| [0-build](skills/0-build/SKILL.md) | 按需求或规格实施与验证；高风险变更触发独立评审 |
-| [0-review](skills/0-review/SKILL.md) | 派无会话历史的只读子代理核查规格或代码变更 |
-| [0-optimize](skills/0-optimize/SKILL.md) | 复杂度与性能优化：基线快照 → 分批重构 → 同口径复测 |
-| [0-handoff](skills/0-handoff/SKILL.md) | 评估交接必要性并生成 `.handoff/` 本地交接文件 |
-| [0-learn](skills/0-learn/SKILL.md) | 统计会话效率、复盘纠正根因，确认后回写并多端同步 |
-
-### 个人偏好技能（按任务自动匹配，也可手动调用）
-
-| 技能 | 用途 |
-| --- | --- |
-| [me-ui](skills/me-ui/SKILL.md) | React（shadcn/ui）/ Vue（shadcn-vue）选型、`DESIGN.md` 与页面验收 |
-| [me-tools](skills/me-tools/SKILL.md) | Windows PATH/`.ps1` 排障、脚本静态检查、Go/Android 构建与 Debian/宝塔部署 |
+| [0-setup](skills/0-setup/SKILL.md) | 项目接入和文档核对 |
+| [0-plan](skills/0-plan/SKILL.md) | 需求、规格和验收条件 |
+| [0-build](skills/0-build/SKILL.md) | 实施与验证 |
+| [0-review](skills/0-review/SKILL.md) | 独立审查规格或代码 |
+| [0-optimize](skills/0-optimize/SKILL.md) | 复杂度和性能优化 |
+| [0-handoff](skills/0-handoff/SKILL.md) | 本地交接 |
+| [0-learn](skills/0-learn/SKILL.md) | 会话复盘和规则维护 |
+| [me-ui](skills/me-ui/SKILL.md) | UI 组件、设计规范和页面验收 |
+| [me-tools](skills/me-tools/SKILL.md) | CLI、构建和部署 |
 
 <details>
-<summary>维护、测试与行为回放（低频）</summary>
+<summary>维护、测试和行为回放</summary>
 
 ```powershell
-# 静态审计技能篇幅、触发词与相对链接
-python skills/0-learn/scripts/audit_skills.py
-
-# 全量回归测试
+python -B scripts/sync.py --preview
+python -B skills/0-learn/scripts/audit_skills.py
 python -B -m unittest discover -s tests -b
-
-# 从本机 cc-switch 反向同步回本仓
-python scripts/sync.py --preview
-python scripts/sync.py --message "更新技能"
-
-# 实验性行为回放：校验案例清单（evals/replay_cases.jsonl）并离线对比外部证据
-python evals/run_replay.py --dry-run
-python evals/run_replay.py --repo candidate --evidence candidate.json --baseline-repo baseline --baseline-evidence baseline.json
+python -B evals/run_replay.py --dry-run
 ```
 
-行为回放详见 [evals/run_replay.py](evals/run_replay.py) 与 [evals/replay_cases.jsonl](evals/replay_cases.jsonl)。
+- [sync.py](scripts/sync.py) 从本机 cc-switch 技能目录反向更新仓库。预览只列差异，正式同步默认提交并推送。
+- [install.py](scripts/install.py) 的 `--tune-codex` 用于另外应用 Codex 设置和 hook 调优。
+- [行为回放脚本](evals/run_replay.py) 可使用外部证据对比两份仓库，案例定义见 [回放清单](evals/replay_cases.jsonl)。
 
 </details>
 
 ## License
 
-MIT
+[MIT](LICENSE)
