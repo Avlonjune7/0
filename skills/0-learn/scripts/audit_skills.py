@@ -26,6 +26,30 @@ TRIGGER_KEYWORDS = {
 }
 
 
+def parse_trigger_evals(triggers_path: Path) -> dict[str, list[str]]:
+    if not triggers_path.is_file():
+        return {}
+    keywords: dict[str, list[str]] = {}
+    for line in triggers_path.read_text(encoding="utf-8").splitlines():
+        if not line.startswith("| T-"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 4:
+            continue
+        expected, note = cells[2], cells[3]
+        target_match = re.search(r"`(me-[a-z0-9-]+)`", expected)
+        if not target_match:
+            continue
+        target = target_match.group(1)
+        kws = re.findall(r"`([^`]+)`", note)
+        if kws:
+            bucket = keywords.setdefault(target, [])
+            for kw in kws:
+                if kw not in bucket:
+                    bucket.append(kw)
+    return keywords
+
+
 def parse_frontmatter(text: str) -> dict[str, str]:
     m = re.match(r"\A---[ \t]*\n(.*?)\n---[ \t]*\n", text, re.S)
     if not m:
@@ -40,6 +64,9 @@ def parse_frontmatter(text: str) -> dict[str, str]:
 
 def audit(skills_dir: Path) -> list[str]:
     errors: list[str] = []
+    repo_root = skills_dir.parent if (skills_dir.parent / "README.md").is_file() else skills_dir
+    triggers_path = repo_root / "evals" / "triggers.md"
+    trigger_keywords = parse_trigger_evals(triggers_path) or TRIGGER_KEYWORDS
     for name in EXPECTED_SKILLS:
         sdir = skills_dir / name
         skill_md = sdir / "SKILL.md"
@@ -85,7 +112,7 @@ def audit(skills_dir: Path) -> list[str]:
                     if len(rlines) > 60 or len(rtext) > 2000:
                         errors.append(f"{name}/{p.relative_to(sdir).as_posix()} exceeds limit ({len(rlines)}/60 lines, {len(rtext)}/2000 chars)")
 
-        for kw in TRIGGER_KEYWORDS.get(name, ()):
+        for kw in trigger_keywords.get(name, ()):
             if kw not in desc:
                 errors.append(f"{name}: description missing trigger keyword {kw!r}")
 

@@ -9,7 +9,7 @@ disable-model-invocation: true
 将已验证经验收口到既有位置，结合会话效率数据持续瘦身规则。**默认只提议不改文件，确认后再落盘。**
 
 ## 1. 效率体检与筛选
-- **只统计当前会话**：Codex 运行 `python <本技能目录>/scripts/stats.py`；Antigravity 加 `--transcript "<transcriptPath>"`；无法定位则跳过数字继续复盘。查 Codex 近期趋势加 `-n 10`（可 `--project <名>`）。
+- **只统计当前会话**：Codex 运行 `python <本技能目录>/scripts/stats.py`；Antigravity 加 `--transcript "<transcriptPath>"`；无法定位则跳过数字继续复盘。查近期趋势与冷规则淘汰加 `-n 30`（可 `--project <名>`）。
 - 发现 `Peak(K) > 120`、`Fail >= 3`、技能误触发或多读无关文件，纳入瘦身/优化提案。
 - **仅沉淀已验证项**：用户明确纠正、试错得出的根因解法、高复用且省上下文的规则修订。偶发问题、常识、未验证猜测且指标健康 → 输出 1 行体检摘要后停止。
 
@@ -23,7 +23,7 @@ disable-model-invocation: true
 4. 仅当「跨项目高频 + 独立多步骤 + 放 `me-*` 会冲突/臃肿」同时满足时，才提议新建 skill。
 
 ## 3. 反膨胀红线、提案与同步闭环
-- **去重与主动收缩**：改前先 `git pull` 单仓并读目标文件，**能合并就合并、能删就删**（单条 ≤ 2 行 / 120 字；不手改各端副本，删前核对跨端兼容不误删 Codex/Antigravity/PS 5.1 条款）；严禁写敏感信息，篇幅红线由 `audit_skills.py` 拦截。
+- **去重与防震荡**：改前先 `git pull`、读目标文件并看 `git log -n 5 -- <目标文件>` 防反复；**能合并就合并、能删就删**（单条 ≤ 2 行 / 120 字；不手改副本，删前核对 Codex/Antigravity/PS 5.1 兼容）；严禁敏感信息，篇幅由 `audit_skills.py` 拦截，提交写清根因（如 `rsi(<scope>): ...`）。
 - **提案格式**：1 行效率体检 + 每条「目标文件、`改前 → 改后（净增 ±X 字）`、精确增删、理由」+ **1 条可删/可合并瘦身项**（目标净增 ≤ 0，确需净增须说明）。
 - **确认即授权闭环**：
   - `Avlonjune7/0`：写入 → `python -B -m unittest discover -s tests` + `python skills/0-learn/scripts/audit_skills.py` → 推送 `main` → `python scripts/deploy.py` 同步多端。

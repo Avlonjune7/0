@@ -173,5 +173,62 @@ class DeployAuditStatsTest(unittest.TestCase):
         self.assertTrue(any("high tool churn" in h for h in hints))
 
 
+    def test_stats_tracks_skill_hits_and_antigravity_diagnostics(self):
+        with TemporaryDirectory(prefix="stats-hits-") as tmp:
+            root = Path(tmp)
+            codex_log = root / "rollout-2026-12-03T10-00-00-11111111-1111-4111-8111-111111111111.jsonl"
+            codex_events = [
+                {"type": "response_item", "payload": {"type": "function_call", "name": "read_file", "arguments": '{"path": "skills/me-ui/SKILL.md"}'}},
+                {"type": "response_item", "payload": {"type": "function_call", "name": "read_file", "arguments": '{"path": "skills/me-tools/references/windows-and-cli.md"}'}},
+                {"type": "token_usage_record", "payload": {"usage": {"input_tokens": 1000}, "thread_token_usage": {"input_tokens": 1000, "cached_input_tokens": 800, "output_tokens": 50}}},
+            ]
+            codex_log.write_text("\n".join(json.dumps(e) for e in codex_events), encoding="utf-8")
+            res = stats_mod.analyze_file(codex_log)
+            self.assertEqual(res["skill_hits"], {"me-ui/SKILL.md": 1, "me-tools/references/windows-and-cli.md": 1})
+
+            ag_log = root / "ag.jsonl"
+            ag_events = [
+                {
+                    "type": "PLANNER_RESPONSE",
+                    "input_tokens": 30000,
+                    "cache_read_tokens": 10000,
+                    "output_tokens": 9000,
+                    "tool_calls": [
+                        {"name": "run_command", "args": {"CommandLine": "echo hi"}},
+                        {"name": "invoke_subagent", "args": {"Role": "test"}},
+                        {"name": "read_file", "args": {"Path": "C:/repo/skills/0-learn/SKILL.md"}},
+                    ],
+                },
+                {"type": "RUN_COMMAND", "status": "DONE", "content": "Command exited with code 1."},
+            ]
+            ag_log.write_text("\n".join(json.dumps(e) for e in ag_events), encoding="utf-8")
+            output = run_stats(root / "no-codex", "--transcript", str(ag_log))
+            self.assertIn("peak_k=40.0", output)
+            self.assertIn("tools=3", output)
+            self.assertIn("cmds_fail=1/1", output)
+            self.assertIn("subagents=1", output)
+            self.assertIn("[Efficiency Hints]", output)
+            self.assertIn("0-learn/SKILL.md: 1", output)
+
+    def test_audit_parses_triggers_md_and_dry_run_eval(self):
+        triggers = WORKSPACE / "evals" / "triggers.md"
+        parsed = audit_mod.parse_trigger_evals(triggers)
+        self.assertIn("me-tools", parsed)
+        self.assertIn("me-ui", parsed)
+        self.assertIn(".zip", parsed["me-tools"])
+        self.assertIn("仅改文案", parsed["me-ui"])
+
+        proc = subprocess.run(
+            [sys.executable, "-B", str(WORKSPACE / "evals" / "run_trigger_eval.py"), "--dry-run"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn("T-01", proc.stdout)
+        self.assertIn("T-08", proc.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

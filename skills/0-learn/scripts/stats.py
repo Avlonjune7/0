@@ -2,11 +2,37 @@
 import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from uuid import UUID
 
 SESSIONS_DIR = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "sessions"
+SKILL_REF_RE = re.compile(r"(?:^|[/\\\"'\s])skills[/\\]((?:0|me)-[a-z0-9-]+)[/\\](SKILL\.md|references[/\\][^/\\\"'\s]+\.md)", re.I)
+CMD_EXIT_RE = re.compile(r"Command exited with code (-?\d+)")
+
+
+def extract_skill_hits(text: str, hits: dict[str, int]) -> None:
+    if not text:
+        return
+    for skill, rel in SKILL_REF_RE.findall(text):
+        key = f"{skill}/{rel.replace(chr(92), '/')}"
+        hits[key] = hits.get(key, 0) + 1
+
+
+def all_skill_references() -> list[str]:
+    skills_dir = Path(__file__).resolve().parents[2]
+    if not skills_dir.is_dir():
+        return []
+    refs: list[str] = []
+    for sdir in sorted(skills_dir.iterdir()):
+        if not sdir.is_dir() or not sdir.name.startswith(("0-", "me-")):
+            continue
+        ref_dir = sdir / "references"
+        if ref_dir.is_dir():
+            for p in sorted(ref_dir.glob("*.md")):
+                refs.append(f"{sdir.name}/references/{p.name}")
+    return refs
 
 
 def analyze_file(path: Path) -> dict | None:
@@ -14,6 +40,7 @@ def analyze_file(path: Path) -> dict | None:
     commands = failed_cmds = subagents = tool_calls = 0
     duration_ms = 0
     cwd = ""
+    skill_hits: dict[str, int] = {}
     try:
         with path.open("r", encoding="utf-8", errors="replace") as fh:
             for line in fh:
@@ -33,6 +60,8 @@ def analyze_file(path: Path) -> dict | None:
                         tool_calls += 1
                         if pay.get("name") == "spawn_agent":
                             subagents += 1
+                        args_val = pay.get("arguments")
+                        extract_skill_hits(args_val if isinstance(args_val, str) else json.dumps(pay, ensure_ascii=False), skill_hits)
                 elif typ == "event_msg":
                     et = pay.get("type")
                     if et == "item_completed":
@@ -68,6 +97,7 @@ def analyze_file(path: Path) -> dict | None:
         "fail": failed_cmds,
         "agents": subagents,
         "sec": duration_ms / 1000,
+        "skill_hits": skill_hits,
     }
 
 
@@ -79,34 +109,106 @@ def current_rollouts(root: Path) -> list[Path]:
     return sorted(root.rglob(f"rollout-*-{thread_id}.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
 
 
-def print_antigravity_metrics(path: Path) -> None:
+def analyze_antigravity_transcript(path: Path) -> dict | None:
     fields = ("input_tokens", "cache_read_tokens", "output_tokens")
-    totals = {}
-    try:
-        with path.open(encoding="utf-8", errors="replace") as log:
-            for line in log:
-                try:
-                    record = json.loads(line)
-                except ValueError:
-                    continue
-                if not isinstance(record, dict) or record.get("type") != "PLANNER_RESPONSE":
-                    continue
+    totals: dict[str, int] = {}
+    peak_in = tools = cmds = fail = subagents = 0
+    skill_hits: dict[str, int] = {}
+    with path.open(encoding="utf-8", errors="replace") as log:
+        for line in log:
+            try:
+                record = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(record, dict):
+                continue
+            rtype = record.get("type")
+            if rtype == "PLANNER_RESPONSE":
+                step_in = 0
                 for field in fields:
                     value = record.get(field)
                     if type(value) is int and value >= 0:
                         totals[field] = totals.get(field, 0) + value
+                        if field in ("input_tokens", "cache_read_tokens"):
+                            step_in += value
+                peak_in = max(peak_in, step_in)
+                calls = record.get("tool_calls")
+                if isinstance(calls, list):
+                    tools += len(calls)
+                    for call in calls:
+                        if not isinstance(call, dict):
+                            continue
+                        cname = call.get("name")
+                        if cname == "invoke_subagent":
+                            subagents += 1
+                        elif cname == "run_command":
+                            cmds += 1
+                        extract_skill_hits(json.dumps(call.get("args", ""), ensure_ascii=False), skill_hits)
+            else:
+                if record.get("status") == "ERROR":
+                    fail += 1
+                elif rtype == "RUN_COMMAND":
+                    content = record.get("content")
+                    if isinstance(content, str):
+                        m = CMD_EXIT_RE.search(content)
+                        if m and m.group(1) != "0":
+                            fail += 1
+    if not totals:
+        return None
+    total_in = totals.get("input_tokens", 0) + totals.get("cache_read_tokens", 0)
+    cache_pct = (totals["cache_read_tokens"] / total_in * 100) if total_in > 0 and "cache_read_tokens" in totals else 0.0
+    return {
+        "totals": totals,
+        "peak_k": peak_in / 1000,
+        "in_k": total_in / 1000,
+        "cache_pct": cache_pct,
+        "out_tok": totals.get("output_tokens", 0),
+        "tools": tools,
+        "cmds": cmds,
+        "fail": fail,
+        "agents": subagents,
+        "skill_hits": skill_hits,
+    }
+
+
+def print_skill_hits(hits: dict[str, int], show_cold: bool = False) -> None:
+    if hits:
+        print("[Skill/Reference Hits]")
+        for k, v in sorted(hits.items(), key=lambda kv: (-kv[1], kv[0])):
+            print(f"- {k}: {v}")
+    if show_cold:
+        cold = [ref for ref in all_skill_references() if hits.get(ref, 0) == 0]
+        if cold:
+            print(f"Cold references (0 hits): {', '.join(cold)}")
+
+
+def print_antigravity_metrics(path: Path) -> None:
+    fields = ("input_tokens", "cache_read_tokens", "output_tokens")
+    try:
+        data = analyze_antigravity_transcript(path)
     except OSError as error:
         print(f"Skipping Antigravity metrics: {error}")
         return
-    if totals:
-        print("[Antigravity transcript: recorded token totals]")
-        parts = [f"{field}={totals.get(field, 'N/A')}" for field in fields]
-        total_in = totals.get("input_tokens", 0) + totals.get("cache_read_tokens", 0)
-        if total_in > 0 and "cache_read_tokens" in totals:
-            parts.append(f"cache_pct={totals['cache_read_tokens'] / total_in * 100:.1f}%")
-        print(" ".join(parts))
-    else:
+    if not data:
         print("No recorded Antigravity token metrics; skipping statistics.")
+        return
+    totals = data["totals"]
+    print("[Antigravity transcript: recorded token totals]")
+    parts = [f"{field}={totals.get(field, 'N/A')}" for field in fields]
+    total_in = totals.get("input_tokens", 0) + totals.get("cache_read_tokens", 0)
+    if total_in > 0 and "cache_read_tokens" in totals:
+        parts.append(f"cache_pct={data['cache_pct']:.1f}%")
+    parts.append(f"peak_k={data['peak_k']:.1f}")
+    parts.append(f"tools={data['tools']}")
+    parts.append(f"cmds_fail={data['cmds']}/{data['fail']}")
+    parts.append(f"subagents={data['agents']}")
+    print(" ".join(parts))
+    hints = diagnose_rows([data])
+    if hints:
+        print("[Efficiency Hints]")
+        for h in hints:
+            print(f"- {h}")
+    print_skill_hits(data["skill_hits"], show_cold=False)
 
 
 def diagnose_rows(rows: list[dict]) -> list[str]:
@@ -187,6 +289,12 @@ def main() -> int:
         print("[Efficiency Hints]")
         for h in hints:
             print(f"- {h}")
+    merged_hits: dict[str, int] = {}
+    for r in rows:
+        for k, v in r.get("skill_hits", {}).items():
+            merged_hits[k] = merged_hits.get(k, 0) + v
+    if args.limit is not None or merged_hits:
+        print_skill_hits(merged_hits, show_cold=(args.limit is not None and args.limit >= 10))
     return 0
 
 
