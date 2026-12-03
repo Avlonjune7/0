@@ -97,6 +97,25 @@ class DeployAuditStatsTest(unittest.TestCase):
             self.assertEqual(res["agents"], 1)
             self.assertEqual(res["tools"], 2)
 
+    def test_stats_excludes_replayed_fork_calls_only_at_the_first_local_boundary(self):
+        parent = {"type": "session_meta", "payload": {"id": "parent"}}
+        child = {"type": "session_meta", "payload": {"id": "child", "forked_from_id": "parent"}}
+        start = {"type": "event_msg", "payload": {"type": "thread_settings_applied", "thread_id": "child"}}
+        spawn = {"type": "response_item", "payload": {"type": "function_call", "name": "spawn_agent",
+                                                      "arguments": "skills/me-ui/SKILL.md"}}
+        read = {"type": "response_item", "payload": {"type": "custom_tool_call", "name": "read_file"}}
+        with TemporaryDirectory() as tmp:
+            log = Path(tmp) / "rollout-2026-12-03T12-43-00-child.jsonl"
+            for events, expected in [
+                ([child, parent, spawn, start, read, start], (1, 0, {})),
+                ([child, parent, spawn, read], (2, 1, {"me-ui/SKILL.md": 1})),
+                ([child, spawn, start, read], (2, 1, {"me-ui/SKILL.md": 1})),
+            ]:
+                with self.subTest(events=events):
+                    log.write_text("\n".join(map(json.dumps, events)), encoding="utf-8")
+                    row = stats_mod.analyze_file(log)
+                    self.assertEqual((row["tools"], row["agents"], row["skill_hits"]), expected)
+
     def test_stats_selects_current_thread_and_reserves_recent_selection_for_explicit_limit(self):
         with TemporaryDirectory(prefix="stats-selection-") as tmp:
             root = Path(tmp)

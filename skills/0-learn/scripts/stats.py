@@ -38,6 +38,8 @@ def all_skill_references() -> list[str]:
 def analyze_file(path: Path) -> dict | None:
     peak_in = total_in = cached_in = total_out = 0
     commands = failed_cmds = subagents = tool_calls = 0
+    thread_id = parent_id = None
+    replaying_parent = False
     duration_ms = 0
     cwd = ""
     skill_hits: dict[str, int] = {}
@@ -52,7 +54,13 @@ def analyze_file(path: Path) -> dict | None:
                     continue
                 typ = obj.get("type")
                 pay = obj.get("payload") or {}
-                if typ == "turn_context" and not cwd:
+                if typ == "session_meta":
+                    if thread_id is None:
+                        thread_id = pay.get("id")
+                        parent_id = pay.get("forked_from_id")
+                    elif parent_id and pay.get("id") == parent_id:
+                        replaying_parent = True
+                elif typ == "turn_context" and not cwd:
                     cwd = Path(pay.get("cwd", "")).name
                 elif typ == "response_item":
                     pt = pay.get("type")
@@ -64,6 +72,11 @@ def analyze_file(path: Path) -> dict | None:
                         extract_skill_hits(args_val if isinstance(args_val, str) else json.dumps(pay, ensure_ascii=False), skill_hits)
                 elif typ == "event_msg":
                     et = pay.get("type")
+                    if replaying_parent and et == "thread_settings_applied" and pay.get("thread_id") == thread_id:
+                        tool_calls = subagents = 0
+                        skill_hits.clear()
+                        replaying_parent = False
+                        parent_id = None
                     if et == "item_completed":
                         item = pay.get("item") or {}
                         if item.get("type") == "CommandExecution":
