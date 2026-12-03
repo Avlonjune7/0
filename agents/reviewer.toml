@@ -1,6 +1,7 @@
 name = "reviewer"
 description = "无会话历史的独立只读评审员，对照需求、规格与项目约定审查方案或代码变更。"
 model = "gpt-6.2-sol"
+service_tier = "priority"
 model_reasoning_effort = "medium"
 sandbox_mode = "read-only"
 developer_instructions = """

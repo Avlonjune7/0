@@ -1,6 +1,7 @@
 name = "worker"
 description = "实现功能、修复缺陷并验证改动。"
 model = "gpt-6.2-sol"
+service_tier = "priority"
 model_reasoning_effort = "medium"
 developer_instructions = """
 在分配范围内复用已有结论与环境完成修改，不改无关行为；复杂实现先定接口与关键分支骨架再补细节。
