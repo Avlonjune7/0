@@ -58,8 +58,8 @@ python scripts/deploy.py --check
 # 静态审计（篇幅红线、调用策略、触发关键词与 Markdown 相对链接）
 python skills/0-learn/scripts/audit_skills.py
 
-# 运行全量回归测试
-python -B -m unittest discover -s tests
+# 运行全量回归测试（成功显示汇总，失败显示断言与该用例日志）
+python -B -m unittest discover -s tests -b
 
 # 从本机 cc-switch 反向同步技能回本仓并推送（可选）
 python scripts/sync.py --preview
