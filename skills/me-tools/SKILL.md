@@ -5,11 +5,11 @@ description: CLI安装、Windows PATH/ps1排障、.zip上传打包（EdgeOne Pag
 
 # me-tools
 
-- 查文档优先专用 CLI/Context7；新脚本默认标准库 `.py`（`python` 或 `uv`，不新写 `.ps1`），临时环境用 `uv`/`uvx`。
-- 改脚本按可用工具检查：sh/bash 用 ShellCheck，PowerShell 用 PSScriptAnalyzer，Actions 用 actionlint。
-- 缺工具用项目/官方方案并说明缺口；装新工具或改已装技能须授权。高频步骤写入脚本和 README。
+- 按需读参考；查文档用 CLI/Context7；新脚本默认标准库 `.py`（`python` /`uv`，不写 `.ps1`），临时环境用 `uv`/`uvx`。
+- 脚本检查：sh/bash 用 ShellCheck，PowerShell 用 PSScriptAnalyzer，Actions 用 actionlint。
+- 缺工具用项目/官方方案并注明；装新工具或改已装技能须授权。成功报摘要，失败留诊断；高频步骤入脚本及 README。
 
-## 参考
+## 按需读
 
 - Windows 安装、PATH、`.ps1`/`.cmd`、解压与 `.zip` 打包 → [windows-and-cli.md](references/windows-and-cli.md)
 - Debian/宝塔/systemd、`DynamicUser`、私有仓 `deploy.sh` → [server-deploy.md](references/server-deploy.md)

@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # 0-optimize
 
-从全局视角降复杂度与提性能。默认先只读测绘与出方案，确认后再改代码。
+仅用于全工程优化；单页卡顿在目标页面定向测量。默认先只读测绘与出方案，确认后再改代码。
 
 ## 核心原则
 
@@ -21,6 +21,6 @@ disable-model-invocation: true
 
 ## 2. 诊断、分批实施与复测
 
-- 输出 4 象限体检总览（**Opportunities → Diagnostics → Passed**）与 Top N 原子批次（目标、AC、回滚方式），先大白话讲影响与待拍板项；跨 ≥ 3 模块或高风险方案按 `0-review` 复核后请用户批准。
+- 输出 4 象限体检总览（**Opportunities → Diagnostics → Passed**）与 Top N 原子批次（目标、AC、回滚方式），先大白话讲影响与待拍板项；高风险方案或用户点名时按 `0-review` 复核后请用户批准。
 - 按依赖从底层分批落地，每批独立可编译、测试全绿、可单独回滚；未达预期即回退。
 - 收尾用同口径命令和 `baseline_snapshot.py --compare <before.json>` 输出改前/改后对比卡，按 `0-review` 做收尾评审，交付不超过 10 行。

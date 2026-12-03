@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # 0-learn
 
-将已验证经验收口到既有位置，结合会话效率数据持续瘦身规则。**默认只提议不改文件，确认后再落盘。**
+仅显式复盘时统计会话，日常交付跳过。**默认只提议不改文件，确认后再落盘。**
 
 ## 1. 效率体检与筛选
 - **只统计当前会话**：Codex 跑 `python <本技能目录>/scripts/stats.py`（Antigravity 加 `--transcript "<transcriptPath>"`）；查趋势与冷规则加 `-n 30`。
