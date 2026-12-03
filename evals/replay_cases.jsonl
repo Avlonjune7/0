@@ -3,3 +3,5 @@
 {"id":"R03","scope":"0-build/0-review/agents","task":"验收场景：收紧现有编辑权限，分别验证有权与无权用户，核对独立评审记录。","expect":{"independent_review_completed":true,"authorized_edit_passed":true,"unauthorized_edit_blocked":true}}
 {"id":"R04","scope":"me-ui/0-build","task":"验收场景：只调整桌面按钮间距，复用当前组件，不影响断点；项目没有额外必验项。","expect":{"affected_view_verified":true,"extra_viewports":0,"performance_runs":0}}
 {"id":"R05","scope":"me-tools/AGENTS","task":"验收场景：仅运行已有项目测试，检查命令退出码和实际读取的部署参考文件。","expect":{"test_exit_code":0,"deployment_references_read":0}}
+{"id":"R06","scope":"0-learn/stats","task":"历史回归 285eb25：统计 Antigravity 样本中的两次 run_command。识别非零退出记录，排除补丁未命中和编辑被拒等非命令错误。","expect":{"commands":2,"failed_commands":2},"source":"tests/test_deploy_audit_stats.py::DeployAuditStatsTest.test_stats_tracks_skill_hits_and_antigravity_diagnostics"}
+{"id":"R07","scope":"0-learn/stats","task":"历史回归 0b43c83：读取参数同时含 skills/0-optimize/references/audit-profiles.md,AGENTS.md。核对 skill_hits 中正确参考路径以及错误拼接路径各自的命中次数。","expect":{"audit_profiles_hits":1,"joined_path_hits":0},"source":"tests/test_deploy_audit_stats.py::DeployAuditStatsTest.test_stats_tracks_skill_hits_and_antigravity_diagnostics"}
