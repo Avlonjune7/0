@@ -51,6 +51,28 @@ python scripts/deploy.py --check
 
 ---
 
+## 项目级行为回放（实验）
+
+[案例清单](evals/replay_cases.jsonl)覆盖全局规则、子代理、工作流和个人技能的交叉场景。R01 来自已修复的统计回归，其余是验收设计，尚无真实失败记录。安装、同步和 Git 护栏继续由单测验证。
+
+[离线裁判](evals/run_replay.py)只核对外部观察记录，不启动 Agent、不执行候选代码。始终从可信版本运行同一裁判，证据保存在被测仓库之外。先校验案例并取得题库摘要：
+
+```shell
+python evals/run_replay.py --dry-run
+```
+
+在实际加载对应版本规则的客户端，用相同模型、配置、初始工程和任务分别运行两版。由测试工具或人工依据日志、差异或截图填写记录，保留原始证据，不使用候选自己的完成声明。证据格式示例（只填 R01 时其余项显示 missing）：
+
+```json
+{"revision":"被测仓库完整提交号","suite":"dry-run 返回的摘要","profile":"客户端/模型/档位/工具权限/样例工程版本","observations":{"R01":{"source":"外部保留的日志与统计输出编号","values":{"tools":1,"subagents":0}}}}
+```
+
+```shell
+python evals/run_replay.py --repo candidate --evidence candidate.json --baseline-repo baseline --baseline-evidence baseline.json
+```
+
+工作区需干净。失败或缺证据返回非零，版本或题库不匹配则拒绝评分。裁判不验证观察记录的真实性；通过数不能单独证明提速或递归改进。题库由维护者评审，实验不自动合并或部署。
+
 <details>
 <summary>开发、测试与反向同步</summary>
 
