@@ -9,7 +9,7 @@ from uuid import UUID
 
 SESSIONS_DIR = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "sessions"
 SKILL_REF_RE = re.compile(r"(?:^|[/\\\"'\s])skills[/\\]((?:0|me)-[a-z0-9-]+)[/\\](SKILL\.md|references[/\\][\w.-]+\.md)", re.I)
-CMD_EXIT_RE = re.compile(r"Command exited with code (-?\d+)")
+CMD_EXIT_RE = re.compile(r"^Command exited with code (-?\d+)\.?\s*$", re.M)
 
 
 def extract_skill_hits(text: str, hits: dict[str, int]) -> None:
@@ -144,15 +144,12 @@ def analyze_antigravity_transcript(path: Path) -> dict | None:
                         elif cname == "run_command":
                             cmds += 1
                         extract_skill_hits(json.dumps(call.get("args", ""), ensure_ascii=False), skill_hits)
-            else:
-                if record.get("status") == "ERROR":
+            elif rtype in ("RUN_COMMAND", "GENERIC"):
+                content = record.get("content")
+                header = content.partition("Command output:")[0] if isinstance(content, str) else ""
+                match = CMD_EXIT_RE.search(header)
+                if (match and match.group(1) != "0") or (rtype == "RUN_COMMAND" and record.get("status") == "ERROR"):
                     fail += 1
-                elif rtype == "RUN_COMMAND":
-                    content = record.get("content")
-                    if isinstance(content, str):
-                        m = CMD_EXIT_RE.search(content)
-                        if m and m.group(1) != "0":
-                            fail += 1
     if not totals:
         return None
     total_in = totals.get("input_tokens", 0) + totals.get("cache_read_tokens", 0)

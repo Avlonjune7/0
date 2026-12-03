@@ -200,17 +200,21 @@ class DeployAuditStatsTest(unittest.TestCase):
                     "output_tokens": 9000,
                     "tool_calls": [
                         {"name": "run_command", "args": {"CommandLine": "echo hi"}},
+                        {"name": "run_command", "args": {"CommandLine": "exit 2"}},
                         {"name": "invoke_subagent", "args": {"Role": "test"}},
                         {"name": "read_file", "args": {"Path": "C:/repo/skills/0-learn/SKILL.md"}},
                     ],
                 },
                 {"type": "RUN_COMMAND", "status": "DONE", "content": "Command exited with code 1."},
+                {"type": "GENERIC", "content": "Command exited with code 2."},
+                {"type": "GENERIC", "status": "ERROR", "content": "target content not found"},
+                {"type": "GENERIC", "status": "ERROR", "content": "edit denied in plan mode"},
             ]
             ag_log.write_text("\n".join(json.dumps(e) for e in ag_events), encoding="utf-8")
             output = run_stats(root / "no-codex", "--transcript", str(ag_log))
             self.assertIn("peak_k=40.0", output)
-            self.assertIn("tools=3", output)
-            self.assertIn("cmds_fail=1/1", output)
+            self.assertIn("tools=4", output)
+            self.assertIn("cmds_fail=2/2", output)
             self.assertIn("subagents=1", output)
             self.assertIn("[Efficiency Hints]", output)
             self.assertIn("0-learn/SKILL.md: 1", output)
