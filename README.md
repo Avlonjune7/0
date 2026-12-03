@@ -46,7 +46,7 @@ python scripts/deploy.py --check
 
 | 技能 | 用途 |
 | --- | --- |
-| [me-ui](skills/me-ui/SKILL.md) | React（Astryx 禁自建基础组件）/ Vue（shadcn-vue）组件选型、`DESIGN.md`、个人风格红线与实机验收 |
+| [me-ui](skills/me-ui/SKILL.md) | React（shadcn/ui）/ Vue（shadcn-vue）组件选型、`DESIGN.md`、个人风格红线与实机验收 |
 | [me-tools](skills/me-tools/SKILL.md) | Windows PATH/`.ps1` 排障、`.zip` 打包、脚本静态检查、Go/Android 构建及 Debian/宝塔/systemd 私有仓部署 |
 
 ---

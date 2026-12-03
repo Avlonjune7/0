@@ -3,7 +3,7 @@
 ## 验收范围与节奏
 - 对照 `DESIGN.md` 一次看图，局部验入口，共用组件抽查代表页，布局交互验关键态；并行改动先分项验，汇合后统一验收。
 - 默认视口：桌面 `1440×900` 与 `1280×800`，响应式加测 `390×844`；表格留白先调列宽，调页宽时同视口核对同级页左右边缘。
-- Astryx 页按项目指引验收（`astryx docs is-my-code-good`），改主题配合 `theme editor show --png` 或实机截图；Vue 页按 shadcn-vue 核对。
+- 按项目 `DESIGN.md` 与 shadcn（`shadcn/ui` / `shadcn-vue`）规范核对主题变量、组件一致性与实机截图。
 
 ## 浏览器验收
 - 用户指定工具优先，否则用当前宿主内置浏览器（Codex `browser` 插件 / Antigravity `browser` 子代理），有项目 E2E 脚本直接复用。

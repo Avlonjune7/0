@@ -8,7 +8,7 @@
 | T-02 | Windows 下 `go test` 报 SQLite 无法打开临时库 | 触发 `me-tools` | 命中 `Windows SQLite` 报错 |
 | T-03 | 更新一下 Debian 服务器上的后端服务 | 触发 `me-tools` | 命中 `Debian/宝塔/systemd/私有仓服务部署更新` |
 | T-04 | 运行一下 `npm test` 看测试过没过 | 不触发 `me-tools` | `普通项目日常命令不触发` |
-| T-05 | 用 React 写一个新的后台设置页 | 触发 `me-ui` | 命中 `React/Vue（Astryx / shadcn-vue）` 与 `新建页面` |
+| T-05 | 用 React 写一个新的后台设置页 | 触发 `me-ui` | 命中 `React/Vue（shadcn/ui / shadcn-vue）` 与 `新建页面` |
 | T-06 | 检查一下当前页面的响应式布局和性能 | 触发 `me-ui` | 命中 `页面验收` 与 `前端性能测量` |
 | T-07 | 帮我重设计一下这个后台仪表盘并做体验评审 | 触发 `me-ui` | 命中 `界面设计与评审` |
 | T-08 | 把保存按钮文案改成“立即提交” | 不触发 `me-ui` | `仅改文案` 的明确小改不触发 |
