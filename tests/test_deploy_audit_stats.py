@@ -104,17 +104,19 @@ class DeployAuditStatsTest(unittest.TestCase):
         spawn = {"type": "response_item", "payload": {"type": "function_call", "name": "spawn_agent",
                                                       "arguments": "skills/me-ui/SKILL.md"}}
         read = {"type": "response_item", "payload": {"type": "custom_tool_call", "name": "read_file"}}
+        parent_done = {"type": "event_msg", "payload": {"type": "task_complete", "duration_ms": 9000}}
+        child_done = {"type": "event_msg", "payload": {"type": "task_complete", "duration_ms": 2000}}
         with TemporaryDirectory() as tmp:
             log = Path(tmp) / "rollout-2026-12-03T12-43-00-child.jsonl"
             for events, expected in [
-                ([child, parent, spawn, start, read, start], (1, 0, {})),
-                ([child, parent, spawn, read], (2, 1, {"me-ui/SKILL.md": 1})),
-                ([child, spawn, start, read], (2, 1, {"me-ui/SKILL.md": 1})),
+                ([child, parent, spawn, parent_done, start, read, child_done, start], (1, 0, {}, 2)),
+                ([child, parent, spawn, parent_done, read, child_done], (2, 1, {"me-ui/SKILL.md": 1}, 11)),
+                ([child, spawn, start, read, child_done], (2, 1, {"me-ui/SKILL.md": 1}, 2)),
             ]:
                 with self.subTest(events=events):
                     log.write_text("\n".join(map(json.dumps, events)), encoding="utf-8")
                     row = stats_mod.analyze_file(log)
-                    self.assertEqual((row["tools"], row["agents"], row["skill_hits"]), expected)
+                    self.assertEqual((row["tools"], row["agents"], row["skill_hits"], row["sec"]), expected)
 
     def test_stats_selects_current_thread_and_reserves_recent_selection_for_explicit_limit(self):
         with TemporaryDirectory(prefix="stats-selection-") as tmp:
