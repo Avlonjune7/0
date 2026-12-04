@@ -19,7 +19,7 @@ disable-model-invocation: true
    - 工具/CLI/环境/部署 → `skills/me-tools/`（具体场景放 `references/`）
    - UI/设计系统/验收 → `skills/me-ui/`
    - 全局硬纪律/护栏/子代理 → `AGENTS.md`（≤ 25 行）/ `hooks/` / `rules/` / `agents/`
-3. **单项目约定**：架构红线写项目根 `AGENTS.md`（上游已有则写 `GEMINI.md`）；稳定命令固化到项目脚本 + `README.md`；如项目维护 `docs/decisions.md` 则按其格式追加。
+3. **单项目约定**：架构红线写项目根 `AGENTS.md`，第三方仓库遵循上游已有约定；稳定命令固化到项目脚本 + `README.md`；如项目维护 `docs/decisions.md` 则按其格式追加。
 4. 仅当「跨项目高频 + 独立多步骤 + 放 `me-*` 会冲突/臃肿」同时满足时，才提议新建 skill。
 
 ## 3. 反膨胀红线、提案与同步闭环
