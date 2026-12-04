@@ -8,5 +8,5 @@ description: 个人 UI 设计工作流：React/Vue（shadcn/ui / shadcn-vue）�
 以用户本次要求和项目根 `DESIGN.md` 为准。新项目或明确重新选型时，强制统一使用 **shadcn（React 用 `shadcn/ui`，Vue 用 `shadcn-vue`）**；既有项目沿用现成体系不臆断迁移。
 
 - 新项目/大模块构思、重设计或局部精修节奏 → 读 [设计工作流](references/workflow.md)
-- 组件选型/迁移、公共控件复用、建立或调整 `DESIGN.md` 与风格禁令 → 读 [组件与设计系统](references/components.md)
+- 新建页面或换风格，先看[个人风格红线](references/components.md#个人风格红线)。组件选型/迁移、公共控件复用、建立或调整 `DESIGN.md` 时读同文件。
 - 实机验收、视觉/体验评审、浏览器排查或前端性能测量 → 读 [页面验证与评审](references/verification.md)
