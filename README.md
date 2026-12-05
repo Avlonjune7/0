@@ -2,6 +2,8 @@
 
 个人 Agent 配置仓库，集中维护全局规则、Codex 子代理、Git 护栏和 9 个技能。
 
+**项目哲学：低常驻、高信噪比、渐进式披露，同时守住边界红线。**
+
 ```text
 输入  AGENTS.md、agents/、rules/、hooks/、skills/
 同步  python scripts/deploy.py
