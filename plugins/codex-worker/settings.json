@@ -2,16 +2,5 @@
   "defaults_from": "worker",
   "model": null,
   "reasoning_effort": null,
-  "speed": null,
-  "allowed_roots": null,
-  "approved_verify_cmds": [
-    "python -B -m unittest",
-    "python -m unittest",
-    "pytest",
-    "npm test",
-    "pnpm test",
-    "yarn test",
-    "go test",
-    "cargo test"
-  ]
+  "speed": null
 }

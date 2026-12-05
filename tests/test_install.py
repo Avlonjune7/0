@@ -141,6 +141,22 @@ class InstallTest(unittest.TestCase):
             self.assertEqual(srv["timeoutSeconds"], 600)
             self.assertEqual(Path(srv["args"][1]).resolve(), (plug / "server" / "codex_worker_mcp.py").resolve())
 
+            # Regression: unexpected exception in _handle_message must still send a JSON-RPC error (no hang)
+            mcp_spec = importlib.util.spec_from_file_location("codex_worker_mcp_mod", plug / "server" / "codex_worker_mcp.py")
+            mcp_mod = importlib.util.module_from_spec(mcp_spec)
+            mcp_spec.loader.exec_module(mcp_mod)
+            captured = []
+            orig_dispatch, orig_write = mcp_mod.dispatch, mcp_mod._write_response
+            try:
+                mcp_mod.dispatch = lambda m, p: (_ for _ in ()).throw(RuntimeError("boom"))
+                mcp_mod._write_response = lambda rid, resp: captured.append((rid, resp))
+                mcp_mod._handle_message({"id": 99, "method": "tools/call", "params": {}})
+            finally:
+                mcp_mod.dispatch, mcp_mod._write_response = orig_dispatch, orig_write
+            self.assertEqual(len(captured), 1)
+            self.assertEqual(captured[0][0], 99)
+            self.assertEqual(captured[0][1]["error"]["code"], -32603)
+
     def test_tune_codex_preserves_nested_feature_subtable_without_toml_conflict(self):
         nested_toml = (
             "[features]\n"
