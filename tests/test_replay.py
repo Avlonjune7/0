@@ -28,6 +28,8 @@ class ReplayTest(unittest.TestCase):
                 evidence.write_text(json.dumps(report), encoding="utf-8")
                 return replay.grade(repo, evidence, cases, digest)[2]
             self.assertEqual(set(score().values()), {"missing"})
+            report["observations"]["R05"] = {"source": "CLI exited; tests never ran", "values": {"cli_exit_code": 0, "deployment_references_read": 0}}
+            self.assertEqual(score()["R05"], "missing")
             report["observations"]["R01"] = {"source": "fixture", "values": {
                 "tools": 1, "subagents": 0, "commands": 1, "failed_commands": 0}}
             self.assertEqual(score()["R01"], "pass")
