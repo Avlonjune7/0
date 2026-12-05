@@ -96,7 +96,7 @@ TASK_COMMON_PROPS = {
 }
 
 RUN_OPTIONS = {
-    "background": {"type": "boolean", "description": "Return run_id immediately; join with codex_get_result."},
+    "background": {"type": "boolean", "default": True, "description": "Default true: return run_id; false waits for completion."},
     "include_git": {"type": "boolean", "description": "Collect workspace-wide Git status after completion."},
 }
 
@@ -179,6 +179,7 @@ TOOL_GET_RESULT_DEF = {
             "run_id": {"type": "string", "minLength": 1},
             "workspace": {"type": "string", "description": "Alone: recover active runs and last 3 completed runs in this project."},
             "wait_seconds": {"type": "integer", "minimum": 0, "maximum": MAX_REQUEST_SECONDS},
+            "brief": {"type": "boolean", "description": "With task_id: short item receipt, even before batch ends."},
             "task_id": {"type": "string", "minLength": 1, "description": "Subtask id to inspect."},
         },
         "additionalProperties": False,
@@ -373,7 +374,7 @@ def build_prompt(dev_instructions, task, files_hint):
     parts = []
     if dev_instructions:
         parts.append(dev_instructions)
-    parts.append("直接访问工作区完成任务。无法完成时以 [BLOCKED] 开头并给出原因。")
+    parts.append("先读相关片段，独立查询合并执行，按缺口补读。遵守全部验收条件。无法完成时以 [BLOCKED] 开头说明。")
     if files_hint:
         parts.append("优先查看/负责路径：" + ", ".join(files_hint))
     parts.append(task.strip())
@@ -508,7 +509,8 @@ def run_task(
                 proc = subprocess.Popen(
                     cmd, cwd=ws, stdin=prompt_file, stdout=subprocess.DEVNULL, stderr=stderr_file,
                 )
-                receipt["startup_ms"] = round((time.monotonic() - started) * 1000)
+                spawned = time.monotonic()
+                receipt["startup_ms"] = round((spawned - started) * 1000)
                 try:
                     proc.wait(timeout=rem_for_codex)
                 except subprocess.TimeoutExpired:
@@ -519,6 +521,8 @@ def run_task(
                     receipt["reasoning_effort"] = banner_value(log, "reasoning effort")
                     receipt["cli_service_tier"] = banner_value(log, "service tier")
                     raise ValueError("Codex 超出共享请求截止时间，已终止子进程树")
+                finally:
+                    receipt["codex_ms"] = round((time.monotonic() - spawned) * 1000)
 
                 stderr_file.seek(0)
                 log = stderr_file.read(8000).decode("utf-8", "replace")
@@ -545,7 +549,9 @@ def run_task(
 
             if verify_cmd and receipt["status"] == "completed":
                 rem_for_verify = eff_deadline - time.monotonic()
+                verify_start = time.monotonic()
                 v_status, v_code, v_out = run_verify_cmd(ws, verify_cmd, rem_for_verify)
+                receipt["verify_ms"] = round((time.monotonic() - verify_start) * 1000)
                 receipt["verification_status"] = v_status
                 receipt["verify_exit_code"] = v_code
                 if v_out:
@@ -568,7 +574,7 @@ def run_task(
     return receipt
 
 
-def run_batch(workspace, tasks, max_concurrency=None, timeout_seconds=480, verify_cmd=None, include_git=False):
+def run_batch(workspace, tasks, max_concurrency=None, timeout_seconds=480, verify_cmd=None, include_git=False, on_item=None):
     t0 = time.monotonic()
     ws = validate_workspace(workspace)
 
@@ -636,6 +642,8 @@ def run_batch(workspace, tasks, max_concurrency=None, timeout_seconds=480, verif
             idx, label, compact, detail = fut.result()
             results[idx] = compact
             details_map[label] = detail
+            if on_item:
+                on_item(label, detail)
 
     failed = sum(1 for r in results if r["status"] == "failed")
     blocked = sum(1 for r in results if r["status"] == "blocked")
@@ -653,7 +661,9 @@ def run_batch(workspace, tasks, max_concurrency=None, timeout_seconds=480, verif
         "verification_status": "unverified",
     }
     if verify_cmd and overall == "completed":
-        status, code, output = run_verify_cmd(ws, verify_cmd, batch_deadline - time.monotonic())
+        verify_start = time.monotonic()
+        status, code, output = run_verify_cmd(ws, verify_cmd, batch_deadline - verify_start)
+        batch_receipt["verify_ms"] = round((time.monotonic() - verify_start) * 1000)
         batch_receipt.update(verification_status=status, verify_exit_code=code)
         details_map["@batch"] = {"verification_status": status, "verify_exit_code": code, "verify_output": output}
         if status == "verify_failed":
@@ -685,7 +695,11 @@ def workspace_runs(workspace):
 
 
 def submit(name, args, background):
-    key = hashlib.sha256(json.dumps([name, args], sort_keys=True, ensure_ascii=False).encode()).digest()
+    # Explicit defaults and Windows path spelling do not create new work.
+    signature = {"include_git": False, **args, "workspace": workspace_key(args["workspace"])}
+    if name == TOOL_SINGLE:
+        signature.setdefault("agent", "worker")
+    key = hashlib.sha256(json.dumps([name, signature], sort_keys=True, ensure_ascii=False).encode()).digest()
     with STATE_LOCK:
         run_id = IN_FLIGHT.get(key)
         if run_id:
@@ -693,7 +707,8 @@ def submit(name, args, background):
             owner = False
         else:
             run_id = uuid.uuid4().hex
-            job = {"done": threading.Event(), "receipt": {"status": "running"}, "details": {}}
+            job = {"done": threading.Event(), "changed": threading.Condition(STATE_LOCK),
+                   "receipt": {"status": "running"}, "details": {}}
             label = args.get("task", "")
             if name == TOOL_BATCH and isinstance(args.get("tasks"), list):
                 label = ", ".join(str(t.get("id") or t.get("task", ""))[:40]
@@ -703,10 +718,15 @@ def submit(name, args, background):
             JOBS[run_id] = job
             owner = True
 
+    def publish(label, detail):
+        with job["changed"]:
+            job["details"][label] = detail
+            job["changed"].notify_all()
+
     def execute():
         try:
             if name == TOOL_BATCH:
-                receipt, details = run_batch(**args)
+                receipt, details = run_batch(**args, on_item=publish)
             else:
                 rec = run_task(**args)
                 receipt = compact_receipt(rec)
@@ -716,12 +736,14 @@ def submit(name, args, background):
         except Exception as exc:
             receipt, details = {"status": "failed", "error": str(exc)}, {}
         with STATE_LOCK:
-            job.update(receipt=receipt, details=details)
+            job["details"].update(details)
+            job["receipt"] = receipt
             IN_FLIGHT.pop(key)
             FINISHED.append(run_id)
             if len(FINISHED) > MAX_STORED_RUNS:
                 JOBS.pop(FINISHED.pop(0))
             job["done"].set()
+            job["changed"].notify_all()
 
     if owner:
         if background:
@@ -733,6 +755,7 @@ def submit(name, args, background):
                     IN_FLIGHT.pop(key)
                     job["receipt"] = {"status": "failed", "error": "无法创建后台线程"}
                     job["done"].set()
+                    job["changed"].notify_all()
                 raise
         else:
             execute()
@@ -748,7 +771,7 @@ def dispatch(method, params):
         return {
             "protocolVersion": requested if requested in versions else versions[0],
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "codex-worker", "version": "1.6.1"},
+            "serverInfo": {"name": "codex-worker", "version": "1.7.0"},
         }
     if method == "ping":
         return {}
@@ -767,26 +790,37 @@ def dispatch(method, params):
         if set(args) - schema["properties"].keys() or not set(schema["required"]).issubset(args):
             raise ValueError("Invalid dispatch arguments")
         args = dict(args)
-        background = args.pop("background", False)
+        background = args.pop("background", True)
         if not isinstance(background, bool) or not isinstance(args.get("include_git", False), bool):
             raise ValueError("Invalid run options")
         payload = submit(name, args, background)
     elif name == TOOL_GET_RESULT and set(args) == {"workspace"}:
         payload = workspace_runs(args["workspace"])
     elif name == TOOL_GET_RESULT:
-        if "run_id" not in args or set(args) - {"run_id", "task_id", "wait_seconds"}:
+        if "run_id" not in args or set(args) - {"run_id", "task_id", "wait_seconds", "brief"}:
             raise ValueError("Invalid result arguments")
         wait = args.get("wait_seconds", 0)
         if type(wait) is not int or not 0 <= wait <= MAX_REQUEST_SECONDS:
             raise ValueError("Invalid wait_seconds")
+        if "brief" in args and ("task_id" not in args or type(args["brief"]) is not bool):
+            raise ValueError("brief requires task_id")
         with STATE_LOCK:
             job = JOBS.get(args["run_id"])
         if job is None:
             payload = {"status": "not_found", "error": "任务不存在、已过期或服务已重启"}
+        elif "task_id" in args:
+            label = args["task_id"]
+            with job["changed"]:
+                job["changed"].wait_for(lambda: label in job["details"] or job["done"].is_set(), wait)
+                detail = job["details"].get(label)
+                if detail is None:
+                    payload = {"status": "not_found"} if job["done"].is_set() else {"status": "running"}
+                elif args.get("brief") and label != "@batch":
+                    payload = compact_receipt(detail)
+                else:
+                    payload = detail
         elif not job["done"].wait(wait):
             payload = {"status": "running"}
-        elif "task_id" in args:
-            payload = job["details"].get(args["task_id"], {"status": "not_found", "error": "无此详情"})
         else:
             payload = job["receipt"]
         payload = {**args, **payload}

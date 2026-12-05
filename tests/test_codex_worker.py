@@ -60,7 +60,7 @@ class WorkerTests(unittest.TestCase):
         with patch.object(cw, "run_task", side_effect=run), patch.object(cw, "observe_git") as git, patch.object(
             cw, "run_verify_cmd", return_value=("verify_failed", 17, "expected failure")
         ) as verify:
-            rec = call(cw.TOOL_BATCH, workspace=str(ROOT), tasks=items, verify_cmd="build")
+            rec = call(cw.TOOL_BATCH, background=False, workspace=str(ROOT), tasks=items, verify_cmd="build")
             self.assertEqual(rec["status"], "failed")
             self.assertEqual(rec["verify_exit_code"], 17)
             self.assertEqual([r["id"] for r in rec["results"]], list("0123"))
@@ -71,7 +71,7 @@ class WorkerTests(unittest.TestCase):
 
     def test_preflight_invalid_batch_does_not_dispatch(self):
         with patch.object(cw, "run_task") as run:
-            r = call(cw.TOOL_BATCH, workspace=str(ROOT), tasks=[{"task": "one"}, {"task": "two", "timeout_seconds": "x"}])
+            r = call(cw.TOOL_BATCH, background=False, workspace=str(ROOT), tasks=[{"task": "one"}, {"task": "two", "timeout_seconds": "x"}])
             self.assertEqual(r["status"], "failed")
             run.assert_not_called()
 
@@ -88,11 +88,11 @@ class WorkerTests(unittest.TestCase):
         with patch.object(cw, "resolve_execution_config", return_value=([], None, "read-only", "")), patch.object(
             cw, "find_codex_cli", return_value="test-cli"
         ), patch.object(cw.subprocess, "Popen", FakeCLI), patch.object(cw, "observe_git") as git:
-            r = call(cw.TOOL_SINGLE, workspace=str(ROOT), task="special-criterion")
+            r = call(cw.TOOL_SINGLE, background=False, workspace=str(ROOT), task="special-criterion")
             self.assertEqual(r["summary"], "fixture answer")
             git.assert_not_called()
             git.return_value = {"workspace_git_changed_files": ["a"]}
-            r = call(cw.TOOL_SINGLE, workspace=str(ROOT), task="special-criterion", include_git=True)
+            r = call(cw.TOOL_SINGLE, background=False, workspace=str(ROOT), task="special-criterion", include_git=True)
             git.assert_called_once()
             self.assertEqual(r["workspace_git_changed_files"], ["a"])
 
@@ -149,3 +149,47 @@ class WorkerTests(unittest.TestCase):
             self.assertEqual(receipt["session_id"], "original-session")
             self.assertEqual(call(cw.TOOL_GET_RESULT, workspace=str(ROOT))["runs"][0]["status"], "completed")
             mock.assert_called_once()
+
+    def test_default_ack_and_canonical_workspace_share_worker(self):
+        release = threading.Event()
+        def run(**kwargs):
+            if not release.wait(3):
+                raise TimeoutError("did not get early acknowledgement")
+            return dict(status="completed", full_summary="one")
+        with patch.object(cw, "run_task", side_effect=run) as worker:
+            try:
+                initial = call(cw.TOOL_SINGLE, workspace=str(ROOT), task="handoff")
+                retry = call(cw.TOOL_SINGLE, workspace=str(ROOT / "tests" / ".."), task="handoff",
+                             agent="worker", include_git=False)
+                self.assertEqual(initial["status"], "running")
+                self.assertEqual(initial["run_id"], retry["run_id"])
+            finally:
+                release.set()
+            final = call(cw.TOOL_GET_RESULT, run_id=initial["run_id"], wait_seconds=4)
+            self.assertEqual(final["summary"], "one")
+            worker.assert_called_once()
+
+    def test_targeted_wait_returns_before_slow_sibling_and_shared_verify(self):
+        release = threading.Event()
+        def run(task_id, **kw):
+            if task_id == "slow" and not release.wait(4):
+                raise TimeoutError("early item was blocked")
+            return dict(id=task_id, status="completed", verification_status="unverified",
+                        full_summary=task_id * 300, session_id=task_id + "-session")
+        with patch.object(cw, "run_task", side_effect=run), patch.object(
+            cw, "run_verify_cmd", return_value=("verified", 0, "ok")
+        ) as verify:
+            rid = call(cw.TOOL_BATCH, workspace=str(ROOT), tasks=[dict(id=k, task=k) for k in ("fast","slow")],
+                       verify_cmd="build")["run_id"]
+            try:
+                short = call(cw.TOOL_GET_RESULT, run_id=rid, task_id="fast", wait_seconds=2, brief=True)
+                self.assertEqual(short["session_id"], "fast-session")
+                self.assertLessEqual(len(short["summary"]), 180)
+                self.assertEqual(short["verification_status"], "unverified")
+                self.assertEqual(call(cw.TOOL_GET_RESULT, run_id=rid)["status"], "running")
+                self.assertEqual(call(cw.TOOL_GET_RESULT, run_id=rid, task_id="fast")["full_summary"], "fast" * 300)
+                verify.assert_not_called()
+            finally:
+                release.set()
+            self.assertEqual(call(cw.TOOL_GET_RESULT, run_id=rid, wait_seconds=4)["verification_status"], "verified")
+            verify.assert_called_once()
