@@ -28,7 +28,8 @@ class ReplayTest(unittest.TestCase):
                 evidence.write_text(json.dumps(report), encoding="utf-8")
                 return replay.grade(repo, evidence, cases, digest)[2]
             self.assertEqual(set(score().values()), {"missing"})
-            report["observations"]["R01"] = {"source": "fixture", "values": {"tools": 1, "subagents": 0}}
+            report["observations"]["R01"] = {"source": "fixture", "values": {
+                "tools": 1, "subagents": 0, "commands": 1, "failed_commands": 0}}
             self.assertEqual(score()["R01"], "pass")
             report["observations"]["R01"]["values"]["tools"] = True
             self.assertEqual(score()["R01"], "fail")

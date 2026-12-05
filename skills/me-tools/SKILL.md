@@ -12,5 +12,5 @@ description: CLI安装、Windows PATH/ps1排障、.zip上传打包（EdgeOne Pag
 ## 按需读
 
 - Windows 安装、PATH、`.ps1`/`.cmd`、解压与 `.zip` 打包 → [windows-and-cli.md](references/windows-and-cli.md)
-- Debian/宝塔/systemd、`DynamicUser`、私有仓 `deploy.sh` → [server-deploy.md](references/server-deploy.md)
+- Releases 推送、Debian/宝塔/systemd、`DynamicUser`、私有仓 `deploy.sh` → [部署](references/server-deploy.md)
 - Go Windows SQLite `#` 路径与交叉编译、Android 构建 → [build-quirks.md](references/build-quirks.md)

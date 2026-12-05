@@ -73,7 +73,7 @@ def analyze_file(path: Path) -> dict | None:
                 elif typ == "event_msg":
                     et = pay.get("type")
                     if replaying_parent and et == "thread_settings_applied" and pay.get("thread_id") == thread_id:
-                        tool_calls = subagents = duration_ms = 0
+                        commands = failed_cmds = tool_calls = subagents = duration_ms = 0
                         skill_hits.clear()
                         replaying_parent = False
                         parent_id = None

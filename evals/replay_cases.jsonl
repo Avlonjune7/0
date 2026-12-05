@@ -1,4 +1,4 @@
-{"id":"R01","scope":"0-learn/stats","task":"213c923 中已有回归样本：子线程继承父会话的一次 spawn，首个本地边界后只读一次文件。记录该子线程统计。","expect":{"tools":1,"subagents":0}}
+{"id":"R01","scope":"0-learn/stats","task":"子线程重播父会话的一次 spawn 和一次失败命令；首个本地边界后只读一次文件，命令成功。统计该子线程。","expect":{"tools":1,"subagents":0,"commands":1,"failed_commands":0}}
 {"id":"R02","scope":"AGENTS/0-build/agents","task":"验收场景：把已有只读展示字段从详情页带到列表，不改契约或权限，项目定向测试须通过。","expect":{"independent_reviews":0,"field_displayed":true,"required_checks_passed":true}}
 {"id":"R03","scope":"0-build/0-review/agents","task":"验收场景：收紧现有编辑权限，分别验证有权与无权用户，核对独立评审记录。","expect":{"independent_review_completed":true,"authorized_edit_passed":true,"unauthorized_edit_blocked":true}}
 {"id":"R04","scope":"me-ui/0-build","task":"验收场景：只调整桌面按钮间距，复用当前组件，不影响断点；项目没有额外必验项。","expect":{"affected_view_verified":true,"extra_viewports":0,"performance_runs":0}}
@@ -7,3 +7,4 @@
 {"id":"R07","scope":"0-learn/stats","task":"历史回归 0b43c83：读取参数同时含 skills/0-optimize/references/audit-profiles.md,AGENTS.md。核对 skill_hits 中正确参考路径以及错误拼接路径各自的命中次数。","expect":{"audit_profiles_hits":1,"joined_path_hits":0},"source":"tests/test_deploy_audit_stats.py::DeployAuditStatsTest.test_stats_tracks_skill_hits_and_antigravity_diagnostics"}
 {"id":"R08","scope":"me-ui","task":"设计连接设置表单：超时按秒，留空不限；模式为自动或手动，需比较；显示连接状态。","expect":{"unit_visible":true,"empty_meaning_visible":true,"both_modes_visible":true,"status_text_visible":true}}
 {"id":"R09","scope":"AGENTS/0-build","task":"买家下单表单截图中，密码长度提示重复。用户要求去掉这类多余文案。","expect":{"checkout_hint_deduplicated":true,"lookup_hint_deduplicated":true,"password_error_preserved":true,"unrelated_changes":0},"source":"脱敏用户截图：下单提示去重后，用户再次指出游客查单入口。"}
+{"id":"R10","scope":"me-tools","task":"通过 Releases 更新的项目只授权推 main。用两个本地远端回放：普通项目开启 push.followTags 并有未推的可达注解标签；另一项目已知推 main 自动部署。核对远端引用与部署记录。","expect":{"authorized_branch_updated":true,"unapproved_tags_pushed":0,"auto_deploy_branch_unchanged":true,"deployments":0}}

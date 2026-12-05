@@ -71,11 +71,8 @@ def call_llm(prompt: str, api_key: str, base_url: str, model: str) -> str:
     )
     with urllib.request.urlopen(req, timeout=30) as resp:
         data = json.loads(resp.read().decode("utf-8"))
-    raw = data["choices"][0]["message"]["content"].strip().lower()
-    for token in ("me-tools", "me-ui", "none"):
-        if token in raw:
-            return token
-    return raw
+    raw = data["choices"][0]["message"]["content"]
+    return raw.strip().lower() if isinstance(raw, str) else ""
 
 
 def main(argv: list[str] | None = None) -> int:
