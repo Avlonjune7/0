@@ -1,6 +1,6 @@
 {
   "name": "codex-worker",
   "displayName": "Codex Worker",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "Neon 直派本机 Codex；独立任务并发、按编号等待、短回执按需取原文。"
 }

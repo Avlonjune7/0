@@ -129,3 +129,23 @@ class WorkerTests(unittest.TestCase):
         with self.assertRaises(subprocess.TimeoutExpired):
             cw.capture([sys.executable, "-c", "import time;time.sleep(20)"], str(ROOT), .3)
         self.assertLess(time.monotonic() - t0, 8)
+
+    def test_interrupted_host_recovers_original_worker(self):
+        finish = threading.Event()
+        def run(**args):
+            self.assertTrue(finish.wait(4))
+            return dict(status="completed", session_id="original-session", full_summary="done")
+        with tempfile.TemporaryDirectory() as other, patch.object(cw, "run_task", side_effect=run) as mock:
+            try:
+                start = call(cw.TOOL_SINGLE, workspace=str(ROOT), task="OrderDetail", background=True)
+                # New host turn has no run_id and changed instructions.
+                lookup = call(cw.TOOL_GET_RESULT, workspace=str(ROOT / "tests" / ".."))
+                row = next(r for r in lookup["runs"] if r["run_id"] == start["run_id"])
+                self.assertEqual((row["status"], row["task"]), ("running", "OrderDetail"))
+                self.assertEqual(call(cw.TOOL_GET_RESULT, workspace=other)["runs"], [])
+            finally:
+                finish.set()
+            receipt = call(cw.TOOL_GET_RESULT, run_id=row["run_id"], wait_seconds=4)
+            self.assertEqual(receipt["session_id"], "original-session")
+            self.assertEqual(call(cw.TOOL_GET_RESULT, workspace=str(ROOT))["runs"][0]["status"], "completed")
+            mock.assert_called_once()

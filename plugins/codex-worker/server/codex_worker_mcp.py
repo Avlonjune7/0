@@ -176,11 +176,11 @@ TOOL_GET_RESULT_DEF = {
     "inputSchema": {
         "type": "object",
         "properties": {
-            "run_id": {"type": "string", "minLength": 1, "description": "Run identifier."},
+            "run_id": {"type": "string", "minLength": 1},
+            "workspace": {"type": "string", "description": "Alone: recover active runs and last 3 completed runs in this project."},
             "wait_seconds": {"type": "integer", "minimum": 0, "maximum": MAX_REQUEST_SECONDS},
             "task_id": {"type": "string", "minLength": 1, "description": "Subtask id to inspect."},
         },
-        "required": ["run_id"],
         "additionalProperties": False,
     },
 }
@@ -671,6 +671,19 @@ def compact_receipt(rec):
     return compact
 
 
+def workspace_key(path):
+    return os.path.normcase(os.path.abspath(path))
+
+
+def workspace_runs(workspace):
+    key = workspace_key(validate_workspace(workspace))
+    with STATE_LOCK:
+        active = [rid for rid in IN_FLIGHT.values() if JOBS[rid]["workspace"] == key]
+        recent = [rid for rid in reversed(FINISHED) if JOBS[rid]["workspace"] == key][:3]
+        return {"runs": [{"run_id": rid, "status": JOBS[rid]["receipt"]["status"], "task": JOBS[rid]["label"]}
+                         for rid in active + recent]}
+
+
 def submit(name, args, background):
     key = hashlib.sha256(json.dumps([name, args], sort_keys=True, ensure_ascii=False).encode()).digest()
     with STATE_LOCK:
@@ -681,6 +694,11 @@ def submit(name, args, background):
         else:
             run_id = uuid.uuid4().hex
             job = {"done": threading.Event(), "receipt": {"status": "running"}, "details": {}}
+            label = args.get("task", "")
+            if name == TOOL_BATCH and isinstance(args.get("tasks"), list):
+                label = ", ".join(str(t.get("id") or t.get("task", ""))[:40]
+                                  for t in args["tasks"][:3] if isinstance(t, dict))
+            job.update(workspace=workspace_key(args["workspace"]), label=make_one_line(str(label), 100))
             IN_FLIGHT[key] = run_id
             JOBS[run_id] = job
             owner = True
@@ -730,7 +748,7 @@ def dispatch(method, params):
         return {
             "protocolVersion": requested if requested in versions else versions[0],
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "codex-worker", "version": "1.6.0"},
+            "serverInfo": {"name": "codex-worker", "version": "1.6.1"},
         }
     if method == "ping":
         return {}
@@ -753,6 +771,8 @@ def dispatch(method, params):
         if not isinstance(background, bool) or not isinstance(args.get("include_git", False), bool):
             raise ValueError("Invalid run options")
         payload = submit(name, args, background)
+    elif name == TOOL_GET_RESULT and set(args) == {"workspace"}:
+        payload = workspace_runs(args["workspace"])
     elif name == TOOL_GET_RESULT:
         if "run_id" not in args or set(args) - {"run_id", "task_id", "wait_seconds"}:
             raise ValueError("Invalid result arguments")
