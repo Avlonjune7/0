@@ -122,6 +122,25 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(group["Stop"], custom_stop)
         self.assertFalse(install_mod.agy_hooks(data))
 
+    def test_codex_worker_plugin_install_and_generated_mcp_config(self):
+        with TemporaryDirectory(prefix="cga-plugin-") as tmp:
+            root = Path(tmp)
+            codex = root / ".codex"
+            agy = root / ".gemini" / "config"
+            claude = root / ".claude"
+            self.assertEqual(install_mod.run_install(codex, agy, claude, check=True), 1)
+            self.assertEqual(install_mod.run_install(codex, agy, claude, check=False), 0)
+            self.assertEqual(install_mod.run_install(codex, agy, claude, check=True), 0)
+
+            plug = agy / "plugins" / "codex-worker"
+            self.assertTrue((plug / "plugin.json").is_file())
+            self.assertTrue((plug / "rules" / "AGENTS.md").is_file())
+            self.assertTrue((plug / "server" / "codex_worker_mcp.py").is_file())
+            mcp = json.loads((plug / "mcp_config.json").read_text(encoding="utf-8"))
+            srv = mcp["mcpServers"]["codex-worker"]
+            self.assertEqual(srv["timeoutSeconds"], 600)
+            self.assertEqual(Path(srv["args"][1]).resolve(), (plug / "server" / "codex_worker_mcp.py").resolve())
+
     def test_tune_codex_preserves_nested_feature_subtable_without_toml_conflict(self):
         nested_toml = (
             "[features]\n"

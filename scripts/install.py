@@ -122,7 +122,26 @@ def copies(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path = CLAU
     pairs += [(p, codex_dir / "agents" / p.name) for p in sorted((REPO / "agents").glob("*.toml"))]
     pairs += [(REPO / "hooks" / GUARD, codex_dir / "hooks" / GUARD), (REPO / "hooks" / GUARD, agy_dir / "hooks" / GUARD)]
     pairs += [(REPO / "rules" / "default.rules", codex_dir / "rules" / "default.rules")]
+    plugin_src = REPO / "plugins" / "codex-worker"
+    if plugin_src.is_dir():
+        for p in sorted(plugin_src.rglob("*")):
+            if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc" and p.name != "mcp_config.json":
+                pairs.append((p, agy_dir / "plugins" / "codex-worker" / p.relative_to(plugin_src)))
     return pairs
+
+
+def codex_worker_mcp_config(agy_dir: Path, python_exe: str | None = None) -> str:
+    server_path = agy_dir.resolve() / "plugins" / "codex-worker" / "server" / "codex_worker_mcp.py"
+    payload = {
+        "mcpServers": {
+            "codex-worker": {
+                "command": python_exe or sys.executable,
+                "args": ["-B", str(server_path)],
+                "timeoutSeconds": 600,
+            }
+        }
+    }
+    return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
 
 
 def codex_hooks(data: dict, codex_dir: Path = CODEX, strip_impeccable: bool = False) -> bool:
@@ -222,6 +241,17 @@ def run_install(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path =
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 backup_once(dst)
                 shutil.copyfile(src, dst)
+
+    if (REPO / "plugins" / "codex-worker").is_dir():
+        mcp_cfg = agy_dir / "plugins" / "codex-worker" / "mcp_config.json"
+        expected_mcp = codex_worker_mcp_config(agy_dir).encode("utf-8")
+        if norm(mcp_cfg) != expected_mcp:
+            dirty = True
+            print(f"~ {mcp_cfg}")
+            if not check:
+                mcp_cfg.parent.mkdir(parents=True, exist_ok=True)
+                backup_once(mcp_cfg)
+                mcp_cfg.write_bytes(expected_mcp)
 
     hook_targets = [
         (codex_dir / "hooks.json", lambda d: codex_hooks(d, codex_dir=codex_dir, strip_impeccable=tune_codex)),

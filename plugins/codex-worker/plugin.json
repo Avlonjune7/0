@@ -1,0 +1,6 @@
+{
+  "name": "codex-worker",
+  "displayName": "Codex Worker",
+  "version": "1.3.1",
+  "description": "全局 Codex 工作区执行器：按绝对路径支持前后端并行写、批准测试入口自动验收、全链路统一截止时间、短回执按需展开。"
+}
