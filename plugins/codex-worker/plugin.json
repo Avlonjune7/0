@@ -1,6 +1,6 @@
 {
   "name": "codex-worker",
   "displayName": "Codex Worker",
-  "version": "1.5.0",
-  "description": "全局 Codex 极速执行器：无沙箱直跑、零拦截不限并发、复用 ~/.codex/agents/*.toml、自由实跑 verify_cmd 与短回执按需展开。"
+  "version": "1.6.0",
+  "description": "Neon 直派本机 Codex；独立任务并发、按编号等待、短回执按需取原文。"
 }

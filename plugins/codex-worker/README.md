@@ -1,6 +1,16 @@
-# Codex Worker（全局插件 v1.5.0 极速版）
+# Codex Worker 1.6.0
 
-- **无沙箱直跑**：写任务默认使用 `--dangerously-bypass-approvals-and-sandbox`（与本机 `config.toml` 一致），彻底消除 Windows 沙箱导致的构建/缓存重试延迟。
-- **零拦截全并发**：去掉路径锁与强制 `files_hint` 拦截，1 次 `codex_run_batch` 直接不限并发全量派发（`files_hint` 仅用于加速 Codex 直达目标文件）。
-- **全异常防挂起 + 自由实跑验收**：后台线程全量异常兜底绝不静默卡死，支持任意 `verify_cmd` 实跑并采集真实退出码。
-- **短回执渐进式披露**：批次回执每项仅 ≤ 180 字一行摘要，完整输出与失败诊断通过 `codex_get_result(run_id, task_id)` 按需拉取。
+Antigravity 直接派单给本机 Codex CLI。模型、思考深度、速度和执行权限继续沿用本机角色配置。
+
+| 场景 | 用法 |
+| --- | --- |
+| 一件事 | codex_run_task。默认等待，给 Neon 一行不超过 180 字的摘要。 |
+| 独立工作 | codex_run_batch 默认同时启动全部子任务，每批最多 100 项。共享验收写在批次 verify_cmd，全部子任务完成后只运行一次。相同的子项命令会自动跳过。 |
+| 边跑边做别的事 | 传 background=true，先拿 run_id。用 codex_get_result 传 run_id 和 wait_seconds（最长 560 秒）等待结果。插件不主动唤醒宿主。 |
+| 更多细节 | codex_get_result 传 run_id 和 task_id。单任务用 task，批次用子任务 id，批次验收用 @batch。详情保留 Codex 最终原文、会话 ID、实际可识别的模型参数及可用的失败诊断。验收日志保留末尾最多 25 行、1200 字。 |
+| 同一件事继续改 | 传 session_id 和新增要求。新工作独立派单。 |
+| 看 Git 状态 | 默认派单和收尾都不跑 Git。显式传 include_git=true 后，仅在收尾读取工作区状态，含既有改动。 |
+
+完全相同的在途参数在同一个 MCP 服务进程内共用一次执行，同步和后台模式可以互相接续。已完成后再次派单会重新执行。服务在内存保留最近 32 个已完成任务或批次；重启会清空回执。请在同一服务内用 run_id 取结果。
+
+startup_ms 从服务进入单个子任务到 CLI 进程启动，elapsed_ms 为该子任务含验收的总耗时。两者均不含宿主排队。并发受本机资源和模型服务配额影响。

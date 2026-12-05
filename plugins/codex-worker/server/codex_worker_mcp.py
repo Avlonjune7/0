@@ -1,14 +1,6 @@
-"""Global multithreaded stdio MCP server delegating single & parallel batch tasks to local Codex CLI.
-
-v1.5.0 (full-speed edition):
-- Zero sandbox friction for write tasks (--dangerously-bypass-approvals-and-sandbox, matching user config.toml).
-- Zero path-lock rejections: uncapped parallel codex_run_batch dispatches immediately without bouncing main agent.
-- Full exception safety in worker threads (never silently drops JSON-RPC responses or hangs client).
-- Reuses ~/.codex/agents/<agent>.toml (explorer/worker/reviewer/custom) as single source of truth.
-- Direct server-side verify_cmd execution with real exit codes & shared request deadline (<= 560s).
-- Progressive disclosure: concise 1-line batch summaries; codex_get_result returns full output + failure diagnostics.
-"""
+"""Local Codex CLI dispatcher for Antigravity (stdio MCP)."""
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -34,23 +26,16 @@ TOOL_GET_RESULT = "codex_get_result"
 
 MAX_BATCH_TASKS = 100
 MAX_REQUEST_SECONDS = 560  # Strictly below MCP timeoutSeconds=600
-MAX_SINGLE_SUMMARY_CHARS = 2000
 MAX_BATCH_LINE_CHARS = 180
 MAX_STORED_RUNS = 32
 
 STDOUT_LOCK = threading.Lock()
 STATE_LOCK = threading.Lock()
 ACTIVE_SESSIONS = set()
-BATCH_STORE = {}
-BATCH_STORE_ORDER = []
-
-
-def _store_batch_details(run_id, details_map):
-    with STATE_LOCK:
-        BATCH_STORE[run_id] = details_map
-        BATCH_STORE_ORDER.append(run_id)
-        while len(BATCH_STORE_ORDER) > MAX_STORED_RUNS:
-            BATCH_STORE.pop(BATCH_STORE_ORDER.pop(0), None)
+# Only completed runs count toward retention. Active identical submissions share a job.
+JOBS = {}
+IN_FLIGHT = {}
+FINISHED = []
 
 
 TASK_COMMON_PROPS = {
@@ -64,33 +49,33 @@ TASK_COMMON_PROPS = {
         "type": "string",
         "minLength": 1,
         "maxLength": 64,
-        "description": "Codex agent profile from ~/.codex/agents/<agent>.toml (e.g. 'worker', 'explorer', 'reviewer'). Defaults to 'worker'.",
+        "description": "Local role profile; default worker.",
     },
     "sandbox": {
         "type": "string",
         "enum": list(SANDBOXES),
-        "description": "Optional sandbox override ('danger-full-access', 'workspace-write', or 'read-only'). Defaults to profile sandbox_mode or 'danger-full-access'.",
+        "description": "Optional profile override.",
     },
     "files_hint": {
         "type": "array",
         "items": {"type": "string", "minLength": 1},
         "maxItems": 20,
-        "description": "Optional relative file/dir paths to inspect/edit first for faster startup.",
+        "description": "Relevant paths.",
     },
     "verify_cmd": {
         "type": "string",
         "maxLength": 500,
-        "description": "Optional test/build command executed locally by MCP server after Codex finishes to produce verified/verify_failed.",
+        "description": "Server runs this after success.",
     },
     "session_id": {
         "type": "string",
         "minLength": 1,
         "maxLength": 128,
-        "description": "Explicit session_id from a prior receipt to resume warm Codex context.",
+        "description": "Resume the same task.",
     },
     "model": {
         "type": "string",
-        "description": "Override model ID only when explicitly requested (e.g. gpt-6.2-sol, gpt-6-luna).",
+        "description": "Optional model override.",
     },
     "reasoning_effort": {
         "type": "string",
@@ -100,7 +85,7 @@ TASK_COMMON_PROPS = {
     "speed": {
         "type": "string",
         "enum": list(SPEED_TIERS),
-        "description": "Only set when user specifies speed: standard, fast, or ultrafast.",
+        "description": "Optional speed override.",
     },
     "timeout_seconds": {
         "type": "integer",
@@ -110,12 +95,14 @@ TASK_COMMON_PROPS = {
     },
 }
 
+RUN_OPTIONS = {
+    "background": {"type": "boolean", "description": "Return run_id immediately; join with codex_get_result."},
+    "include_git": {"type": "boolean", "description": "Collect workspace-wide Git status after completion."},
+}
+
 TOOL_SINGLE_DEF = {
     "name": TOOL_SINGLE,
-    "description": (
-        "Delegate a single task inside a local workspace directly to local Codex CLI, reusing "
-        "~/.codex/agents/<agent>.toml. Write tasks bypass sandbox for maximum speed."
-    ),
+    "description": "Delegate one task. Returns a short receipt; task_id=task retrieves full detail.",
     "inputSchema": {
         "type": "object",
         "properties": {
@@ -124,6 +111,7 @@ TOOL_SINGLE_DEF = {
                 "minLength": 1,
                 "description": "Absolute path to the target project root directory.",
             },
+            **RUN_OPTIONS,
             **TASK_COMMON_PROPS,
         },
         "required": ["workspace", "task"],
@@ -133,10 +121,7 @@ TOOL_SINGLE_DEF = {
 
 TOOL_BATCH_DEF = {
     "name": TOOL_BATCH,
-    "description": (
-        "Run up to 100 independent Codex subtasks in parallel in ONE tool call (uncapped concurrency by default, zero lock rejections). "
-        "All subtasks share one request deadline. Returns concise 1-line summaries; use codex_get_result(run_id, task_id) for full output & failure details."
-    ),
+    "description": "Run independent tasks concurrently. Root verify_cmd runs once after all succeed.",
     "inputSchema": {
         "type": "object",
         "properties": {
@@ -165,11 +150,13 @@ TOOL_BATCH_DEF = {
                 },
                 "description": "List of independent subtasks to execute concurrently.",
             },
+            **RUN_OPTIONS,
+            "verify_cmd": TASK_COMMON_PROPS["verify_cmd"],
             "max_concurrency": {
                 "type": "integer",
                 "minimum": 1,
                 "maximum": MAX_BATCH_TASKS,
-                "description": "Optional concurrency limit. Omit for uncapped parallel execution; set 1 for serial execution.",
+                "description": "Default: all tasks concurrently.",
             },
             "timeout_seconds": {
                 "type": "integer",
@@ -185,14 +172,15 @@ TOOL_BATCH_DEF = {
 
 TOOL_GET_RESULT_DEF = {
     "name": TOOL_GET_RESULT,
-    "description": "Fetch the full summary and failure/verification details of a subtask from a previous codex_run_batch call.",
+    "description": "Get a receipt, or full details with task_id (single: task, batch: item id, batch verification: @batch). wait_seconds waits without polling.",
     "inputSchema": {
         "type": "object",
         "properties": {
-            "run_id": {"type": "string", "minLength": 1, "description": "run_id returned by codex_run_batch."},
+            "run_id": {"type": "string", "minLength": 1, "description": "Run identifier."},
+            "wait_seconds": {"type": "integer", "minimum": 0, "maximum": MAX_REQUEST_SECONDS},
             "task_id": {"type": "string", "minLength": 1, "description": "Subtask id to inspect."},
         },
-        "required": ["run_id", "task_id"],
+        "required": ["run_id"],
         "additionalProperties": False,
     },
 }
@@ -338,75 +326,54 @@ def _parse_git_porcelain_z(raw_bytes):
     return entries
 
 
-def git_snapshot(ws):
-    git = shutil.which("git")
-    if not git:
-        return False, set()
-    try:
-        chk = subprocess.run(
-            [git, "rev-parse", "--is-inside-work-tree"],
-            cwd=ws, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, timeout=5,
-        )
-        if chk.returncode != 0 or chk.stdout.strip().lower() != "true":
-            return False, set()
-        st = subprocess.run(
-            [git, "status", "--porcelain", "-z"],
-            cwd=ws, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10,
-        )
-        return True, set(_parse_git_porcelain_z(st.stdout))
-    except Exception:
-        return False, set()
+def capture(cmd, ws, seconds, *, tail=False, limit=65536, stderr=subprocess.DEVNULL):
+    # Waiting on a process handle is bounded even when a grandchild inherits stdout.
+    with tempfile.TemporaryFile() as out:
+        proc = subprocess.Popen(cmd, cwd=ws, stdin=subprocess.DEVNULL, stdout=out, stderr=stderr)
+        try:
+            proc.wait(timeout=seconds)
+        except subprocess.TimeoutExpired:
+            kill_process_tree(proc)
+            raise
+        size = out.seek(0, os.SEEK_END)
+        out.seek(max(0, size - limit) if tail else 0)
+        return proc.returncode, out.read(limit), size > limit
 
 
-def git_workspace_observation(ws, before_entries):
+def observe_git(ws, deadline):
     git = shutil.which("git")
-    if not git:
-        return [], ""
-    try:
-        st = subprocess.run(
-            [git, "status", "--porcelain", "-z"],
-            cwd=ws, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10,
-        )
-        after_entries = _parse_git_porcelain_z(st.stdout)
-        changed = [e[1] for e in after_entries if e not in before_entries] or [e[1] for e in after_entries]
-        diff = subprocess.run(
-            [git, "diff", "--stat"],
-            cwd=ws, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace", timeout=10,
-        )
-        stat_text = diff.stdout.strip()
-        if len(stat_text) > 1200:
-            stat_text = stat_text[:1200] + "\n...(truncated)"
-        return changed, stat_text
-    except Exception:
-        return [], ""
+    seconds = min(3, deadline - time.monotonic())
+    if git and seconds > 0:
+        try:
+            rc, raw, truncated = capture([git, "--no-optional-locks", "status", "--porcelain", "-z"], ws, seconds)
+            if rc == 0:
+                if truncated:
+                    raw = raw[:raw.rfind(b"\x00") + 1]
+                return {"workspace_git_changed_files": [p for _, p in _parse_git_porcelain_z(raw)],
+                        "git_status_truncated": truncated}
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return {"git_status_unavailable": True}
 
 
 def run_verify_cmd(ws, verify_cmd, remaining_seconds):
-    if remaining_seconds <= 1:
-        return "verify_failed", -1, "请求剩余时间不足，无法执行自动验收"
-    shell_cmd = ["powershell", "-NoProfile", "-Command", verify_cmd] if os.name == "nt" else ["sh", "-c", verify_cmd]
-    proc = subprocess.Popen(
-        shell_cmd, cwd=ws, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-    )
+    if remaining_seconds <= 0:
+        return "verify_failed", -1, "验收截止时间已到"
+    shell_cmd = (["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                  verify_cmd + "\nif (-not $?) { if ($LASTEXITCODE) { exit $LASTEXITCODE }; exit 1 }"]
+                 if os.name == "nt" else ["sh", "-c", verify_cmd])
     try:
-        out_bytes, _ = proc.communicate(timeout=remaining_seconds)
+        rc, raw, _ = capture(shell_cmd, ws, remaining_seconds, tail=True, limit=8192, stderr=subprocess.STDOUT)
     except subprocess.TimeoutExpired:
-        kill_process_tree(proc)
-        return "verify_failed", -1, f"verify_cmd 超出共享截止时间（剩余 {int(remaining_seconds)}s）"
-    text = out_bytes.decode("utf-8", "replace").strip()
-    lines = text.splitlines()
-    if len(lines) > 25:
-        text = "\n".join(lines[-25:])
-    if len(text) > 1200:
-        text = text[-1200:]
-    return ("verified" if proc.returncode == 0 else "verify_failed"), proc.returncode, text
+        return "verify_failed", -1, "验收超时"
+    return ("verified" if rc == 0 else "verify_failed"), rc, "\n".join(raw.decode("utf-8", "replace").splitlines()[-25:])[-1200:]
 
 
 def build_prompt(dev_instructions, task, files_hint):
     parts = []
     if dev_instructions:
         parts.append(dev_instructions)
-    parts.append("请直接调用终端/文件工具访问工作区文件完成任务，不要等待外部贴出文件内容。")
+    parts.append("直接访问工作区完成任务。无法完成时以 [BLOCKED] 开头并给出原因。")
     if files_hint:
         parts.append("优先查看/负责路径：" + ", ".join(files_hint))
     parts.append(task.strip())
@@ -430,10 +397,12 @@ def run_task(
     reasoning_effort=None,
     speed=None,
     timeout_seconds=300,
-    collect_git=True,
+    include_git=False,
+    batch_verify=None,
     task_id=None,
     deadline=None,
 ):
+    started = time.monotonic()
     receipt = {
         "executor": "Codex CLI",
         "agent": agent,
@@ -493,9 +462,11 @@ def run_task(
         if not cli:
             raise ValueError("找不到本机 Codex CLI（codex.exe / codex.cmd）")
 
-        is_git, before_git = git_snapshot(ws) if collect_git else (False, set())
         prompt = build_prompt(dev_instructions, task, files_hint)
 
+        delegated_checks = list(dict.fromkeys(c for c in (verify_cmd, batch_verify) if c))
+        if delegated_checks:
+            prompt += "\n以下验收由编排器自动执行一次，勿重复运行：" + " / ".join(delegated_checks)
         with tempfile.TemporaryDirectory() as tmp:
             last_file = Path(tmp) / "last.txt"
             if session_id:
@@ -531,12 +502,15 @@ def run_task(
             if rem_for_codex <= 1:
                 raise ValueError("超出共享请求截止时间，未启动 Codex")
 
-            with tempfile.TemporaryFile() as stderr_file:
+            with tempfile.TemporaryFile() as stderr_file, tempfile.TemporaryFile() as prompt_file:
+                prompt_file.write(prompt.encode("utf-8"))
+                prompt_file.seek(0)
                 proc = subprocess.Popen(
-                    cmd, cwd=ws, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=stderr_file,
+                    cmd, cwd=ws, stdin=prompt_file, stdout=subprocess.DEVNULL, stderr=stderr_file,
                 )
+                receipt["startup_ms"] = round((time.monotonic() - started) * 1000)
                 try:
-                    proc.communicate(input=prompt.encode("utf-8"), timeout=rem_for_codex)
+                    proc.wait(timeout=rem_for_codex)
                 except subprocess.TimeoutExpired:
                     kill_process_tree(proc)
                     stderr_file.seek(0)
@@ -567,11 +541,6 @@ def run_task(
                 raise ValueError("Codex 返回空回复，视为执行失败")
 
             receipt["full_summary"] = raw_reply
-            receipt["summary"] = (
-                raw_reply[:MAX_SINGLE_SUMMARY_CHARS] + "\n...(truncated)"
-                if len(raw_reply) > MAX_SINGLE_SUMMARY_CHARS
-                else raw_reply
-            )
             receipt["status"] = "blocked" if raw_reply.startswith("[BLOCKED]") else "completed"
 
             if verify_cmd and receipt["status"] == "completed":
@@ -585,12 +554,8 @@ def run_task(
                     receipt["status"] = "failed"
                     receipt["error"] = f"verify_cmd 验收失败（退出码 {v_code}）"
 
-            if is_git:
-                obs_files, diff_stat = git_workspace_observation(ws, before_git)
-                if obs_files:
-                    receipt["workspace_git_changed_files"] = obs_files
-                if diff_stat:
-                    receipt["workspace_git_diff_stat"] = diff_stat
+            if include_git:
+                receipt.update(observe_git(ws, eff_deadline))
     except Exception as exc:
         receipt["status"] = "failed"
         receipt["error"] = str(exc)
@@ -599,10 +564,11 @@ def run_task(
             with STATE_LOCK:
                 ACTIVE_SESSIONS.discard(locked_sid)
 
+    receipt["elapsed_ms"] = round((time.monotonic() - started) * 1000)
     return receipt
 
 
-def run_batch(workspace, tasks, max_concurrency=None, timeout_seconds=480):
+def run_batch(workspace, tasks, max_concurrency=None, timeout_seconds=480, verify_cmd=None, include_git=False):
     t0 = time.monotonic()
     ws = validate_workspace(workspace)
 
@@ -617,6 +583,9 @@ def run_batch(workspace, tasks, max_concurrency=None, timeout_seconds=480):
     else:
         raise ValueError(f"max_concurrency 必须是 1~{MAX_BATCH_TASKS} 之间的整数")
 
+    if verify_cmd is not None and (not isinstance(verify_cmd, str) or not 0 < len(verify_cmd.strip()) <= 500):
+        raise ValueError("批次 verify_cmd 必须是 1~500 字符")
+    verify_cmd = verify_cmd.strip() if verify_cmd else None
     batch_deadline = t0 + timeout_seconds
     prepared = []
     seen_ids = set()
@@ -625,13 +594,17 @@ def run_batch(workspace, tasks, max_concurrency=None, timeout_seconds=480):
     for idx, item in enumerate(tasks):
         if not isinstance(item, dict) or set(item) - allowed_item_keys or "task" not in item:
             raise ValueError(f"第 {idx + 1} 个子任务参数无效")
+        item_budget = item.get("timeout_seconds", timeout_seconds)
+        if type(item_budget) is not int or not 30 <= item_budget <= MAX_REQUEST_SECONDS:
+            raise ValueError(f"第 {idx + 1} 项 timeout_seconds 无效")
         label = item.get("id") or f"task-{idx + 1}"
+        if not isinstance(label, str) or label == "@batch":
+            raise ValueError("无效或保留的任务 id")
         if label in seen_ids:
             raise ValueError(f"批次包含重复的任务 id：'{label}'")
         seen_ids.add(label)
         prepared.append((idx, label, item))
 
-    is_git, before_git = git_snapshot(ws)
     results = [None] * len(prepared)
     details_map = {}
 
@@ -645,40 +618,17 @@ def run_batch(workspace, tasks, max_concurrency=None, timeout_seconds=480):
             agent=item.get("agent", "worker"),
             sandbox=item.get("sandbox"),
             files_hint=item.get("files_hint"),
-            verify_cmd=item.get("verify_cmd"),
+            verify_cmd=None if verify_cmd and str(item.get("verify_cmd", "")).strip() == verify_cmd else item.get("verify_cmd"),
+            batch_verify=verify_cmd,
             session_id=item.get("session_id"),
             model=item.get("model"),
             reasoning_effort=item.get("reasoning_effort"),
             speed=item.get("speed"),
             timeout_seconds=min(item_budget, MAX_REQUEST_SECONDS),
-            collect_git=False,
             task_id=label,
             deadline=item_deadline,
         )
-        full_text = rec.pop("full_summary", "")
-        compact = {
-            "id": label,
-            "agent": rec["agent"],
-            "status": rec["status"],
-            "verification_status": rec["verification_status"],
-            "model": rec["model"],
-            "reasoning_effort": rec["reasoning_effort"],
-            "requested_speed": rec["requested_speed"],
-            "summary": make_one_line(rec.get("summary", "") or rec.get("error", "")),
-        }
-        for k in ("session_id", "error", "verify_exit_code"):
-            if k in rec:
-                compact[k] = rec[k]
-
-        detail = {
-            "status": rec["status"],
-            "verification_status": rec["verification_status"],
-            "full_summary": full_text,
-        }
-        for k in ("error", "diagnostic", "cli_exit_code", "verify_exit_code", "verify_output"):
-            if k in rec:
-                detail[k] = rec[k]
-        return idx, label, compact, detail
+        return idx, label, compact_receipt(rec), rec
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futures = [pool.submit(_exec_one, entry) for entry in prepared]
@@ -687,33 +637,90 @@ def run_batch(workspace, tasks, max_concurrency=None, timeout_seconds=480):
             results[idx] = compact
             details_map[label] = detail
 
-    run_id = uuid.uuid4().hex[:10]
-    _store_batch_details(run_id, details_map)
-
     failed = sum(1 for r in results if r["status"] == "failed")
     blocked = sum(1 for r in results if r["status"] == "blocked")
     overall = "failed" if failed == len(results) else ("partial" if (failed or blocked) else "completed")
 
     batch_receipt = {
         "executor": "Codex CLI (batch)",
-        "run_id": run_id,
         "status": overall,
         "workspace": str(ws),
         "total": len(results),
         "concurrency": workers,
-        "elapsed_seconds": round(time.monotonic() - t0, 2),
         "failed": failed,
         "blocked": blocked,
         "results": results,
-        "detail_hint": "如需查看某子任务完整输出或失败诊断，请调用 codex_get_result(run_id, task_id)",
+        "verification_status": "unverified",
     }
-    if is_git:
-        obs_files, diff_stat = git_workspace_observation(ws, before_git)
-        if obs_files:
-            batch_receipt["workspace_git_changed_files"] = obs_files
-        if diff_stat:
-            batch_receipt["workspace_git_diff_stat"] = diff_stat
-    return batch_receipt
+    if verify_cmd and overall == "completed":
+        status, code, output = run_verify_cmd(ws, verify_cmd, batch_deadline - time.monotonic())
+        batch_receipt.update(verification_status=status, verify_exit_code=code)
+        details_map["@batch"] = {"verification_status": status, "verify_exit_code": code, "verify_output": output}
+        if status == "verify_failed":
+            batch_receipt.update(status="failed", error="批次验收失败")
+    if include_git:
+        batch_receipt.update(observe_git(ws, batch_deadline))
+    batch_receipt["elapsed_seconds"] = round(time.monotonic() - t0, 2)
+    return batch_receipt, details_map
+
+
+def compact_receipt(rec):
+    compact = {k: rec[k] for k in ("id", "status", "session_id", "verification_status", "verify_exit_code",
+                                    "startup_ms", "elapsed_ms") if k in rec}
+    compact["summary"] = make_one_line(rec.get("error") or rec.get("full_summary", ""))
+    return compact
+
+
+def submit(name, args, background):
+    key = hashlib.sha256(json.dumps([name, args], sort_keys=True, ensure_ascii=False).encode()).digest()
+    with STATE_LOCK:
+        run_id = IN_FLIGHT.get(key)
+        if run_id:
+            job = JOBS[run_id]
+            owner = False
+        else:
+            run_id = uuid.uuid4().hex
+            job = {"done": threading.Event(), "receipt": {"status": "running"}, "details": {}}
+            IN_FLIGHT[key] = run_id
+            JOBS[run_id] = job
+            owner = True
+
+    def execute():
+        try:
+            if name == TOOL_BATCH:
+                receipt, details = run_batch(**args)
+            else:
+                rec = run_task(**args)
+                receipt = compact_receipt(rec)
+                if args.get("include_git"):
+                    receipt.update({k: v for k, v in rec.items() if k.startswith(("workspace_git_", "git_status_"))})
+                details = {"task": rec}
+        except Exception as exc:
+            receipt, details = {"status": "failed", "error": str(exc)}, {}
+        with STATE_LOCK:
+            job.update(receipt=receipt, details=details)
+            IN_FLIGHT.pop(key)
+            FINISHED.append(run_id)
+            if len(FINISHED) > MAX_STORED_RUNS:
+                JOBS.pop(FINISHED.pop(0))
+            job["done"].set()
+
+    if owner:
+        if background:
+            try:
+                threading.Thread(target=execute, daemon=False).start()
+            except RuntimeError:
+                with STATE_LOCK:
+                    JOBS.pop(run_id)
+                    IN_FLIGHT.pop(key)
+                    job["receipt"] = {"status": "failed", "error": "无法创建后台线程"}
+                    job["done"].set()
+                raise
+        else:
+            execute()
+    if not background:
+        job["done"].wait()
+    return {"run_id": run_id, **job["receipt"]}
 
 
 def dispatch(method, params):
@@ -723,7 +730,7 @@ def dispatch(method, params):
         return {
             "protocolVersion": requested if requested in versions else versions[0],
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "codex-worker", "version": "1.5.0"},
+            "serverInfo": {"name": "codex-worker", "version": "1.6.0"},
         }
     if method == "ping":
         return {}
@@ -737,62 +744,37 @@ def dispatch(method, params):
     if not isinstance(args, dict):
         raise ValueError("Invalid arguments")
 
-    if name == TOOL_SINGLE:
-        allowed = set(TASK_COMMON_PROPS) | {"workspace"}
-        if set(args) - allowed or "workspace" not in args or "task" not in args:
-            raise ValueError("Invalid arguments for codex_run_task")
-        receipt = run_task(
-            workspace=args["workspace"],
-            task=args["task"],
-            agent=args.get("agent", "worker"),
-            sandbox=args.get("sandbox"),
-            files_hint=args.get("files_hint"),
-            verify_cmd=args.get("verify_cmd"),
-            session_id=args.get("session_id"),
-            model=args.get("model"),
-            reasoning_effort=args.get("reasoning_effort"),
-            speed=args.get("speed"),
-            timeout_seconds=args.get("timeout_seconds", 300),
-        )
-        receipt.pop("full_summary", None)
-        return {
-            "content": [{"type": "text", "text": json.dumps(receipt, ensure_ascii=False)}],
-            "isError": receipt["status"] == "failed",
-        }
-
-    if name == TOOL_BATCH:
-        allowed = {"workspace", "tasks", "max_concurrency", "timeout_seconds"}
-        if set(args) - allowed or "workspace" not in args or "tasks" not in args:
-            raise ValueError("Invalid arguments for codex_run_batch")
-        try:
-            receipt = run_batch(
-                workspace=args["workspace"],
-                tasks=args["tasks"],
-                max_concurrency=args.get("max_concurrency"),
-                timeout_seconds=args.get("timeout_seconds", 480),
-            )
-            is_err = receipt["status"] == "failed"
-        except Exception as exc:
-            receipt = {"executor": "Codex CLI (batch)", "status": "failed", "error": str(exc)}
-            is_err = True
-        return {
-            "content": [{"type": "text", "text": json.dumps(receipt, ensure_ascii=False)}],
-            "isError": is_err,
-        }
-
-    if name == TOOL_GET_RESULT:
-        if set(args) != {"run_id", "task_id"}:
-            raise ValueError("Invalid arguments for codex_get_result")
+    if name in (TOOL_SINGLE, TOOL_BATCH):
+        schema = (TOOL_SINGLE_DEF if name == TOOL_SINGLE else TOOL_BATCH_DEF)["inputSchema"]
+        if set(args) - schema["properties"].keys() or not set(schema["required"]).issubset(args):
+            raise ValueError("Invalid dispatch arguments")
+        args = dict(args)
+        background = args.pop("background", False)
+        if not isinstance(background, bool) or not isinstance(args.get("include_git", False), bool):
+            raise ValueError("Invalid run options")
+        payload = submit(name, args, background)
+    elif name == TOOL_GET_RESULT:
+        if "run_id" not in args or set(args) - {"run_id", "task_id", "wait_seconds"}:
+            raise ValueError("Invalid result arguments")
+        wait = args.get("wait_seconds", 0)
+        if type(wait) is not int or not 0 <= wait <= MAX_REQUEST_SECONDS:
+            raise ValueError("Invalid wait_seconds")
         with STATE_LOCK:
-            run_map = BATCH_STORE.get(args["run_id"])
-            detail = run_map.get(args["task_id"]) if run_map else None
-        if detail is None:
-            payload = {"status": "not_found", "error": "找不到对应的 run_id 或 task_id（可能已过期或服务已重启）"}
-            return {"content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False)}], "isError": True}
-        payload = {"run_id": args["run_id"], "task_id": args["task_id"], **detail}
-        return {"content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False)}], "isError": False}
-
-    raise ValueError("Unknown tool")
+            job = JOBS.get(args["run_id"])
+        if job is None:
+            payload = {"status": "not_found", "error": "任务不存在、已过期或服务已重启"}
+        elif not job["done"].wait(wait):
+            payload = {"status": "running"}
+        elif "task_id" in args:
+            payload = job["details"].get(args["task_id"], {"status": "not_found", "error": "无此详情"})
+        else:
+            payload = job["receipt"]
+        payload = {**args, **payload}
+        payload.pop("wait_seconds", None)
+    else:
+        raise ValueError("Unknown tool")
+    return {"content": [{"type": "text", "text": json.dumps(payload, ensure_ascii=False)}],
+            "isError": payload.get("status") in ("failed", "not_found")}
 
 
 def _write_response(rid, response):
@@ -818,7 +800,7 @@ def _handle_message(msg):
 
 
 def main():
-    threads = []
+    active = []
     for line in sys.stdin.buffer:
         if not line.strip():
             continue
@@ -832,11 +814,12 @@ def main():
         if msg.get("method") == "tools/call":
             t = threading.Thread(target=_handle_message, args=(msg,), daemon=False)
             t.start()
-            threads.append(t)
+            active = [thread for thread in active if thread.is_alive()]
+            active.append(t)
         else:
             _handle_message(msg)
-    for t in threads:
-        t.join()
+    for thread in active:
+        thread.join()
 
 
 if __name__ == "__main__":
