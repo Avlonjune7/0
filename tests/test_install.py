@@ -23,6 +23,9 @@ class InstallTest(unittest.TestCase):
             claude.mkdir(parents=True)
 
             (codex / "AGENTS.md").write_text("old agents", encoding="utf-8")
+            plugin = agy / "plugins" / "codex-worker"
+            (plugin / "rules").mkdir(parents=True)
+            (plugin / "rules" / "AGENTS.md").write_text("old routing", encoding="utf-8")
             initial_hooks = {
                 "hooks": {
                     "Stop": [{
@@ -42,6 +45,8 @@ class InstallTest(unittest.TestCase):
             self.assertEqual(install_mod.run_install(codex, agy, claude, check=True, tune_codex=False), 0)
 
             self.assertTrue((codex / "AGENTS.md.bak").is_file())
+            self.assertEqual((plugin / "AGENTS.md.bak").read_text(encoding="utf-8"), "old routing")
+            self.assertFalse((plugin / "rules" / "AGENTS.md.bak").exists())
             self.assertTrue((codex / "hooks.json.bak").is_file())
             self.assertTrue((claude / "CLAUDE.md").is_file())
             self.assertTrue((codex / "rules" / "default.rules").is_file())

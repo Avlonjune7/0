@@ -55,9 +55,9 @@ def norm(p: Path) -> bytes:
     return p.read_bytes().replace(b"\r\n", b"\n") if p.exists() else b""
 
 
-def backup_once(path: Path) -> None:
+def backup_once(path: Path, *, directory: Path | None = None) -> None:
     if path.is_file():
-        bak = path.with_suffix(path.suffix + ".bak")
+        bak = (directory or path.parent) / (path.name + ".bak")
         if not bak.exists():
             shutil.copyfile(path, bak)
 
@@ -239,7 +239,9 @@ def run_install(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path =
             print(f"~ {dst}")
             if not check:
                 dst.parent.mkdir(parents=True, exist_ok=True)
-                backup_once(dst)
+                # Antigravity treats even .bak files under plugin rules/ as active rules.
+                rule_dir = agy_dir / "plugins" / "codex-worker" / "rules"
+                backup_once(dst, directory=rule_dir.parent if dst.parent == rule_dir else None)
                 shutil.copyfile(src, dst)
 
     if (REPO / "plugins" / "codex-worker").is_dir():
