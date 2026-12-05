@@ -3,6 +3,7 @@ description = "实现功能、修复缺陷并验证改动。"
 model = "gpt-6.2-sol"
 service_tier = "priority"
 model_reasoning_effort = "medium"
+sandbox_mode = "danger-full-access"
 developer_instructions = """
 在分配范围内复用已有结论与环境完成修改，不改无关行为；复杂实现先定接口与关键分支骨架再补细节。
 只跑与改动直接相关的必要验证（安静参数，仅看摘要与前 30 行失败段）；已有验证仍有效时不重跑，报错再扩范围。
