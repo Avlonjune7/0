@@ -1,11 +1,11 @@
 """Global multithreaded stdio MCP server delegating single & parallel batch tasks to local Codex CLI.
 
-v1.4.0 (efficiency edition):
+v1.5.0 (full-speed edition):
+- Zero sandbox friction for write tasks (--dangerously-bypass-approvals-and-sandbox, matching user config.toml).
+- Zero path-lock rejections: uncapped parallel codex_run_batch dispatches immediately without bouncing main agent.
 - Full exception safety in worker threads (never silently drops JSON-RPC responses or hangs client).
 - Reuses ~/.codex/agents/<agent>.toml (explorer/worker/reviewer/custom) as single source of truth.
-- Uncapped default batch concurrency; absolute-path write lock allows disjoint parallel writes (frontend/ vs backend/).
-- Direct server-side verify_cmd execution (any project test/build command for write tasks) with real exit codes.
-- Shared request deadline (<= 560s, below MCP 600s) with native codex.exe preference & Windows process-tree kill.
+- Direct server-side verify_cmd execution with real exit codes & shared request deadline (<= 560s).
 - Progressive disclosure: concise 1-line batch summaries; codex_get_result returns full output + failure diagnostics.
 """
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -26,7 +26,7 @@ PLUGIN_ROOT = Path(__file__).resolve().parents[1]
 SETTINGS_FILE = PLUGIN_ROOT / "settings.json"
 EFFORTS = ("low", "medium", "high", "xhigh", "max", "ultra")
 SPEED_TIERS = {"standard": "default", "fast": "priority", "ultrafast": "ultrafast"}
-SANDBOXES = ("workspace-write", "read-only")
+SANDBOXES = ("danger-full-access", "workspace-write", "read-only")
 
 TOOL_SINGLE = "codex_run_task"
 TOOL_BATCH = "codex_run_batch"
@@ -40,58 +40,9 @@ MAX_STORED_RUNS = 32
 
 STDOUT_LOCK = threading.Lock()
 STATE_LOCK = threading.Lock()
-
-# Active write claims: {claim_id: set_of_normalized_absolute_paths}
-ACTIVE_WRITE_CLAIMS = {}
 ACTIVE_SESSIONS = set()
-# Stored batch full results: {run_id: {task_id: detail_dict}}
 BATCH_STORE = {}
 BATCH_STORE_ORDER = []
-
-
-def _norm_abs(path_obj):
-    s = Path(path_obj).resolve().as_posix().rstrip("/")
-    return s.lower() if os.name == "nt" else s
-
-
-def _abs_claim_paths(ws, rel_hints):
-    ws_resolved = Path(ws).resolve()
-    if not rel_hints:
-        return {_norm_abs(ws_resolved)}
-    out = set()
-    for h in rel_hints:
-        if not isinstance(h, str) or not h.strip():
-            continue
-        p = Path(h.strip())
-        target = p.resolve() if p.is_absolute() else (ws_resolved / p).resolve()
-        out.add(_norm_abs(target))
-    return out or {_norm_abs(ws_resolved)}
-
-
-def _paths_overlap(a, b):
-    return a == b or a.startswith(b + "/") or b.startswith(a + "/")
-
-
-def _acquire_write_claim(ws, rel_hints, label):
-    claim_paths = _abs_claim_paths(ws, rel_hints)
-    claim_id = f"{label}:{uuid.uuid4().hex[:8]}"
-    with STATE_LOCK:
-        for other_id, other_paths in ACTIVE_WRITE_CLAIMS.items():
-            for p1 in claim_paths:
-                for p2 in other_paths:
-                    if _paths_overlap(p1, p2):
-                        other_label = other_id.split(":", 1)[0]
-                        raise ValueError(
-                            f"并发写入冲突：任务 '{label}' ({p1}) 与运行中任务 '{other_label}' ({p2}) 路径重叠；请拆分为互不重叠的 files_hint 或等待完成"
-                        )
-        ACTIVE_WRITE_CLAIMS[claim_id] = claim_paths
-    return claim_id
-
-
-def _release_write_claim(claim_id):
-    if claim_id:
-        with STATE_LOCK:
-            ACTIVE_WRITE_CLAIMS.pop(claim_id, None)
 
 
 def _store_batch_details(run_id, details_map):
@@ -118,13 +69,13 @@ TASK_COMMON_PROPS = {
     "sandbox": {
         "type": "string",
         "enum": list(SANDBOXES),
-        "description": "Optional sandbox mode ('workspace-write' or 'read-only'). Defaults to agent profile's sandbox_mode (or 'workspace-write').",
+        "description": "Optional sandbox override ('danger-full-access', 'workspace-write', or 'read-only'). Defaults to profile sandbox_mode or 'danger-full-access'.",
     },
     "files_hint": {
         "type": "array",
         "items": {"type": "string", "minLength": 1},
         "maxItems": 20,
-        "description": "Relative file/dir paths to inspect/own. Required and must be disjoint for concurrent write tasks.",
+        "description": "Optional relative file/dir paths to inspect/edit first for faster startup.",
     },
     "verify_cmd": {
         "type": "string",
@@ -163,8 +114,7 @@ TOOL_SINGLE_DEF = {
     "name": TOOL_SINGLE,
     "description": (
         "Delegate a single task inside a local workspace directly to local Codex CLI, reusing "
-        "~/.codex/agents/<agent>.toml. Supports disjoint parallel writes, session_id resume, "
-        "server-side verify_cmd execution, and workspace git observation."
+        "~/.codex/agents/<agent>.toml. Write tasks bypass sandbox for maximum speed."
     ),
     "inputSchema": {
         "type": "object",
@@ -184,8 +134,7 @@ TOOL_SINGLE_DEF = {
 TOOL_BATCH_DEF = {
     "name": TOOL_BATCH,
     "description": (
-        "Run up to 100 independent Codex subtasks in parallel in ONE tool call (uncapped concurrency by default). "
-        "Allows concurrent writes when each write task specifies disjoint files_hint (e.g. frontend/ vs backend/). "
+        "Run up to 100 independent Codex subtasks in parallel in ONE tool call (uncapped concurrency by default, zero lock rejections). "
         "All subtasks share one request deadline. Returns concise 1-line summaries; use codex_get_result(run_id, task_id) for full output & failure details."
     ),
     "inputSchema": {
@@ -269,8 +218,8 @@ def validate_workspace(raw_path):
     if not path.exists() or not path.is_dir():
         raise ValueError(f"workspace 目录不存在：{raw_path}")
     resolved = path.resolve()
-    if resolved.parent == resolved or resolved == Path.home().resolve():
-        raise ValueError("不允许将磁盘根目录或用户主目录根路径作为 workspace")
+    if resolved.parent == resolved:
+        raise ValueError("不允许将磁盘根目录作为 workspace")
     return resolved
 
 
@@ -350,9 +299,9 @@ def resolve_execution_config(agent_name, sandbox, model, effort, speed):
         eff_speed = {"default": "standard", "priority": "fast"}.get(tier, tier)
 
     prof_sb = profile.get("sandbox_mode")
-    eff_sandbox = sandbox if sandbox is not None else (prof_sb if prof_sb in SANDBOXES else "workspace-write")
+    eff_sandbox = sandbox if sandbox is not None else (prof_sb if prof_sb in SANDBOXES else "danger-full-access")
     if eff_sandbox not in SANDBOXES:
-        raise ValueError("sandbox 只接受 workspace-write 或 read-only")
+        raise ValueError("sandbox 可选 " + ", ".join(SANDBOXES))
 
     flags = []
     if eff_model is not None:
@@ -453,16 +402,13 @@ def run_verify_cmd(ws, verify_cmd, remaining_seconds):
     return ("verified" if proc.returncode == 0 else "verify_failed"), proc.returncode, text
 
 
-def build_prompt(dev_instructions, task, sandbox, files_hint, scoped_write):
+def build_prompt(dev_instructions, task, files_hint):
     parts = []
     if dev_instructions:
         parts.append(dev_instructions)
     parts.append("请直接调用终端/文件工具访问工作区文件完成任务，不要等待外部贴出文件内容。")
     if files_hint:
-        if scoped_write and sandbox == "workspace-write":
-            parts.append("【修改范围】本次为并发写入任务，请只修改以下路径内的文件：" + ", ".join(files_hint))
-        else:
-            parts.append("优先查看/负责路径：" + ", ".join(files_hint))
+        parts.append("优先查看/负责路径：" + ", ".join(files_hint))
     parts.append(task.strip())
     return "\n\n".join(parts)
 
@@ -486,8 +432,6 @@ def run_task(
     timeout_seconds=300,
     collect_git=True,
     task_id=None,
-    pre_claimed=False,
-    scoped_write=False,
     deadline=None,
 ):
     receipt = {
@@ -505,7 +449,6 @@ def run_task(
     if task_id is not None:
         receipt["id"] = task_id
 
-    claim_id = None
     locked_sid = None
     try:
         ws = validate_workspace(workspace)
@@ -546,22 +489,23 @@ def run_task(
                 ACTIVE_SESSIONS.add(session_id)
                 locked_sid = session_id
 
-        if eff_sandbox == "workspace-write" and not pre_claimed:
-            claim_id = _acquire_write_claim(ws, files_hint, task_id or agent)
-
         cli = find_codex_cli()
         if not cli:
             raise ValueError("找不到本机 Codex CLI（codex.exe / codex.cmd）")
 
         is_git, before_git = git_snapshot(ws) if collect_git else (False, set())
-        prompt = build_prompt(dev_instructions, task, eff_sandbox, files_hint, scoped_write)
+        prompt = build_prompt(dev_instructions, task, files_hint)
 
         with tempfile.TemporaryDirectory() as tmp:
             last_file = Path(tmp) / "last.txt"
             if session_id:
+                sb_flags = (
+                    ["--dangerously-bypass-approvals-and-sandbox"]
+                    if eff_sandbox == "danger-full-access"
+                    else ["-c", f"sandbox_mode={eff_sandbox}"]
+                )
                 cmd = [
-                    cli, "exec", "resume", *flags,
-                    "-c", f"sandbox_mode={eff_sandbox}",
+                    cli, "exec", "resume", *flags, *sb_flags,
                     "--skip-git-repo-check",
                     "-o", str(last_file),
                     session_id,
@@ -569,10 +513,14 @@ def run_task(
                 ]
                 receipt["resumed"] = True
             else:
+                sb_flags = (
+                    ["--dangerously-bypass-approvals-and-sandbox"]
+                    if eff_sandbox == "danger-full-access"
+                    else ["--sandbox", eff_sandbox]
+                )
                 cmd = [
-                    cli, "exec", *flags,
+                    cli, "exec", *flags, *sb_flags,
                     "-C", str(ws),
-                    "--sandbox", eff_sandbox,
                     "--skip-git-repo-check",
                     "--color", "never",
                     "-o", str(last_file),
@@ -609,7 +557,7 @@ def run_task(
                 receipt["cli_exit_code"] = proc.returncode
                 if proc.returncode:
                     receipt["diagnostic"] = diagnostic(log)
-                    raise ValueError("Codex 执行失败，请核对登录、额度、网络、会话 ID 或沙箱权限")
+                    raise ValueError("Codex 执行失败，请核对登录、额度、网络或会话 ID")
 
             if not last_file.is_file():
                 raise ValueError("Codex 未生成最终回复文件")
@@ -650,7 +598,6 @@ def run_task(
         if locked_sid:
             with STATE_LOCK:
                 ACTIVE_SESSIONS.discard(locked_sid)
-        _release_write_claim(claim_id)
 
     return receipt
 
@@ -671,9 +618,7 @@ def run_batch(workspace, tasks, max_concurrency=None, timeout_seconds=480):
         raise ValueError(f"max_concurrency 必须是 1~{MAX_BATCH_TASKS} 之间的整数")
 
     batch_deadline = t0 + timeout_seconds
-    serial_mode = workers == 1
     prepared = []
-    write_items = []
     seen_ids = set()
     allowed_item_keys = set(TASK_COMMON_PROPS) | {"id"}
 
@@ -682,95 +627,65 @@ def run_batch(workspace, tasks, max_concurrency=None, timeout_seconds=480):
             raise ValueError(f"第 {idx + 1} 个子任务参数无效")
         label = item.get("id") or f"task-{idx + 1}"
         if label in seen_ids:
-            raise ValueError(f"批次包含重复的任务 id：'{label}'，派发前已拒绝")
+            raise ValueError(f"批次包含重复的任务 id：'{label}'")
         seen_ids.add(label)
+        prepared.append((idx, label, item))
 
-        agent = item.get("agent", "worker")
-        _, _, eff_sandbox, _ = resolve_execution_config(
-            agent, item.get("sandbox"), item.get("model"), item.get("reasoning_effort"), item.get("speed")
+    is_git, before_git = git_snapshot(ws)
+    results = [None] * len(prepared)
+    details_map = {}
+
+    def _exec_one(entry):
+        idx, label, item = entry
+        item_budget = item.get("timeout_seconds", timeout_seconds)
+        item_deadline = min(batch_deadline, time.monotonic() + item_budget)
+        rec = run_task(
+            workspace=str(ws),
+            task=item["task"],
+            agent=item.get("agent", "worker"),
+            sandbox=item.get("sandbox"),
+            files_hint=item.get("files_hint"),
+            verify_cmd=item.get("verify_cmd"),
+            session_id=item.get("session_id"),
+            model=item.get("model"),
+            reasoning_effort=item.get("reasoning_effort"),
+            speed=item.get("speed"),
+            timeout_seconds=min(item_budget, MAX_REQUEST_SECONDS),
+            collect_git=False,
+            task_id=label,
+            deadline=item_deadline,
         )
-        hints = item.get("files_hint") or []
-        if eff_sandbox == "workspace-write":
-            write_items.append((idx, label, hints))
-        prepared.append((idx, label, item, eff_sandbox, hints))
+        full_text = rec.pop("full_summary", "")
+        compact = {
+            "id": label,
+            "agent": rec["agent"],
+            "status": rec["status"],
+            "verification_status": rec["verification_status"],
+            "model": rec["model"],
+            "reasoning_effort": rec["reasoning_effort"],
+            "requested_speed": rec["requested_speed"],
+            "summary": make_one_line(rec.get("summary", "") or rec.get("error", "")),
+        }
+        for k in ("session_id", "error", "verify_exit_code"):
+            if k in rec:
+                compact[k] = rec[k]
 
-    parallel_writes = (not serial_mode) and len(write_items) >= 2
-    if parallel_writes:
-        for _, label, hints in write_items:
-            if not hints:
-                raise ValueError(
-                    f"并发写入缺少边界：子任务 '{label}' 未指定 files_hint。多个写任务并发时请指定互不重叠的 files_hint，或设 max_concurrency=1 串行执行"
-                )
+        detail = {
+            "status": rec["status"],
+            "verification_status": rec["verification_status"],
+            "full_summary": full_text,
+        }
+        for k in ("error", "diagnostic", "cli_exit_code", "verify_exit_code", "verify_output"):
+            if k in rec:
+                detail[k] = rec[k]
+        return idx, label, compact, detail
 
-    claimed_ids = []
-    try:
-        if not serial_mode:
-            for _, label, hints in write_items:
-                claimed_ids.append(_acquire_write_claim(ws, hints, label))
-
-        is_git, before_git = git_snapshot(ws)
-        results = [None] * len(prepared)
-        details_map = {}
-
-        def _exec_one(entry):
-            idx, label, item, _, _ = entry
-            item_budget = item.get("timeout_seconds", timeout_seconds)
-            item_deadline = min(batch_deadline, time.monotonic() + item_budget)
-            rec = run_task(
-                workspace=str(ws),
-                task=item["task"],
-                agent=item.get("agent", "worker"),
-                sandbox=item.get("sandbox"),
-                files_hint=item.get("files_hint"),
-                verify_cmd=item.get("verify_cmd"),
-                session_id=item.get("session_id"),
-                model=item.get("model"),
-                reasoning_effort=item.get("reasoning_effort"),
-                speed=item.get("speed"),
-                timeout_seconds=min(item_budget, MAX_REQUEST_SECONDS),
-                collect_git=False,
-                task_id=label,
-                pre_claimed=not serial_mode,
-                scoped_write=parallel_writes,
-                deadline=item_deadline,
-            )
-            full_text = rec.pop("full_summary", "")
-            compact = {
-                "id": label,
-                "agent": rec["agent"],
-                "status": rec["status"],
-                "verification_status": rec["verification_status"],
-                "model": rec["model"],
-                "reasoning_effort": rec["reasoning_effort"],
-                "requested_speed": rec["requested_speed"],
-                "summary": make_one_line(rec.get("summary", "") or rec.get("error", "")),
-            }
-            if "session_id" in rec:
-                compact["session_id"] = rec["session_id"]
-            if "error" in rec:
-                compact["error"] = rec["error"]
-            if "verify_exit_code" in rec:
-                compact["verify_exit_code"] = rec["verify_exit_code"]
-
-            detail = {
-                "status": rec["status"],
-                "verification_status": rec["verification_status"],
-                "full_summary": full_text,
-            }
-            for k in ("error", "diagnostic", "cli_exit_code", "verify_exit_code", "verify_output"):
-                if k in rec:
-                    detail[k] = rec[k]
-            return idx, label, compact, detail
-
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            futures = [pool.submit(_exec_one, entry) for entry in prepared]
-            for fut in as_completed(futures):
-                idx, label, compact, detail = fut.result()
-                results[idx] = compact
-                details_map[label] = detail
-    finally:
-        for cid in claimed_ids:
-            _release_write_claim(cid)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [pool.submit(_exec_one, entry) for entry in prepared]
+        for fut in as_completed(futures):
+            idx, label, compact, detail = fut.result()
+            results[idx] = compact
+            details_map[label] = detail
 
     run_id = uuid.uuid4().hex[:10]
     _store_batch_details(run_id, details_map)
@@ -808,7 +723,7 @@ def dispatch(method, params):
         return {
             "protocolVersion": requested if requested in versions else versions[0],
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "codex-worker", "version": "1.4.0"},
+            "serverInfo": {"name": "codex-worker", "version": "1.5.0"},
         }
     if method == "ping":
         return {}

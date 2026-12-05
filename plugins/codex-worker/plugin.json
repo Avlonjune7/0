@@ -1,6 +1,6 @@
 {
   "name": "codex-worker",
   "displayName": "Codex Worker",
-  "version": "1.4.0",
-  "description": "全局 Codex 高效执行器：复用 ~/.codex/agents/*.toml，支持前后端并发写（默认不限并发）、自由 verify_cmd 实跑验收、短回执按需展开与全异常防挂起兜底。"
+  "version": "1.5.0",
+  "description": "全局 Codex 极速执行器：无沙箱直跑、零拦截不限并发、复用 ~/.codex/agents/*.toml、自由实跑 verify_cmd 与短回执按需展开。"
 }
