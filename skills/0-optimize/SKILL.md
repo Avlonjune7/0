@@ -10,13 +10,13 @@ disable-model-invocation: true
 
 ## 核心原则
 
-1. **全局杠杆优先**：优先合并重叠概念与重复弹窗/菜单入口，消除跨模块重复链路、死代码/依赖与架构级 I/O/锁瓶颈，不做无依据微观调优。
+1. **全局杠杆优先**：优先合并重叠概念与跨页同构 UI/逻辑（列表行、卡片壳、分页、状态标、弹窗/菜单与状态字典），消除重复链路、死代码/依赖与 I/O/锁瓶颈，不做无依据微观调优。
 2. **契约与免动区**：不静默破坏公共 API 与业务语义；`Passed` 模块禁顺手重构。
 
 ## 1. 基线测绘（只读）
 
 - 读项目根 `AGENTS.md` / `CLAUDE.md`，记录开工 `git status`。
-- **静态快照**：运行 `python <本技能目录>/scripts/baseline_snapshot.py --out <before.json>`（若 `truncated: true` 须说明未全量扫描）。
+- **静态快照与横向查重**：运行 `python <本技能目录>/scripts/baseline_snapshot.py --out <before.json>`（`truncated: true` 须说明），并用只读搜索/explorer 横向核对跨页同构组件与状态字典，未查重前不提前把已改页面划入 `Passed`。
 - **动态基线**：按 [references/audit-profiles.md](references/audit-profiles.md) 采集适用象限指标（Web 禁测 dev server）。
 
 ## 2. 诊断、分批实施与复测
