@@ -127,6 +127,31 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(group["Stop"], custom_stop)
         self.assertFalse(install_mod.agy_hooks(data))
 
+    def test_upgrade_retires_scan_hook_and_preserves_custom_hooks(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            targets = root / "codex", root / "agy", root / "claude"
+            install_mod.run_install(*targets)
+            manifest = targets[1] / "plugins/codex-worker/hooks.json"
+            self.assertFalse(manifest.exists())
+            old = {"type": "command", "command": "python -B ./server/scan_guard.py", "timeout": 3}
+            custom = {"type": "command", "command": "echo keep"}
+            for hooks in ([old, custom], [old]):
+                data = {"codex-worker-scan": {"PreToolUse": [{"matcher": "^call_mcp_tool$", "hooks": hooks}]}}
+                if custom in hooks:
+                    data["unrelated"] = {"Stop": [{"hooks": [custom]}]}
+                before = json.dumps(data)
+                manifest.write_text(before, encoding="utf-8")
+                self.assertEqual(install_mod.run_install(*targets, check=True), 1)
+                self.assertEqual(manifest.read_text(encoding="utf-8"), before)
+                self.assertEqual(install_mod.run_install(*targets), 0)
+                if custom in hooks:
+                    data["codex-worker-scan"]["PreToolUse"][0]["hooks"] = [custom]
+                    self.assertEqual(json.loads(manifest.read_text(encoding="utf-8")), data)
+                else:
+                    self.assertFalse(manifest.exists())
+                self.assertEqual(install_mod.run_install(*targets, check=True), 0)
+
     def test_codex_worker_plugin_install_and_generated_mcp_config(self):
         with TemporaryDirectory(prefix="cga-plugin-") as tmp:
             root = Path(tmp)

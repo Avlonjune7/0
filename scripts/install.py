@@ -231,6 +231,28 @@ def agy_hooks(data: dict, agy_dir: Path = AGY) -> bool:
     return True
 
 
+def retire_scan_hook(data: dict) -> bool:
+    group = data.get("codex-worker-scan", {})
+    entries = group.get("PreToolUse", [])
+    remaining = []
+    for entry in entries:
+        hooks = entry.get("hooks", [])
+        kept = [h for h in hooks if h.get("command") != "python -B ./server/scan_guard.py"]
+        if kept == hooks:
+            remaining.append(entry)
+        elif kept:
+            remaining.append({**entry, "hooks": kept})
+    if remaining == entries:
+        return False
+    if remaining:
+        group["PreToolUse"] = remaining
+    else:
+        del group["PreToolUse"]
+        if not group:
+            del data["codex-worker-scan"]
+    return True
+
+
 def run_install(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path = CLAUDE, check: bool = False, tune_codex: bool = False) -> int:
     dirty = False
     for src, dst in copies(codex_dir, agy_dir, claude_dir):
@@ -245,6 +267,19 @@ def run_install(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path =
                 shutil.copyfile(src, dst)
 
     if (REPO / "plugins" / "codex-worker").is_dir():
+        # Older installations registered the retired routing hook in this plugin.
+        manifest = agy_dir / "plugins" / "codex-worker" / "hooks.json"
+        if manifest.is_file():
+            data = json.loads(manifest.read_text(encoding="utf-8-sig"))
+            if retire_scan_hook(data):
+                dirty = True
+                print(f"- retired scan hook in {manifest}")
+                if not check:
+                    backup_once(manifest)
+                    if data:
+                        manifest.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                    else:
+                        manifest.unlink()
         mcp_cfg = agy_dir / "plugins" / "codex-worker" / "mcp_config.json"
         expected_mcp = codex_worker_mcp_config(agy_dir).encode("utf-8")
         if norm(mcp_cfg) != expected_mcp:
