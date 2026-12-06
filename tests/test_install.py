@@ -63,6 +63,27 @@ class InstallTest(unittest.TestCase):
             self.assertFalse(parsed["plugins"]["pdf@openai-primary-runtime"]["enabled"])
             self.assertTrue(parsed["features"]["multi_agent_v2"])
 
+    def test_codex_install_repairs_stale_guard_paths(self):
+        with TemporaryDirectory(prefix="guard path ") as tmp:
+            root = Path(tmp)
+            targets = (root / "codex", root / "agy", root / "claude")
+            install_mod.run_install(*targets)
+            path = targets[0] / "hooks.json"
+            expected = json.loads(path.read_text(encoding="utf-8"))
+            handlers = expected["hooks"]["PreToolUse"][0]["hooks"]
+            handlers.insert(0, {"type": "command", "command": "python custom_git_guard.py"})
+            for key in ("command", "commandWindows"):
+                with self.subTest(key=key):
+                    stale = json.loads(json.dumps(expected))
+                    stale["hooks"]["PreToolUse"][0]["hooks"][1][key] = 'python "old profile/hooks/git_guard.py"'
+                    before = json.dumps(stale).encode()
+                    path.write_bytes(before)
+                    self.assertEqual(install_mod.run_install(*targets, check=True), 1)
+                    self.assertEqual(path.read_bytes(), before)
+                    self.assertEqual(install_mod.run_install(*targets), 0)
+                    self.assertEqual(json.loads(path.read_text(encoding="utf-8")), expected)
+                    self.assertEqual(install_mod.run_install(*targets, check=True), 0)
+
     def test_antigravity_install_detects_and_repairs_guard_drift(self):
         with TemporaryDirectory(prefix="cga-install-") as tmp:
             root = Path(tmp)

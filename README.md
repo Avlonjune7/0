@@ -43,7 +43,7 @@ python -B scripts/deploy.py --check
 | `python -B scripts/deploy.py --global-only` | 只同步全局规则、子代理、策略和护栏 |
 | `python -B scripts/deploy.py --skills-only --check` | 只检查技能文件差异 |
 
-技能同步会以仓库版本更新各目标中的受管技能目录。本机修改如需保留，先用下方预览命令核对。
+部署会覆盖本机受管技能。先用上表的 `--skills-only --check` 核对差异。
 
 ### 仓库入口
 

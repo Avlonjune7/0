@@ -148,20 +148,24 @@ def codex_hooks(data: dict, codex_dir: Path = CODEX, strip_impeccable: bool = Fa
                     del hooks[evt]
     groups = hooks.setdefault("PreToolUse", [])
     wanted_matcher = "Bash|shell|exec_command|local_shell|exec|code_mode_exec"
+    script = codex_dir / "hooks" / GUARD
+    commands = {"command": f"python '{script.as_posix()}'", "commandWindows": f'python "{script}"'}
+    managed = re.compile(rf"""python\s+['"]?(?:[^'"\r\n]*[\\/])?{re.escape(GUARD)}['"]?""", re.I)
     for g in groups:
         for h in g.get("hooks", []):
-            if GUARD in h.get("command", "") + h.get("commandWindows", ""):
+            if any(managed.fullmatch(h.get(key, "")) for key in commands):
+                if any(h.get(key) != value for key, value in commands.items()):
+                    h.update(commands)
+                    changed = True
                 if g.get("matcher") != wanted_matcher:
                     g["matcher"] = wanted_matcher
                     return True
                 return changed
-    script = codex_dir / "hooks" / GUARD
     groups.append({
         "matcher": wanted_matcher,
         "hooks": [{
             "type": "command",
-            "command": f"python '{script.as_posix()}'",
-            "commandWindows": f'python "{script}"',
+            **commands,
             "timeout": 5,
             "statusMessage": "Git guard",
         }],
