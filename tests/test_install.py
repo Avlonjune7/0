@@ -23,9 +23,6 @@ class InstallTest(unittest.TestCase):
             claude.mkdir(parents=True)
 
             (codex / "AGENTS.md").write_text("old agents", encoding="utf-8")
-            plugin = agy / "plugins" / "codex-worker"
-            (plugin / "rules").mkdir(parents=True)
-            (plugin / "rules" / "AGENTS.md").write_text("old routing", encoding="utf-8")
             initial_hooks = {
                 "hooks": {
                     "Stop": [{
@@ -45,8 +42,6 @@ class InstallTest(unittest.TestCase):
             self.assertEqual(install_mod.run_install(codex, agy, claude, check=True, tune_codex=False), 0)
 
             self.assertTrue((codex / "AGENTS.md.bak").is_file())
-            self.assertEqual((plugin / "AGENTS.md.bak").read_text(encoding="utf-8"), "old routing")
-            self.assertFalse((plugin / "rules" / "AGENTS.md.bak").exists())
             self.assertTrue((codex / "hooks.json.bak").is_file())
             self.assertTrue((claude / "CLAUDE.md").is_file())
             self.assertTrue((codex / "rules" / "default.rules").is_file())
@@ -126,66 +121,6 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(unrelated, custom_event)
         self.assertEqual(group["Stop"], custom_stop)
         self.assertFalse(install_mod.agy_hooks(data))
-
-    def test_upgrade_retires_scan_hook_and_preserves_custom_hooks(self):
-        with TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            targets = root / "codex", root / "agy", root / "claude"
-            install_mod.run_install(*targets)
-            manifest = targets[1] / "plugins/codex-worker/hooks.json"
-            self.assertFalse(manifest.exists())
-            old = {"type": "command", "command": "python -B ./server/scan_guard.py", "timeout": 3}
-            custom = {"type": "command", "command": "echo keep"}
-            for hooks in ([old, custom], [old]):
-                data = {"codex-worker-scan": {"PreToolUse": [{"matcher": "^call_mcp_tool$", "hooks": hooks}]}}
-                if custom in hooks:
-                    data["unrelated"] = {"Stop": [{"hooks": [custom]}]}
-                before = json.dumps(data)
-                manifest.write_text(before, encoding="utf-8")
-                self.assertEqual(install_mod.run_install(*targets, check=True), 1)
-                self.assertEqual(manifest.read_text(encoding="utf-8"), before)
-                self.assertEqual(install_mod.run_install(*targets), 0)
-                if custom in hooks:
-                    data["codex-worker-scan"]["PreToolUse"][0]["hooks"] = [custom]
-                    self.assertEqual(json.loads(manifest.read_text(encoding="utf-8")), data)
-                else:
-                    self.assertFalse(manifest.exists())
-                self.assertEqual(install_mod.run_install(*targets, check=True), 0)
-
-    def test_codex_worker_plugin_install_and_generated_mcp_config(self):
-        with TemporaryDirectory(prefix="cga-plugin-") as tmp:
-            root = Path(tmp)
-            codex = root / ".codex"
-            agy = root / ".gemini" / "config"
-            claude = root / ".claude"
-            self.assertEqual(install_mod.run_install(codex, agy, claude, check=True), 1)
-            self.assertEqual(install_mod.run_install(codex, agy, claude, check=False), 0)
-            self.assertEqual(install_mod.run_install(codex, agy, claude, check=True), 0)
-
-            plug = agy / "plugins" / "codex-worker"
-            self.assertTrue((plug / "plugin.json").is_file())
-            self.assertTrue((plug / "rules" / "AGENTS.md").is_file())
-            self.assertTrue((plug / "server" / "codex_worker_mcp.py").is_file())
-            mcp = json.loads((plug / "mcp_config.json").read_text(encoding="utf-8"))
-            srv = mcp["mcpServers"]["codex-worker"]
-            self.assertEqual(srv["timeoutSeconds"], 600)
-            self.assertEqual(Path(srv["args"][1]).resolve(), (plug / "server" / "codex_worker_mcp.py").resolve())
-
-            # Regression: unexpected exception in _handle_message must still send a JSON-RPC error (no hang)
-            mcp_spec = importlib.util.spec_from_file_location("codex_worker_mcp_mod", plug / "server" / "codex_worker_mcp.py")
-            mcp_mod = importlib.util.module_from_spec(mcp_spec)
-            mcp_spec.loader.exec_module(mcp_mod)
-            captured = []
-            orig_dispatch, orig_write = mcp_mod.dispatch, mcp_mod._write_response
-            try:
-                mcp_mod.dispatch = lambda m, p: (_ for _ in ()).throw(RuntimeError("boom"))
-                mcp_mod._write_response = lambda rid, resp: captured.append((rid, resp))
-                mcp_mod._handle_message({"id": 99, "method": "tools/call", "params": {}})
-            finally:
-                mcp_mod.dispatch, mcp_mod._write_response = orig_dispatch, orig_write
-            self.assertEqual(len(captured), 1)
-            self.assertEqual(captured[0][0], 99)
-            self.assertEqual(captured[0][1]["error"]["code"], -32603)
 
     def test_tune_codex_preserves_nested_feature_subtable_without_toml_conflict(self):
         nested_toml = (

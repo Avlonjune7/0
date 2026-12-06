@@ -55,9 +55,9 @@ def norm(p: Path) -> bytes:
     return p.read_bytes().replace(b"\r\n", b"\n") if p.exists() else b""
 
 
-def backup_once(path: Path, *, directory: Path | None = None) -> None:
+def backup_once(path: Path) -> None:
     if path.is_file():
-        bak = (directory or path.parent) / (path.name + ".bak")
+        bak = path.parent / (path.name + ".bak")
         if not bak.exists():
             shutil.copyfile(path, bak)
 
@@ -122,26 +122,7 @@ def copies(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path = CLAU
     pairs += [(p, codex_dir / "agents" / p.name) for p in sorted((REPO / "agents").glob("*.toml"))]
     pairs += [(REPO / "hooks" / GUARD, codex_dir / "hooks" / GUARD), (REPO / "hooks" / GUARD, agy_dir / "hooks" / GUARD)]
     pairs += [(REPO / "rules" / "default.rules", codex_dir / "rules" / "default.rules")]
-    plugin_src = REPO / "plugins" / "codex-worker"
-    if plugin_src.is_dir():
-        for p in sorted(plugin_src.rglob("*")):
-            if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc" and p.name != "mcp_config.json":
-                pairs.append((p, agy_dir / "plugins" / "codex-worker" / p.relative_to(plugin_src)))
     return pairs
-
-
-def codex_worker_mcp_config(agy_dir: Path, python_exe: str | None = None) -> str:
-    server_path = agy_dir.resolve() / "plugins" / "codex-worker" / "server" / "codex_worker_mcp.py"
-    payload = {
-        "mcpServers": {
-            "codex-worker": {
-                "command": python_exe or sys.executable,
-                "args": ["-B", str(server_path)],
-                "timeoutSeconds": 600,
-            }
-        }
-    }
-    return json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
 
 
 def codex_hooks(data: dict, codex_dir: Path = CODEX, strip_impeccable: bool = False) -> bool:
@@ -231,28 +212,6 @@ def agy_hooks(data: dict, agy_dir: Path = AGY) -> bool:
     return True
 
 
-def retire_scan_hook(data: dict) -> bool:
-    group = data.get("codex-worker-scan", {})
-    entries = group.get("PreToolUse", [])
-    remaining = []
-    for entry in entries:
-        hooks = entry.get("hooks", [])
-        kept = [h for h in hooks if h.get("command") != "python -B ./server/scan_guard.py"]
-        if kept == hooks:
-            remaining.append(entry)
-        elif kept:
-            remaining.append({**entry, "hooks": kept})
-    if remaining == entries:
-        return False
-    if remaining:
-        group["PreToolUse"] = remaining
-    else:
-        del group["PreToolUse"]
-        if not group:
-            del data["codex-worker-scan"]
-    return True
-
-
 def run_install(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path = CLAUDE, check: bool = False, tune_codex: bool = False) -> int:
     dirty = False
     for src, dst in copies(codex_dir, agy_dir, claude_dir):
@@ -261,34 +220,8 @@ def run_install(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path =
             print(f"~ {dst}")
             if not check:
                 dst.parent.mkdir(parents=True, exist_ok=True)
-                # Antigravity treats even .bak files under plugin rules/ as active rules.
-                rule_dir = agy_dir / "plugins" / "codex-worker" / "rules"
-                backup_once(dst, directory=rule_dir.parent if dst.parent == rule_dir else None)
+                backup_once(dst)
                 shutil.copyfile(src, dst)
-
-    if (REPO / "plugins" / "codex-worker").is_dir():
-        # Older installations registered the retired routing hook in this plugin.
-        manifest = agy_dir / "plugins" / "codex-worker" / "hooks.json"
-        if manifest.is_file():
-            data = json.loads(manifest.read_text(encoding="utf-8-sig"))
-            if retire_scan_hook(data):
-                dirty = True
-                print(f"- retired scan hook in {manifest}")
-                if not check:
-                    backup_once(manifest)
-                    if data:
-                        manifest.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-                    else:
-                        manifest.unlink()
-        mcp_cfg = agy_dir / "plugins" / "codex-worker" / "mcp_config.json"
-        expected_mcp = codex_worker_mcp_config(agy_dir).encode("utf-8")
-        if norm(mcp_cfg) != expected_mcp:
-            dirty = True
-            print(f"~ {mcp_cfg}")
-            if not check:
-                mcp_cfg.parent.mkdir(parents=True, exist_ok=True)
-                backup_once(mcp_cfg)
-                mcp_cfg.write_bytes(expected_mcp)
 
     hook_targets = [
         (codex_dir / "hooks.json", lambda d: codex_hooks(d, codex_dir=codex_dir, strip_impeccable=tune_codex)),
