@@ -123,7 +123,14 @@ class SyncUploadTests(unittest.TestCase):
         self.assertFalse((self.checkout / ".git" / "FETCH_HEAD").exists())
         self.assertEqual(run_git(self.checkout, "rev-parse", "HEAD"), self.initial)
 
-        # 2. First sync commits and pushes to empty remote; excludes __pycache__.
+        # An empty remote would implicitly publish the checkout's entire history.
+        self.assert_rejected(["--skills-root", str(self.source)], self.initial)
+        self.assertEqual(run_git(self.remote, "for-each-ref"), "")
+        self.assertFalse((self.checkout / "skills").exists())
+        run_git(self.checkout, "push", "origin", "main")
+        # 2. Push only the new sync commit, even with configured tag following.
+        run_git(self.checkout, "config", "--local", "push.followTags", "true")
+        run_git(self.checkout, "tag", "-a", "local-only", "-m", "Keep this tag local")
         first_run = run_sync(
             self.script,
             "--skills-root",
@@ -135,6 +142,8 @@ class SyncUploadTests(unittest.TestCase):
         first = run_git(self.checkout, "rev-parse", "HEAD")
         self.assertNotEqual(first, self.initial)
         self.assertEqual(run_git(self.remote, "rev-parse", "refs/heads/main"), first)
+        self.assertEqual(run_git(self.remote, "for-each-ref", "--format=%(refname)"), "refs/heads/main")
+        self.assertEqual(run_git(self.checkout, "tag", "--list", "local-only"), "local-only")
         self.assertTrue(self.target_extra.exists())
         self.assertFalse((self.checkout / "skills" / "0-setup" / "__pycache__").exists())
         self.assertTrue((self.checkout / "skills" / "me-ui" / "SKILL.md").exists())
@@ -179,10 +188,11 @@ class SyncUploadTests(unittest.TestCase):
         )
         self.assertEqual(run_git(self.remote, "rev-parse", "refs/heads/main"), first)
 
-        # 4. Subsequent run pushes pending commit; repeated sync creates no empty commit.
+        # 4. Offline commits require separate publication even when no files differ.
         run_git(self.checkout, "remote", "set-url", "origin", str(self.remote))
-        push_run = run_sync(self.script, "--skills-root", str(self.source))
-        self.assertEqual(push_run.returncode, 0, push_run.stderr)
+        self.assert_rejected(["--skills-root", str(self.source)], second)
+        self.assertEqual(run_git(self.remote, "rev-parse", "refs/heads/main"), first)
+        run_git(self.checkout, "push", "--no-follow-tags", "origin", "main")
         self.assertEqual(run_git(self.remote, "rev-parse", "refs/heads/main"), second)
         noop_run = run_sync(self.script, "--skills-root", str(self.source))
         self.assertEqual(noop_run.returncode, 0, noop_run.stderr)
@@ -250,6 +260,18 @@ class SyncUploadTests(unittest.TestCase):
         self.assert_rejected(["--skills-root", str(self.source)], "origin/main has commits absent")
         self.assertEqual(run_git(self.checkout, "rev-parse", "HEAD"), second)
         self.assertEqual(run_git(self.checkout, "status", "--porcelain"), "")
+
+    def test_unpublished_unrelated_commit_blocks_before_copy(self):
+        run_git(self.checkout, "push", "origin", "main")
+        (self.checkout / "README.md").write_text("unrelated", encoding="utf-8")
+        run_git(self.checkout, "add", "--", "README.md")
+        run_git(self.checkout, "commit", "-m", "Unrelated unpublished note")
+        head = run_git(self.checkout, "rev-parse", "HEAD")
+        self.assert_rejected(["--skills-root", str(self.source)], "Unrelated unpublished note")
+        self.assertFalse((self.checkout / "skills").exists())
+        self.assertEqual(run_git(self.checkout, "rev-parse", "HEAD"), head)
+        self.assertEqual(run_git(self.checkout, "status", "--porcelain"), "")
+        self.assertEqual(run_git(self.remote, "rev-parse", "main"), self.initial)
 
 
 if __name__ == "__main__":

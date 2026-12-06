@@ -69,7 +69,7 @@ TASK_COMMON_PROPS = {
     "sandbox": {
         "type": "string",
         "enum": list(SANDBOXES),
-        "description": "Optional profile override.",
+        "description": "Optional restriction within the role's sandbox limit.",
     },
     "files_hint": {
         "type": "array",
@@ -403,7 +403,8 @@ def summarize_action(item):
 
 def resolve_execution_config(agent_name, sandbox, model, effort, speed):
     settings = load_settings()
-    profile = load_agent_profile(agent_name) if settings.get("defaults_from") == "worker" or agent_name != "worker" else {}
+    role = load_agent_profile(agent_name)
+    profile = role if settings.get("defaults_from") == "worker" or agent_name != "worker" else {}
 
     eff_model = model if model is not None else settings.get("model")
     eff_effort = effort if effort is not None else settings.get("reasoning_effort")
@@ -417,10 +418,14 @@ def resolve_execution_config(agent_name, sandbox, model, effort, speed):
         tier = profile.get("service_tier")
         eff_speed = {"default": "standard", "priority": "fast"}.get(tier, tier)
 
-    prof_sb = profile.get("sandbox_mode", "workspace-write")
-    eff_sandbox = sandbox if sandbox is not None else prof_sb
-    if eff_sandbox not in SANDBOXES:
+    prof_sb = role.get("sandbox_mode", "workspace-write")
+    eff_sandbox = sandbox if sandbox is not None else profile.get("sandbox_mode", "workspace-write")
+    if prof_sb not in SANDBOXES or eff_sandbox not in SANDBOXES:
         raise ValueError("sandbox 可选 " + ", ".join(SANDBOXES))
+    if sandbox is None:
+        eff_sandbox = max((prof_sb, eff_sandbox), key=SANDBOXES.index)
+    elif SANDBOXES.index(eff_sandbox) < SANDBOXES.index(prof_sb):
+        raise ValueError(f"sandbox 超出角色 {agent_name} 的权限上限 {prof_sb}")
 
     if eff_model is not None:
         if not isinstance(eff_model, str) or not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,99}", eff_model):
@@ -687,6 +692,9 @@ class AppServerClient:
                 q = self._register_thread(tid)
 
             tid = (th.get("thread") or {}).get("id") or th.get("threadId") or tid
+            actual_sandbox = normalize_sandbox(th.get("sandbox"))
+            if actual_sandbox not in SANDBOXES or SANDBOXES.index(actual_sandbox) < SANDBOXES.index(sandbox):
+                raise ValueError("未确认 Codex 已按请求限制沙箱权限，未启动任务")
             rem = eff_deadline - time.monotonic()
             if rem <= 1:
                 raise ValueError("超出共享请求截止时间，未启动 Codex")
@@ -782,7 +790,7 @@ class AppServerClient:
                 "turn_id": turn_id,
                 "model": th.get("model") or "未确认",
                 "reasoning_effort": th.get("reasoningEffort") or "未确认",
-                "sandbox": normalize_sandbox(th.get("sandbox"), sandbox),
+                "sandbox": actual_sandbox,
                 "cli_service_tier": th.get("serviceTier") or "未确认",
                 "status": "timeout" if timed_out else (turn_status or "unknown"),
                 "error": turn_error,
@@ -883,17 +891,34 @@ def observe_git(ws, deadline):
     return {"git_status_unavailable": True}
 
 
-def run_verify_cmd(ws, verify_cmd, remaining_seconds):
+def run_verify_cmd(ws, verify_cmd, remaining_seconds, sandbox):
     if remaining_seconds <= 0:
         return "verify_failed", -1, "验收截止时间已到"
     shell_cmd = (["powershell", "-NoProfile", "-NonInteractive", "-Command",
                   verify_cmd + "\nif (-not $?) { if ($LASTEXITCODE) { exit $LASTEXITCODE }; exit 1 }"]
                  if os.name == "nt" else ["sh", "-c", verify_cmd])
     try:
-        rc, raw, _ = capture(shell_cmd, ws, remaining_seconds, tail=True, limit=8192, stderr=subprocess.STDOUT)
-    except subprocess.TimeoutExpired:
+        if sandbox == "danger-full-access":
+            rc, raw, _ = capture(shell_cmd, ws, remaining_seconds, tail=True, limit=8192, stderr=subprocess.STDOUT)
+            output = raw.decode("utf-8", "replace")
+        else:
+            policy = {"read-only": "readOnly", "workspace-write": "workspaceWrite"}[sandbox]
+            deadline = time.monotonic() + remaining_seconds
+            server = get_app_server(find_codex_cli(), ws, timeout=min(30, remaining_seconds))
+            remaining_seconds = deadline - time.monotonic()
+            if remaining_seconds <= 0:
+                return "verify_failed", -1, "验收截止时间已到"
+            result = server.request("command/exec", {
+                "command": shell_cmd, "cwd": str(ws), "sandboxPolicy": {"type": policy},
+                "timeoutMs": max(1, int(remaining_seconds * 1000)),
+            }, timeout=remaining_seconds)
+            rc = result["exitCode"]
+            output = "\n".join(part for part in (result["stdout"], result["stderr"]) if part)
+    except (subprocess.TimeoutExpired, TimeoutError):
         return "verify_failed", -1, "验收超时"
-    return ("verified" if rc == 0 else "verify_failed"), rc, "\n".join(raw.decode("utf-8", "replace").splitlines()[-25:])[-1200:]
+    except (OSError, RuntimeError) as exc:
+        return "verify_failed", -1, str(exc)[-1200:]
+    return ("verified" if rc == 0 else "verify_failed"), rc, "\n".join(output.rstrip().splitlines()[-25:])[-1200:]
 
 
 def build_prompt(task, files_hint):
@@ -1046,7 +1071,7 @@ def run_task(
                 on_progress({"last_action": "执行验收命令"})
             rem_for_verify = eff_deadline - time.monotonic()
             verify_start = time.monotonic()
-            v_status, v_code, v_out = run_verify_cmd(ws, verify_cmd, rem_for_verify)
+            v_status, v_code, v_out = run_verify_cmd(ws, verify_cmd, rem_for_verify, receipt["sandbox"])
             receipt["verify_ms"] = round((time.monotonic() - verify_start) * 1000)
             receipt["verification_status"] = v_status
             receipt["verify_exit_code"] = v_code
@@ -1159,7 +1184,8 @@ def run_batch(workspace, tasks, max_concurrency=None, timeout_seconds=480, verif
     }
     if verify_cmd and overall == "completed":
         verify_start = time.monotonic()
-        status, code, output = run_verify_cmd(ws, verify_cmd, batch_deadline - verify_start)
+        sandbox = max((r["sandbox"] for r in details_map.values()), key=SANDBOXES.index)
+        status, code, output = run_verify_cmd(ws, verify_cmd, batch_deadline - verify_start, sandbox)
         batch_receipt["verify_ms"] = round((time.monotonic() - verify_start) * 1000)
         batch_receipt.update(verification_status=status, verify_exit_code=code)
         details_map["@batch"] = {"verification_status": status, "verify_exit_code": code, "verify_output": output}

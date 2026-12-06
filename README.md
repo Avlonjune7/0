@@ -2,7 +2,7 @@
 
 个人 Agent 配置仓库，集中维护全局规则、Codex 子代理、Git 护栏和 9 个技能。
 
-**项目哲学：低常驻、高信噪比、渐进式披露，同时守住边界红线。**
+**项目哲学：低常驻、高信噪比、渐进式披露；软约定交给提示词，硬红线用代码约束 AI。**
 
 ```text
 输入  AGENTS.md、agents/、rules/、hooks/、skills/
@@ -81,7 +81,7 @@ python -B -m unittest discover -s tests -b
 python -B evals/run_replay.py --dry-run
 ```
 
-- [sync.py](scripts/sync.py) 从本机 cc-switch 技能目录反向更新仓库。预览只列差异，正式同步默认提交并推送。
+- [sync.py](scripts/sync.py) 从本机 cc-switch 技能目录反向更新仓库。预览只列文件差异。正式同步默认只推本次新建的提交；若本地已有未推提交或远端尚无 main，会先列出待推范围并停止。核对并单独发布后可重试。仅需本地提交时用 `--no-push`。
 - [install.py](scripts/install.py) 的 `--tune-codex` 用于另外应用 Codex 设置和 hook 调优。
 - [行为回放脚本](evals/run_replay.py) 可使用外部证据对比两份仓库，案例定义见 [回放清单](evals/replay_cases.jsonl)。
 

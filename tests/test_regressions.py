@@ -75,7 +75,7 @@ class Regressions(unittest.TestCase):
     def test_timeout_stops_descendant(self):
         with tempfile.TemporaryDirectory() as tmp:
             cmd = "(touch started; sleep 1; touch leaked) & wait"
-            self.assertEqual(cw.run_verify_cmd(tmp, cmd, .5)[1], -1)
+            self.assertEqual(cw.run_verify_cmd(tmp, cmd, .5, "danger-full-access")[1], -1)
             self.assertTrue(Path(tmp, "started").exists())
             time.sleep(1.1)
             self.assertFalse(Path(tmp, "leaked").exists())
@@ -86,10 +86,28 @@ class Regressions(unittest.TestCase):
             def resolve(value=None):
                 return cw.resolve_execution_config("worker", value, None, None, None)[2]
             self.assertEqual(resolve(), "workspace-write")
-            self.assertEqual(resolve("danger-full-access"), "danger-full-access")
+            with self.assertRaisesRegex(ValueError, "权限上限"):
+                resolve("danger-full-access")
             profile.return_value = {"sandbox_mode": "typo"}
             with self.assertRaises(ValueError):
                 resolve()
+
+    def test_role_sandbox_ceiling_applies_to_review_and_override(self):
+        for agent in ("explorer", "reviewer", "worker"):
+            with self.subTest(agent=agent), patch.object(cw, "load_agent_profile", return_value={"sandbox_mode":"read-only"}), patch.object(cw, "load_settings", return_value={"defaults_from": None}):
+                self.assertEqual(cw.resolve_execution_config(agent, None, None, None, None)[2], "read-only")
+                for sandbox in ("workspace-write", "danger-full-access"):
+                    with self.assertRaisesRegex(ValueError, "权限上限"):
+                        cw.resolve_execution_config(agent, sandbox, None, None, None)
+
+    def test_start_and_resume_require_confirmed_sandbox_before_turn(self):
+        for sid in (None, "previous"):
+            for actual in (None, {"type":"workspaceWrite"}):
+                srv = FakeAppServer()
+                with self.subTest(sid=sid, actual=actual), patch.object(srv, "request", return_value={"thread":{"id":"thread"}, "sandbox":actual}) as request:
+                    with self.assertRaisesRegex(ValueError, "沙箱权限"):
+                        srv.run_turn(cwd=ROOT, prompt="read", sandbox="read-only", thread_id=sid)
+                    self.assertEqual([c.args[0] for c in request.call_args_list], ["thread/resume" if sid else "thread/start"])
 
     def test_read_only_filesystem_diagnostic(self):
         self.assertEqual(cw.diagnostic("Read-only file system (os error 30)"), "文件系统只读")

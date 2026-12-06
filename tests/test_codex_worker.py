@@ -55,7 +55,8 @@ class WorkerTests(unittest.TestCase):
             barrier.wait(timeout=3)
             self.assertIsNone(verify_cmd)
             self.assertEqual(batch_verify, "build")
-            return dict(id=task_id, status="completed", summary=task_id, full_summary=task_id * 200)
+            return dict(id=task_id, status="completed", sandbox="read-only" if task_id == "1" else "danger-full-access",
+                        summary=task_id, full_summary=task_id * 200)
         items = [dict(task=str(i), id=str(i), verify_cmd="build") for i in range(4)]
         with patch.object(cw, "run_task", side_effect=run), patch.object(cw, "observe_git") as git, patch.object(
             cw, "run_verify_cmd", return_value=("verify_failed", 17, "expected failure")
@@ -65,6 +66,7 @@ class WorkerTests(unittest.TestCase):
             self.assertEqual(rec["verify_exit_code"], 17)
             self.assertEqual([r["id"] for r in rec["results"]], list("0123"))
             verify.assert_called_once()
+            self.assertEqual(verify.call_args.args[-1], "read-only")
             git.assert_not_called()
             self.assertEqual(call(cw.TOOL_GET_RESULT, run_id=rec["run_id"], task_id="@batch")["verify_output"], "expected failure")
             self.assertEqual(call(cw.TOOL_GET_RESULT, run_id=rec["run_id"], task_id="1")["full_summary"], "1" * 200)
@@ -107,6 +109,10 @@ class WorkerTests(unittest.TestCase):
             r = call(cw.TOOL_SINGLE, background=False, workspace=str(ROOT), task="special-criterion", include_git=True)
             git.assert_called_once()
             self.assertEqual(r["workspace_git_changed_files"], ["a"])
+            with patch.object(cw, "run_verify_cmd", return_value=("verified", 0, "ok")) as verify:
+                r = call(cw.TOOL_SINGLE, background=False, workspace=str(ROOT), task="special-criterion", verify_cmd="echo ok")
+                self.assertEqual(r["verification_status"], "verified")
+                self.assertEqual(verify.call_args.args[-1], "read-only")
 
     def test_grandchild_inherits_stdout_without_delaying_launcher_receipt(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -132,9 +138,23 @@ class WorkerTests(unittest.TestCase):
     def test_verify_shell_preserves_native_failure(self):
         command = ('& "' + sys.executable + '" -c "print(123); import sys; sys.exit(7)"'
                    if os.name == "nt" else '"' + sys.executable + '" -c "print(123); import sys; sys.exit(7)"')
-        status, code, output = cw.run_verify_cmd(str(ROOT), command, 10)
+        status, code, output = cw.run_verify_cmd(str(ROOT), command, 10, "danger-full-access")
         self.assertEqual((status, code), ("verify_failed", 7))
         self.assertIn("123", output)
+
+    def test_restricted_verification_uses_requested_sandbox_without_host_fallback(self):
+        with patch.object(cw, "find_codex_cli", return_value="test-cli"), patch.object(cw, "get_app_server") as server, patch.object(cw, "capture") as host:
+            request = server.return_value.request
+            for sandbox, policy in (("read-only", "readOnly"), ("workspace-write", "workspaceWrite")):
+                request.return_value = {"exitCode":0, "stdout":"ok", "stderr":""}
+                self.assertEqual(cw.run_verify_cmd(ROOT, "echo ok", 5, sandbox), ("verified", 0, "ok"))
+                method, params = request.call_args.args
+                self.assertEqual((method, params["cwd"], params["sandboxPolicy"]), ("command/exec", str(ROOT), {"type":policy}))
+                request.return_value = {"exitCode":7, "stdout":"", "stderr":"denied"}
+                self.assertEqual(cw.run_verify_cmd(ROOT, "echo ok", 5, sandbox), ("verify_failed", 7, "denied"))
+            request.side_effect = RuntimeError("sandbox unavailable")
+            self.assertEqual(cw.run_verify_cmd(ROOT, "echo ok", 5, "read-only"), ("verify_failed", -1, "sandbox unavailable"))
+            host.assert_not_called()
 
     def test_capture_timeout_is_bounded(self):
         t0 = time.monotonic()
@@ -186,7 +206,7 @@ class WorkerTests(unittest.TestCase):
         def run(task_id, **kw):
             if task_id == "slow" and not release.wait(4):
                 raise TimeoutError("early item was blocked")
-            return dict(id=task_id, status="completed", verification_status="unverified",
+            return dict(id=task_id, status="completed", verification_status="unverified", sandbox="danger-full-access",
                         full_summary=task_id * 300, session_id=task_id + "-session")
         with patch.object(cw, "run_task", side_effect=run), patch.object(
             cw, "run_verify_cmd", return_value=("verified", 0, "ok")

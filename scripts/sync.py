@@ -193,12 +193,12 @@ def sync_skills(
     scope = [f"skills/{name}" for name in skill_names]
     repo = repo.resolve()
 
-    _, rev_info = git_lines(repo, ["rev-parse", "--show-toplevel", "--abbrev-ref", "HEAD", "--verify", "HEAD"])
+    _, rev_info = git_lines(repo, ["rev-parse", "--show-toplevel", "--abbrev-ref", "HEAD"])
     if os.path.normcase(os.path.abspath(rev_info[0])) != os.path.normcase(str(repo)):
         raise SyncError("Run this script from its own Git checkout.")
     if rev_info[1] != "main":
         raise SyncError("Switch this checkout to main before syncing.")
-    local_head = rev_info[2]
+    local_head = git_lines(repo, ["rev-parse", "--verify", "HEAD"])[1][0]
 
     run_git(repo, ["remote", "get-url", "origin"])
     assert_clean(repo, scope)
@@ -288,6 +288,14 @@ def sync_skills(
         else:
             raise SyncError(f"git fetch failed (exit {fetch.returncode}): {fetch_msg}")
 
+        if remote_head != local_head:
+            pending = f"{remote_head}..{local_head}" if remote_head else local_head
+            _, commits = git_lines(repo, ["log", "--oneline", "-n", "10", pending])
+            raise SyncError(
+                f"Pre-existing commits would be published ({pending}, latest 10 below). "
+                "Review and push them separately before syncing.\n" + "\n".join(commits)
+            )
+
     added = [c for c in changes if c.action == "Copy" and c.relative not in tracked]
     if added:
         code, ignored = git_lines(repo, ["check-ignore", "--", *[c.relative for c in added]], accepted=(0, 1))
@@ -321,7 +329,10 @@ def sync_skills(
             local_head = git_lines(repo, ["rev-parse", "--verify", "HEAD"])[1][0]
 
     if not no_push and remote_head != local_head:
-        _, push_out = git_lines(repo, ["push", "origin", "refs/heads/main:refs/heads/main"])
+        _, parents = git_lines(repo, ["show", "-s", "--format=%P", local_head])
+        if parents != [remote_head]:
+            raise SyncError("Local history changed during synchronization. Nothing was pushed.")
+        _, push_out = git_lines(repo, ["push", "--no-follow-tags", "origin", f"{local_head}:refs/heads/main"])
         output_lines.extend(push_out)
 
     return output_lines
