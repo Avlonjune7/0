@@ -1,4 +1,4 @@
-# Codex Worker 2.0.0
+# Codex Worker 2.1.0
 
 Antigravity 通过本机常驻 `codex app-server` 直接派单给 Codex CLI。模型、思考深度、速度和执行权限继续沿用本机角色配置。
 
