@@ -3,7 +3,7 @@
 ## 默认体系与反混用门禁
 - **统一 shadcn 体系（React: `shadcn/ui` / Vue: `shadcn-vue`）**：
   - 基础与复杂交互控件统一通过 `shadcn` / `shadcn-vue` CLI 安装到统一组件层（如 `src/components/ui/`），源码在仓内受控，业务页通过统一入口调用；初始化时固化 3 个极薄骨架件（`PageHeader`、`FormField`、`EmptyState`/`StatusDot`）消除页面手拼布局。
-  - 首步将 `DESIGN.md` 一次性翻译写死进 `globals.css` 的 shadcn CSS 变量（全站字体/语义色/圆角/统一控件高度如 `h-9`/4 档字号阶梯），业务页只用语义类，禁硬编码 `#hex` 与内联 `fontSize`，浮层/Portal 菜单禁写 Vue `scoped` 样式（优先进 `verify.py` 精准门禁拦截）；仅跨页复用 ≥ 2 次的纯业务复合块另抽业务组件。
+  - 先核对安装版本，按 `components.json` 的 `tailwind.css` 定位样式入口，沿用项目主题结构将 `DESIGN.md` 映射为 shadcn 语义变量（全站字体/语义色/圆角/统一控件高度如 `h-9`/4 档字号阶梯），业务页只用语义类，禁硬编码 `#hex` 与内联 `fontSize`，浮层/Portal 菜单禁写 Vue `scoped` 样式（优先进 `verify.py` 精准门禁拦截）；仅跨页复用 ≥ 2 次的纯业务复合块另抽业务组件。
 - **既有项目**：遇组件混用时不臆断迁移，先按书面约定或用户确认的目标收敛；同表单同类字段禁混用底层控件，要求对齐某样式时直接统一底层控件（不给异构控件打补丁）；门禁仅允许全量精准封杀已弃用控件，禁增量式标签封杀。禁止在页面级覆盖重做公共控件。
 
 ## `DESIGN.md` 与 Token 落地
