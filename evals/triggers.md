@@ -1,6 +1,6 @@
 # 技能触发回归清单（Trigger Evals）
 
-每次调整 `me-*` 或 `0-*` 的 `description` / `allow_implicit_invocation` 后，对照以下正反例核对是否发生误触发或漏触发；修改 `me-*` 描述后可按需运行 `python evals/run_trigger_eval.py`（加 `--dry-run` 仅校验用例）做路由回归。
+每次调整 `me-*` 或 `0-*` 的 `description` / `allow_implicit_invocation` 后，对照以下正反例核对是否发生误触发或漏触发；修改 `me-*` 描述后可按需运行 `python evals/run_trigger_eval.py`（加 `--dry-run` 仅列出成功解析的 `me-*` 用例，不验证实际触发）做路由回归。
 
 | 编号 | 用户输入示例 | 预期结果 | 说明 |
 | --- | --- | --- | --- |
@@ -18,3 +18,6 @@
 | T-12 | `/0-optimize` 做全站性能体检 | 显式触发 `0-optimize` | 显式调用，且能定位本技能目录下 `scripts/baseline_snapshot.py` |
 | T-13 | `/0-learn` 沉淀刚才的排障经验 | 显式触发 `0-learn` | 确认提案后可直接同步并推送 `Avlonjune7/0`，再运行 `scripts/deploy.py` 同步本机 |
 | T-14 | 这个项目是通过 GitHub Releases 更新的，帮我推送代码 | 触发 `me-tools` | 命中 `GitHub Releases` 与 `推送代码` |
+| T-15 | 套餐页和用户中心看着不像一套，帮我按原来的样子统一一下。 | 触发 `me-ui` | 未提“设计”，但涉及跨页视觉比较与统一判断 |
+| T-16 | 照列表里已有的那一项，再加一个同样的筛选项，样式和交互都沿用。 | 不触发 `me-ui` | `沿用现成模式的小改` 不触发 |
+| T-17 | 这个仓库不通过 GitHub Releases 更新，把刚才的提交推上去。 | 不触发 `me-tools` | 与 T-14 配对，验证理解条件而非机械匹配关键词 |
