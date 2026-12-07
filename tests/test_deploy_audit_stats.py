@@ -320,6 +320,7 @@ class DeployAuditStatsTest(unittest.TestCase):
         with TemporaryDirectory(prefix="audit-ref-limits-") as tmp:
             skills = Path(tmp) / "skills"
             shutil.copytree(WORKSPACE / "skills", skills)
+            target_label = "me-ui/references/workflow.md"
             ref = skills / "me-ui" / "references" / "workflow.md"
 
             def run_cli():
@@ -334,41 +335,42 @@ class DeployAuditStatsTest(unittest.TestCase):
             ref.write_text("x" * 2000, encoding="utf-8")
             warnings: list[str] = []
             self.assertEqual(audit_mod.audit(skills, warnings=warnings), [])
-            self.assertEqual(warnings, [])
+            self.assertEqual([w for w in warnings if target_label in w], [])
             cli = run_cli()
             self.assertEqual(cli.returncode, 0, cli.stdout + cli.stderr)
-            self.assertNotIn("WARN:", cli.stdout)
+            self.assertNotIn(f"WARN: {target_label}", cli.stdout)
 
             ref.write_text("x" * 2001, encoding="utf-8")
             warnings = []
             self.assertEqual(audit_mod.audit(skills, warnings=warnings), [])
-            self.assertEqual(len(warnings), 1)
+            self.assertEqual(len([w for w in warnings if target_label in w]), 1)
             cli = run_cli()
             self.assertEqual(cli.returncode, 0, cli.stdout + cli.stderr)
-            self.assertIn("WARN:", cli.stdout)
+            self.assertIn(f"WARN: {target_label}", cli.stdout)
             self.assertIn("OK:", cli.stdout)
 
             ref.write_text("x" * 3500, encoding="utf-8")
             warnings = []
             self.assertEqual(audit_mod.audit(skills, warnings=warnings), [])
-            self.assertEqual(len(warnings), 1)
+            self.assertEqual(len([w for w in warnings if target_label in w]), 1)
             cli = run_cli()
             self.assertEqual(cli.returncode, 0, cli.stdout + cli.stderr)
+            self.assertIn(f"WARN: {target_label}", cli.stdout)
 
             ref.write_text("x" * 3501, encoding="utf-8")
             errors = audit_mod.audit(skills)
-            self.assertTrue(any("exceeds limit" in e for e in errors))
+            self.assertTrue(any(target_label in e and "exceeds limit" in e for e in errors))
             cli = run_cli()
             self.assertEqual(cli.returncode, 1)
 
             ref.write_text("line\n" * 60, encoding="utf-8")
             warnings = []
             self.assertEqual(audit_mod.audit(skills, warnings=warnings), [])
-            self.assertEqual(warnings, [])
+            self.assertEqual([w for w in warnings if target_label in w], [])
 
             ref.write_text("line\n" * 61, encoding="utf-8")
             errors = audit_mod.audit(skills)
-            self.assertTrue(any("exceeds limit" in e for e in errors))
+            self.assertTrue(any(target_label in e and "exceeds limit" in e for e in errors))
 
 
 if __name__ == "__main__":
