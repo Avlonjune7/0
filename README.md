@@ -7,7 +7,7 @@
 ```text
 输入  AGENTS.md、agents/、rules/、hooks/、skills/
 同步  python scripts/deploy.py
-输出  Codex、Antigravity、Claude Code 和 cc-switch 的本地配置或技能
+输出  各客户端的本地配置或技能，具体范围见下方同步表
 ```
 
 ## Quick Start
@@ -20,7 +20,7 @@ cd 0
 python -B scripts/deploy.py --check
 ```
 
-`--check` 列出差异，有差异时退出码为 1。确认本机配置可以应用仓库版本后再运行同步。
+`--check` 返回 0 表示本机与仓库一致。返回 1 时先看输出：若报告源文件或目标目录错误，先修复；若只列出待同步差异，确认后再执行部署。
 
 ```powershell
 python -B scripts/deploy.py
@@ -50,21 +50,21 @@ python -B scripts/deploy.py --check
 | 路径 | 用途 |
 | --- | --- |
 | [AGENTS.md](AGENTS.md) | 各 Agent 共用的工作约定 |
-| [agents/](agents/) | Codex 的只读检索、实施和独立审查角色 |
+| [agents/](agents/) | Codex 的只读调查（explorer）、实施（worker）和独立评审（reviewer）角色 |
 | [rules/default.rules](rules/default.rules) | Codex 命令执行规则 |
 | [hooks/git_guard.py](hooks/git_guard.py) | Codex 和 Antigravity 的 Git 命令护栏 |
 | [scripts/deploy.py](scripts/deploy.py) | 从仓库同步规则与技能到本机 |
 
 ### 技能入口
 
-Codex 用 `$技能名` 手动调用工作流技能。Antigravity 和 Claude Code 用 `/技能名`。
+7 个 `0-*` 工作流由用户显式调用。Codex 用 `$技能名`，Antigravity 和 Claude Code 用 `/技能名`。`me-ui` 和 `me-tools` 可按任务自动触发。
 
 | 技能 | 处理的任务 |
 | --- | --- |
 | [0-setup](skills/0-setup/SKILL.md) | 项目接入和文档核对 |
 | [0-plan](skills/0-plan/SKILL.md) | 需求、规格和验收条件 |
 | [0-build](skills/0-build/SKILL.md) | 实施与验证 |
-| [0-review](skills/0-review/SKILL.md) | 独立审查规格或代码 |
+| [0-review](skills/0-review/SKILL.md) | 评审规格、技术方案或代码变更 |
 | [0-optimize](skills/0-optimize/SKILL.md) | 复杂度和性能优化 |
 | [0-handoff](skills/0-handoff/SKILL.md) | 本地交接 |
 | [0-learn](skills/0-learn/SKILL.md) | 会话复盘和规则维护 |
@@ -76,14 +76,14 @@ Codex 用 `$技能名` 手动调用工作流技能。Antigravity 和 Claude Code
 
 ```powershell
 python -B scripts/sync.py --preview
-python -B skills/0-learn/scripts/audit_skills.py
+python -B skills/0-learn/scripts/audit_skills.py --repo-root .
 python -B -m unittest discover -s tests -b
 python -B evals/run_replay.py --dry-run
 ```
 
 - [sync.py](scripts/sync.py) 从本机 cc-switch 技能目录反向更新仓库。预览只列文件差异。正式同步默认只推本次新建的提交；若本地已有未推提交或远端尚无 main，会先列出待推范围并停止。核对并单独发布后可重试。仅需本地提交时用 `--no-push`。
 - [install.py](scripts/install.py) 的 `--tune-codex` 用于另外应用 Codex 设置和 hook 调优。
-- [行为回放脚本](evals/run_replay.py) 可使用外部证据对比两份仓库，案例定义见 [回放清单](evals/replay_cases.jsonl)。
+- [行为回放脚本](evals/run_replay.py) 的 `--dry-run` 只校验[回放清单](evals/replay_cases.jsonl)。比较两个版本的实际表现时，需提供各自的运行证据。
 
 </details>
 
