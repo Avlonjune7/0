@@ -1,7 +1,7 @@
 interface:
   display_name: "0-build 项目实施与验证"
-  short_description: "按需求或已批准规格实施并按 AC 验证；L1 主会话自查，L2 高风险做金鱼代码评审"
-  default_prompt: "使用 $0-build 按已确认需求完成改动，按 AC 验证，L2 高风险变更做一轮金鱼代码评审，并同步受影响的项目文档。"
+  short_description: "按需求或已批准规格实施改动，按验收条件验证并交付"
+  default_prompt: "使用 $0-build 按已确认需求完成改动、验证与评审，并同步受影响的项目文档。"
 
 policy:
   allow_implicit_invocation: false
