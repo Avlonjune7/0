@@ -10,5 +10,6 @@ description: 个人 UI 设计工作流：React/Vue（shadcn/ui / shadcn-vue）�
 同级元素沿用项目规范和公共样式。用户要求与现状不一致时，先核对是否已有页面偏离规范；确需改变规范时，说明影响范围，确认全局调整或局部例外。
 
 - 新项目/大模块构思、重设计或局部精修节奏 → 读 [设计工作流](references/workflow.md)
+- 构思代表页、打磨界面或解释截图为何失衡时，按页面任务查[视觉设计与自评](references/visual-design.md)；纯性能排查无需读。
 - 新建页面或换风格，先看[个人风格红线](references/components.md#个人风格红线)。组件选型/迁移、公共控件复用、建立或调整 `DESIGN.md` 时读同文件。
 - 实机验收、视觉/体验评审、浏览器排查或前端性能测量 → 读 [页面验证与评审](references/verification.md)
