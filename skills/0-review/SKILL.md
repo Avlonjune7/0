@@ -1,6 +1,6 @@
 ---
 name: 0-review
-description: 用无会话历史的只读子代理审查规格、技术方案或代码变更（PR、提交范围、工作区），对照需求和项目约定核实问题，默认只读。0-plan 和 0-build 的收尾评审也遵循本流程。
+description: 用无会话历史的只读子代理评审规格、技术方案或代码变更（PR、提交范围、工作区），对照需求和项目约定核实问题，默认只读。0-plan 和 0-build 的收尾评审也遵循本流程。
 disable-model-invocation: true
 ---
 
@@ -9,9 +9,9 @@ disable-model-invocation: true
 ## 1. 确定范围
 
 - 读项目根 `AGENTS.md` / `CLAUDE.md`（涉及 UI 读 `DESIGN.md`）及需求/规格依据，记录基线版本。
-- **代码审查**：按 [git-scope.md](references/git-scope.md) 用原生 `git status --short` 与 `git diff` 确认待审范围。
+- **代码评审**：按 [git-scope.md](references/git-scope.md) 用原生 `git status --short` 与 `git diff` 确认待审范围。
 
-## 2. 派出独立审查
+## 2. 派出独立评审
 
 - 常规改动含跨模块改动由主会话核实；改变公共契约、权限或安全边界、持久化数据或并发语义、多代理实施后或用户点名独立评审时，派无会话历史的只读子代理（Codex 用 `reviewer` + `fork_turns: "none"`）。
 - 只给它：范围与基线、原始需求/规格路径、改动清单或文档路径、验证命令；**不传本会话推测与结论，给路径不贴全文**。
@@ -26,7 +26,7 @@ disable-model-invocation: true
 
 ## 3. 核实与处置
 
-- 主会话逐条核实原文与调用链，从所报业务入口验证触发条件，涉及历史数据时标明依据（只查证据，不重做全量审查），按影响排序：
+- 主会话逐条核实原文与调用链，从所报业务入口验证触发条件，涉及历史数据时标明依据（只查证据，不重做全量评审），按影响排序：
 
 ```text
 [严重|一般|建议] 位置：问题；触发条件；影响；建议
