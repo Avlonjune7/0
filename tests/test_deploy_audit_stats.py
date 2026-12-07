@@ -4,8 +4,10 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import shutil
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 WORKSPACE = Path(__file__).resolve().parents[1]
 
@@ -41,7 +43,57 @@ def run_stats(sessions_dir: Path, *args: str, thread_id: str | None = None) -> s
 
 class DeployAuditStatsTest(unittest.TestCase):
     def test_audit_passes_on_repository_skills(self):
-        self.assertEqual(audit_mod.audit(WORKSPACE / "skills"), [])
+        self.assertEqual(audit_mod.audit(WORKSPACE / "skills", repository=True), [])
+
+    def test_audit_requires_repo_entries_only_in_repository_mode(self):
+        with TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            skills = repo / "skills"
+            shutil.copytree(WORKSPACE / "skills", skills)
+            (repo / "evals").mkdir()
+            entries = ("AGENTS.md", "evals/triggers.md")
+            for rel in entries:
+                shutil.copyfile(WORKSPACE / rel, repo / rel)
+            def run(*args):
+                return subprocess.run([sys.executable, "-B", audit_mod.__file__, *args],
+                                      capture_output=True, text=True, encoding="utf-8")
+            for rel in entries:
+                with self.subTest(rel=rel):
+                    (repo / rel).unlink()
+                    result = run("--repo-root", repo)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn(str(repo / rel), result.stdout)
+                    shutil.copyfile(WORKSPACE / rel, repo / rel)
+            for rel in entries:
+                (repo / rel).unlink()
+            (repo / "README.md").write_text("unrelated parent README", encoding="utf-8")
+            result = run("--skills-root", skills)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_invalid_last_source_blocks_all_deploy_writes(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source, target = root / "src", root / "target"
+            shutil.copytree(WORKSPACE / "skills", source)
+            target.mkdir()
+            existing = target / deploy_mod.SKILLS[0]
+            existing.mkdir()
+            (existing / "only.txt").write_bytes(b"preserve")
+            entry = source / deploy_mod.SKILLS[-1] / "SKILL.md"
+            entry.unlink()
+            with patch.object(deploy_mod, "REPO_SKILLS", source):
+                for bad in (None, "", "---\nname: wrong\n---\nname: me-ui\n"):
+                    if bad is not None:
+                        entry.write_text(bad, encoding="utf-8")
+                    for check in (True, False):
+                        with self.subTest(bad=bad, check=check):
+                            self.assertEqual(deploy_mod.deploy([target], check=check), 1)
+                            self.assertEqual(list(target.iterdir()), [existing])
+                            self.assertEqual(list(existing.iterdir()), [existing / "only.txt"])
+                            self.assertEqual((existing / "only.txt").read_bytes(), b"preserve")
+                with patch.object(sys, "argv", ["deploy"]), patch.object(deploy_mod, "deploy_global") as glob:
+                    self.assertEqual(deploy_mod.main(), 1)
+                    glob.assert_not_called()
 
     def test_audit_detects_missing_trigger_keyword_and_size_limit(self):
         with TemporaryDirectory(prefix="audit-test-") as tmp:

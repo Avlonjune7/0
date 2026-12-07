@@ -6,6 +6,7 @@ By default, syncs both:
 """
 import argparse
 import importlib.util
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -122,6 +123,17 @@ def resolve_targets(explicit: list[Path] | None, check: bool = False) -> tuple[l
 
 
 def deploy(targets: list[Path] | None = None, check: bool = False) -> int:
+    for name in SKILLS:
+        entry = REPO_SKILLS / name / "SKILL.md"
+        try:
+            text = entry.read_text(encoding="utf-8")
+        except (OSError, UnicodeError) as exc:
+            print(f"ERROR: invalid source {entry}: {exc}")
+            return 1
+        header = re.match(r"\A---[ \t]*\n(.*?)\n---[ \t]*(?:\n|$)", text, re.S)
+        if not header or re.findall(r"^name:[ \t]*(.*?)[ \t]*$", header[1], re.M) != [name]:
+            print(f"ERROR: invalid source {entry}: expected frontmatter name {name!r}")
+            return 1
     active, missing_explicit = resolve_targets(targets, check=check)
     if missing_explicit:
         for m in missing_explicit:
@@ -172,6 +184,8 @@ def main() -> int:
     rc = 0
     if not args.global_only:
         rc |= deploy(args.target, check=args.check)
+        if rc and not args.check:
+            return 1
     if not args.skills_only and not args.target:
         rc |= deploy_global(check=args.check)
     return 1 if rc else 0

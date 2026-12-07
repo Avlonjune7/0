@@ -62,11 +62,15 @@ def parse_frontmatter(text: str) -> dict[str, str]:
     return out
 
 
-def audit(skills_dir: Path) -> list[str]:
+def audit(skills_dir: Path, *, repository: bool = False) -> list[str]:
     errors: list[str] = []
-    repo_root = skills_dir.parent if (skills_dir.parent / "README.md").is_file() else skills_dir
+    repo_root = skills_dir.parent if repository else skills_dir
     triggers_path = repo_root / "evals" / "triggers.md"
-    trigger_keywords = parse_trigger_evals(triggers_path) or TRIGGER_KEYWORDS
+    if repository:
+        for required in ("AGENTS.md", "evals/triggers.md"):
+            if not (repo_root / required).is_file():
+                errors.append(f"missing repository file: {repo_root / required}")
+    trigger_keywords = (parse_trigger_evals(triggers_path) or TRIGGER_KEYWORDS) if repository else TRIGGER_KEYWORDS
     for name in EXPECTED_SKILLS:
         sdir = skills_dir / name
         skill_md = sdir / "SKILL.md"
@@ -121,9 +125,8 @@ def audit(skills_dir: Path) -> list[str]:
                 if stale in text or (yaml_path.is_file() and stale in yaml_path.read_text(encoding="utf-8")):
                     errors.append(f"{name}: contains stale review threshold phrase {stale!r} (use L1/L2 risk tiers)")
 
-    repo_root = skills_dir.parent if (skills_dir.parent / "README.md").is_file() else skills_dir
     md_files = []
-    if repo_root != skills_dir:
+    if repository:
         root_agents = repo_root / "AGENTS.md"
         if root_agents.is_file():
             atext = root_agents.read_text(encoding="utf-8")
@@ -150,14 +153,23 @@ def audit(skills_dir: Path) -> list[str]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--skills-root", type=Path, default=DEFAULT_SKILLS_DIR, help="skills directory to audit")
+    roots = ap.add_mutually_exclusive_group()
+    roots.add_argument("--skills-root", type=Path, help="audit installed skills only")
+    roots.add_argument("--repo-root", type=Path, help="audit a repository and its required entry files")
     args = ap.parse_args()
-    errors = audit(args.skills_root.resolve())
+    if args.repo_root is not None:
+        skills_dir, repository = args.repo_root.resolve() / "skills", True
+    elif args.skills_root is not None:
+        skills_dir, repository = args.skills_root.resolve(), False
+    else:
+        skills_dir = DEFAULT_SKILLS_DIR
+        repository = (skills_dir.parent / "scripts" / "deploy.py").is_file() or (skills_dir.parent / ".git").exists()
+    errors = audit(skills_dir, repository=repository)
     if errors:
         for e in errors:
             print(f"FAIL: {e}")
         return 1
-    print(f"OK: audited {len(EXPECTED_SKILLS)} skills in {args.skills_root} (limits, policies, trigger keywords, and links all clean)")
+    print(f"OK: audited {len(EXPECTED_SKILLS)} skills in {skills_dir} (limits, policies, trigger keywords, and links all clean)")
     return 0
 
 
