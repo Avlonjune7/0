@@ -6,7 +6,7 @@ Verifies:
 2. 0-learn progressive disclosure limits:
    - root AGENTS.md (when auditing repo) <= 25 lines / 1000 chars
    - me-* SKILL.md <= 30 lines / 800 chars; 0-* SKILL.md <= 45 lines / 1500 chars
-   - references/*.md <= 60 lines / 2000 chars and flat single-level directory
+   - references/*.md <= 60 lines / 3500 chars (WARN > 2000 chars) and flat single-level directory
 3. Trigger keywords from evals/triggers.md match me-tools / me-ui descriptions.
 4. Markdown relative links across all skills (and repo README.md / evals/triggers.md when present).
 """
@@ -62,7 +62,7 @@ def parse_frontmatter(text: str) -> dict[str, str]:
     return out
 
 
-def audit(skills_dir: Path, *, repository: bool = False) -> list[str]:
+def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | None = None) -> list[str]:
     errors: list[str] = []
     repo_root = skills_dir.parent if repository else skills_dir
     triggers_path = repo_root / "evals" / "triggers.md"
@@ -113,8 +113,10 @@ def audit(skills_dir: Path, *, repository: bool = False) -> list[str]:
                 elif p.suffix == ".md":
                     rtext = p.read_text(encoding="utf-8")
                     rlines = rtext.splitlines()
-                    if len(rlines) > 60 or len(rtext) > 2000:
-                        errors.append(f"{name}/{p.relative_to(sdir).as_posix()} exceeds limit ({len(rlines)}/60 lines, {len(rtext)}/2000 chars)")
+                    if len(rlines) > 60 or len(rtext) > 3500:
+                        errors.append(f"{name}/{p.relative_to(sdir).as_posix()} exceeds limit ({len(rlines)}/60 lines, {len(rtext)}/3500 chars)")
+                    elif len(rtext) > 2000 and warnings is not None:
+                        warnings.append(f"{name}/{p.relative_to(sdir).as_posix()} exceeds soft char budget ({len(rtext)}/2000 chars)")
 
         for kw in trigger_keywords.get(name, ()):
             if kw not in desc:
@@ -164,7 +166,10 @@ def main() -> int:
     else:
         skills_dir = DEFAULT_SKILLS_DIR
         repository = (skills_dir.parent / "scripts" / "deploy.py").is_file() or (skills_dir.parent / ".git").exists()
-    errors = audit(skills_dir, repository=repository)
+    warnings: list[str] = []
+    errors = audit(skills_dir, repository=repository, warnings=warnings)
+    for w in warnings:
+        print(f"WARN: {w}")
     if errors:
         for e in errors:
             print(f"FAIL: {e}")

@@ -316,6 +316,60 @@ class DeployAuditStatsTest(unittest.TestCase):
         self.assertIn("T-01", proc.stdout)
         self.assertIn("T-08", proc.stdout)
 
+    def test_audit_reference_soft_warn_and_hard_limits(self):
+        with TemporaryDirectory(prefix="audit-ref-limits-") as tmp:
+            skills = Path(tmp) / "skills"
+            shutil.copytree(WORKSPACE / "skills", skills)
+            ref = skills / "me-ui" / "references" / "workflow.md"
+
+            def run_cli():
+                return subprocess.run(
+                    [sys.executable, "-B", audit_mod.__file__, "--skills-root", str(skills)],
+                    capture_output=True,
+                    text=True,
+                    encoding="utf-8",
+                    check=False,
+                )
+
+            ref.write_text("x" * 2000, encoding="utf-8")
+            warnings: list[str] = []
+            self.assertEqual(audit_mod.audit(skills, warnings=warnings), [])
+            self.assertEqual(warnings, [])
+            cli = run_cli()
+            self.assertEqual(cli.returncode, 0, cli.stdout + cli.stderr)
+            self.assertNotIn("WARN:", cli.stdout)
+
+            ref.write_text("x" * 2001, encoding="utf-8")
+            warnings = []
+            self.assertEqual(audit_mod.audit(skills, warnings=warnings), [])
+            self.assertEqual(len(warnings), 1)
+            cli = run_cli()
+            self.assertEqual(cli.returncode, 0, cli.stdout + cli.stderr)
+            self.assertIn("WARN:", cli.stdout)
+            self.assertIn("OK:", cli.stdout)
+
+            ref.write_text("x" * 3500, encoding="utf-8")
+            warnings = []
+            self.assertEqual(audit_mod.audit(skills, warnings=warnings), [])
+            self.assertEqual(len(warnings), 1)
+            cli = run_cli()
+            self.assertEqual(cli.returncode, 0, cli.stdout + cli.stderr)
+
+            ref.write_text("x" * 3501, encoding="utf-8")
+            errors = audit_mod.audit(skills)
+            self.assertTrue(any("exceeds limit" in e for e in errors))
+            cli = run_cli()
+            self.assertEqual(cli.returncode, 1)
+
+            ref.write_text("line\n" * 60, encoding="utf-8")
+            warnings = []
+            self.assertEqual(audit_mod.audit(skills, warnings=warnings), [])
+            self.assertEqual(warnings, [])
+
+            ref.write_text("line\n" * 61, encoding="utf-8")
+            errors = audit_mod.audit(skills)
+            self.assertTrue(any("exceeds limit" in e for e in errors))
+
 
 if __name__ == "__main__":
     unittest.main()
