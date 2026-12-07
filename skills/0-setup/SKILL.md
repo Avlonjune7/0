@@ -11,7 +11,7 @@ disable-model-invocation: true
 ## 模式
 
 未指明模式时默认 **极简接入**：
-- **极简接入（个人项目默认）**：复用或接入本地 Git，只补齐 **1 个精简 `AGENTS.md`（≤ 25 行：项目用途、唯一总验收命令 `verify`、关键目录与硬红线）** 和必要 `README.md`；不预建 `docs/workflow.md`、`docs/decisions.md`、`docs/specs/` 或 `docs/tasks/`。
+- **极简接入（个人项目默认）**：复用或接入本地 Git，只补齐 **1 个精简 `AGENTS.md`（≤ 25 行：项目用途、唯一总验收命令 `verify`、关键目录与软边界；工具可查的格式/lint/类型交由 verify 拦截，不写进提示词）** 和必要 `README.md`；不预建 `docs/workflow.md`、`docs/decisions.md`、`docs/specs/` 或 `docs/tasks/`。
 - **深度建档（中大型项目按需）**：明确要求全库模块文档或完整流程文档时，按 [setup-guide.md](references/setup-guide.md) 执行。
 - **漂移核对与同步**：检查或同步过期文档时，按 [doc-sync.md](references/doc-sync.md) 执行，跳过初始化。
 
