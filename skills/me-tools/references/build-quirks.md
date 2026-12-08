@@ -7,4 +7,4 @@
 
 ## Android 便携构建
 
-- 无 Android Studio 时，将便携 JDK 与 `cmdline-tools` 解压到短根目录（用完即删），仅安装目标 `platforms`/`build-tools`；国内网络下用临时 `--init-script` 的 `beforeSettings` 原地将 `google()`/`mavenCentral()` 重写为阿里云镜像（不用 `settingsEvaluated` 追加），构建加 `--no-daemon`。
+- 无 Android Studio 时，将便携 JDK 与 `cmdline-tools` 解压到短根目录（用完即删），仅安装目标 `platforms`/`build-tools`；国内网络下用临时 `--init-script` 的 `beforeSettings` 原地将 `google()`/`mavenCentral()` 重写为阿里云镜像（不用 `settingsEvaluated` 追加），构建加 `--no-daemon`。模块自带 `repositories` 时先核对仓库模式，并分别确认插件与应用依赖的实际下载来源（不全局强改模式、不替换项目私有仓）。
