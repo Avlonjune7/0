@@ -11,6 +11,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import tomllib
 
 SKIP_DIRECTORIES = {
     ".git", ".hg", ".svn", ".venv", "venv", "node_modules", "vendor", "__pycache__",
@@ -130,6 +131,23 @@ def detect_dependencies(root: Path):
                     count += 1
             deps["go_requires"] = count
         except OSError:
+            pass
+
+    pyproject = root / "pyproject.toml"
+    if pyproject.is_file():
+        try:
+            data = tomllib.loads(pyproject.read_text(encoding="utf-8-sig"))
+            proj = data.get("project") if isinstance(data.get("project"), dict) else {}
+            opt = proj.get("optional-dependencies") if isinstance(proj.get("optional-dependencies"), dict) else {}
+            groups = data.get("dependency-groups") if isinstance(data.get("dependency-groups"), dict) else {}
+            if "dependencies" in proj or "optional-dependencies" in proj or "dependency-groups" in data:
+                proj_deps = proj.get("dependencies")
+                items = list(proj_deps) if isinstance(proj_deps, list) else []
+                for vals in (*opt.values(), *groups.values()):
+                    if isinstance(vals, list):
+                        items.extend(vals)
+                deps["pyproject_dependencies"] = sum(1 for x in items if isinstance(x, str))
+        except (OSError, ValueError):
             pass
 
     req = root / "requirements.txt"
