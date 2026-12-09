@@ -1,6 +1,6 @@
 # 0
 
-个人 Agent 配置仓库，集中维护全局规则、Codex 子代理、Git 护栏和 8 个技能。
+个人 Agent 配置仓库，集中维护全局规则、Codex 子代理、Git 护栏和 9 个技能。
 
 **项目哲学：低常驻、高信噪比、渐进式披露；软约定交给提示词，硬红线用代码约束 AI，追求效率与 Token 的甜点位。**
 
@@ -39,7 +39,7 @@ python -B scripts/deploy.py --check
 
 | 命令 | 用途 |
 | --- | --- |
-| `python -B scripts/deploy.py --skills-only` | 只同步仓库维护的 8 个技能目录并清理已退役技能 |
+| `python -B scripts/deploy.py --skills-only` | 只同步仓库维护的 9 个技能目录并清理已退役技能 |
 | `python -B scripts/deploy.py --global-only` | 只同步全局规则、子代理、策略和护栏 |
 | `python -B scripts/deploy.py --skills-only --check` | 只检查技能文件差异 |
 
@@ -57,12 +57,13 @@ python -B scripts/deploy.py --check
 
 ### 技能入口
 
-6 个 `0-*` 工作流由用户显式调用。Codex 用 `$技能名`，Antigravity 和 Claude Code 用 `/技能名`。`me-ui` 和 `me-tools` 可按任务自动触发。
+7 个 `0-*` 工作流由用户显式调用。Codex 用 `$技能名`，Antigravity 和 Claude Code 用 `/技能名`。`me-ui` 和 `me-tools` 可按任务自动触发。
 
 | 技能 | 处理的任务 |
 | --- | --- |
 | [0-setup](skills/0-setup/SKILL.md) | 项目接入、文档漂移核对与工作区清理 |
-| [0-build](skills/0-build/SKILL.md) | 规划落盘 Spec（主脑）或按已批 Spec / 明确需求小步施工、验证与按级评审 |
+| [0-plan](skills/0-plan/SKILL.md) | 主脑定方案：澄清边界并落盘纯文本 Markdown Spec（不改代码） |
+| [0-build](skills/0-build/SKILL.md) | 执行端施工：按已批 Spec 或明确需求小步实施、验证与按级评审 |
 | [0-review](skills/0-review/SKILL.md) | 独立只读评审规格、技术方案或代码变更 |
 | [0-optimize](skills/0-optimize/SKILL.md) | 全工程降复杂度和性能优化 |
 | [0-handoff](skills/0-handoff/SKILL.md) | 换工具、换目录或分出支线时的本地交接 |

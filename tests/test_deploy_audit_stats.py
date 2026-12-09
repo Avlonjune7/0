@@ -130,22 +130,24 @@ class DeployAuditStatsTest(unittest.TestCase):
         with TemporaryDirectory(prefix="deploy-retired-") as tmp:
             target = Path(tmp)
             self.assertEqual(deploy_mod.deploy(targets=[target], check=False), 0)
-            retired_dir = target / "0-plan"
+            retired_dir = target / "0-retired"
             retired_dir.mkdir()
-            (retired_dir / "SKILL.md").write_text("---\nname: 0-plan\n---\n", encoding="utf-8")
-            (target / ".0-plan.bak").mkdir()
-            errors = audit_mod.audit(target)
-            self.assertTrue(any("0-plan: retired skill directory must be removed" in e for e in errors))
-            with patch("sys.stdout", new_callable=io.StringIO) as out:
-                self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 1)
-            self.assertIn(str(retired_dir), out.getvalue())
-            self.assertIn(str(target / ".0-plan.bak"), out.getvalue())
-            self.assertTrue(retired_dir.exists())
-            self.assertEqual(deploy_mod.deploy(targets=[target], check=False), 0)
-            self.assertFalse(retired_dir.exists())
-            self.assertFalse((target / ".0-plan.bak").exists())
-            self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 0)
-            self.assertEqual(audit_mod.audit(target), [])
+            (retired_dir / "SKILL.md").write_text("---\nname: 0-retired\n---\n", encoding="utf-8")
+            (target / ".0-retired.bak").mkdir()
+            with patch.object(deploy_mod, "RETIRED_SKILLS", ["0-retired"]), \
+                 patch.object(audit_mod, "RETIRED_SKILLS", ("0-retired",)):
+                errors = audit_mod.audit(target)
+                self.assertTrue(any("0-retired: retired skill directory must be removed" in e for e in errors))
+                with patch("sys.stdout", new_callable=io.StringIO) as out:
+                    self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 1)
+                self.assertIn(str(retired_dir), out.getvalue())
+                self.assertIn(str(target / ".0-retired.bak"), out.getvalue())
+                self.assertTrue(retired_dir.exists())
+                self.assertEqual(deploy_mod.deploy(targets=[target], check=False), 0)
+                self.assertFalse(retired_dir.exists())
+                self.assertFalse((target / ".0-retired.bak").exists())
+                self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 0)
+                self.assertEqual(audit_mod.audit(target), [])
 
             # Verify broken link detection in --skills-root mode and missing checker reporting
             (target / "0-build" / "SKILL.md").write_text(
