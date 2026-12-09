@@ -181,9 +181,13 @@ def analyze_antigravity_transcript(path: Path) -> dict | None:
     }
 
 
-def print_skill_hits(hits: dict[str, int], show_cold: bool = False) -> None:
+def print_skill_hits(
+    hits: dict[str, int],
+    show_cold: bool = False,
+    scope: str = "tool-arg refs only; excludes slash-injected prompts",
+) -> None:
     if hits:
-        print("[Skill/Reference Hits]")
+        print(f"[Skill/Reference Hits] ({scope})")
         for k, v in sorted(hits.items(), key=lambda kv: (-kv[1], kv[0])):
             print(f"- {k}: {v}")
     if show_cold:
@@ -218,7 +222,11 @@ def print_antigravity_metrics(path: Path) -> None:
         print("[Efficiency Hints]")
         for h in hints:
             print(f"- {h}")
-    print_skill_hits(data["skill_hits"], show_cold=False)
+    print_skill_hits(
+        data["skill_hits"],
+        show_cold=False,
+        scope="Antigravity tool-arg refs only; excludes slash-injected prompts",
+    )
 
 
 def diagnose_rows(rows: list[dict]) -> list[str]:
@@ -304,7 +312,11 @@ def main() -> int:
         for k, v in r.get("skill_hits", {}).items():
             merged_hits[k] = merged_hits.get(k, 0) + v
     if args.limit is not None or merged_hits:
-        print_skill_hits(merged_hits, show_cold=(args.limit is not None and args.limit >= 10))
+        print_skill_hits(
+            merged_hits,
+            show_cold=(args.limit is not None and args.limit >= 10),
+            scope="Codex tool-arg refs only; excludes slash-injected & other clients",
+        )
     return 0
 
 

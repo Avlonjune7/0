@@ -328,7 +328,10 @@ class DeployAuditStatsTest(unittest.TestCase):
             self.assertIn("cmds_fail=2/2", output)
             self.assertIn("subagents=1", output)
             self.assertIn("[Efficiency Hints]", output)
+            self.assertIn("[Skill/Reference Hits] (Antigravity tool-arg refs only; excludes slash-injected prompts)", output)
             self.assertIn("0-learn/SKILL.md: 1", output)
+            codex_out = run_stats(root, "-n", "1")
+            self.assertIn("[Skill/Reference Hits] (Codex tool-arg refs only; excludes slash-injected & other clients)", codex_out)
 
     def test_audit_parses_triggers_md_and_dry_run_eval(self):
         triggers = WORKSPACE / "evals" / "triggers.md"
