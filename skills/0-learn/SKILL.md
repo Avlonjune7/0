@@ -18,7 +18,7 @@ disable-model-invocation: true
 2. **跨项目经验（统一归口 `Avlonjune7/0`）**：
    - 工具/CLI/环境/部署 → `skills/me-tools/`（具体场景放 `references/`）
    - UI/设计系统/验收 → `skills/me-ui/`
-   - 全局硬纪律/护栏/子代理 → `AGENTS.md`（≤ 25 行）/ `hooks/` / `rules/` / `agents/`
+   - 全局硬纪律/护栏/子代理 → `AGENTS.md`/ `hooks/` / `rules/` / `agents/`
 3. **单项目约定**：架构红线进项目 `AGENTS.md`，稳定命令进脚本和 `README.md`；反复使用且需多步业务判断的流程，优先复用项目 skill，缺失时提议在项目仓内新建。第三方仓遵循上游约定，已有 `docs/decisions.md` 时按其格式追加。
 4. 仅当跨项目高频、独立多步骤且难以归入 `me-*` 时，才提议在 `Avlonjune7/0` 新建通用 skill。
 

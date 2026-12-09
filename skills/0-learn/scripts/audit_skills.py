@@ -4,8 +4,8 @@ Can audit either the repository skills directory or an installed skills root (--
 Verifies:
 1. Frontmatter (name, description) and platform invocation policy (0-* manual, me-* implicit).
 2. 0-learn progressive disclosure limits:
-   - root AGENTS.md (when auditing repo) <= 25 lines / 1000 chars
-   - me-* SKILL.md <= 30 lines / 800 chars; 0-* SKILL.md <= 45 lines / 1500 chars
+   - root AGENTS.md (when auditing repo) <= 30 lines / 1400 chars
+   - me-* SKILL.md <= 45 lines / 1500 chars (description <= 250 chars); 0-* SKILL.md <= 80 lines / 2500 chars
    - references/*.md <= 60 lines / 3500 chars (WARN > 2000 chars) and flat single-level directory
 3. Trigger keywords from evals/triggers.md match me-tools / me-ui descriptions.
 4. Markdown relative links across all skills (and repo README.md / evals/triggers.md when present).
@@ -92,7 +92,9 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
             errors.append(f"{name}: missing description")
 
         is_workflow = name.startswith("0-")
-        max_lines, max_chars = (45, 1500) if is_workflow else (30, 800)
+        if not is_workflow and len(desc) > 250:
+            errors.append(f"{name}: description exceeds limit ({len(desc)}/250 chars)")
+        max_lines, max_chars = (80, 2500) if is_workflow else (45, 1500)
         if len(lines) > max_lines or len(text) > max_chars:
             errors.append(f"{name}/SKILL.md exceeds limit ({len(lines)}/{max_lines} lines, {len(text)}/{max_chars} chars)")
 
@@ -138,8 +140,8 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
         if root_agents.is_file():
             atext = root_agents.read_text(encoding="utf-8")
             alines = atext.splitlines()
-            if len(alines) > 25 or len(atext) > 1000:
-                errors.append(f"AGENTS.md exceeds limit ({len(alines)}/25 lines, {len(atext)}/1000 chars)")
+            if len(alines) > 30 or len(atext) > 1400:
+                errors.append(f"AGENTS.md exceeds limit ({len(alines)}/30 lines, {len(atext)}/1400 chars)")
         for extra in ("README.md", "evals/triggers.md"):
             if (repo_root / extra).is_file():
                 md_files.append(extra)

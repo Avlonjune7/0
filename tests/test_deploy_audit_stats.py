@@ -101,7 +101,7 @@ class DeployAuditStatsTest(unittest.TestCase):
             root = Path(tmp)
             deploy_mod.deploy(targets=[root], check=False)
             me_ui = root / "me-ui" / "SKILL.md"
-            me_ui.write_text("---\nname: me-ui\ndescription: short desc without keywords\n---\n" + ("line\n" * 35), encoding="utf-8")
+            me_ui.write_text("---\nname: me-ui\ndescription: short desc without keywords\n---\n" + ("line\n" * 45), encoding="utf-8")
             errors = audit_mod.audit(root)
             self.assertTrue(any("exceeds limit" in e for e in errors))
             self.assertTrue(any("missing trigger keyword" in e for e in errors))
@@ -407,6 +407,47 @@ class DeployAuditStatsTest(unittest.TestCase):
             ref.write_text("line\n" * 61, encoding="utf-8")
             errors = audit_mod.audit(skills)
             self.assertTrue(any(target_label in e and "exceeds limit" in e for e in errors))
+
+    def test_audit_enforces_updated_char_budgets_and_me_description_limit(self):
+        with TemporaryDirectory(prefix="audit-budgets-") as tmp:
+            repo = Path(tmp)
+            skills = repo / "skills"
+            shutil.copytree(WORKSPACE / "skills", skills)
+            (repo / "evals").mkdir()
+            for rel in ("AGENTS.md", "evals/triggers.md"):
+                shutil.copyfile(WORKSPACE / rel, repo / rel)
+
+            me_ui = skills / "me-ui" / "SKILL.md"
+            kws = " ".join(audit_mod.TRIGGER_KEYWORDS["me-ui"])
+            desc_250 = kws + " " + ("x" * (250 - len(kws) - 1))
+            self.assertEqual(len(desc_250), 250)
+            me_ui.write_text(f"---\nname: me-ui\ndescription: {desc_250}\n---\n", encoding="utf-8")
+            self.assertEqual(audit_mod.audit(skills), [])
+
+            desc_251 = desc_250 + "x"
+            me_ui.write_text(f"---\nname: me-ui\ndescription: {desc_251}\n---\n", encoding="utf-8")
+            self.assertTrue(any("me-ui: description exceeds limit (251/250 chars)" in e for e in audit_mod.audit(skills)))
+
+            base_me = f"---\nname: me-ui\ndescription: {kws}\n---\n"
+            me_ui.write_text(base_me + ("a" * (1500 - len(base_me))), encoding="utf-8")
+            self.assertEqual(audit_mod.audit(skills), [])
+            me_ui.write_text(base_me + ("a" * (1501 - len(base_me))), encoding="utf-8")
+            self.assertTrue(any("1501/1500 chars" in e for e in audit_mod.audit(skills)))
+            shutil.copyfile(WORKSPACE / "skills" / "me-ui" / "SKILL.md", me_ui)
+
+            build_md = skills / "0-build" / "SKILL.md"
+            base_build = "---\nname: 0-build\ndescription: build\ndisable-model-invocation: true\n---\n"
+            build_md.write_text(base_build + ("b" * (2500 - len(base_build))), encoding="utf-8")
+            self.assertEqual(audit_mod.audit(skills), [])
+            build_md.write_text(base_build + ("b" * (2501 - len(base_build))), encoding="utf-8")
+            self.assertTrue(any("2501/2500 chars" in e for e in audit_mod.audit(skills)))
+            shutil.copyfile(WORKSPACE / "skills" / "0-build" / "SKILL.md", build_md)
+
+            agents_md = repo / "AGENTS.md"
+            agents_md.write_text("c" * 1400, encoding="utf-8")
+            self.assertEqual(audit_mod.audit(skills, repository=True), [])
+            agents_md.write_text("c" * 1401, encoding="utf-8")
+            self.assertTrue(any("1401/1400 chars" in e for e in audit_mod.audit(skills, repository=True)))
 
 
 if __name__ == "__main__":
