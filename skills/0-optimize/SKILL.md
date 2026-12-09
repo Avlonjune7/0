@@ -16,7 +16,7 @@ disable-model-invocation: true
 ## 1. 基线测绘（只读）
 
 - 读项目根 `AGENTS.md` / `CLAUDE.md`，记录开工 `git status`。
-- **静态快照与横向查重**：运行 `python <本技能目录>/scripts/baseline_snapshot.py --out <before.json>`（`truncated: true` 须说明），并用只读搜索/explorer 横向核对跨页同构组件与状态字典，未查重前不提前把已改页面划入 `Passed`。
+- **静态快照与横向查重**：运行 `python <本技能目录>/scripts/baseline_snapshot.py --out <before.json>`（`truncated: true` 须说明），按模块清单逐项比对直接依赖与源码、配置、脚本引用，复核无引用项的隐式加载和 peer 关系；量化锁文件收益时，用同一工具链在副本对照仅刷新锁文件与试删依赖的差额。横查跨页同构组件与状态字典，按字段名、可选性和类型比对跨文件结构（含未导出的接口和类型别名），再沿调用方核对业务语义。未覆盖的维度列为缺口，完成查重后再判 `Passed`。
 - **动态基线**：按 [references/audit-profiles.md](references/audit-profiles.md) 采集适用象限指标（Web 禁测 dev server）。
 
 ## 2. 诊断、分批实施与复测
