@@ -140,13 +140,25 @@ def detect_dependencies(root: Path):
             proj = data.get("project") if isinstance(data.get("project"), dict) else {}
             opt = proj.get("optional-dependencies") if isinstance(proj.get("optional-dependencies"), dict) else {}
             groups = data.get("dependency-groups") if isinstance(data.get("dependency-groups"), dict) else {}
-            if "dependencies" in proj or "optional-dependencies" in proj or "dependency-groups" in data:
+            tool = data.get("tool") if isinstance(data.get("tool"), dict) else {}
+            poetry = tool.get("poetry") if isinstance(tool.get("poetry"), dict) else {}
+            poetry_deps = poetry.get("dependencies") if isinstance(poetry.get("dependencies"), dict) else {}
+            poetry_groups = poetry.get("group") if isinstance(poetry.get("group"), dict) else {}
+            has_poetry = "dependencies" in poetry or any(
+                isinstance(g, dict) and "dependencies" in g for g in poetry_groups.values()
+            )
+            if "dependencies" in proj or "optional-dependencies" in proj or "dependency-groups" in data or has_poetry:
                 proj_deps = proj.get("dependencies")
                 items = list(proj_deps) if isinstance(proj_deps, list) else []
                 for vals in (*opt.values(), *groups.values()):
                     if isinstance(vals, list):
                         items.extend(vals)
-                deps["pyproject_dependencies"] = sum(1 for x in items if isinstance(x, str))
+                count = sum(1 for x in items if isinstance(x, str))
+                count += sum(1 for k in poetry_deps if isinstance(k, str) and k.casefold() != "python")
+                for grp in poetry_groups.values():
+                    if isinstance(grp, dict) and isinstance(grp.get("dependencies"), dict):
+                        count += sum(1 for k in grp["dependencies"] if isinstance(k, str) and k.casefold() != "python")
+                deps["pyproject_dependencies"] = count
         except (OSError, ValueError):
             pass
 

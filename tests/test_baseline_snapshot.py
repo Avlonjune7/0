@@ -70,6 +70,32 @@ dev = [{ include-group = "lint" }, "pytest>=8"]
             self.assertEqual(snap["dependencies"], {})
             self.assertEqual(snap["summary"]["total_dependencies"], 0)
 
+    def test_pyproject_counts_poetry_dependencies_and_groups_skipping_python(self):
+        with TemporaryDirectory(prefix="snapshot-poetry-") as tmp:
+            root = Path(tmp)
+            (root / "app.py").write_text("print('ok')\n", encoding="utf-8")
+            (root / "pyproject.toml").write_text(
+                """
+[tool.poetry]
+name = "demo"
+version = "0.1.0"
+
+[tool.poetry.dependencies]
+python = "^3.11"
+httpx = "^0.27"
+pydantic = "^2.9"
+rich = "^13.0"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.0"
+ruff = "^0.8"
+""".strip(),
+                encoding="utf-8",
+            )
+            snap = snapshot_mod.build_snapshot(root, top_n=5, max_files=100)
+            self.assertEqual(snap["dependencies"], {"pyproject_dependencies": 5})
+            self.assertEqual(snap["summary"]["total_dependencies"], 5)
+
 
 if __name__ == "__main__":
     unittest.main()
