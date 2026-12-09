@@ -4,7 +4,7 @@
 - 命令找不到时，核对当前进程与用户/系统 PATH 差异及已知入口（常用 `D:\code\cli`、WinGet 便携包 `D:\code\Portable\User`），仅按需补充当前进程 PATH 并核对解析到的实际可执行文件。
 - PowerShell 5.1（Antigravity 默认壳，Codex 默认 `pwsh` 7）不支持 `&&`/`||`（用 `;`）、对原生命令写 `2>&1` 会触发 `NativeCommandError`、传原生命令参数会吞双引号（多行或含引号脚本改用 `@' ... '@ | python -`）；需现代语法或 UTF-8 管道时调 `pwsh -NoProfile -Command`。
 - PowerShell 禁止执行 `.ps1` 时改用 `.cmd` 或 `cmd /c` 调用（如 `cmd /c "npx -y pnpm ..."`）；解压深层目录压缩包避开 `MAX_PATH` 限制时，优先短根目录 + `tar.exe -xf` 而非 `Expand-Archive`。
-- 打包用于云平台或 Linux 上传的 `.zip` 时，避免使用 PowerShell `Compress-Archive`（会写入 `\` 反斜杠路径，易触发 EdgeOne Pages 等平台非法字符报错）；改用 `tar.exe -a -cf <out.zip> -C <dir> .` 或 Python `zipfile` 显式写入 `/` 路径分隔符，并确认入口文件位于压缩包根目录；打 Linux `.tar.gz` 发布包用 Python `tarfile` 显式设 `mode=0o755/0o644` 与 `uid=gid=0`，防丢可执行位。
+- 打包用于云平台或 Linux 上传的 `.zip` 时，避免使用 PowerShell `Compress-Archive`（会写入 `\` 反斜杠路径，易触发 EdgeOne Pages 等平台非法字符报错）；改用 `tar.exe --strip-components=1 -a -cf <out.zip> -C <dir> .` 或 Python `zipfile` 显式写入 `/` 路径分隔符，并确认入口文件位于压缩包根目录；打 Linux `.tar.gz` 发布包用 Python `tarfile` 显式设 `mode=0o755/0o644` 与 `uid=gid=0`，防丢可执行位。
 - Windows 多 GitHub 账号下 `git push` 私有仓报 `Repository not found`（GCM 串号）时，先查 `gh auth status`，改用 `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push ...` 复用当前活跃账号。
 
 ## Windows 在线更新
