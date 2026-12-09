@@ -1,7 +1,7 @@
 """Mirror this repository's 0-* and me-* skills and global agent config into local agent directories.
 
 By default, syncs both:
-1. The six managed skill folders (cc-switch, Codex, Antigravity, optional Claude Code / Gemini CLI), pruning retired ones.
+1. The seven managed skill folders (cc-switch, Codex, Antigravity, optional Claude Code / Gemini CLI), pruning retired ones.
 2. Global AGENTS.md / CLAUDE.md, subagent definitions, execpolicy rules, and git-guard hooks (via scripts/install.py).
 """
 import argparse
@@ -15,8 +15,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REPO_SKILLS = REPO_ROOT / "skills"
-SKILLS = ["0-build", "0-review", "0-optimize", "0-learn", "me-ui", "me-tools"]
-RETIRED_SKILLS = ["0-setup", "0-plan", "0-handoff"]
+SKILLS = ["0-plan", "0-build", "0-review", "0-optimize", "0-learn", "me-ui", "me-tools"]
+RETIRED_SKILLS = ["0-setup", "0-handoff"]
 HOME = Path.home()
 PRIMARY_TARGETS = [
     Path(r"D:\DATA\cc switch\skills"),
@@ -213,7 +213,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--check", action="store_true", help="report drift only; exit 1 when any target differs")
     ap.add_argument("--target", action="append", type=Path, help="explicit target skill root(s) (implies --skills-only)")
-    ap.add_argument("--skills-only", action="store_true", help="sync only the 6 managed skill folders")
+    ap.add_argument("--skills-only", action="store_true", help="sync only the 7 managed skill folders")
     ap.add_argument("--global-only", action="store_true", help="sync only global AGENTS.md, hooks, rules, and subagents")
     args = ap.parse_args()
 
