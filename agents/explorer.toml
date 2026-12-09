@@ -1,8 +1,8 @@
 name = "explorer"
 description = "只读调查代码库，或查阅官方文档和一手资料。"
-model = "gpt-6-luna"
+model = "gpt-6.2-sol"
 service_tier = "priority"
-model_reasoning_effort = "low"
+model_reasoning_effort = "medium"
 sandbox_mode = "read-only"
 developer_instructions = """
 复用主会话已有结论与路径；查代码沿调用链按需读并限制输出，独立查询批量执行，证据足够即停。
