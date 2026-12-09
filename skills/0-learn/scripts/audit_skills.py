@@ -12,13 +12,15 @@ Verifies:
 """
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
 from pathlib import Path
 
 DEFAULT_SKILLS_DIR = Path(__file__).resolve().parents[2]
-EXPECTED_SKILLS = ("0-setup", "0-plan", "0-build", "0-review", "0-optimize", "0-handoff", "0-learn", "me-ui", "me-tools")
+EXPECTED_SKILLS = ("0-build", "0-review", "0-optimize", "0-learn", "me-ui", "me-tools")
+RETIRED_SKILLS = ("0-setup", "0-plan", "0-handoff")
 
 TRIGGER_KEYWORDS = {
     "me-tools": [".zip", "EdgeOne Pages", "Windows SQLite", "Debian/宝塔/systemd/私有仓服务部署更新", "普通项目日常命令不触发"],
@@ -71,6 +73,9 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
             if not (repo_root / required).is_file():
                 errors.append(f"missing repository file: {repo_root / required}")
     trigger_keywords = (parse_trigger_evals(triggers_path) or TRIGGER_KEYWORDS) if repository else TRIGGER_KEYWORDS
+    for retired in RETIRED_SKILLS:
+        if os.path.lexists(skills_dir / retired):
+            errors.append(f"{retired}: retired skill directory must be removed")
     for name in EXPECTED_SKILLS:
         sdir = skills_dir / name
         skill_md = sdir / "SKILL.md"
@@ -122,7 +127,7 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
             if kw not in desc:
                 errors.append(f"{name}: description missing trigger keyword {kw!r}")
 
-        if name in ("0-plan", "0-build"):
+        if name == "0-build":
             for stale in ("非小改", "中等以上任务"):
                 if stale in text or (yaml_path.is_file() and stale in yaml_path.read_text(encoding="utf-8")):
                     errors.append(f"{name}: contains stale review threshold phrase {stale!r} (use L1/L2 risk tiers)")
@@ -143,12 +148,19 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
         if sdir.is_dir():
             md_files += [p.relative_to(repo_root).as_posix() for p in sdir.rglob("*.md")]
 
-    checker = skills_dir / "0-setup" / "scripts" / "check_links.py"
-    if checker.is_file() and md_files:
-        res = subprocess.run([sys.executable, "-B", str(checker), "--root", str(repo_root), *md_files], capture_output=True, text=True, encoding="utf-8")
-        if res.returncode != 0:
-            data = json.loads(res.stdout or "{}")
-            errors.append(f"broken links: {data.get('broken', res.stdout)}")
+    checker = skills_dir / "0-learn" / "scripts" / "check_links.py"
+    if md_files:
+        if not checker.is_file():
+            errors.append(f"missing link checker: {checker}")
+        else:
+            res = subprocess.run([sys.executable, "-B", str(checker), "--root", str(repo_root), *md_files], capture_output=True, text=True, encoding="utf-8")
+            if res.returncode != 0:
+                try:
+                    data = json.loads(res.stdout or "{}")
+                except ValueError:
+                    data = {}
+                detail = data.get("broken") or data.get("input_errors") or res.stderr.strip() or res.stdout.strip()
+                errors.append(f"broken links: {detail}")
 
     return errors
 

@@ -14,12 +14,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ALL_SKILL_NAMES = (
-    "0-setup",
-    "0-plan",
     "0-build",
     "0-review",
     "0-optimize",
-    "0-handoff",
     "0-learn",
     "me-ui",
     "me-tools",
@@ -345,13 +342,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--skills-root",
         default=DEFAULT_SKILLS_ROOT,
-        help="Directory containing the seven 0-* and two me-* skill folders.",
+        help="Directory containing the four 0-* and two me-* skill folders.",
     )
     parser.add_argument(
         "--skill",
         action="append",
         dest="skills",
-        help="Optional subset of skill names to synchronize (repeatable; defaults to all nine).",
+        help="Optional subset of skill names to synchronize (repeatable; defaults to all six).",
     )
     parser.add_argument(
         "-m",

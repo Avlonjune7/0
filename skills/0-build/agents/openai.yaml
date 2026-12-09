@@ -1,7 +1,7 @@
 interface:
-  display_name: "0-build 项目实施与验证"
-  short_description: "按需求或已批准规格实施改动，按验收条件验证并交付"
-  default_prompt: "使用 $0-build 按已确认需求完成改动、验证与评审，并同步受影响的项目文档。"
+  display_name: "0-build 全托管开发与交付"
+  short_description: "开头一页纸拍板 MVP 与验收条件，中间自动完成编码、验证与按级评审，本地就绪交卷"
+  default_prompt: "使用 $0-build 对齐需求与验收条件（已定位低风险小改直接实施），自动完成实现、验证、按级评审自修与文档同步，停在本地就绪等我验收。"
 
 policy:
   allow_implicit_invocation: false

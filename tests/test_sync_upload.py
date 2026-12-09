@@ -12,7 +12,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SYNC_SCRIPT = REPO_ROOT / "scripts" / "sync.py"
-WORKFLOW_SKILLS = ("0-setup", "0-plan", "0-build", "0-review", "0-optimize", "0-handoff", "0-learn")
+WORKFLOW_SKILLS = ("0-build", "0-review", "0-optimize", "0-learn")
 PERSONAL_SKILLS = ("me-ui", "me-tools")
 
 
@@ -96,11 +96,11 @@ class SyncUploadTests(unittest.TestCase):
         self.personal_ref.write_text("Personal UI reference", encoding="utf-8")
 
         extra_name = "\u6307\u5357 with spaces.md"
-        self.source_extra = self.source / "0-setup" / extra_name
-        self.target_extra = self.checkout / "skills" / "0-setup" / extra_name
+        self.source_extra = self.source / "0-optimize" / extra_name
+        self.target_extra = self.checkout / "skills" / "0-optimize" / extra_name
         self.source_extra.write_text("Document to remove later", encoding="utf-8")
 
-        cache_dir = self.source / "0-setup" / "__pycache__"
+        cache_dir = self.source / "0-optimize" / "__pycache__"
         cache_dir.mkdir()
         (cache_dir / "helper.pyc").write_text("Generated file", encoding="utf-8")
 
@@ -117,7 +117,7 @@ class SyncUploadTests(unittest.TestCase):
         preview = run_sync(self.script, "--skills-root", str(self.source), "--preview")
         self.assertEqual(preview.returncode, 0, preview.stderr)
         preview_lines = [line for line in preview.stdout.splitlines() if line.strip()]
-        self.assertEqual(len(preview_lines), 18)
+        self.assertEqual(len(preview_lines), 12)
         self.assertEqual(file_sha256(index_path), initial_index_hash)
         self.assertFalse((self.checkout / "skills").exists())
         self.assertFalse((self.checkout / ".git" / "FETCH_HEAD").exists())
@@ -145,7 +145,7 @@ class SyncUploadTests(unittest.TestCase):
         self.assertEqual(run_git(self.remote, "for-each-ref", "--format=%(refname)"), "refs/heads/main")
         self.assertEqual(run_git(self.checkout, "tag", "--list", "local-only"), "local-only")
         self.assertTrue(self.target_extra.exists())
-        self.assertFalse((self.checkout / "skills" / "0-setup" / "__pycache__").exists())
+        self.assertFalse((self.checkout / "skills" / "0-optimize" / "__pycache__").exists())
         self.assertTrue((self.checkout / "skills" / "me-ui" / "SKILL.md").exists())
         self.assertTrue((self.checkout / "skills" / "me-tools" / "SKILL.md").exists())
         self.assertTrue(self.target_ref.exists())
@@ -218,26 +218,26 @@ class SyncUploadTests(unittest.TestCase):
         untracked.unlink()
 
         # 7. Private file guard.
-        private_file = self.source / "0-plan" / ".env.local"
+        private_file = self.source / "0-review" / ".env.local"
         private_file.write_text("Fixture only", encoding="utf-8")
         self.assert_rejected(["--skills-root", str(self.source), "--no-push"], "private-looking file")
         private_file.unlink()
 
         # 8. skip-worktree guard.
-        skip_target = self.checkout / "skills" / "0-plan" / "SKILL.md"
+        skip_target = self.checkout / "skills" / "0-review" / "SKILL.md"
         saved_skip = skip_target.read_text(encoding="utf-8")
-        run_git(self.checkout, "update-index", "--skip-worktree", "--", "skills/0-plan/SKILL.md")
+        run_git(self.checkout, "update-index", "--skip-worktree", "--", "skills/0-review/SKILL.md")
         skip_target.write_text("Local skip-worktree edit", encoding="utf-8")
-        (self.source / "0-plan" / "SKILL.md").write_text(saved_skip + "\n# Source change\n", encoding="utf-8")
+        (self.source / "0-review" / "SKILL.md").write_text(saved_skip + "\n# Source change\n", encoding="utf-8")
         self.assert_rejected(["--skills-root", str(self.source), "--no-push"], "skip-worktree")
         self.assertEqual(skip_target.read_text(encoding="utf-8"), "Local skip-worktree edit")
-        run_git(self.checkout, "update-index", "--no-skip-worktree", "--", "skills/0-plan/SKILL.md")
+        run_git(self.checkout, "update-index", "--no-skip-worktree", "--", "skills/0-review/SKILL.md")
         skip_target.write_text(saved_skip, encoding="utf-8")
-        (self.source / "0-plan" / "SKILL.md").write_text(saved_skip, encoding="utf-8")
+        (self.source / "0-review" / "SKILL.md").write_text(saved_skip, encoding="utf-8")
 
         # 9. Nested .gitignore omission guard.
-        nested_ignore = self.source / "0-plan" / ".gitignore"
-        nested_hidden = self.source / "0-plan" / "ignored.txt"
+        nested_ignore = self.source / "0-review" / ".gitignore"
+        nested_hidden = self.source / "0-review" / "ignored.txt"
         nested_ignore.write_text("ignored.txt\n", encoding="utf-8")
         nested_hidden.write_text("Should not be silently omitted", encoding="utf-8")
         self.assert_rejected(["--skills-root", str(self.source), "--no-push"], "not staged")

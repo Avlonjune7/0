@@ -1,19 +1,22 @@
 """Mirror this repository's 0-* and me-* skills and global agent config into local agent directories.
 
 By default, syncs both:
-1. The nine managed skill folders (cc-switch, Codex, Antigravity, optional Claude Code / Gemini CLI).
+1. The six managed skill folders (cc-switch, Codex, Antigravity, optional Claude Code / Gemini CLI), pruning retired ones.
 2. Global AGENTS.md / CLAUDE.md, subagent definitions, execpolicy rules, and git-guard hooks (via scripts/install.py).
 """
 import argparse
 import importlib.util
+import os
 import re
 import shutil
+import stat
 import sys
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REPO_SKILLS = REPO_ROOT / "skills"
-SKILLS = ["0-setup", "0-plan", "0-build", "0-review", "0-optimize", "0-handoff", "0-learn", "me-ui", "me-tools"]
+SKILLS = ["0-build", "0-review", "0-optimize", "0-learn", "me-ui", "me-tools"]
+RETIRED_SKILLS = ["0-setup", "0-plan", "0-handoff"]
 HOME = Path.home()
 PRIMARY_TARGETS = [
     Path(r"D:\DATA\cc switch\skills"),
@@ -25,6 +28,28 @@ OPTIONAL_TARGETS = [
     HOME / ".gemini" / "skills",
 ]
 SKIP = {"__pycache__", ".pytest_cache", ".DS_Store", "Thumbs.db"}
+
+
+def is_reparse_or_link(p: Path) -> bool:
+    if p.is_symlink():
+        return True
+    try:
+        st = os.lstat(p)
+    except OSError:
+        return False
+    return bool(getattr(st, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0))
+
+
+def remove_entry(p: Path) -> None:
+    if is_reparse_or_link(p):
+        try:
+            p.unlink()
+        except (PermissionError, IsADirectoryError):
+            os.rmdir(p)
+    elif p.is_dir():
+        shutil.rmtree(p)
+    else:
+        p.unlink(missing_ok=True)
 
 
 def files(root: Path) -> set[str]:
@@ -158,6 +183,17 @@ def deploy(targets: list[Path] | None = None, check: bool = False) -> int:
                 print(f"  {c}")
             if not check:
                 safe_replace_dir(src, dst)
+        for name in RETIRED_SKILLS:
+            for p in (root / name, root / f".{name}.bak", root / f".{name}.tmp"):
+                if not os.path.lexists(p):
+                    continue
+                dirty = True
+                removed = sorted(files(p)) if p.is_dir() and not is_reparse_or_link(p) else []
+                print(f"{p}: retired ({len(removed) or 1} change(s))")
+                for r in (removed or [p.name]):
+                    print(f"  - {r}")
+                if not check:
+                    remove_entry(p)
     if not dirty:
         print(f"all {len(active)} active target(s) match the repository")
     return 1 if (dirty and check) else 0
@@ -177,7 +213,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--check", action="store_true", help="report drift only; exit 1 when any target differs")
     ap.add_argument("--target", action="append", type=Path, help="explicit target skill root(s) (implies --skills-only)")
-    ap.add_argument("--skills-only", action="store_true", help="sync only the 9 managed skill folders")
+    ap.add_argument("--skills-only", action="store_true", help="sync only the 6 managed skill folders")
     ap.add_argument("--global-only", action="store_true", help="sync only global AGENTS.md, hooks, rules, and subagents")
     args = ap.parse_args()
 

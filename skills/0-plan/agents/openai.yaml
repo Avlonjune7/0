@@ -1,7 +1,0 @@
-interface:
-  display_name: "0-plan 需求与实施规划"
-  short_description: "查清现状、澄清需求，产出带编号验收条件的规格"
-  default_prompt: "使用 $0-plan 为这项变更调查现状，写出带编号验收条件的规格和实施步骤，交我批准。"
-
-policy:
-  allow_implicit_invocation: false
