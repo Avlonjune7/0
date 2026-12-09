@@ -130,20 +130,20 @@ class DeployAuditStatsTest(unittest.TestCase):
         with TemporaryDirectory(prefix="deploy-retired-") as tmp:
             target = Path(tmp)
             self.assertEqual(deploy_mod.deploy(targets=[target], check=False), 0)
-            retired_dir = target / "0-setup"
+            retired_dir = target / "0-plan"
             retired_dir.mkdir()
-            (retired_dir / "SKILL.md").write_text("---\nname: 0-setup\n---\n", encoding="utf-8")
-            (target / ".0-handoff.bak").mkdir()
+            (retired_dir / "SKILL.md").write_text("---\nname: 0-plan\n---\n", encoding="utf-8")
+            (target / ".0-plan.bak").mkdir()
             errors = audit_mod.audit(target)
-            self.assertTrue(any("0-setup: retired skill directory must be removed" in e for e in errors))
+            self.assertTrue(any("0-plan: retired skill directory must be removed" in e for e in errors))
             with patch("sys.stdout", new_callable=io.StringIO) as out:
                 self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 1)
             self.assertIn(str(retired_dir), out.getvalue())
-            self.assertIn(str(target / ".0-handoff.bak"), out.getvalue())
+            self.assertIn(str(target / ".0-plan.bak"), out.getvalue())
             self.assertTrue(retired_dir.exists())
             self.assertEqual(deploy_mod.deploy(targets=[target], check=False), 0)
             self.assertFalse(retired_dir.exists())
-            self.assertFalse((target / ".0-handoff.bak").exists())
+            self.assertFalse((target / ".0-plan.bak").exists())
             self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 0)
             self.assertEqual(audit_mod.audit(target), [])
 
@@ -153,7 +153,7 @@ class DeployAuditStatsTest(unittest.TestCase):
                 encoding="utf-8",
             )
             self.assertTrue(any("broken links" in e for e in audit_mod.audit(target)))
-            (target / "0-learn" / "scripts" / "check_links.py").unlink()
+            (target / "0-setup" / "scripts" / "check_links.py").unlink()
             self.assertTrue(any("missing link checker" in e for e in audit_mod.audit(target)))
 
     def test_stats_measures_peak_context_and_failed_commands(self):

@@ -1,7 +1,7 @@
 interface:
-  display_name: "0-build 按图施工与验证"
-  short_description: "按已批准 Spec 或明确需求小步实施，跑通验证与按级评审后本地交卷"
-  default_prompt: "使用 $0-build 按已批准 Spec（或明确需求）小步施工，完成确定性验证、按级评审自修与文档同步，停在本地就绪等我验收。"
+  display_name: "0-build 规划与按图施工"
+  short_description: "主脑规划落盘 Spec，或按已批 Spec 与明确需求小步施工、验证与按级评审"
+  default_prompt: "使用 $0-build：未明或较大需求先查清事实并产出 Spec 待拍板（仅定方案/交执行端时落盘即停）；已有已批 Spec 或明确小改则直接小步实施、验证与按级评审，停在本地就绪交卷。"
 
 policy:
   allow_implicit_invocation: false

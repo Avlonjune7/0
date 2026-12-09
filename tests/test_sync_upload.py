@@ -12,7 +12,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SYNC_SCRIPT = REPO_ROOT / "scripts" / "sync.py"
-WORKFLOW_SKILLS = ("0-plan", "0-build", "0-review", "0-optimize", "0-learn")
+WORKFLOW_SKILLS = ("0-setup", "0-build", "0-review", "0-optimize", "0-handoff", "0-learn")
 PERSONAL_SKILLS = ("me-ui", "me-tools")
 
 
@@ -117,7 +117,7 @@ class SyncUploadTests(unittest.TestCase):
         preview = run_sync(self.script, "--skills-root", str(self.source), "--preview")
         self.assertEqual(preview.returncode, 0, preview.stderr)
         preview_lines = [line for line in preview.stdout.splitlines() if line.strip()]
-        self.assertEqual(len(preview_lines), 14)
+        self.assertEqual(len(preview_lines), 16)
         self.assertEqual(file_sha256(index_path), initial_index_hash)
         self.assertFalse((self.checkout / "skills").exists())
         self.assertFalse((self.checkout / ".git" / "FETCH_HEAD").exists())

@@ -19,8 +19,8 @@ import sys
 from pathlib import Path
 
 DEFAULT_SKILLS_DIR = Path(__file__).resolve().parents[2]
-EXPECTED_SKILLS = ("0-plan", "0-build", "0-review", "0-optimize", "0-learn", "me-ui", "me-tools")
-RETIRED_SKILLS = ("0-setup", "0-handoff")
+EXPECTED_SKILLS = ("0-setup", "0-build", "0-review", "0-optimize", "0-handoff", "0-learn", "me-ui", "me-tools")
+RETIRED_SKILLS = ("0-plan",)
 
 TRIGGER_KEYWORDS = {
     "me-tools": [".zip", "EdgeOne Pages", "Windows SQLite", "Debian/宝塔/systemd/私有仓服务部署更新", "普通项目日常命令不触发"],
@@ -127,7 +127,7 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
             if kw not in desc:
                 errors.append(f"{name}: description missing trigger keyword {kw!r}")
 
-        if name in ("0-plan", "0-build"):
+        if name == "0-build":
             for stale in ("非小改", "中等以上任务"):
                 if stale in text or (yaml_path.is_file() and stale in yaml_path.read_text(encoding="utf-8")):
                     errors.append(f"{name}: contains stale review threshold phrase {stale!r} (use L1/L2 risk tiers)")
@@ -148,7 +148,7 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
         if sdir.is_dir():
             md_files += [p.relative_to(repo_root).as_posix() for p in sdir.rglob("*.md")]
 
-    checker = skills_dir / "0-learn" / "scripts" / "check_links.py"
+    checker = skills_dir / "0-setup" / "scripts" / "check_links.py"
     if md_files:
         if not checker.is_file():
             errors.append(f"missing link checker: {checker}")
