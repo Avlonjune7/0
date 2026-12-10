@@ -19,12 +19,13 @@ import sys
 from pathlib import Path
 
 DEFAULT_SKILLS_DIR = Path(__file__).resolve().parents[2]
-EXPECTED_SKILLS = ("0-setup", "0-plan", "0-build", "0-review", "0-optimize", "0-handoff", "0-learn", "me-ui", "me-tools")
+EXPECTED_SKILLS = ("0-setup", "0-plan", "0-build", "0-review", "0-optimize", "0-handoff", "0-learn", "me-ui", "me-style", "me-tools")
 RETIRED_SKILLS: tuple[str, ...] = ()
 
 TRIGGER_KEYWORDS = {
     "me-tools": [".zip", "EdgeOne Pages", "Windows SQLite", "Debian/宝塔/systemd/私有仓服务部署更新", "普通项目日常命令不触发"],
     "me-ui": ["React/Vue（shadcn/ui / shadcn-vue）", "新建页面", "界面设计与评审", "页面验收", "前端性能测量", "仅改文案"],
+    "me-style": ["双 Tab", "新项目", "独立页面", "换肤", "品牌蓝本"],
 }
 
 

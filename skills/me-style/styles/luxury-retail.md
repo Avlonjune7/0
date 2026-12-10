@@ -1,0 +1,52 @@
+# Luxury Retail（奢品零售）
+
+- **Slug**: `luxury-retail`
+- **类型**: visual · **分类**: modern
+- **关键词**: 奢侈品、高端、品牌、零售、大留白、衬线
+
+## 定位与设计哲学
+高端零售与奢侈品牌风格，大面积留白搭配衬线字体，金色与大理石质感传递尊贵感。
+
+> Premium retail aesthetic with generous whitespace, serif typography, and gold-marble accents that communicate exclusivity and refinement.
+
+Luxury Retail 的设计哲学源自高端时装与珠宝零售。
+
+核心理念：
+- 克制即尊贵：越少的元素越能传递高端感，留白是最昂贵的设计语言
+- 衬线权威感：使用衬线字体建立品牌的历史感和工艺传承
+- 金色点缀：金色仅作为点缀色出现在关键交互和分隔线上
+- 触感质地：通过微妙的纹理和渐变暗示材质的精致
+
+设计原则：
+- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
+- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
+- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
+- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
+- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+
+## 色彩与物理 Token
+- **Primary**: `#faf9f6`
+- **Secondary**: `#1a1a1a`
+- **Accent**: `#c9a96e` · `#8b7355` · `#e8e0d4` · `#2c2c2c`
+- **typography**: `{"heading":"font-serif text-[#1a1a1a] tracking-wide","body":"text-[#8b7355] tracking-wide leading-relaxed","mono":"font-mono text-sm","sizes":{"hero":"text-4xl md:text-5xl lg:text-6xl","h1":"text-3xl md:text-4xl lg:text-5xl","h2":"text-2xl md:text-3xl","h3":"t...`
+- **border**: `{"width":"border","color":"border-[#e8e0d4]","radius":"rounded-sm","style":"border-solid"}`
+- **shadow**: `{"sm":"shadow-none","md":"shadow-none","lg":"shadow-none","none":"shadow-none","hover":"hover:shadow-none","focus":"focus:shadow-none","colored":{}}`
+- **spacing**: `{"section":"py-16 md:py-24","container":"px-6 md:px-8","card":"p-0","gap":{"sm":"gap-4","md":"gap-8","lg":"gap-16"}}`
+- **colors**: `{"background":{"primary":"bg-[#faf9f6]","secondary":"bg-[#f0ece4]","accent":["bg-[#1a1a1a]","bg-[#c9a96e]"]},"text":{"primary":"text-[#1a1a1a]","secondary":"text-[#8b7355]","muted":"text-[#c9a96e]"},"button":{"primary":"border border-[#1a1a1a] text-[#1a1a1a] b...`
+
+## 必须遵循（MUST / Do）
+- 使用暖白背景 bg-[#faf9f6] 而非纯白
+- 标题使用衬线字体 font-serif text-[#1a1a1a]
+- 金色点缀仅限边框、分隔线和图标：border-[#c9a96e] 或 text-[#c9a96e]
+- 产品图片使用大面积展示，至少 aspect-[3/4]
+- 按钮使用细边框样式 border border-[#1a1a1a] bg-transparent hover:bg-[#1a1a1a] hover:text-white
+- 正文使用 tracking-wide 和 leading-relaxed 增加优雅感
+- 使用 1px 分隔线 border-[#e8e0d4] 代替粗分割
+
+## 风格红线（NEVER / Don't）
+- 禁止使用饱和度高的彩色（破坏高端感）
+- 禁止使用无衬线粗体作为主标题
+- 禁止使用圆角超过 rounded-sm（奢品倾向直角或微圆角）
+- 禁止大面积使用金色（金色只能是点缀）
+- 禁止使用表情符号或卡通图形
+- 禁止使用小尺寸产品图（奢品图片必须大而清晰）
