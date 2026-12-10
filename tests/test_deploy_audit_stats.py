@@ -368,7 +368,7 @@ class DeployAuditStatsTest(unittest.TestCase):
                     check=False,
                 )
 
-            ref.write_text("x" * 2000, encoding="utf-8")
+            ref.write_text("x" * 3000, encoding="utf-8")
             warnings: list[str] = []
             self.assertEqual(audit_mod.audit(skills, warnings=warnings), [])
             self.assertEqual([w for w in warnings if target_label in w], [])
@@ -376,7 +376,7 @@ class DeployAuditStatsTest(unittest.TestCase):
             self.assertEqual(cli.returncode, 0, cli.stdout + cli.stderr)
             self.assertNotIn(f"WARN: {target_label}", cli.stdout)
 
-            ref.write_text("x" * 2001, encoding="utf-8")
+            ref.write_text("x" * 3001, encoding="utf-8")
             warnings = []
             self.assertEqual(audit_mod.audit(skills, warnings=warnings), [])
             self.assertEqual(len([w for w in warnings if target_label in w]), 1)
@@ -385,7 +385,7 @@ class DeployAuditStatsTest(unittest.TestCase):
             self.assertIn(f"WARN: {target_label}", cli.stdout)
             self.assertIn("OK:", cli.stdout)
 
-            ref.write_text("x" * 3500, encoding="utf-8")
+            ref.write_text("x" * 5000, encoding="utf-8")
             warnings = []
             self.assertEqual(audit_mod.audit(skills, warnings=warnings), [])
             self.assertEqual(len([w for w in warnings if target_label in w]), 1)
@@ -393,7 +393,7 @@ class DeployAuditStatsTest(unittest.TestCase):
             self.assertEqual(cli.returncode, 0, cli.stdout + cli.stderr)
             self.assertIn(f"WARN: {target_label}", cli.stdout)
 
-            ref.write_text("x" * 3501, encoding="utf-8")
+            ref.write_text("x" * 5001, encoding="utf-8")
             errors = audit_mod.audit(skills)
             self.assertTrue(any(target_label in e and "exceeds limit" in e for e in errors))
             cli = run_cli()

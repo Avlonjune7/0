@@ -6,7 +6,7 @@ Verifies:
 2. 0-learn progressive disclosure limits (char budget only; line breaks are free for readability):
    - root AGENTS.md (when auditing repo) <= 1400 chars
    - me-* SKILL.md <= 1500 chars (description <= 250 chars); 0-* SKILL.md <= 2500 chars
-   - references/*.md <= 3500 chars (WARN > 2000 chars) and flat single-level directory
+   - references/*.md <= 5000 chars (WARN > 3000 chars; split by topic when growing) and flat single-level directory
 3. Trigger keywords from evals/triggers.md match me-tools / me-ui descriptions.
 4. Markdown relative links across all skills (and repo README.md / evals/triggers.md when present).
 """
@@ -119,10 +119,10 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
                     errors.append(f"{name}: nested directory inside references/ is not allowed ({p.relative_to(sdir)})")
                 elif p.suffix == ".md":
                     rtext = p.read_text(encoding="utf-8")
-                    if len(rtext) > 3500:
-                        errors.append(f"{name}/{p.relative_to(sdir).as_posix()} exceeds limit ({len(rtext)}/3500 chars)")
-                    elif len(rtext) > 2000 and warnings is not None:
-                        warnings.append(f"{name}/{p.relative_to(sdir).as_posix()} exceeds soft char budget ({len(rtext)}/2000 chars)")
+                    if len(rtext) > 5000:
+                        errors.append(f"{name}/{p.relative_to(sdir).as_posix()} exceeds limit ({len(rtext)}/5000 chars)")
+                    elif len(rtext) > 3000 and warnings is not None:
+                        warnings.append(f"{name}/{p.relative_to(sdir).as_posix()} exceeds soft char budget ({len(rtext)}/3000 chars)")
 
         for kw in trigger_keywords.get(name, ()):
             if kw not in desc:
