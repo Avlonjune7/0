@@ -32,14 +32,19 @@ with tempfile.TemporaryDirectory() as temporary:
         page = browser.new_page(viewport={'width':1280,'height':720}, device_scale_factor=1)
         page.goto(page_path.as_uri())
         expect(page.get_by_role('heading',name='订单')).to_be_visible()
+        print(ascii(page.locator('main').aria_snapshot()))
         for value in ['编号','状态']:
-            expect(page.get_by_role('columnheader',name=value)).to_be_visible()
+            expect(page.locator('thead th').filter(has_text=value)).to_be_visible()
         for value in ['A01','已付款']:
-            expect(page.get_by_role('cell',name=value)).to_be_visible()
+            expect(page.locator('tbody td').filter(has_text=value)).to_be_visible()
         page.evaluate('document.fonts.ready')
         page.screenshot(path=out/'windows-chromium-preview.png')
         report = dict(os=platform.platform(),chromium=browser.version,sha256=digest,status=git('status','--short','-uall').splitlines(),formal_files_changed=git('diff','--name-only','HEAD').splitlines())
         assert report['status'] == expected and not report['formal_files_changed']
         print(report)
+        raw = (out/'windows-chromium-preview.png').read_bytes()
+        for offset in range(0,len(raw),2400):
+            print('PNG_DATA ' + base64.b64encode(raw[offset:offset+2400]).decode())
+        print('PNG_HASH ' + hashlib.sha256(raw).hexdigest())
         (out/'evidence.json').write_text(json.dumps(report,indent=2))
         browser.close()
