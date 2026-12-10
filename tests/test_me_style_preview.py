@@ -7,13 +7,15 @@ ME_UI = WORKSPACE / "skills" / "me-ui"
 
 
 class MeStyleAndUiSourceTest(unittest.TestCase):
-    def test_me_style_151_pure_styles_and_covers(self):
-        self.assertFalse((ME_STYLE / "brands").exists())
-        styles = sorted(p for p in (ME_STYLE / "styles").glob("*.md") if p.is_file() and p.stat().st_size > 0)
-        covers = sorted(p for p in (ME_STYLE / "covers").glob("*.svg") if p.is_file() and p.stat().st_size > 0)
+    def test_me_style_retired_and_151_styles_merged_into_me_ui(self):
+        self.assertFalse(ME_STYLE.exists())
+        styles = sorted(p for p in (ME_UI / "styles").glob("*.md") if p.is_file() and p.stat().st_size > 0)
+        covers = sorted(p for p in (ME_UI / "covers").glob("*.svg") if p.is_file() and p.stat().st_size > 0)
         self.assertEqual(len(styles), 151)
         self.assertEqual(len(covers), 151)
         self.assertEqual({p.stem for p in styles}, {p.stem for p in covers})
+        for catalog in (ME_UI / "styles-catalog.md", ME_UI / "brands-catalog.md"):
+            self.assertTrue(catalog.is_file() and catalog.stat().st_size > 0, f"missing catalog: {catalog.name}")
 
     def test_me_ui_84_brands_integrity(self):
         brand_dirs = sorted(p for p in (ME_UI / "brands").iterdir() if p.is_dir())
@@ -31,7 +33,6 @@ class MeStyleAndUiSourceTest(unittest.TestCase):
         ):
             self.assertFalse(retired.exists(), f"retired preview artifact still exists: {retired}")
 
-        for skill_md in (ME_UI / "SKILL.md", ME_STYLE / "SKILL.md"):
-            text = skill_md.read_text(encoding="utf-8")
-            self.assertIn("design-preview", text)
-            self.assertNotIn("preview.html", text)
+        text = (ME_UI / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("design-preview", text)
+        self.assertNotIn("preview.html", text)

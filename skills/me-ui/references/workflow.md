@@ -2,7 +2,7 @@
 
 ## 按改动规模分流
 - **新项目 / 新大模块 / 重设计**：
-  1. 首屏按任务排布（后台直接呈现常用操作与数据，阅读页直达正文，展示页突出一个核心信息和主行动）并沿用项目根 `DESIGN.md`，新建或改写须获授权（见 [components.md](components.md)）；新项目定调或换肤统一在独立离线工作台 `D:\project\design-preview\dist\index.html` 浏览，结合 `me-style`（151 流派）或本技能 [brands-catalog.md](../brands-catalog.md)（84 大厂蓝本）锁定 **1 个主方向**（按需具体到页面/组件局部借用）。
+  1. 首屏按任务排布（后台直接呈现常用操作与数据，阅读页直达正文，展示页突出一个核心信息和主行动）并沿用项目根 `DESIGN.md`，新建或改写须获授权（见 [components.md](components.md)）；新项目定调或换肤统一在独立离线工作台 `D:\project\design-preview\dist\index.html` 浏览，从**品牌蓝本**（[brands-catalog.md](../brands-catalog.md)）或**风格蓝本**（[styles-catalog.md](../styles-catalog.md)）二选一作为唯一主参考（可选布局参考按需叠加并注明页面/区域）。
   2. **第 1 步先出 1 个最小单文件黄金骨架 HTML**（如 `.specs/golden-preview.html`，把选定风格 Token + `me-ui` 骨架/红线 + 本项目真实核心页面结构与文案合二为一，零构建直接浏览器肉眼拍板）。
   3. 确认黄金骨架后，反向固化为项目根 `DESIGN.md` 与 `shadcn` 语义变量，后续所有增量页面与组件一律只认该项目根 `DESIGN.md`，并以此为基准铺开正式业务页、**5 种界面状态**（正常态、空态、加载态、报错态、极端长文本/大数据溢出）与 [verification.md](verification.md) 实机验收。
   4. **动态理解场景（拒绝静态换皮）**：按各页任务频率、系统实时状态与视口任务定义视觉权重与控件显隐，不机械套模板。

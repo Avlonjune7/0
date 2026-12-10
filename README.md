@@ -57,7 +57,7 @@ python -B scripts/deploy.py --check
 
 ### 技能入口
 
-7 个 `0-*` 工作流由用户显式调用。Codex 用 `$技能名`，Antigravity 和 Claude Code 用 `/技能名`。`me-ui`、`me-style` 和 `me-tools` 可按任务自动触发。
+7 个 `0-*` 工作流由用户显式调用。Codex 用 `$技能名`，Antigravity 和 Claude Code 用 `/技能名`。`me-ui` 和 `me-tools` 可按任务自动触发。
 
 ```mermaid
 flowchart TD
@@ -78,10 +78,9 @@ flowchart TD
 | 按需工具 | [0-setup](skills/0-setup/SKILL.md) | 项目接入、文档漂移核对与工作区清理 |
 | 按需工具 | [0-review](skills/0-review/SKILL.md) | 独立只读评审规格、技术方案或代码变更 |
 | 按需工具 | [0-optimize](skills/0-optimize/SKILL.md) | 全工程降复杂度和性能优化 |
-| 按需工具 | [me-style](skills/me-style/SKILL.md) | 151 套视觉风格流派库（133 视觉 + 18 布局）与物理 Token |
 | 按需工具 | [0-handoff](skills/0-handoff/SKILL.md) | 换工具、换目录或分出支线时的本地交接 |
 | 按需工具 | [0-learn](skills/0-learn/SKILL.md) | 会话复盘和规则维护 |
-| 自动挂载 | [me-ui](skills/me-ui/SKILL.md) | UI 组件、设计规范和页面验收 |
+| 自动挂载 | [me-ui](skills/me-ui/SKILL.md) | 统一设计参考（84 品牌蓝本 + 151 风格与布局）、UI 组件、设计规范和页面验收 |
 | 自动挂载 | [me-tools](skills/me-tools/SKILL.md) | CLI、构建和部署 |
 
 <details>

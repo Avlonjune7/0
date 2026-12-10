@@ -1,6 +1,8 @@
-# me-style 全量风格索引（151 套）
+# me-ui 全量视觉风格与布局索引（151 套）
 
 > 按需检索：先在此表锁定 `slug`，再**只读取**对应的 `styles/<slug>.md`。
+> - **风格蓝本（136 套）**：含 133 套视觉风格与 3 套完整视觉版式（`scrollytelling`、`parallax-editorial`、`horizontal-gallery`），可作为项目唯一主参考。
+> - **可选布局参考（15 套）**：纯内容排布，始终可选、不占主参考名额，借用时须注明用于具体页面或区域。
 
 ## 一、视觉风格（133 套）
 
@@ -147,6 +149,8 @@
 
 ## 二、布局模式（18 套）
 
+### 2.1 可选布局参考（15 套：纯内容排布，不占主参考名额，借用须注明页面/区域）
+
 - `bento-grid` · **便当盒布局** (Bento Grid) — 灵感源于日式便当盒的不规则网格布局，通过大小不一的卡片组合创造视觉层次，常用于作品集和产品展示。 → [styles/bento-grid.md](styles/bento-grid.md)
 - `masonry-flow` · **瀑布流布局** (Masonry Flow) — Pinterest 风格的不等高卡片瀑布流布局，通过 CSS columns 或 masonry grid 实现自然流动 → [styles/masonry-flow.md](styles/masonry-flow.md)
 - `split-screen` · **分屏布局** (Split Screen) — 左右对称或不对称的分屏布局，通过对比和平衡创造视觉张力，常用于产品展示、品牌故事、比较页面。 → [styles/split-screen.md](styles/split-screen.md)
@@ -162,6 +166,9 @@
 - `dashboard-layout` · **仪表盘布局** (Dashboard Layout) — 数据驱动的仪表盘布局，包含侧边导航、顶部工具栏、多模块数据面板和图表区域，适合后台管理系统、数据分析平台和监控面板。 → [styles/dashboard-layout.md](styles/dashboard-layout.md)
 - `asymmetric-grid` · **非对称网格** (Asymmetric Grid) — 打破传统对称网格的布局方式，通过不规则的列宽、重叠元素和视觉张力创造动态有趣的页面结构。 → [styles/asymmetric-grid.md](styles/asymmetric-grid.md)
 - `parallax-sections` · **视差滚动** (Parallax Sections) — 通过固定背景和滚动内容创造深度视差效果的沉浸式布局，每个全屏区块都有独立的背景层。 → [styles/parallax-sections.md](styles/parallax-sections.md)
+
+### 2.2 完整视觉规则版式（3 套：保留风格蓝本主参考能力，也可局部借用）
+
 - `scrollytelling` · **滚动叙事** (Scrollytelling) — 滚动就是叙事进度条。sticky 画布钉在视口，文字步骤划过时触发画布状态切换——数字跳动、图形变形、图层点亮，信息随阅 → [styles/scrollytelling.md](styles/scrollytelling.md)
 - `parallax-editorial` · **视差杂志** (Parallax Editorial) — 有物理纵深的杂志排版。暖纸底色上，前景与背景层以不同速率滚动制造景深；sticky 图文交错、章节编号、首字下沉，把长内 → [styles/parallax-editorial.md](styles/parallax-editorial.md)
 - `horizontal-gallery` · **横滚画廊** (Horizontal Gallery) — 白盒美术馆式的横向滚动作品集布局，无边框大图沿水平展线依次排开，留白即展墙，编号与极细图注还原策展语言，观看是一场步行。 → [styles/horizontal-gallery.md](styles/horizontal-gallery.md)

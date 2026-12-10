@@ -1,7 +1,0 @@
-interface:
-  display_name: "me-style 个人 UI 视觉风格库"
-  short_description: "视觉风格定调、5 维物理参数、防串味红线与本地 design-md 索引"
-  default_prompt: "按 $me-style 个人 UI 视觉风格库为当前界面锁定视觉风格方向、Token 参数与风格边界。"
-
-policy:
-  allow_implicit_invocation: true

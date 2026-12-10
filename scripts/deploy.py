@@ -15,8 +15,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REPO_SKILLS = REPO_ROOT / "skills"
-SKILLS = ["0-setup", "0-plan", "0-build", "0-review", "0-optimize", "0-handoff", "0-learn", "me-ui", "me-style", "me-tools"]
-RETIRED_SKILLS: list[str] = []
+SKILLS = ["0-setup", "0-plan", "0-build", "0-review", "0-optimize", "0-handoff", "0-learn", "me-ui", "me-tools"]
+RETIRED_SKILLS: list[str] = ["me-style"]
 HOME = Path.home()
 PRIMARY_TARGETS = [
     Path(r"D:\DATA\cc switch\skills"),
