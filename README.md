@@ -1,6 +1,6 @@
 # 0
 
-个人 Agent 配置仓库，集中维护全局规则、Codex 子代理、Git 护栏和 10 个技能。
+个人 Agent 配置仓库，集中维护全局规则、Codex 子代理、Git 护栏和 9 个技能。
 
 **项目哲学：低常驻、高信噪比、渐进式披露；软约定交给提示词，硬红线用代码约束 AI，追求效率与 Token 的甜点位。**
 
@@ -39,7 +39,7 @@ python -B scripts/deploy.py --check
 
 | 命令 | 用途 |
 | --- | --- |
-| `python -B scripts/deploy.py --skills-only` | 只同步仓库维护的 10 个技能目录并清理已退役技能 |
+| `python -B scripts/deploy.py --skills-only` | 只同步仓库维护的 9 个技能目录并清理已退役技能 |
 | `python -B scripts/deploy.py --global-only` | 只同步全局规则、子代理、策略和护栏 |
 | `python -B scripts/deploy.py --skills-only --check` | 只检查技能文件差异 |
 

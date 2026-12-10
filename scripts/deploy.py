@@ -195,7 +195,7 @@ def deploy(targets: list[Path] | None = None, check: bool = False) -> int:
                 if not check:
                     remove_entry(p)
     if not dirty:
-        print(f"all {len(active)} active target(s) match the repository")
+        print(f"all {len(active)} active target(s) match the repository: " + ", ".join(str(p) for p in active))
     return 1 if (dirty and check) else 0
 
 
@@ -213,9 +213,12 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--check", action="store_true", help="report drift only; exit 1 when any target differs")
     ap.add_argument("--target", action="append", type=Path, help="explicit target skill root(s) (implies --skills-only)")
-    ap.add_argument("--skills-only", action="store_true", help="sync only the 9 managed skill folders")
-    ap.add_argument("--global-only", action="store_true", help="sync only global AGENTS.md, hooks, rules, and subagents")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--skills-only", action="store_true", help="sync only the 9 managed skill folders")
+    mode.add_argument("--global-only", action="store_true", help="sync only global AGENTS.md, hooks, rules, and subagents")
     args = ap.parse_args()
+    if args.global_only and args.target:
+        ap.error("--target cannot be combined with --global-only")
 
     rc = 0
     if not args.global_only:
