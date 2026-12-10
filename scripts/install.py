@@ -118,7 +118,7 @@ def tune_codex_config(text: str) -> str:
 def copies(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path = CLAUDE) -> list[tuple[Path, Path]]:
     pairs = [(REPO / "AGENTS.md", codex_dir / "AGENTS.md"), (REPO / "AGENTS.md", agy_dir / "AGENTS.md")]
     if claude_dir.is_dir():
-        pairs.append((REPO / "AGENTS.md", claude_dir / "CLAUDE.md"))
+        pairs += [(REPO / "AGENTS.md", claude_dir / "CLAUDE.md"), (REPO / "hooks" / GUARD, claude_dir / "hooks" / GUARD)]
     pairs += [(p, codex_dir / "agents" / p.name) for p in sorted((REPO / "agents").glob("*.toml"))]
     pairs += [(REPO / "hooks" / GUARD, codex_dir / "hooks" / GUARD), (REPO / "hooks" / GUARD, agy_dir / "hooks" / GUARD)]
     pairs += [(REPO / "rules" / "default.rules", codex_dir / "rules" / "default.rules")]
@@ -216,6 +216,35 @@ def agy_hooks(data: dict, agy_dir: Path = AGY) -> bool:
     return True
 
 
+def claude_hooks(data: dict, claude_dir: Path = CLAUDE) -> bool:
+    hooks = data.setdefault("hooks", {})
+    groups = hooks.setdefault("PreToolUse", [])
+    wanted_matcher = "Bash"
+    script = claude_dir.resolve() / "hooks" / GUARD
+    wanted_cmd = f'python "{script.as_posix()}"'
+    managed = re.compile(rf"""python\s+['"]?(?:[^'"\r\n]*[\\/])?{re.escape(GUARD)}['"]?""", re.I)
+    for g in groups:
+        for h in g.get("hooks", []):
+            if managed.fullmatch(h.get("command", "")):
+                changed = False
+                if h.get("command") != wanted_cmd:
+                    h["command"] = wanted_cmd
+                    changed = True
+                if g.get("matcher") != wanted_matcher:
+                    g["matcher"] = wanted_matcher
+                    changed = True
+                return changed
+    groups.append({
+        "matcher": wanted_matcher,
+        "hooks": [{
+            "type": "command",
+            "command": wanted_cmd,
+            "timeout": 5,
+        }],
+    })
+    return True
+
+
 def run_install(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path = CLAUDE, check: bool = False, tune_codex: bool = False) -> int:
     dirty = False
     for src, dst in copies(codex_dir, agy_dir, claude_dir):
@@ -231,6 +260,8 @@ def run_install(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path =
         (codex_dir / "hooks.json", lambda d: codex_hooks(d, codex_dir=codex_dir, strip_impeccable=tune_codex)),
         (agy_dir / "hooks.json", lambda d: agy_hooks(d, agy_dir=agy_dir)),
     ]
+    if claude_dir.is_dir():
+        hook_targets.append((claude_dir / "settings.json", lambda d: claude_hooks(d, claude_dir=claude_dir)))
     for path, merge in hook_targets:
         data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
         if merge(data):

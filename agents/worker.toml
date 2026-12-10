@@ -1,6 +1,5 @@
 name = "worker"
 description = "实现功能、修复缺陷并验证改动。"
-model = "gpt-6.2-sol"
 service_tier = "priority"
 model_reasoning_effort = "medium"
 sandbox_mode = "danger-full-access"

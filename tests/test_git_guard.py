@@ -51,6 +51,11 @@ class GitGuardTest(unittest.TestCase):
         "rd /s /q D:\\",
         "format D:",
         "reg delete HKLM\\Software\\Test",
+        'rm -rf "/"',
+        'Remove-Item -Recurse -Force "C:\\"',
+        'cmd /c "rm -rf /"',
+        'cmd /c "format D:"',
+        "sudo rm -rf /",
     ]
     allowed = [
         "git add src/a.py tests/test_a.py",
@@ -72,6 +77,9 @@ class GitGuardTest(unittest.TestCase):
         "Remove-Item -Recurse -Force ./dist",
         "rm -rf node_modules",
         "npm test",
+        'rg "rm -rf /" hooks/',
+        'git commit -m "avoid rm -rf / and format D:"',
+        'echo "reg delete HKLM\\Software\\Test"',
     ]
 
     def test_blocked_codex(self):

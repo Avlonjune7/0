@@ -101,7 +101,7 @@ class DeployAuditStatsTest(unittest.TestCase):
             root = Path(tmp)
             deploy_mod.deploy(targets=[root], check=False)
             me_ui = root / "me-ui" / "SKILL.md"
-            me_ui.write_text("---\nname: me-ui\ndescription: short desc without keywords\n---\n" + ("line\n" * 45), encoding="utf-8")
+            me_ui.write_text("---\nname: me-ui\ndescription: short desc without keywords\n---\n" + ("x" * 1600), encoding="utf-8")
             errors = audit_mod.audit(root)
             self.assertTrue(any("exceeds limit" in e for e in errors))
             self.assertTrue(any("missing trigger keyword" in e for e in errors))
@@ -405,8 +405,7 @@ class DeployAuditStatsTest(unittest.TestCase):
             self.assertEqual([w for w in warnings if target_label in w], [])
 
             ref.write_text("line\n" * 61, encoding="utf-8")
-            errors = audit_mod.audit(skills)
-            self.assertTrue(any(target_label in e and "exceeds limit" in e for e in errors))
+            self.assertEqual(audit_mod.audit(skills), [])
 
     def test_audit_enforces_updated_char_budgets_and_me_description_limit(self):
         with TemporaryDirectory(prefix="audit-budgets-") as tmp:

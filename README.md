@@ -33,9 +33,9 @@ python -B scripts/deploy.py --check
 | --- | --- |
 | Codex | 全局规则、子代理、命令策略、Git 护栏、技能 |
 | Antigravity | 全局规则、Git 护栏、技能 |
-| Claude Code | 已有 `~/.claude` 时同步 `CLAUDE.md` 和技能 |
+| Claude Code | 已有 `~/.claude` 时同步 `CLAUDE.md`、Git 护栏和技能 |
 | cc-switch | 本机配置的技能目录存在时同步技能 |
-| Gemini CLI | 已有 `~/.gemini/skills` 时同步技能 |
+| Gemini CLI | 已有 `~/.gemini/skills` 时仅同步技能（未接硬护栏） |
 
 | 命令 | 用途 |
 | --- | --- |
@@ -52,7 +52,7 @@ python -B scripts/deploy.py --check
 | [AGENTS.md](AGENTS.md) | 各 Agent 共用的工作约定 |
 | [agents/](agents/) | Codex 的只读调查（explorer）、实施（worker）和独立评审（reviewer）角色 |
 | [rules/default.rules](rules/default.rules) | Codex 命令执行规则 |
-| [hooks/git_guard.py](hooks/git_guard.py) | Codex 和 Antigravity 的 Git 命令护栏 |
+| [hooks/git_guard.py](hooks/git_guard.py) | Codex、Antigravity 和 Claude Code 的 Git 命令护栏 |
 | [scripts/deploy.py](scripts/deploy.py) | 从仓库同步规则与技能到本机 |
 
 ### 技能入口

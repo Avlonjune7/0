@@ -35,6 +35,7 @@ class InstallTest(unittest.TestCase):
             }
             (codex / "hooks.json").write_text(json.dumps(initial_hooks), encoding="utf-8")
             (codex / "config.toml").write_text('[plugins."pdf@openai-primary-runtime"]\nenabled = true\n', encoding="utf-8")
+            (claude / "settings.json").write_text(json.dumps({"permissions": {"allow": ["Read"]}}), encoding="utf-8")
 
             # Default mode: should NOT strip impeccable or touch config.toml, but MUST create .bak
             self.assertEqual(install_mod.run_install(codex, agy, claude, check=True, tune_codex=False), 1)
@@ -44,7 +45,11 @@ class InstallTest(unittest.TestCase):
             self.assertTrue((codex / "AGENTS.md.bak").is_file())
             self.assertTrue((codex / "hooks.json.bak").is_file())
             self.assertTrue((claude / "CLAUDE.md").is_file())
+            self.assertTrue((claude / "hooks" / "git_guard.py").is_file())
             self.assertTrue((codex / "rules" / "default.rules").is_file())
+            claude_settings = json.loads((claude / "settings.json").read_text(encoding="utf-8"))
+            self.assertEqual(claude_settings["permissions"], {"allow": ["Read"]})
+            self.assertEqual(claude_settings["hooks"]["PreToolUse"][0]["matcher"], "Bash")
 
             hooks_after_default = json.loads((codex / "hooks.json").read_text(encoding="utf-8"))
             self.assertEqual(len(hooks_after_default["hooks"]["Stop"][0]["hooks"]), 2)
@@ -156,6 +161,36 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(parsed["features"]["multi_agent_v2"]["enabled"], True)
         self.assertEqual(parsed["features"]["multi_agent_v2"]["usage_hint_text"], "custom hint")
         self.assertEqual(parsed["features"]["memories"], False)
+
+
+    def test_claude_install_detects_and_repairs_guard_drift(self):
+        with TemporaryDirectory(prefix="cga-install-") as tmp:
+            root = Path(tmp)
+            codex = root / ".codex"
+            agy = root / ".gemini" / "config"
+            claude = root / ".claude"
+            # When ~/.claude does not exist, run_install must not create it.
+            install_mod.run_install(codex, agy, claude)
+            self.assertFalse(claude.exists())
+
+            claude.mkdir(parents=True)
+            install_mod.run_install(codex, agy, claude)
+            settings_path = claude / "settings.json"
+            expected = json.loads(settings_path.read_text(encoding="utf-8"))
+            script = (claude / "hooks" / install_mod.GUARD).resolve()
+            self.assertEqual(
+                expected["hooks"]["PreToolUse"][0]["hooks"][0]["command"],
+                f'python "{script.as_posix()}"',
+            )
+
+            stale = json.loads(json.dumps(expected))
+            stale["hooks"]["PreToolUse"][0]["matcher"] = "Edit"
+            stale["hooks"]["PreToolUse"][0]["hooks"][0]["command"] = 'python "old/hooks/git_guard.py"'
+            settings_path.write_text(json.dumps(stale), encoding="utf-8")
+            self.assertEqual(install_mod.run_install(codex, agy, claude, check=True), 1)
+            self.assertEqual(install_mod.run_install(codex, agy, claude), 0)
+            self.assertEqual(install_mod.run_install(codex, agy, claude, check=True), 0)
+            self.assertEqual(json.loads(settings_path.read_text(encoding="utf-8")), expected)
 
 
 if __name__ == "__main__":

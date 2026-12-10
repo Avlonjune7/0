@@ -24,12 +24,15 @@ SHELL_LITERALS = r"""'[^']*(?:''[^']*)*'|"(?:[^"`\\]|`.|\\.)*"|`."""
 COMMAND_PARTS = re.compile(rf"{SHELL_LITERALS}|(?P<separator>[;\n|&]+)")
 LITERAL_PARTS = re.compile(SHELL_LITERALS)
 
+CMD_PREFIX = r"^\s*(?:(?:sudo|cmd(?:\.exe)?\s+/c)\s+)?"
 DESTRUCTIVE_PATTERNS = [
-    (re.compile(r"(?:^|\s)(?:format(?:\.com)?\s+[a-z]:|diskpart\b|cipher\s+/w)", re.I), "磁盘格式化或擦除命令"),
-    (re.compile(r"(?:^|\s)reg(?:\.exe)?\s+delete\s+hk(?:lm|cu|cr)\b", re.I), "高危注册表删除命令"),
-    (re.compile(r"(?:^|\s)(?:rm|del|erase|rmdir|rd)\b[^\n;]*\s(?:/|[a-z]:\\?|\$home\b|~|\$env:userprofile\b|\.\.)(?:\s|$|/\*|\*)", re.I), "针对根目录、盘符或用户主目录的删除命令"),
-    (re.compile(r"(?:^|\s)remove-item\b(?=[^\n;]*-recurse)(?=[^\n;]*(?:\s(?:/|[a-z]:\\?(?:\s|$|\"|')|\$home\b|~|\$env:userprofile\b)))", re.I), "Remove-Item -Recurse 针对盘符或用户主目录"),
+    (re.compile(rf"{CMD_PREFIX}(?:format(?:\.com)?\s+[a-z]:|diskpart\b|cipher\s+/w)", re.I), "磁盘格式化或擦除命令"),
+    (re.compile(rf"{CMD_PREFIX}reg(?:\.exe)?\s+delete\s+hk(?:lm|cu|cr)\b", re.I), "高危注册表删除命令"),
+    (re.compile(rf"""{CMD_PREFIX}(?:rm|del|erase|rmdir|rd)\b[^\n;]*\s["']?(?:/|[a-z]:\\?|\$home\b|~|\$env:userprofile\b|\.\.)(?:["']?(?:\s|$|/\*|\*))""", re.I), "针对根目录、盘符或用户主目录的删除命令"),
+    (re.compile(rf"""{CMD_PREFIX}remove-item\b(?=[^\n;]*-recurse)(?=[^\n;]*(?:\s["']?(?:/|[a-z]:\\?(?:["']?(?:\s|$))|\$home\b|~|\$env:userprofile\b)))""", re.I), "Remove-Item -Recurse 针对盘符或用户主目录"),
 ]
+INNER_KEYWORDS = ("git", "rm", "remove-item", "format", "diskpart", "cipher", "reg", "del", "erase", "rmdir", "rd")
+SHELL_RUNNERS = {"cmd", "powershell", "pwsh", "bash", "sh", "zsh", "wsl"}
 
 
 def extract_command(payload: dict) -> str:
@@ -144,17 +147,18 @@ def command_segments(command: str) -> Iterator[str]:
 
 
 def check(command: str) -> str | None:
-    for rx, label in DESTRUCTIVE_PATTERNS:
-        if rx.search(command):
-            return label
     for segment in command_segments(command):
+        for rx, label in DESTRUCTIVE_PATTERNS:
+            if rx.search(segment):
+                return label
         tok = tokens(segment)
         args = git_args(tok)
         if args is not None and (reason := violation(args, segment)):
             return reason
-        for inner in (t for t in tok if " " in t and ("git" in t.lower() or "rm" in t.lower() or "remove-item" in t.lower())):
-            if reason := check(inner):
-                return reason
+        if tok and re.sub(r"^(?:.*[\\/])?([^\\/]+?)(?:\.exe)?$", r"\1", tok[0].lower()) in SHELL_RUNNERS:
+            for inner in (t for t in tok[1:] if " " in t and any(kw in t.lower() for kw in INNER_KEYWORDS)):
+                if reason := check(inner):
+                    return reason
     return None
 
 
