@@ -61,39 +61,27 @@ python -B scripts/deploy.py --check
 
 ```mermaid
 flowchart TD
-    Start["新任务"] --> Triage{"任务分流"}
-    Triage -->|"独立维护 / 重构 / 单审"| Side["旁路直达：0-optimize / 0-review / 0-setup"]
+    Start["新任务"] --> Split{"需求是否清晰、范围是否小？"}
 
-    subgraph Core ["核心研发流（中途随时可用 0-handoff 交接）"]
-        direction TB
-        Plan["0-plan：定方案并落盘 Spec"] <-.->|"未接 Git 或 AGENTS.md"| SetupSub["顺手 0-setup"]
-        Plan -->|"仅定方案"| SpecDone["交付 Spec，任务结束"]
-        Plan -->|"人工拍板实施"| Build["0-build：按图施工 + verify 自修"]
-    end
+    Split -->|"未明 / 较大 / 新项目"| Plan["0-plan：主脑定方案（查事实 · L2 先预审 · 批准落盘 Spec 即停）"]
+    Plan -.->|"仅要方案到此为止；要实施则把 Spec 交执行端"| Build
 
-    Triage -->|"较大需求 / 边界未明 / 新项目"| Plan
-    Triage -->|"明确小改 / 已有已批 Spec"| Build
-    Build -->|"同类失败超 2 轮"| Stop["熔断停下交回人工"]
-    Build -->|"验证通过，L2 或多方写入"| Review["0-review：独立只读评审"]
-    Review -->|"发现问题"| Build
-    Review -->|"通过"| Done["同步索引文档并本地交卷"]
-    Build -->|"验证通过，L0/L1 且仅一方写入"| Done
+    Split -->|"明确小改 / 已有已批 Spec"| Build["0-build：按图施工（小步改 · verify 自修 2 轮熔断 · L2/多方写触发独评）"]
 
-    Core -.->|"涉及 UI / 工具避坑"| Auto["自动挂载：me-ui / me-tools"]
-    Done -.->|"按需收尾"| Learn["0-learn 复盘 / 0-setup 校漂移"]
+    Build --> Done["停在本地交卷（提交 / 推送 / 部署需单独确认）"]
 ```
 
-| 技能 | 处理的任务 |
-| --- | --- |
-| [0-setup](skills/0-setup/SKILL.md) | 项目接入、文档漂移核对与工作区清理 |
-| [0-plan](skills/0-plan/SKILL.md) | 主脑定方案：澄清边界并落盘纯文本 Markdown Spec（不改代码） |
-| [0-build](skills/0-build/SKILL.md) | 执行端施工：按已批 Spec 或明确需求小步实施、验证与按级评审 |
-| [0-review](skills/0-review/SKILL.md) | 独立只读评审规格、技术方案或代码变更 |
-| [0-optimize](skills/0-optimize/SKILL.md) | 全工程降复杂度和性能优化 |
-| [0-handoff](skills/0-handoff/SKILL.md) | 换工具、换目录或分出支线时的本地交接 |
-| [0-learn](skills/0-learn/SKILL.md) | 会话复盘和规则维护 |
-| [me-ui](skills/me-ui/SKILL.md) | UI 组件、设计规范和页面验收 |
-| [me-tools](skills/me-tools/SKILL.md) | CLI、构建和部署 |
+| 层级 | 技能 | 处理的任务 |
+| --- | --- | --- |
+| 研发主干 | [0-plan](skills/0-plan/SKILL.md) | 主脑定方案：澄清边界并落盘纯文本 Markdown Spec（不改代码） |
+| 研发主干 | [0-build](skills/0-build/SKILL.md) | 执行端施工：按已批 Spec 或明确需求小步实施、验证与按级评审 |
+| 按需工具 | [0-setup](skills/0-setup/SKILL.md) | 项目接入、文档漂移核对与工作区清理 |
+| 按需工具 | [0-review](skills/0-review/SKILL.md) | 独立只读评审规格、技术方案或代码变更 |
+| 按需工具 | [0-optimize](skills/0-optimize/SKILL.md) | 全工程降复杂度和性能优化 |
+| 按需工具 | [0-handoff](skills/0-handoff/SKILL.md) | 换工具、换目录或分出支线时的本地交接 |
+| 按需工具 | [0-learn](skills/0-learn/SKILL.md) | 会话复盘和规则维护 |
+| 自动挂载 | [me-ui](skills/me-ui/SKILL.md) | UI 组件、设计规范和页面验收 |
+| 自动挂载 | [me-tools](skills/me-tools/SKILL.md) | CLI、构建和部署 |
 
 <details>
 <summary>维护、测试和行为回放</summary>
