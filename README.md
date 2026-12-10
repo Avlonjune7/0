@@ -1,6 +1,6 @@
 # 0
 
-个人 Agent 配置仓库，集中维护全局规则、Codex 子代理、Git 护栏和 9 个技能。
+个人 Agent 配置仓库，集中维护全局规则、Codex 子代理、Git 护栏和 10 个技能。
 
 **项目哲学：低常驻、高信噪比、渐进式披露；软约定交给提示词，硬红线用代码约束 AI，追求效率与 Token 的甜点位。**
 
@@ -39,7 +39,7 @@ python -B scripts/deploy.py --check
 
 | 命令 | 用途 |
 | --- | --- |
-| `python -B scripts/deploy.py --skills-only` | 只同步仓库维护的 9 个技能目录并清理已退役技能 |
+| `python -B scripts/deploy.py --skills-only` | 只同步仓库维护的 10 个技能目录并清理已退役技能 |
 | `python -B scripts/deploy.py --global-only` | 只同步全局规则、子代理、策略和护栏 |
 | `python -B scripts/deploy.py --skills-only --check` | 只检查技能文件差异 |
 
@@ -57,7 +57,7 @@ python -B scripts/deploy.py --check
 
 ### 技能入口
 
-7 个 `0-*` 工作流由用户显式调用。Codex 用 `$技能名`，Antigravity 和 Claude Code 用 `/技能名`。`me-ui` 和 `me-tools` 可按任务自动触发。
+8 个 `0-*` 工作流由用户显式调用。Codex 用 `$技能名`，Antigravity 和 Claude Code 用 `/技能名`。`me-ui` 和 `me-tools` 可按任务自动触发。
 
 ```mermaid
 flowchart TD
@@ -80,6 +80,7 @@ flowchart TD
 | 按需工具 | [0-optimize](skills/0-optimize/SKILL.md) | 全工程降复杂度和性能优化 |
 | 按需工具 | [0-handoff](skills/0-handoff/SKILL.md) | 换工具、换目录或分出支线时的本地交接 |
 | 按需工具 | [0-learn](skills/0-learn/SKILL.md) | 会话复盘和规则维护 |
+| 按需工具 | [0-retro](skills/0-retro/SKILL.md) | 给定项目路径，从关联会话正文复盘需求、返工和验收 |
 | 自动挂载 | [me-ui](skills/me-ui/SKILL.md) | 统一设计参考（84 品牌蓝本 + 151 风格与布局）、UI 组件、设计规范和页面验收 |
 | 自动挂载 | [me-tools](skills/me-tools/SKILL.md) | CLI、构建和部署 |
 

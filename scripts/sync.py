@@ -21,6 +21,7 @@ ALL_SKILL_NAMES = (
     "0-optimize",
     "0-handoff",
     "0-learn",
+    "0-retro",
     "me-ui",
     "me-tools",
 )
@@ -345,13 +346,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--skills-root",
         default=DEFAULT_SKILLS_ROOT,
-        help="Directory containing the seven 0-* and two me-* skill folders.",
+        help="Directory containing the managed 0-* and me-* skill folders.",
     )
     parser.add_argument(
         "--skill",
         action="append",
         dest="skills",
-        help="Optional subset of skill names to synchronize (repeatable; defaults to all nine).",
+        help="Optional subset of skill names to synchronize (repeatable; defaults to all managed skills).",
     )
     parser.add_argument(
         "-m",

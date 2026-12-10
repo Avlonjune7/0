@@ -1,0 +1,264 @@
+"""Collect project-scoped conversation text from local JSONL logs (read-only)."""
+import argparse
+from collections import Counter, defaultdict
+from datetime import datetime, timezone
+import json
+import ntpath
+import os
+from pathlib import Path, PurePosixPath, PureWindowsPath
+import posixpath
+import sys
+
+
+def absolute_path(raw):
+    if not isinstance(raw, str) or not raw:
+        return None
+    if PureWindowsPath(raw).is_absolute():
+        return PureWindowsPath(ntpath.normpath(raw))
+    if raw.startswith("/"):
+        return PurePosixPath(posixpath.normpath(raw))
+    return None
+
+
+def in_project(raw, root):
+    path = absolute_path(raw)
+    return path is not None and path.is_relative_to(root)
+
+
+def body(content, allowed):
+    if isinstance(content, str):
+        return content
+    if not isinstance(content, list):
+        return ""
+    return "\n".join(c["text"] for c in content if isinstance(c, dict)
+                     and c.get("type") in allowed and isinstance(c.get("text"), str))
+
+
+def user_body(text):
+    # Rollouts may bundle generated context and an actual prompt in one record.
+    rest = text.strip()
+    if rest.startswith("# AGENTS.md instructions") and "</INSTRUCTIONS>" in rest:
+        rest = rest.partition("</INSTRUCTIONS>")[2].lstrip()
+    for tag in ("environment_context", "turn_aborted"):
+        if rest.startswith(f"<{tag}>") and f"</{tag}>" in rest:
+            rest = rest.partition(f"</{tag}>")[2].lstrip()
+    return rest
+
+
+def timestamp(raw):
+    try:
+        dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        if dt.tzinfo:
+            return dt.astimezone(timezone.utc).isoformat()
+    except (ValueError, TypeError, AttributeError, OverflowError):
+        pass
+    return str(raw or "")
+
+
+def scan(path, root, sessions, seen, issues, known_paths):
+    sid = cwd = client = None
+    inherited = False
+    counts = Counter()
+    event_turns = []
+    recorded_text = Counter()
+    bound = False
+    agy = path.name in ("transcript.jsonl", "transcript_full.jsonl")
+    if agy and path.parent.name == "logs" and path.parent.parent.name == ".system_generated":
+        sid = path.parents[2].name
+        client = "antigravity"
+        cwd = known_paths.get(sid)
+
+    with path.open(encoding="utf-8-sig") as stream:
+        for line in stream:
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+            except ValueError:
+                issues["invalid_lines"] += 1
+                continue
+            if not isinstance(row, dict):
+                issues["invalid_lines"] += 1
+                continue
+            kind = row.get("type")
+            p = row.get("payload") or {}
+            if not isinstance(p, dict):
+                continue
+            role = text = key = None
+            if kind == "session_meta":
+                if sid is None:
+                    client, sid = "codex", p.get("id")
+                    cwd = p.get("cwd")
+                elif p.get("id") != sid:
+                    inherited = True
+            if client == "codex":
+                if inherited:
+                    if kind == "event_msg" and p.get("type") == "thread_settings_applied" and p.get("thread_id") == sid:
+                        inherited = False
+                    continue
+                if kind == "turn_context" and "cwd" in p:
+                    cwd = p["cwd"]
+                if kind == "response_item" and p.get("type") == "message":
+                    role = p.get("role")
+                    text = body(p.get("content"), {"input_text", "output_text", "text"})
+                    if role == "user":
+                        text = user_body(text)
+                elif kind == "event_msg" and p.get("type") in ("user_message", "agent_message"):
+                    if isinstance(sid, str) and in_project(cwd, root) and isinstance(p.get("message"), str):
+                        event_role = "user" if p["type"] == "user_message" else "assistant"
+                        event_turns.append((row.get("timestamp"), event_role, p["message"]))
+            elif not agy and isinstance(row.get("sessionId"), str):
+                if sid != row["sessionId"]:
+                    cwd = known_paths.get(row["sessionId"])
+                client, sid = "claude", row["sessionId"]
+                if "cwd" in row:
+                    cwd = row["cwd"]
+                msg = row.get("message")
+                if kind in ("user", "assistant") and isinstance(msg, dict) and not row.get("isMeta") and not row.get("isCompactSummary"):
+                    role, key = kind, row.get("uuid")
+                    text = body(msg.get("content"), {"text"})
+            elif agy:
+                client = "antigravity"
+                new_id = row.get("conversationId")
+                if new_id and new_id != sid:
+                    sid, cwd = new_id, known_paths.get(new_id) if isinstance(new_id, str) else None
+                if "workspacePaths" in row:
+                    workspaces = row["workspacePaths"]
+                    cwd = workspaces[0] if isinstance(workspaces, list) and workspaces and all(
+                        in_project(w, root) for w in workspaces) else None
+                elif "cwd" in row:
+                    cwd = row["cwd"]
+                role = {"USER_INPUT": "user", "PLANNER_RESPONSE": "assistant"}.get(kind)
+                text = body(row.get("content"), {"text"})
+                if role == "user" and text.startswith("<USER_REQUEST>") and "</USER_REQUEST>" in text:
+                    text = text[len("<USER_REQUEST>"):text.index("</USER_REQUEST>")].strip()
+
+            if role in ("user", "assistant") and text and not absolute_path(cwd):
+                issues["unattributed_messages"] += 1
+            if not isinstance(sid, str) or not sid or not in_project(cwd, root):
+                continue
+            bound = True
+            session = sessions.setdefault((client, sid), [])
+            if role not in ("user", "assistant") or not text or not text.strip():
+                continue
+            ts = timestamp(row.get("timestamp") or row.get("created_at"))
+            signature = (ts, role, text)
+            counts[signature] += 1
+            recorded_text[role, text] += 1
+            identity = (client, key) if isinstance(key, str) and key else (client, sid, signature, counts[signature])
+            if identity not in seen:
+                seen.add(identity)
+                session.append({"time": ts, "role": role, "text": text})
+    for raw_time, role, text in event_turns:
+        if recorded_text[role, text]:
+            recorded_text[role, text] -= 1
+            continue
+        if text and isinstance(sid, str):
+            ts = timestamp(raw_time)
+            signature = (ts, role, text)
+            counts[signature] += 1
+            identity = (client, sid, signature, counts[signature])
+            if identity not in seen:
+                seen.add(identity)
+                sessions[(client, sid)].append({"time": ts, "role": role, "text": text})
+    if not bound and not absolute_path(cwd):
+        issues["unattributed_files"] += 1
+    if inherited:
+        issues["unresolved_fork_boundaries"] += 1
+
+
+def defaults():
+    home = Path.home()
+    codex = Path(os.environ.get("CODEX_HOME") or home / ".codex")
+    return [codex / "sessions", codex / "archived_sessions",
+            Path(os.environ.get("CLAUDE_CONFIG_DIR") or home / ".claude") / "projects",
+            *(home / ".gemini" / name / "brain" for name in
+              ("antigravity", "antigravity-ide", "antigravity-cli"))]
+
+
+def project_index(folder, root, sessions, issues):
+    """Recover known IDs even if a transcript has disappeared."""
+    locations = defaultdict(set)
+    try:
+        if folder.name == "brain":
+            client = "antigravity"
+            index = folder.parent / "cache" / "last_conversations.json"
+            if index.is_file():
+                mapping = json.loads(index.read_text(encoding="utf-8"))
+                for cwd, sid in mapping.items():
+                    if isinstance(sid, str) and absolute_path(cwd):
+                        locations[sid].add(cwd)
+        elif folder.name == "projects":
+            client = "claude"
+            index = folder.parent / "history.jsonl"
+            if index.is_file():
+                with index.open(encoding="utf-8") as stream:
+                    for line in stream:
+                        try:
+                            row = json.loads(line)
+                        except ValueError:
+                            issues["invalid_index_lines"] += 1
+                            continue
+                        if isinstance(row, dict) and isinstance(row.get("sessionId"), str) and absolute_path(row.get("project")):
+                            locations[row["sessionId"]].add(row["project"])
+        else:
+            return {}
+    except (OSError, UnicodeError, ValueError, AttributeError):
+        issues["unreadable_indexes"] += 1
+    known = {}
+    for sid, paths in locations.items():
+        if any(in_project(p, root) for p in paths):
+            sessions.setdefault((client, sid), [])
+        if all(in_project(p, root) for p in paths):
+            known[sid] = str(root)
+    return known
+
+
+def collect(project, roots):
+    root = absolute_path(project) or absolute_path(str(Path(project).resolve()))
+    sessions, seen, issues = {}, set(), Counter()
+    scanned = set()
+    available = []
+    for folder in roots:
+        known_paths = project_index(folder, root, sessions, issues)
+        if not folder.is_dir():
+            continue
+        available.append(str(folder))
+
+        def failed(_):
+            issues["unreadable_directories"] += 1
+        for directory, subdirs, names in os.walk(folder, onerror=failed):
+            subdirs.sort()
+            for name in sorted(names):
+                if name == "transcript.jsonl" and "transcript_full.jsonl" in names:
+                    continue
+                if not name.endswith(".jsonl"):
+                    continue
+                path = Path(directory, name).absolute()
+                if path in scanned:
+                    continue
+                scanned.add(path)
+                try:
+                    scan(path, root, sessions, seen, issues, known_paths)
+                except (OSError, UnicodeError):
+                    issues["unreadable_files"] += 1
+    entries = []
+    for (client, sid), messages in sorted(sessions.items()):
+        messages.sort(key=lambda m: m["time"] or "~")
+        entries.append({"client": client, "id": sid, "messages": messages})
+    return {"project": str(root), "scanned_roots": available, "scanned_files": len(scanned), "found": len(entries),
+            "with_text": sum(bool(e["messages"]) for e in entries),
+            "issues": dict(issues), "sessions": entries}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("project")
+    parser.add_argument("--logs", type=Path, action="append", help="explicit JSONL archive (repeatable)")
+    args = parser.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")
+    print(json.dumps(collect(args.project, args.logs or defaults()), ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()

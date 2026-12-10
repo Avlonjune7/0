@@ -1,0 +1,7 @@
+interface:
+  display_name: "0-retro 项目复盘"
+  short_description: "按项目路径收集关联会话正文，复盘需求、决策、返工和验收"
+  default_prompt: "使用 $0-retro 复盘指定项目的工作流，结合会话证据说明一次做对的地方、返工和改进机会。"
+
+policy:
+  allow_implicit_invocation: false

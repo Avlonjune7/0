@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 DEFAULT_SKILLS_DIR = Path(__file__).resolve().parents[2]
-EXPECTED_SKILLS = ("0-setup", "0-plan", "0-build", "0-review", "0-optimize", "0-handoff", "0-learn", "me-ui", "me-tools")
+EXPECTED_SKILLS = ("0-setup", "0-plan", "0-build", "0-review", "0-optimize", "0-handoff", "0-learn", "0-retro", "me-ui", "me-tools")
 RETIRED_SKILLS: tuple[str, ...] = ("me-style",)
 
 TRIGGER_KEYWORDS = {

@@ -1,7 +1,7 @@
 """Mirror this repository's 0-* and me-* skills and global agent config into local agent directories.
 
 By default, syncs both:
-1. The nine managed skill folders (cc-switch, Codex, Antigravity, optional Claude Code / Gemini CLI), pruning retired ones.
+1. The managed skill folders (cc-switch, Codex, Antigravity, optional Claude Code / Gemini CLI), pruning retired ones.
 2. Global AGENTS.md / CLAUDE.md, subagent definitions, execpolicy rules, and git-guard hooks (via scripts/install.py).
 """
 import argparse
@@ -15,7 +15,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REPO_SKILLS = REPO_ROOT / "skills"
-SKILLS = ["0-setup", "0-plan", "0-build", "0-review", "0-optimize", "0-handoff", "0-learn", "me-ui", "me-tools"]
+SKILLS = ["0-setup", "0-plan", "0-build", "0-review", "0-optimize", "0-handoff", "0-learn", "0-retro", "me-ui", "me-tools"]
 RETIRED_SKILLS: list[str] = ["me-style"]
 HOME = Path.home()
 PRIMARY_TARGETS = [
