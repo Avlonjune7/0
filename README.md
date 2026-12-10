@@ -89,11 +89,11 @@ flowchart TD
 
 ```powershell
 python -B scripts/sync.py --preview
-python -B skills/0-learn/scripts/audit_skills.py --repo-root .
 python -B -m unittest discover -s tests -b
 python -B evals/run_replay.py --dry-run
 ```
 
+- 全量测试包含仓库技能审计。单独核对规则时运行 `python -B skills/0-learn/scripts/audit_skills.py --repo-root .`。
 - [sync.py](scripts/sync.py) 从本机 cc-switch 技能目录反向更新仓库。预览只列文件差异。正式同步默认只推本次新建的提交；若本地已有未推提交或远端尚无 main，会先列出待推范围并停止。核对并单独发布后可重试。仅需本地提交时用 `--no-push`。
 - [install.py](scripts/install.py) 的 `--tune-codex` 用于另外应用 Codex 设置和 hook 调优。
 - [行为回放脚本](evals/run_replay.py) 的 `--dry-run` 只校验[回放清单](evals/replay_cases.jsonl)。比较两个版本的实际表现时，需提供各自的运行证据。

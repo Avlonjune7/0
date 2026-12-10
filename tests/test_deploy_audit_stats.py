@@ -44,7 +44,7 @@ def run_stats(sessions_dir: Path, *args: str, thread_id: str | None = None) -> s
 
 class DeployAuditStatsTest(unittest.TestCase):
     def test_audit_passes_on_repository_skills(self):
-        self.assertEqual(audit_mod.audit(WORKSPACE / "skills", repository=True), [])
+        subprocess.run([sys.executable, "-B", audit_mod.__file__, "--repo-root", str(WORKSPACE)], check=True)
 
     def test_audit_requires_repo_entries_only_in_repository_mode(self):
         with TemporaryDirectory() as tmp:

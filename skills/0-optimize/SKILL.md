@@ -25,4 +25,4 @@ disable-model-invocation: true
 
 - 输出 4 象限体检总览（**Opportunities → Diagnostics → Passed**）与 Top N 原子批次（目标、AC、回滚方式），先大白话讲影响与待拍板项；高风险方案或用户点名时按 `0-review` 复核后请用户批准。
 - 按依赖从底层分批落地，每批独立可编译、测试全绿、可单独回滚；未达预期即回退。
-- 收尾用同口径命令和 `baseline_snapshot.py --compare <before.json>` 输出改前/改后对比卡，按 `0-review` 做收尾评审，交付不超过 10 行。
+- 收尾复用最终代码上同配置、同用例及同范围的有效测量；仅补测缺失或受后续改动影响的指标。用同口径结果和 `baseline_snapshot.py --compare <before.json>` 输出改前/改后对比卡，按 `0-review` 做收尾评审，交付不超过 10 行。

@@ -28,5 +28,5 @@ disable-model-invocation: true
 - **去重与防震荡**：改前先 `git pull`、读目标文件并看 `git log -n 5 -- <目标文件>`；**能合就合、能删就删**（不手改副本，删/覆盖本机配置或 `.bak` 前核对独有字段与跨端兼容）；`references/*.md` 触发 >3000 字软告警时，优先按场景平铺拆成子主题文件并更新 `SKILL.md` 路由，不硬删有效经验；禁写敏感信息，提交写清根因（`rsi(<scope>): ...`）。
 - **提案格式**：1 行效率体检 + 每条「目标文件、具体改动、理由、验证方式」+ 有可删、可合并项时优先列出（专门瘦身时报告字符变化）；涉及 `Avlonjune7/0` 需发布同步的提案，末尾须显式声明「本次确认包含提交、推送 `main` 并同步本机多端（仅落盘本地请说明）」。
 - **确认即授权闭环**：
-  - `Avlonjune7/0`：写入 → `python -B -m unittest discover -s tests -b` + `python skills/0-learn/scripts/audit_skills.py` → 推送 `main` → `python scripts/deploy.py` 同步多端 → `python -B scripts/deploy.py --check` 复核收口。
+  - `Avlonjune7/0`：写入 → `python -B -m unittest discover -s tests -b`（含仓库审计与软警告） → 推送 `main` → `python scripts/deploy.py` 同步多端 → `python -B scripts/deploy.py --check` 复核收口。
   - 单项目文档或 skill：核对格式；skill 用原任务验证，不自动提交或推送。
