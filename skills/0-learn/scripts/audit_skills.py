@@ -122,7 +122,7 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
                     if len(rtext) > 5000:
                         errors.append(f"{name}/{p.relative_to(sdir).as_posix()} exceeds limit ({len(rtext)}/5000 chars)")
                     elif len(rtext) > 3000 and warnings is not None:
-                        warnings.append(f"{name}/{p.relative_to(sdir).as_posix()} exceeds soft char budget ({len(rtext)}/3000 chars)")
+                        warnings.append(f"{name}/{p.relative_to(sdir).as_posix()} exceeds soft char budget ({len(rtext)}/3000 chars; consider splitting by topic in references/ and routing from SKILL.md)")
 
         for kw in trigger_keywords.get(name, ()):
             if kw not in desc:
