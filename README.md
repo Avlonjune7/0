@@ -62,18 +62,18 @@ python -B scripts/deploy.py --check
 ```mermaid
 flowchart TD
     Start["新任务"] --> Triage{"需求复杂度"}
-    Triage -- 较大需求 / 边界未明 / 新项目 --> Plan["0-plan：聊需求定方案并落盘 Spec"]
-    Plan -. 未接 Git 或 AGENTS.md .-> SetupSub["顺手 0-setup 极简接入"]
+    Triage -->|"较大需求 / 边界未明 / 新项目"| Plan["0-plan：聊需求定方案并落盘 Spec"]
+    Plan -.->|"未接 Git 或 AGENTS.md"| SetupSub["顺手 0-setup 极简接入"]
     Plan --> Build
-    Triage -- 明确小改 / 已有已批 Spec --> Build["0-build：按图施工 + verify 自修"]
-    Build -- 同类失败超 2 轮 --> Stop["熔断停下交回人工"]
-    Build -- 通过，L2 或多方写入 --> Review["0-review：独立只读评审"]
-    Review -- 发现问题 --> Build
-    Review -- 通过 --> Done["同步索引文档并本地交卷"]
-    Build -- 通过，L0/L1 --> Done
-    Plan -. 涉及 UI / 工具避坑 .-> Auto["自动挂载：me-ui / me-tools"]
-    Build -. 涉及 UI / 工具避坑 .-> Auto
-    Done -. 旁路按需 .-> Tools["0-setup 校漂移 / 0-optimize / 0-handoff / 0-learn"]
+    Triage -->|"明确小改 / 已有已批 Spec"| Build["0-build：按图施工 + verify 自修"]
+    Build -->|"同类失败超 2 轮"| Stop["熔断停下交回人工"]
+    Build -->|"通过，L2 或多方写入"| Review["0-review：独立只读评审"]
+    Review -->|"发现问题"| Build
+    Review -->|"通过"| Done["同步索引文档并本地交卷"]
+    Build -->|"通过，L0/L1"| Done
+    Plan -.->|"涉及 UI / 工具避坑"| Auto["自动挂载：me-ui / me-tools"]
+    Build -.->|"涉及 UI / 工具避坑"| Auto
+    Done -.->|"旁路按需"| Tools["0-setup 校漂移 / 0-optimize / 0-handoff / 0-learn"]
 ```
 
 | 技能 | 处理的任务 |
