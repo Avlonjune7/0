@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 ## 1. 确定范围
 
-- 读项目根 `AGENTS.md` / `CLAUDE.md`（涉及 UI 读 `DESIGN.md`）及需求/规格依据，记录基线版本。
+- 读项目根 `AGENTS.md` / `CLAUDE.md`（涉及 UI 变更一并对照 `DESIGN.md` 与 `me-ui` 个人风格红线）及需求/规格依据，记录基线版本。
 - **代码评审**：按 [git-scope.md](references/git-scope.md) 用原生 `git status --short` 与 `git diff` 确认待审范围。
 
 ## 2. 派出独立评审
