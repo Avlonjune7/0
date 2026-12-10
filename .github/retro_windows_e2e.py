@@ -69,6 +69,6 @@ report, got = collect(root)
 assert got == expected, (got, expected)
 assert report['found'] == report['with_text'] == 4 and not report['issues'],report
 reverse, neighbors = collect(other)
-assert {k[1] for k in neighbors} == set(foreign) and reverse['found'] == 2
+assert {k[1] for k in neighbors} == set(foreign) and reverse['found'] == 2 and not reverse['issues'],reverse
 print('PASS target IDs=4/4, messages=8/8, foreign IDs=0/2; reverse lookup=2/2')
 print('DEFAULT ROOTS:', report['scanned_roots'])
