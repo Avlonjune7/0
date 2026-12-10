@@ -5,6 +5,7 @@ from pathlib import Path
 
 WORKSPACE = Path(__file__).resolve().parents[1]
 ME_STYLE = WORKSPACE / "skills" / "me-style"
+ME_UI = WORKSPACE / "skills" / "me-ui"
 
 
 def _is_dark(hex_color: str) -> bool:
@@ -15,32 +16,33 @@ def _is_dark(hex_color: str) -> bool:
     return (0.299 * r + 0.587 * g + 0.114 * b) < 128
 
 
-class MeStylePreviewTest(unittest.TestCase):
-    def test_preview_styles_and_brands_integrity(self):
+class MeStyleAndUiPreviewTest(unittest.TestCase):
+    def test_me_style_151_pure_styles(self):
+        self.assertFalse((ME_STYLE / "brands").exists())
         html = (ME_STYLE / "preview.html").read_text(encoding="utf-8")
         styles_match = re.search(r"const STYLES = (\[.*?\]);", html, re.S)
-        brands_match = re.search(r"const BRANDS = (\[.*?\]);", html, re.S)
         self.assertIsNotNone(styles_match)
-        self.assertIsNotNone(brands_match)
-
         styles = json.loads(styles_match.group(1))
-        brands = json.loads(brands_match.group(1))
-
         self.assertEqual(len(styles), 151)
-        self.assertEqual(len(brands), 84)
-        self.assertEqual(sum(1 for b in brands if b.get("featured")), 12)
-
         for s in styles:
             p = ME_STYLE / "styles" / f"{s['slug']}.md"
             self.assertTrue(p.is_file() and p.stat().st_size > 0, f"missing style md: {s['slug']}")
 
+    def test_me_ui_84_brands_integrity(self):
+        html = (ME_UI / "preview.html").read_text(encoding="utf-8")
+        brands_match = re.search(r"const BRANDS = (\[.*?\]);", html, re.S)
+        self.assertIsNotNone(brands_match)
+        brands = json.loads(brands_match.group(1))
+        self.assertEqual(len(brands), 84)
+        self.assertEqual(sum(1 for b in brands if b.get("featured")), 12)
+
         for b in brands:
-            p = ME_STYLE / "brands" / f"{b['id']}.md"
-            self.assertTrue(p.is_file() and p.stat().st_size > 0, f"missing brand md: {b['id']}")
+            p = ME_UI / "brands" / b["dir"] / "DESIGN.md"
+            self.assertTrue(p.is_file() and p.stat().st_size > 0, f"missing brand DESIGN.md: {b['dir']}")
             css = b["css"]
-            self.assertNotEqual(_is_dark(css["bg"]), _is_dark(css["fg"]), f"bad fg contrast: {b['id']}")
+            self.assertNotEqual(_is_dark(css["bg"]), _is_dark(css["fg"]), f"bad fg contrast: {b['dir']}")
             if b["id"] != "claude":
-                self.assertNotEqual(_is_dark(css["btnBg"]), _is_dark(css["btnFg"]), f"bad btn contrast: {b['id']}")
+                self.assertNotEqual(_is_dark(css["btnBg"]), _is_dark(css["btnFg"]), f"bad btn contrast: {b['dir']}")
 
         by_id = {b["id"]: b for b in brands}
         self.assertEqual(by_id["claude"]["css"]["bg"], "#faf9f5")

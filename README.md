@@ -78,7 +78,7 @@ flowchart TD
 | 按需工具 | [0-setup](skills/0-setup/SKILL.md) | 项目接入、文档漂移核对与工作区清理 |
 | 按需工具 | [0-review](skills/0-review/SKILL.md) | 独立只读评审规格、技术方案或代码变更 |
 | 按需工具 | [0-optimize](skills/0-optimize/SKILL.md) | 全工程降复杂度和性能优化 |
-| 按需工具 | [me-style](skills/me-style/SKILL.md) | 双 Tab 视觉总库（151 流派 + 84 品牌蓝本/12 精选）与局部借用规则 |
+| 按需工具 | [me-style](skills/me-style/SKILL.md) | 151 套视觉风格流派库（133 视觉 + 18 布局）与物理 Token |
 | 按需工具 | [0-handoff](skills/0-handoff/SKILL.md) | 换工具、换目录或分出支线时的本地交接 |
 | 按需工具 | [0-learn](skills/0-learn/SKILL.md) | 会话复盘和规则维护 |
 | 自动挂载 | [me-ui](skills/me-ui/SKILL.md) | UI 组件、设计规范和页面验收 |
