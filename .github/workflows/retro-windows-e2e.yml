@@ -1,0 +1,19 @@
+name: 0-retro Windows D-drive E2E
+on:
+  push:
+    branches: [verify/retro-windows-4bcd2d5]
+permissions:
+  contents: read
+jobs:
+  project-sessions:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify installed collector with default session discovery
+        run: python -X utf8 .github/retro_windows_e2e.py
