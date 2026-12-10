@@ -25,6 +25,15 @@ def in_project(raw, root):
     return path is not None and path.is_relative_to(root)
 
 
+def workspace_scope(paths, root):
+    if not paths or not all(absolute_path(p) for p in paths):
+        return None
+    matches = {in_project(p, root) for p in paths}
+    if len(matches) == 1:
+        return min(paths)
+    return None
+
+
 def body(content, allowed):
     if isinstance(content, str):
         return content
@@ -124,8 +133,7 @@ def scan(path, root, sessions, seen, issues, known_paths):
                     sid, cwd = new_id, known_paths.get(new_id) if isinstance(new_id, str) else None
                 if "workspacePaths" in row:
                     workspaces = row["workspacePaths"]
-                    cwd = workspaces[0] if isinstance(workspaces, list) and workspaces and all(
-                        in_project(w, root) for w in workspaces) else None
+                    cwd = workspace_scope(workspaces, root) if isinstance(workspaces, list) else None
                 elif "cwd" in row:
                     cwd = row["cwd"]
                 role = {"USER_INPUT": "user", "PLANNER_RESPONSE": "assistant"}.get(kind)
@@ -209,8 +217,7 @@ def project_index(folder, root, sessions, issues):
     for sid, paths in locations.items():
         if any(in_project(p, root) for p in paths):
             sessions.setdefault((client, sid), [])
-        if all(in_project(p, root) for p in paths):
-            known[sid] = str(root)
+        known[sid] = workspace_scope(paths, root)
     return known
 
 
