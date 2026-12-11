@@ -66,7 +66,7 @@ flowchart TD
     Split -->|"未明 / 较大 / 新项目"| Plan["0-plan：主脑定方案（查事实 · L2 先预审 · 批准落盘 Spec 即停）"]
     Plan -.->|"仅要方案到此为止；要实施则把 Spec 交执行端"| Build
 
-    Split -->|"明确小改 / 已有已批 Spec"| Build["0-build：按图施工（小步改 · verify 自修 2 轮熔断 · L2/多方写触发独评）"]
+    Split -->|"明确小改 / 已有已批 Spec"| Build["0-build：按图施工（小步改 · verify 自修 2 轮熔断 · L2 触发独评）"]
 
     Build --> Done["停在本地交卷（提交 / 推送 / 部署需单独确认）"]
 ```
