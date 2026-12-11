@@ -214,7 +214,7 @@ def main() -> int:
     ap.add_argument("--check", action="store_true", help="report drift only; exit 1 when any target differs")
     ap.add_argument("--target", action="append", type=Path, help="explicit target skill root(s) (implies --skills-only)")
     mode = ap.add_mutually_exclusive_group()
-    mode.add_argument("--skills-only", action="store_true", help="sync only the 9 managed skill folders")
+    mode.add_argument("--skills-only", action="store_true", help=f"sync only the {len(SKILLS)} managed skill folders")
     mode.add_argument("--global-only", action="store_true", help="sync only global AGENTS.md, hooks, rules, and subagents")
     args = ap.parse_args()
     if args.global_only and args.target:

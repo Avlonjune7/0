@@ -1,4 +1,3 @@
-from compression import zstd
 import importlib.util
 import json
 from pathlib import Path
@@ -108,8 +107,11 @@ class ProjectSessionsTest(unittest.TestCase):
         p = self.root / name
         p.parent.mkdir(parents=True, exist_ok=True)
         payload = "\n".join(json.dumps(r) for r in rows).encode("utf-8")
-        with zstd.open(p, "wb") as fh:
-            fh.write(payload)
+        if mod._zstd is not None:
+            with mod._zstd.open(p, "wb") as fh:
+                fh.write(payload)
+        else:
+            p.write_bytes(payload)
         return p
 
     def test_codex_zstd_plain_priority_and_missing_decoder(self):
@@ -118,10 +120,11 @@ class ProjectSessionsTest(unittest.TestCase):
         self.log("c.jsonl", meta("c", "/app"), message("plain"))
         self.log_zst("c.jsonl.zst", meta("c", "/app"), message("stale"))
 
-        r = collect("/app", [self.root])
-        self.assertEqual(r["issues"], {})
-        self.assertEqual({e["id"]: [m["text"] for m in e["messages"]] for e in r["sessions"]},
-                         {"a": ["plain-only"], "b": ["zst-only"], "c": ["plain"]})
+        if mod._zstd is not None:
+            r = collect("/app", [self.root])
+            self.assertEqual(r["issues"], {})
+            self.assertEqual({e["id"]: [m["text"] for m in e["messages"]] for e in r["sessions"]},
+                             {"a": ["plain-only"], "b": ["zst-only"], "c": ["plain"]})
 
         with patch.object(mod, "_zstd", None):
             r_no_zst = collect("/app", [self.root])
@@ -174,8 +177,11 @@ class ProjectSessionsTest(unittest.TestCase):
         p = self.root / name
         p.parent.mkdir(parents=True, exist_ok=True)
         payload = "\n".join(json.dumps(r) for r in rows).encode("utf-8")
-        with zstd.open(p, "wb") as fh:
-            fh.write(payload)
+        if mod._zstd is not None:
+            with mod._zstd.open(p, "wb") as fh:
+                fh.write(payload)
+        else:
+            p.write_bytes(payload)
         return p
 
     def test_codex_zstd_plain_priority_and_missing_decoder(self):
@@ -184,10 +190,11 @@ class ProjectSessionsTest(unittest.TestCase):
         self.log("c.jsonl", meta("c", "/app"), message("plain"))
         self.log_zst("c.jsonl.zst", meta("c", "/app"), message("stale"))
 
-        r = collect("/app", [self.root])
-        self.assertEqual(r["issues"], {})
-        self.assertEqual({e["id"]: [m["text"] for m in e["messages"]] for e in r["sessions"]},
-                         {"a": ["plain-only"], "b": ["zst-only"], "c": ["plain"]})
+        if mod._zstd is not None:
+            r = collect("/app", [self.root])
+            self.assertEqual(r["issues"], {})
+            self.assertEqual({e["id"]: [m["text"] for m in e["messages"]] for e in r["sessions"]},
+                             {"a": ["plain-only"], "b": ["zst-only"], "c": ["plain"]})
 
         with patch.object(mod, "_zstd", None):
             r_no_zst = collect("/app", [self.root])
