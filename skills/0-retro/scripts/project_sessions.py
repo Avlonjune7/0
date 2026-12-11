@@ -9,6 +9,17 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 import posixpath
 import sys
 
+try:
+    from compression import zstd as _zstd
+except ImportError:
+    _zstd = None
+
+
+def open_jsonl(path: Path):
+    if path.name.endswith(".jsonl.zst"):
+        return _zstd.open(path, "rt", encoding="utf-8-sig")
+    return path.open(encoding="utf-8-sig")
+
 
 def absolute_path(raw):
     if not isinstance(raw, str) or not raw:
@@ -65,19 +76,21 @@ def timestamp(raw):
 
 
 def scan(path, root, sessions, seen, issues, known_paths):
-    sid = cwd = client = None
+    sid = cwd = client = parent = None
     inherited = False
     counts = Counter()
     event_turns = []
     recorded_text = Counter()
     bound = False
+    claude_subagent_file = path.parent.name == "subagents" and path.name.startswith("agent-")
+    file_agent_id = path.stem.removesuffix(".jsonl").removeprefix("agent-") if claude_subagent_file else ""
     agy = path.name in ("transcript.jsonl", "transcript_full.jsonl")
     if agy and path.parent.name == "logs" and path.parent.parent.name == ".system_generated":
         sid = path.parents[2].name
         client = "antigravity"
         cwd = known_paths.get(sid)
 
-    with path.open(encoding="utf-8-sig") as stream:
+    with open_jsonl(path) as stream:
         for line in stream:
             if not line.strip():
                 continue
@@ -117,9 +130,18 @@ def scan(path, root, sessions, seen, issues, known_paths):
                         event_role = "user" if p["type"] == "user_message" else "assistant"
                         event_turns.append((row.get("timestamp"), event_role, p["message"]))
             elif not agy and isinstance(row.get("sessionId"), str):
-                if sid != row["sessionId"]:
-                    cwd = known_paths.get(row["sessionId"])
-                client, sid = "claude", row["sessionId"]
+                parent_sid = row["sessionId"]
+                is_subagent = claude_subagent_file or row.get("isSidechain") is True
+                if is_subagent:
+                    agent_id = row.get("agentId") if isinstance(row.get("agentId"), str) and row.get("agentId") else file_agent_id
+                    target_sid = agent_id or parent_sid
+                    target_parent = parent_sid
+                else:
+                    target_sid = parent_sid
+                    target_parent = None
+                if (sid, parent) != (target_sid, target_parent):
+                    cwd = known_paths.get(parent_sid)
+                client, sid, parent = "claude", target_sid, target_parent
                 if "cwd" in row:
                     cwd = row["cwd"]
                 msg = row.get("message")
@@ -146,14 +168,14 @@ def scan(path, root, sessions, seen, issues, known_paths):
             if not isinstance(sid, str) or not sid or not in_project(cwd, root):
                 continue
             bound = True
-            session = sessions.setdefault((client, sid), [])
+            session = sessions.setdefault((client, sid, parent), [])
             if role not in ("user", "assistant") or not text or not text.strip():
                 continue
             ts = timestamp(row.get("timestamp") or row.get("created_at"))
             signature = (ts, role, text)
             counts[signature] += 1
             recorded_text[role, text] += 1
-            identity = (client, key) if isinstance(key, str) and key else (client, sid, signature, counts[signature])
+            identity = (client, key) if isinstance(key, str) and key else (client, sid, parent, signature, counts[signature])
             if identity not in seen:
                 seen.add(identity)
                 session.append({"time": ts, "role": role, "text": text})
@@ -165,10 +187,10 @@ def scan(path, root, sessions, seen, issues, known_paths):
             ts = timestamp(raw_time)
             signature = (ts, role, text)
             counts[signature] += 1
-            identity = (client, sid, signature, counts[signature])
+            identity = (client, sid, parent, signature, counts[signature])
             if identity not in seen:
                 seen.add(identity)
-                sessions[(client, sid)].append({"time": ts, "role": role, "text": text})
+                sessions[(client, sid, parent)].append({"time": ts, "role": role, "text": text})
     if not bound and not absolute_path(cwd):
         issues["unattributed_files"] += 1
     if inherited:
@@ -216,7 +238,7 @@ def project_index(folder, root, sessions, issues):
     known = {}
     for sid, paths in locations.items():
         if any(in_project(p, root) for p in paths):
-            sessions.setdefault((client, sid), [])
+            sessions.setdefault((client, sid, None), [])
         known[sid] = workspace_scope(paths, root)
     return known
 
@@ -234,12 +256,20 @@ def collect(project, roots):
 
         def failed(_):
             issues["unreadable_directories"] += 1
+        unreadable_excs = (OSError, UnicodeError, _zstd.ZstdError) if _zstd is not None else (OSError, UnicodeError)
         for directory, subdirs, names in os.walk(folder, onerror=failed):
             subdirs.sort()
+            name_set = set(names)
             for name in sorted(names):
-                if name == "transcript.jsonl" and "transcript_full.jsonl" in names:
+                if name == "transcript.jsonl" and "transcript_full.jsonl" in name_set:
                     continue
-                if not name.endswith(".jsonl"):
+                if name.endswith(".jsonl.zst"):
+                    if name[:-4] in name_set:
+                        continue
+                    if _zstd is None:
+                        issues["compressed_unread"] += 1
+                        continue
+                elif not name.endswith(".jsonl"):
                     continue
                 path = Path(directory, name).absolute()
                 if path in scanned:
@@ -247,12 +277,15 @@ def collect(project, roots):
                 scanned.add(path)
                 try:
                     scan(path, root, sessions, seen, issues, known_paths)
-                except (OSError, UnicodeError):
+                except unreadable_excs:
                     issues["unreadable_files"] += 1
     entries = []
-    for (client, sid), messages in sorted(sessions.items()):
+    for (client, sid, parent), messages in sorted(sessions.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[0][2] or "")):
         messages.sort(key=lambda m: m["time"] or "~")
-        entries.append({"client": client, "id": sid, "messages": messages})
+        entry = {"client": client, "id": sid, "messages": messages}
+        if parent:
+            entry["parent"] = parent
+        entries.append(entry)
     return {"project": str(root), "scanned_roots": available, "scanned_files": len(scanned), "found": len(entries),
             "with_text": sum(bool(e["messages"]) for e in entries),
             "issues": dict(issues), "sessions": entries}

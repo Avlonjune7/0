@@ -1,11 +1,18 @@
+from compression import zstd
+import importlib.util
 import json
 from pathlib import Path
-import runpy
 import tempfile
 import unittest
+from unittest.mock import patch
 
-collect = runpy.run_path(str(Path(__file__).resolve().parents[1] /
-                            "skills/0-retro/scripts/project_sessions.py"))["collect"]
+_SPEC = importlib.util.spec_from_file_location(
+    "project_sessions_mod",
+    Path(__file__).resolve().parents[1] / "skills/0-retro/scripts/project_sessions.py",
+)
+mod = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(mod)
+collect = mod.collect
 
 
 def meta(sid, cwd, **extra):
@@ -96,6 +103,50 @@ class ProjectSessionsTest(unittest.TestCase):
         r = collect("/app", [brain])
         self.assertEqual((r["found"], r["with_text"]), (2, 1))
         self.assertEqual([e["id"] for e in r["sessions"]], ["a", "missing"])
+
+    def log_zst(self, name, *rows):
+        p = self.root / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        payload = "\n".join(json.dumps(r) for r in rows).encode("utf-8")
+        with zstd.open(p, "wb") as fh:
+            fh.write(payload)
+        return p
+
+    def test_codex_zstd_plain_priority_and_missing_decoder(self):
+        self.log("a.jsonl", meta("a", "/app"), message("plain-only"))
+        self.log_zst("b.jsonl.zst", meta("b", "/app"), message("zst-only"))
+        self.log("c.jsonl", meta("c", "/app"), message("plain"))
+        self.log_zst("c.jsonl.zst", meta("c", "/app"), message("stale"))
+
+        r = collect("/app", [self.root])
+        self.assertEqual(r["issues"], {})
+        self.assertEqual({e["id"]: [m["text"] for m in e["messages"]] for e in r["sessions"]},
+                         {"a": ["plain-only"], "b": ["zst-only"], "c": ["plain"]})
+
+        with patch.object(mod, "_zstd", None):
+            r_no_zst = collect("/app", [self.root])
+        self.assertEqual(r_no_zst["issues"], {"compressed_unread": 1})
+        self.assertEqual({e["id"]: [m["text"] for m in e["messages"]] for e in r_no_zst["sessions"]},
+                         {"a": ["plain-only"], "c": ["plain"]})
+
+    def test_claude_subagent_split_from_main_session(self):
+        folder = self.root / "projects"
+        self.log("projects/p/main-1.jsonl",
+                 {"type": "user", "cwd": "/app", "sessionId": "main-1", "uuid": "u1",
+                  "message": {"role": "user", "content": "main question"}},
+                 {"type": "assistant", "cwd": "/app", "sessionId": "main-1", "uuid": "a1",
+                  "message": {"role": "assistant", "content": [{"type": "text", "text": "main answer"}]}})
+        self.log("projects/p/main-1/subagents/agent-sub1.jsonl",
+                 {"type": "user", "cwd": "/app", "sessionId": "main-1", "isSidechain": True, "agentId": "sub1",
+                  "uuid": "su1", "message": {"role": "user", "content": "delegated prompt"}})
+
+        r = collect("/app", [folder])
+        self.assertEqual(r["found"], 2)
+        by_id = {e["id"]: e for e in r["sessions"]}
+        self.assertNotIn("parent", by_id["main-1"])
+        self.assertEqual([m["text"] for m in by_id["main-1"]["messages"]], ["main question", "main answer"])
+        self.assertEqual(by_id["sub1"]["parent"], "main-1")
+        self.assertEqual([m["text"] for m in by_id["sub1"]["messages"]], ["delegated prompt"])
         self.assertEqual(r["sessions"][0]["messages"][0]["text"], "owned")
         self.assertEqual(len(r["sessions"][0]["messages"]), 1)
 
@@ -118,3 +169,47 @@ class ProjectSessionsTest(unittest.TestCase):
         r = collect("/app", [folder])
         self.assertEqual((r["found"], r["with_text"]), (2, 1))
         self.assertEqual([e["id"] for e in r["sessions"]], ["a", "missing"])
+
+    def log_zst(self, name, *rows):
+        p = self.root / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        payload = "\n".join(json.dumps(r) for r in rows).encode("utf-8")
+        with zstd.open(p, "wb") as fh:
+            fh.write(payload)
+        return p
+
+    def test_codex_zstd_plain_priority_and_missing_decoder(self):
+        self.log("a.jsonl", meta("a", "/app"), message("plain-only"))
+        self.log_zst("b.jsonl.zst", meta("b", "/app"), message("zst-only"))
+        self.log("c.jsonl", meta("c", "/app"), message("plain"))
+        self.log_zst("c.jsonl.zst", meta("c", "/app"), message("stale"))
+
+        r = collect("/app", [self.root])
+        self.assertEqual(r["issues"], {})
+        self.assertEqual({e["id"]: [m["text"] for m in e["messages"]] for e in r["sessions"]},
+                         {"a": ["plain-only"], "b": ["zst-only"], "c": ["plain"]})
+
+        with patch.object(mod, "_zstd", None):
+            r_no_zst = collect("/app", [self.root])
+        self.assertEqual(r_no_zst["issues"], {"compressed_unread": 1})
+        self.assertEqual({e["id"]: [m["text"] for m in e["messages"]] for e in r_no_zst["sessions"]},
+                         {"a": ["plain-only"], "c": ["plain"]})
+
+    def test_claude_subagent_split_from_main_session(self):
+        folder = self.root / "projects"
+        self.log("projects/p/main-1.jsonl",
+                 {"type": "user", "cwd": "/app", "sessionId": "main-1", "uuid": "u1",
+                  "message": {"role": "user", "content": "main question"}},
+                 {"type": "assistant", "cwd": "/app", "sessionId": "main-1", "uuid": "a1",
+                  "message": {"role": "assistant", "content": [{"type": "text", "text": "main answer"}]}})
+        self.log("projects/p/main-1/subagents/agent-sub1.jsonl",
+                 {"type": "user", "cwd": "/app", "sessionId": "main-1", "isSidechain": True, "agentId": "sub1",
+                  "uuid": "su1", "message": {"role": "user", "content": "delegated prompt"}})
+
+        r = collect("/app", [folder])
+        self.assertEqual(r["found"], 2)
+        by_id = {e["id"]: e for e in r["sessions"]}
+        self.assertNotIn("parent", by_id["main-1"])
+        self.assertEqual([m["text"] for m in by_id["main-1"]["messages"]], ["main question", "main answer"])
+        self.assertEqual(by_id["sub1"]["parent"], "main-1")
+        self.assertEqual([m["text"] for m in by_id["sub1"]["messages"]], ["delegated prompt"])
