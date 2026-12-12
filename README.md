@@ -86,16 +86,25 @@ flowchart TD
 | 自动挂载 | [me-ui](skills/me-ui/SKILL.md) | 统一设计参考（84 品牌蓝本 + 151 风格与布局）、UI 组件、设计规范和页面验收 |
 | 自动挂载 | [me-tools](skills/me-tools/SKILL.md) | CLI、构建和部署 |
 
+### 本地验收
+
+在仓库根目录运行以下命令。需要安装 [uv](https://docs.astral.sh/uv/)，首次运行时 uvx 会下载 Ruff。
+
+```powershell
+python -B scripts/verify.py
+```
+
+先用 Ruff 检查重复定义和未定义名称（F811、F821），通过后再跑全量单测和技能审计。任一步失败即返回非零退出码。推送到 GitHub 不会自动运行验收。
+
 <details>
-<summary>维护、测试和行为回放</summary>
+<summary>维护和行为回放</summary>
 
 ```powershell
 python -B scripts/sync.py --preview
-python -B -m unittest discover -s tests -b
 python -B evals/run_replay.py --dry-run
 ```
 
-- CI 先用 Ruff 检查重复定义和未定义名称（F811、F821），再运行包含技能审计的全量测试。单独核对技能时运行 `python -B skills/0-learn/scripts/audit_skills.py --repo-root .`。
+- 单独核对技能时运行 `python -B skills/0-learn/scripts/audit_skills.py --repo-root .`。
 - [sync.py](scripts/sync.py) 从本机 cc-switch 技能目录反向更新仓库。预览只列文件差异。正式同步默认只推本次新建的提交；若本地已有未推提交或远端尚无 main，会先列出待推范围并停止。核对并单独发布后可重试。仅需本地提交时用 `--no-push`。
 - [install.py](scripts/install.py) 的 `--tune-codex` 用于另外应用 Codex 设置和 hook 调优。
 - [行为回放脚本](evals/run_replay.py) 的 `--dry-run` 只校验[回放清单](evals/replay_cases.jsonl)。比较两个版本的实际表现时，需提供各自的运行证据。

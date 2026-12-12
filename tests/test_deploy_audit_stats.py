@@ -48,7 +48,7 @@ class DeployAuditStatsTest(unittest.TestCase):
 
     def test_audit_requires_repo_entries_only_in_repository_mode(self):
         with TemporaryDirectory() as tmp:
-            repo = Path(tmp)
+            repo = Path(tmp).resolve()
             skills = repo / "skills"
             shutil.copytree(WORKSPACE / "skills", skills)
             (repo / "evals").mkdir()
