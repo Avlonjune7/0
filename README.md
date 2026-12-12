@@ -58,6 +58,25 @@ Git 护栏用于防误操作，拦截常见的整库暂存、丢弃改动、强�
 | [hooks/git_guard.py](hooks/git_guard.py) | Codex、Antigravity 和 Claude Code 的 Git 命令护栏 |
 | [scripts/deploy.py](scripts/deploy.py) | 从仓库同步规则与技能到本机 |
 
+### Codex 角色和权限
+
+调查用 Sol medium，实施用 Sol high，独评用 Astra high。模型名和推理强度见 [agents/](agents/)。主会话模型、记忆、插件和个人表达偏好留在本机，安装与同步均不改写 `~/.codex/config.toml`。
+
+[子代理继承主会话的权限和速度档](https://learn.chatgpt.com/docs/agent-configuration/subagents)。`explorer` 和 `reviewer` 的只读要求属于行为约定。需要文件系统强制只读时，从只读主会话发起评审。
+
+<details>
+<summary>在支持 MXC 的 Windows 上隔离评审</summary>
+
+在项目根目录启动独立的只读会话。以下示例仅评审暂存区，按任务补充原始需求和验收条件。
+
+```powershell
+codex -a never -c windows.sandbox=mxc exec -s read-only --disable apps --disable plugins -c mcp_servers.node_repl.enabled=false "用一名无历史 reviewer 独评 git diff --cached 相对 HEAD 的改动。"
+```
+
+这些开关仅对本次运行生效。[MXC](https://learn.chatgpt.com/docs/windows/windows-sandbox) 隔离本地命令，外部工具另受各自权限控制。若本机还有其他可写 MCP 服务，需单独停用。部分 Windows 环境下 Git 读取未暂存差异会失败，可用 `git ls-files -m` 确认遗漏，再对照源码与基线。
+
+</details>
+
 ### 技能入口
 
 8 个 `0-*` 工作流由用户显式调用。Codex 用 `$技能名`，Antigravity 和 Claude Code 用 `/技能名`。`me-ui` 和 `me-tools` 可按任务自动触发。
@@ -107,7 +126,7 @@ python -B evals/run_replay.py --dry-run
 
 - 单独核对技能时运行 `python -B skills/0-learn/scripts/audit_skills.py --repo-root .`。
 - [sync.py](scripts/sync.py) 从本机 cc-switch 技能目录反向更新仓库。预览只列文件差异。正式同步默认只推本次新建的提交；若本地已有未推提交或远端尚无 main，会先列出待推范围并停止。核对并单独发布后可重试。仅需本地提交时用 `--no-push`。
-- [install.py](scripts/install.py) 的 `--tune-codex` 用于另外应用 Codex 设置和 hook 调优。
+- [install.py](scripts/install.py) 保留 `--tune-codex` 兼容旧命令，仅额外清理 Codex 的 Impeccable `PostToolUse` 和 `Stop` 钩子。
 - [行为回放脚本](evals/run_replay.py) 的 `--dry-run` 只校验[回放清单](evals/replay_cases.jsonl)。比较两个版本的实际表现时，需提供各自的运行证据。
 
 </details>

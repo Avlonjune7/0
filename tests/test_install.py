@@ -34,7 +34,13 @@ class InstallTest(unittest.TestCase):
                 }
             }
             (codex / "hooks.json").write_text(json.dumps(initial_hooks), encoding="utf-8")
-            (codex / "config.toml").write_text('[plugins."pdf@openai-primary-runtime"]\nenabled = true\n', encoding="utf-8")
+            config = (
+                b'[plugins."pdf@openai-primary-runtime"]\r\nenabled = true\r\n'
+                b'[features]\r\nmemories = true\r\n[features.multi_agent_v2]\r\nenabled = false\r\n'
+                b'[memories]\r\nuse_memories = true\r\ngenerate_memories = true\r\n'
+                b'[agents]\r\ndefault_subagent_reasoning_effort = "high"\r\n'
+            )
+            (codex / "config.toml").write_bytes(config)
             (claude / "settings.json").write_text(json.dumps({"permissions": {"allow": ["Read"]}}), encoding="utf-8")
 
             # Default mode: should NOT strip impeccable or touch config.toml, but MUST create .bak
@@ -53,20 +59,19 @@ class InstallTest(unittest.TestCase):
 
             hooks_after_default = json.loads((codex / "hooks.json").read_text(encoding="utf-8"))
             self.assertEqual(len(hooks_after_default["hooks"]["Stop"][0]["hooks"]), 2)
-            self.assertIn("enabled = true", (codex / "config.toml").read_text(encoding="utf-8"))
+            self.assertEqual((codex / "config.toml").read_bytes(), config)
 
-            # --tune-codex mode: strips only the impeccable inner hook (keeps echo keep-me) and tunes config.toml
+            # The opt-in cleanup keeps sibling hooks and ignores personal config, even in check mode.
+            self.assertEqual(install_mod.run_install(codex, agy, claude, check=True, tune_codex=True), 1)
+            self.assertEqual(json.loads((codex / "hooks.json").read_bytes()), hooks_after_default)
             self.assertEqual(install_mod.run_install(codex, agy, claude, check=False, tune_codex=True), 0)
-            self.assertTrue((codex / "config.toml.bak").is_file())
+            self.assertEqual(install_mod.run_install(codex, agy, claude, check=True, tune_codex=True), 0)
+            self.assertFalse((codex / "config.toml.bak").exists())
+            self.assertEqual((codex / "config.toml").read_bytes(), config)
             hooks_after_tune = json.loads((codex / "hooks.json").read_text(encoding="utf-8"))
             stop_hooks = hooks_after_tune["hooks"]["Stop"][0]["hooks"]
             self.assertEqual(len(stop_hooks), 1)
             self.assertEqual(stop_hooks[0]["command"], "echo keep-me")
-
-            cfg_after = (codex / "config.toml").read_text(encoding="utf-8")
-            parsed = tomllib.loads(cfg_after)
-            self.assertFalse(parsed["plugins"]["pdf@openai-primary-runtime"]["enabled"])
-            self.assertTrue(parsed["features"]["multi_agent_v2"])
 
     def test_codex_install_repairs_stale_guard_paths(self):
         with TemporaryDirectory(prefix="guard path ") as tmp:
@@ -148,20 +153,18 @@ class InstallTest(unittest.TestCase):
         self.assertEqual(group["Stop"], custom_stop)
         self.assertFalse(install_mod.agy_hooks(data))
 
-    def test_tune_codex_preserves_nested_feature_subtable_without_toml_conflict(self):
-        nested_toml = (
-            "[features]\n"
-            "fast_mode = true\n\n"
-            "[features.multi_agent_v2]\n"
-            "enabled = false\n"
-            'usage_hint_text = "custom hint"\n'
-        )
-        tuned = install_mod.tune_codex_config(nested_toml)
-        parsed = tomllib.loads(tuned)
-        self.assertEqual(parsed["features"]["multi_agent_v2"]["enabled"], True)
-        self.assertEqual(parsed["features"]["multi_agent_v2"]["usage_hint_text"], "custom hint")
-        self.assertEqual(parsed["features"]["memories"], False)
-
+    def test_codex_roles_set_model_and_effort_without_parent_session_overrides(self):
+        expected = {
+            "explorer": ("gpt-6.2-sol", "medium"),
+            "worker": ("gpt-6.2-sol", "high"),
+            "reviewer": ("gpt-6.3-astra", "high"),
+        }
+        for name, model_and_effort in expected.items():
+            with self.subTest(name=name):
+                role = tomllib.loads((WORKSPACE / "agents" / f"{name}.toml").read_text(encoding="utf-8"))
+                self.assertEqual(role["name"], name)
+                self.assertEqual((role["model"], role["model_reasoning_effort"]), model_and_effort)
+                self.assertFalse({"sandbox_mode", "approval_policy", "service_tier"} & role.keys())
 
     def test_claude_install_detects_and_repairs_guard_drift(self):
         with TemporaryDirectory(prefix="cga-install-") as tmp:

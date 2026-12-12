@@ -1,21 +1,14 @@
 """Install the global rules, Codex agent roles and the Git guard hook on this machine.
 
-Default mode (non-destructive):
-- Syncs AGENTS.md, agents/*.toml, rules/default.rules and hooks/git_guard.py to ~/.codex and ~/.gemini/config
-- Syncs AGENTS.md to ~/.claude/CLAUDE.md when ~/.claude exists
-- Adds the git_guard PreToolUse entry into hooks.json without removing user hooks
-
-Optional --tune-codex mode:
-- Tunes ~/.codex/config.toml (disables redundant plugins & auto-memories, enables multi_agent_v2 & powershell_shell_version, sets default subagent effort to medium)
-- Strips global per-edit/stop Impeccable hooks from ~/.codex/hooks.json (preserving any other hooks in the same group)
-- Always creates a .bak backup before modifying existing config.toml or hooks.json
+Sync global instructions and Git guards to Codex, Antigravity and existing Claude installs.
+Codex also receives agent roles and command rules. Personal config.toml is never modified.
+Optional --tune-codex removes legacy Impeccable PostToolUse and Stop hooks only.
 """
 import argparse
 import json
 import re
 import shutil
 import sys
-import tomllib
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -24,31 +17,6 @@ CODEX = HOME / ".codex"
 AGY = HOME / ".gemini" / "config"
 CLAUDE = HOME / ".claude"
 GUARD = "git_guard.py"
-
-DISABLE_PLUGINS = [
-    "chrome@openai-bundled",
-    "computer-use@openai-bundled",
-    "documents@openai-primary-runtime",
-    "pdf@openai-primary-runtime",
-    "spreadsheets@openai-primary-runtime",
-    "presentations@openai-primary-runtime",
-    "template-creator@openai-primary-runtime",
-]
-FEATURES = {
-    "memories": "false",
-    "multi_agent_v2": "true",
-    "powershell_shell_version": "true",
-    "suppress_model_change_announcements": "true",
-}
-MEMORIES = {
-    "generate_memories": "false",
-    "use_memories": "false",
-}
-AGENTS_DEFAULTS = {
-    "max_concurrent_threads_per_session": "6",
-    "default_subagent_model": '"gpt-6.2-sol"',
-    "default_subagent_reasoning_effort": '"medium"',
-}
 
 
 def norm(p: Path) -> bytes:
@@ -60,59 +28,6 @@ def backup_once(path: Path) -> None:
         bak = path.parent / (path.name + ".bak")
         if not bak.exists():
             shutil.copyfile(path, bak)
-
-
-def set_toml_section_keys(text: str, section: str, kv: dict[str, str]) -> str:
-    eol = "\r\n" if "\r\n" in text else "\n"
-    header = f"[{section}]"
-    if header not in text:
-        block = eol.join([header, *(f"{k} = {v}" for k, v in kv.items())])
-        return text.rstrip() + eol + eol + block + eol
-    lines = text.splitlines()
-    out, in_sec, seen = [], False, set()
-    for line in lines:
-        stripped = line.strip()
-        if stripped.startswith("[") and stripped.endswith("]"):
-            if in_sec:
-                for k, v in kv.items():
-                    if k not in seen:
-                        out.append(f"{k} = {v}")
-                in_sec = False
-            if stripped == header:
-                in_sec = True
-        elif in_sec and "=" in stripped and not stripped.startswith("#"):
-            key = stripped.split("=", 1)[0].strip()
-            if key in kv:
-                line = f"{key} = {kv[key]}"
-                seen.add(key)
-        out.append(line)
-    if in_sec:
-        for k, v in kv.items():
-            if k not in seen:
-                out.append(f"{k} = {v}")
-    return eol.join(out) + eol
-
-
-def tune_codex_config(text: str) -> str:
-    for plug in DISABLE_PLUGINS:
-        text = re.sub(
-            rf'(\[plugins\."{re.escape(plug)}"\]\r?\n)enabled\s*=\s*true',
-            r"\1enabled = false",
-            text,
-        )
-    flat_features = {}
-    for k, v in FEATURES.items():
-        subtable = f"features.{k}"
-        if f"[{subtable}]" in text:
-            text = set_toml_section_keys(text, subtable, {"enabled": v})
-        else:
-            flat_features[k] = v
-    if flat_features:
-        text = set_toml_section_keys(text, "features", flat_features)
-    text = set_toml_section_keys(text, "memories", MEMORIES)
-    text = set_toml_section_keys(text, "agents", AGENTS_DEFAULTS)
-    tomllib.loads(text)
-    return text
 
 
 def copies(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path = CLAUDE) -> list[tuple[Path, Path]]:
@@ -272,17 +187,6 @@ def run_install(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path =
                 backup_once(path)
                 path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
-    cfg = codex_dir / "config.toml"
-    if tune_codex and cfg.exists():
-        before = cfg.read_text(encoding="utf-8")
-        after = tune_codex_config(before)
-        if before.replace("\r\n", "\n") != after.replace("\r\n", "\n"):
-            dirty = True
-            print(f"~ {cfg}")
-            if not check:
-                backup_once(cfg)
-                cfg.write_text(after, encoding="utf-8")
-
     if not dirty:
         print("local install matches the repository")
     return 1 if (dirty and check) else 0
@@ -291,7 +195,7 @@ def run_install(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path =
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--check", action="store_true", help="report drift only; exit 1 when anything differs")
-    ap.add_argument("--tune-codex", action="store_true", help="also apply opinionated Codex config.toml & Impeccable hook tuning")
+    ap.add_argument("--tune-codex", action="store_true", help="also remove legacy Impeccable PostToolUse and Stop hooks (leaves config.toml untouched)")
     args = ap.parse_args()
     return run_install(check=args.check, tune_codex=args.tune_codex)
 
