@@ -28,7 +28,7 @@ project/
     └── 实际模块/README.md  # 深度建档或复杂模块按需建
 ```
 
-- **单一来源**：`AGENTS.md` 只放项目特有约束与指针（不抄全局规则，≤60 行）；`docs/workflow.md` 管文档/任务位置与状态；`specs` 管已认可行为（不反推）；`decisions.md` 追加决定；`tasks` 记复杂任务。已有 PRD/ARCHITECTURE/Schema 直接引用，不手抄。
+- **单一来源**：根 `AGENTS.md` 遵循[接入约定](../SKILL.md#接入与交付)。`docs/workflow.md` 管文档和任务的位置与状态，`specs` 管已认可行为（不反推），`decisions.md` 追加决定，`tasks` 记复杂任务。已有 PRD/ARCHITECTURE/Schema 直接引用，不手抄。
 - **根 README**：遵循[主文的根 README 规范](../SKILL.md)；环境变量仅列名称、默认值、用途并指示例文件，低频详情外链 `docs/` 或折进 `<details>`。
 - **UI 规范（`DESIGN.md`）**：根目录唯一，无 UI 不建；已有只引用；缺失时注明并继续接入。明确要求新建或修改时按授权执行；选型冲突再询问。技术方案勿另建 `design.md`。
 - **API 契约（`docs/API.md`）**：仅前后端分离、Agent 或对外 HTTP/RPC/SDK 项目按需建；优先引用自动生成的 OpenAPI/Schema，否则写 60–100 行极简索引（唯一路由源码、鉴权/冲突规则、端点分组与不变量，不贴大段 JSON），挂进 `AGENTS.md` 指针。

@@ -8,14 +8,14 @@ disable-model-invocation: true
 
 ## 选择一条路径
 
-- **漂移核对**：按 [doc-sync.md](references/doc-sync.md) 核实指定范围。仅检查时只读，跳过项目初始化。
+- **漂移核对**：集中核查文档时按 [doc-sync.md](references/doc-sync.md) 核实指定范围，跳过项目初始化。仅检查时只读。日常开发沿用当前任务，跨模块也无需另跑本技能。
 - **深度建档**：明确要求全库模块或完整流程文档时用 [setup-guide.md](references/setup-guide.md)。
 - **极简接入（默认）**：从根配置、入口和已有文档确认现状。复用本地 Git，缺失时见 [git-setup.md](references/git-setup.md)。只补根 `AGENTS.md` 和必要的 `README.md`，按需建其他文档。
 
 ## 接入与交付
 
 - 说明范围后可写可逆文档。业务代码、依赖、提交、推送和远端接入另需授权。第三方仓库沿用上游约定。
-- 根 `AGENTS.md` ≤25 行，写项目用途、关键目录、软边界和已核实的唯一总验收命令。格式、lint、类型交给 `verify`，未建命令标待建。
+- 沿用全局约定。根 `AGENTS.md` ≤25 行，只写项目用途、关键目录、特有约束和已核实的唯一总验收命令。格式、lint、类型交给 `verify`，未建命令标待建。
 - 新建或修改文档后，用 `python <本技能目录>/scripts/check_links.py [--root <dir>] <md files...>` 校验本地链接。交付 ≤6 行，列模式、变更、证据与缺口。
 
 ## 仅新建或重写根 README 时
