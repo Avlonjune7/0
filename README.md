@@ -38,6 +38,7 @@ python -B scripts/deploy.py --check
 | Gemini CLI | 已有 `~/.gemini/skills` 时仅同步技能（未接硬护栏） |
 
 Git 护栏用于防误操作，拦截常见的整库暂存、丢弃改动、强删本地分支、删除远端引用、清空 stash 和删除主目录或 .git 目录等命令，无法防止刻意绕过。
+删除检查覆盖绝对路径和相对路径下的 `.git` 目录。Codex Code Mode 会逐条检查 `exec_command` 中直接写出的 `cmd` 字符串，变量和动态拼接的命令无法保证识别。
 
 | 命令 | 用途 |
 | --- | --- |

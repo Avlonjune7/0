@@ -71,6 +71,13 @@ class GitGuardTest(unittest.TestCase):
         "rm -rf .git",
         "rm -rf -- './.git/'",
         r"Remove-Item -Recurse -Force .\.git",
+        r"Remove-Item -LiteralPath 'D:\my repo\.git' -Force -Recurse",
+        r"Remove-Item -LiteralPath .\repo\.GIT\ -Recurse -Force",
+        r"Remove-Item -LiteralPath 'D:\repo\.git', 'D:\repo\build' -Recurse -Force",
+        r"Remove-Item -Recurse -Force .\build,.\repo\.git",
+        r"rm -LiteralPath '.\repo\.git','.\build' -Recurse -Force",
+        "rm -rf /tmp/repo/.git/",
+        "rm -rf -- ../repo/.git",
         "Remove-Item -Recurse -Force C:\\",
         "Remove-Item $env:USERPROFILE -Recurse",
         "rd /s /q D:\\",
@@ -118,6 +125,10 @@ class GitGuardTest(unittest.TestCase):
         "rm -rf ~/build",
         "rm -rf .github",
         "rm -rf .gitignore",
+        r"Remove-Item -LiteralPath 'D:\my repo\.github' -Recurse -Force",
+        r"Remove-Item -LiteralPath 'D:\repo\.git,notes' -Recurse -Force",
+        "rm -rf /tmp/repo/.gitignore",
+        "rm -rf nested/old.git",
         'rm -- "old .git notes.txt"',
         'rm -- "old .git"',
         'echo "rm -rf .git"',
@@ -158,11 +169,48 @@ class GitGuardTest(unittest.TestCase):
             with self.subTest(payload=payload):
                 self.assertEqual(run_payload(json.dumps(payload)), "")
 
+    def test_shell_code_field_still_checks_plain_commands(self):
+        payload = {"tool_name": "shell", "tool_input": {"code": "git stash clear"}}
+        self.assertEqual(run_payload(json.dumps(payload)), run("git stash clear"))
+
     def test_shell_command_in_argv_keeps_its_git_decision(self):
         for command in ("git status; git add -A -- skills/me-tools", "git status; git add -A"):
             with self.subTest(command=command):
                 payload = {"tool_name": "Bash", "tool_input": {"command": ["pwsh", "-Command", command]}}
                 self.assertEqual(run_payload(json.dumps(payload)), run(command))
+
+    def test_code_mode_checks_each_literal_shell_command(self):
+        for code, command in (
+            ('await tools.exec_command({cmd:"git restore -SW ."});', "git restore -SW ."),
+            (r'await tools.exec_command({cmd: ("git stash \u{63}lear")})', "git stash clear"),
+            ("await tools.exec_command({workdir: 'a', cmd: 'git branch -D topic'})", "git branch -D topic"),
+            ('await tools.exec_command({cmd:"git status"});\n'
+             'await tools.exec_command({"cmd": `git status\ngit stash clear`})', "git stash clear"),
+            (r'await tools.exec_command({cmd:"git status\ngit push origin --delete topic"})',
+             "git push origin --delete topic"),
+            (r'await tools.exec_command({cmd:"Remove-Item -LiteralPath \"D:\\my repo\\.git\" -Force -Recurse"})',
+             r'Remove-Item -LiteralPath "D:\my repo\.git" -Force -Recurse'),
+            (r'await tools.exec_command({cmd: String.raw`Remove-Item -Recurse .\repo\.git`})',
+             r'Remove-Item -Recurse .\repo\.git'),
+        ):
+            with self.subTest(code=code):
+                payload = {"tool_name": "code_mode_exec", "tool_input": {"code": code}}
+                expected = run(command)
+                self.assertTrue(expected)
+                self.assertEqual(run_payload(json.dumps(payload)), expected)
+
+    def test_code_mode_ignores_examples_and_allows_scoped_commands(self):
+        for code in (
+            """text('tools.exec_command({cmd:"git stash clear"})')""",
+            '// tools.exec_command({cmd:"git add ."})\nawait tools.exec_command({cmd:"git status"})',
+            'const example = {cmd:"git branch -D topic"}',
+            'const example = /tools.exec_command({cmd:"git stash clear"})/',
+            'await tools.exec_command({cmd:"git restore --staged ."});',
+            """await tools.exec_command({cmd: 'git commit -m "avoid git stash clear"'})""",
+        ):
+            with self.subTest(code=code):
+                payload = {"tool_name": "code_mode_exec", "tool_input": {"code": code}}
+                self.assertEqual(run_payload(json.dumps(payload)), "")
 
 
 if __name__ == "__main__":

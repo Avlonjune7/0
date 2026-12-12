@@ -25,6 +25,13 @@ POWERSHELL_ESCAPE = re.compile(r"`(.)")
 SHELL_LITERALS = r"""'[^']*(?:''[^']*)*'|"(?:[^"`\\]|`.|\\.)*"|`."""
 COMMAND_PARTS = re.compile(rf"{SHELL_LITERALS}|(?P<separator>[;\n|&]+)")
 LITERAL_PARTS = re.compile(SHELL_LITERALS)
+JS_TOKENS = re.compile(
+    r"//[^\n]*|/\*.*?\*/|"
+    r"(?:^|(?<=[=(:,\[!]))\s*/(?![*/])(?:\\.|[^/\\\r\n])+/[a-z]*|"  # Regex literal in expression position.
+    r"""'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|[\w$]+|\S""",
+    re.S,
+)
+JS_ESCAPE = re.compile(r"\\(u\{[\da-fA-F]{1,6}\}|u[\da-fA-F]{4}|x[\da-fA-F]{2}|\r?\n|.)", re.S)
 
 CMD_PREFIX = r"^\s*(?:(?:sudo|cmd(?:\.exe)?\s+/c)\s+)?"
 DELETE_COMMAND = re.compile(rf"{CMD_PREFIX}(?:rm|del|erase|rmdir|rd|remove-item)\b", re.I)
@@ -38,18 +45,34 @@ INNER_KEYWORDS = ("git", "rm", "remove-item", "format", "diskpart", "cipher", "r
 SHELL_RUNNERS = {"cmd", "powershell", "pwsh", "bash", "sh", "zsh", "wsl"}
 
 
-def extract_command(payload: dict) -> str:
-    call = payload.get("toolCall")
-    args = call.get("args") if isinstance(call, dict) else None
-    args = args or payload.get("tool_input")
-    if isinstance(args, str):
-        return args
-    if not isinstance(args, dict):
-        return ""
-    cmd = args.get("CommandLine") or args.get("command") or args.get("cmd") or args.get("input") or args.get("code") or ""
-    if isinstance(cmd, list) and cmd and all(isinstance(arg, str) for arg in cmd) and cmd[0].strip():
-        return shlex.join(cmd)
-    return cmd if isinstance(cmd, str) else ""
+def unescape_js(match: re.Match[str]) -> str:
+    value = match[1]
+    if len(value) > 1 and value[0] in "ux":
+        point = int(value[1:].strip("{}"), 16)
+        return chr(point) if point <= 0x10FFFF else match[0]
+    return {"n": "\n", "r": "\r", "t": "\t", "\n": "", "\r\n": ""}.get(value, value)
+
+
+def code_commands(code: str) -> Iterator[str]:
+    # Inspect literal cmd properties of exec_command calls without running JavaScript.
+    parts = [t for t in JS_TOKENS.findall(code) if not t.startswith(("//", "/*"))]
+    objects = []
+    for i, token in enumerate(parts):
+        if token == "{":
+            objects.append(parts[i - 2:i] == ["exec_command", "("])
+        elif token == "}" and objects:
+            objects.pop()
+        elif (objects and objects[-1] and token in {"cmd", "'cmd'", '"cmd"'}
+              and parts[i - 1] in {"{", ","} and parts[i + 1:i + 2] == [":"]):
+            start = i + 2
+            while start < len(parts) and parts[start] == "(":
+                start += 1
+            if parts[start:start + 3] == ["String", ".", "raw"]:
+                start += 3
+                if start < len(parts) and parts[start].startswith("`"):
+                    yield parts[start][1:-1]
+            elif start < len(parts) and parts[start][0] in "'\"`":
+                yield JS_ESCAPE.sub(unescape_js, parts[start][1:-1])
 
 
 def tokens(segment: str) -> list[str]:
@@ -176,8 +199,14 @@ def check(command: str) -> str | None:
         for rx, label in DESTRUCTIVE_PATTERNS:
             if rx.search(segment):
                 return label
-        if DELETE_COMMAND.match(segment):
-            if any(posixpath.normpath(p).lower() == ".git" for p in tokens(segment.replace("\\", "/"))):
+        if deletion := DELETE_COMMAND.match(segment):
+            targets = segment.replace("\\", "/")
+            if deletion[0].lower().endswith("remove-item") or re.search(
+                r"\s-(?:LiteralPath|Path|Recurse|Force)\b", targets, re.I
+            ):
+                # PowerShell path lists use commas outside quoted file names.
+                targets = re.sub(rf"{SHELL_LITERALS}|,", lambda m: " " if m[0] == "," else m[0], targets)
+            if any(posixpath.basename(posixpath.normpath(p)).lower() == ".git" for p in tokens(targets)):
                 return "删除 .git 目录"
         tok = tokens(segment)
         args = git_args(tok)
@@ -190,14 +219,35 @@ def check(command: str) -> str | None:
     return None
 
 
+def check_payload(payload: dict) -> str | None:
+    call = payload.get("toolCall")
+    args = call.get("args") if isinstance(call, dict) else None
+    args = args or payload.get("tool_input")
+    if isinstance(args, str):
+        args = {"input": args}
+    if isinstance(args, dict):
+        cmd = args.get("CommandLine") or args.get("command") or args.get("cmd")
+        code_mode = not cmd and payload.get("tool_name") == "code_mode_exec"
+        cmd = cmd or args.get("input") or args.get("code")
+        if isinstance(cmd, list) and cmd and all(isinstance(arg, str) for arg in cmd) and cmd[0].strip():
+            return check(shlex.join(cmd))
+        if isinstance(cmd, str) and cmd.strip():
+            if code_mode:
+                for command in code_commands(cmd):
+                    if reason := check(command):
+                        return reason
+                return None
+            return check(cmd)
+    return "无法读取钩子载荷中的待执行命令"
+
+
 def main() -> int:
     agy = "--agy" in sys.argv
     try:
         payload = json.loads(sys.stdin.buffer.read())
     except ValueError:
-        payload = None
-    command = extract_command(payload) if isinstance(payload, dict) else ""
-    reason = check(command) if command.strip() else "无法读取钩子载荷中的待执行命令"
+        payload = {}
+    reason = check_payload(payload if isinstance(payload, dict) else {})
     if not reason:
         return 0
     msg = f"全局安全护栏已拦截：{reason}。请按明确路径操作，或请用户亲自执行。"
