@@ -10,6 +10,7 @@ from uuid import UUID
 SESSIONS_DIR = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "sessions"
 SKILL_REF_RE = re.compile(r"(?:^|[/\\\"'\s])skills[/\\]((?:0|me)-[a-z0-9-]+)[/\\](SKILL\.md|references[/\\][\w.-]+\.md)", re.I)
 CMD_EXIT_RE = re.compile(r"^Command exited with code (-?\d+)\.?\s*$", re.M)
+LARGE_RESULT_CHARS = 8000
 
 
 def extract_skill_hits(text: str, hits: dict[str, int]) -> None:
@@ -38,6 +39,7 @@ def all_skill_references() -> list[str]:
 def analyze_file(path: Path) -> dict | None:
     peak_in = total_in = cached_in = total_out = 0
     commands = failed_cmds = subagents = tool_calls = 0
+    result_chars = large_results = large_chars = 0
     thread_id = parent_id = None
     replaying_parent = False
     duration_ms = 0
@@ -70,10 +72,24 @@ def analyze_file(path: Path) -> dict | None:
                             subagents += 1
                         args_val = pay.get("arguments")
                         extract_skill_hits(args_val if isinstance(args_val, str) else json.dumps(pay, ensure_ascii=False), skill_hits)
+                    elif pt in ("function_call_output", "custom_tool_call_output"):
+                        output = pay.get("output")
+                        if isinstance(output, str):
+                            size = len(output)
+                        elif isinstance(output, list):
+                            size = sum(len(item["text"]) for item in output
+                                       if isinstance(item, dict) and isinstance(item.get("text"), str))
+                        else:
+                            continue
+                        result_chars += size
+                        if size > LARGE_RESULT_CHARS:
+                            large_results += 1
+                            large_chars += size
                 elif typ == "event_msg":
                     et = pay.get("type")
                     if replaying_parent and et == "thread_settings_applied" and pay.get("thread_id") == thread_id:
                         commands = failed_cmds = tool_calls = subagents = duration_ms = 0
+                        result_chars = large_results = large_chars = 0
                         skill_hits.clear()
                         replaying_parent = False
                         parent_id = None
@@ -106,6 +122,9 @@ def analyze_file(path: Path) -> dict | None:
         "cache_pct": cache_pct,
         "out_tok": total_out,
         "tools": tool_calls,
+        "result_chars": result_chars,
+        "large_results": large_results,
+        "large_chars": large_chars,
         "cmds": commands,
         "fail": failed_cmds,
         "agents": subagents,
@@ -241,9 +260,9 @@ def diagnose_rows(rows: list[dict]) -> list[str]:
     if avg_cache < 75.0:
         hints.append(f"low cache hit ({avg_cache:.1f}% < 75%): avoid mid-session tool/prefix changes or excessive cold subagents")
     if avg_out >= 8000:
-        hints.append(f"high output/reasoning ({avg_out:.0f} tok >= 8000): lower explorer/worker reasoning_effort or split task slice")
+        hints.append(f"high output/reasoning ({avg_out:.0f} tok >= 8000): compare similar tasks for repeated work or verbose reports")
     if avg_tools >= 25:
-        hints.append(f"high tool churn ({avg_tools:.1f} calls >= 25): use rg/targeted reads or offload broad search to explorer")
+        hints.append(f"high tool count ({avg_tools:.1f} calls >= 25): check for repeated reads and batch independent queries")
     return hints
 
 
@@ -302,6 +321,12 @@ def main() -> int:
     avg_tools = sum(r["tools"] for r in rows) / n
     avg_sec = sum(r["sec"] for r in rows) / n
     print(f"{'AVERAGE':<33} {avg_peak:>8.1f} {avg_in:>8.1f} {avg_cache:>6.1f}% {avg_out:>6.0f} {avg_tools:>5.1f} {'':>15} {avg_sec:>8.1f}")
+    total_chars = sum(r["result_chars"] for r in rows)
+    if total_chars:
+        count = sum(r["large_results"] for r in rows)
+        large = sum(r["large_chars"] for r in rows)
+        print(f"[Tool result text] {total_chars:,} chars; {count} results > {LARGE_RESULT_CHARS:,} chars "
+              f"account for {large / total_chars:.1%} of text (not tokens)")
     hints = diagnose_rows(rows)
     if hints:
         print("[Efficiency Hints]")

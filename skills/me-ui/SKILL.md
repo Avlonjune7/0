@@ -5,20 +5,16 @@ description: 个人 UI 设计系统与工作流（设计参考：84 品牌蓝本
 
 # 个人 UI 设计系统与工作流
 
-以用户本次要求和项目根 `DESIGN.md` 为准。新项目或明确重新选型时统一使用 **shadcn（React 用 `shadcn/ui`，Vue 用 `shadcn-vue`）**；既有项目沿用现成体系。
+以本次需求和根 `DESIGN.md` 为准。沿用项目组件与同级页面样式，有冲突先核对偏差，再确认全局调整还是局部例外。新项目或明确重新选型时用 shadcn（React 用 `shadcn/ui`，Vue 用 `shadcn-vue`）。
 
-同级元素沿用项目规范和公共样式。用户要求与现状不一致时，先核对是否已有页面偏离规范；确需改变规范时，说明影响范围，确认全局调整或局部例外。
+## 按任务选读
 
-- **设计参考（只读选中的 1 份主参考，叠加布局时再读对应布局文档）**：
-  - **品牌蓝本**（84 套，`brands/` 为唯一真相源）→ 查 [brands-catalog.md](brands-catalog.md)
-  - **风格蓝本**（136 套：133 视觉风格 + 3 套完整视觉版式 `scrollytelling` / `parallax-editorial` / `horizontal-gallery`，`styles/` 为唯一真相源）→ 查 [styles-catalog.md](styles-catalog.md)
-  - **可选布局参考**（15 套纯内容排布，见 [styles-catalog.md](styles-catalog.md)）：始终可选、不占主参考名额，借用时须注明用于具体页面或区域。
-  - 独立离线工作台统一预览：`D:\project\design-preview\dist\index.html`（AI 执行任务时无需读取）
-- **三层视觉统一机制**：
-  1. **选型层**（仅新项目、明确换肤或获准独立定调的单页，单页例外仅作用于该页面）：从**品牌蓝本**或**风格蓝本**二选一作为唯一主参考（可选布局参考按需叠加并注明页面/区域）。
-  2. **规范层**：用代表页单文件黄金骨架 HTML 补齐业务细节并肉眼确认 → 固化为目标项目根 `DESIGN.md` 与 `shadcn` 语义 Token。
-  3. **执行层**（既有项目常规增量）：直接沿用项目根 `DESIGN.md` 与公共控件并跳过选型，按规范铺开并过实机验收。
-- 新项目/大模块构思、重设计或局部精修节奏 → 读 [设计工作流](references/workflow.md)
-- 构思代表页、打磨界面或解释截图为何失衡时，按页面任务查[视觉设计与自评](references/visual-design.md)；纯性能排查无需读。
-- 新建页面或换风格，先看[个人风格红线](references/components.md#个人风格红线)。组件选型/迁移、公共控件复用、建立或调整 `DESIGN.md` 时读同文件。
-- 实机验收、视觉/体验评审、浏览器排查或前端性能测量 → 读 [页面验证与评审](references/verification.md)
+- 既有项目增量跳过选型。新页面看[个人风格红线](references/components.md#个人风格红线)，公共控件、迁移或设计规范查[组件与 Token](references/components.md)对应段。
+- 页面验收、体验评审、浏览器排查或性能测量查[验证](references/verification.md)。纯排障和性能任务到此即可。
+- 视觉构思、打磨或截图诊断查[视觉自评](references/visual-design.md)。新项目、大模块、重设计或精修按[工作流](references/workflow.md)对应场景执行。
+
+## 需要定调时
+
+新项目、换肤或获准独立定调的页面只选一份主参考。已定路径直接读取。仅有名称或场景时，在[品牌索引](brands-catalog.md)或[风格索引](styles-catalog.md)内用 `rg -i -F` 检索，先看匹配行，证据不足再扩展。选定后读对应蓝本。
+
+84 套品牌与 136 套风格可作主参考，后者含滚动叙事、视差杂志、横滚画廊。另有 15 套布局可按页面或区域叠加，注明用途。用户预览入口为 `D:\project\design-preview\dist\index.html`，实施无需加载。

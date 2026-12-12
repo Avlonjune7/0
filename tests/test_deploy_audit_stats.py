@@ -314,7 +314,30 @@ class DeployAuditStatsTest(unittest.TestCase):
         self.assertEqual(len(hints), 3)
         self.assertTrue(any("low cache hit" in h for h in hints))
         self.assertTrue(any("high output/reasoning" in h for h in hints))
-        self.assertTrue(any("high tool churn" in h for h in hints))
+        self.assertTrue(any("high tool count" in h for h in hints))
+        self.assertNotIn("reasoning_effort", " ".join(hints))
+        self.assertNotIn("offload", " ".join(hints))
+
+    def test_stats_counts_tool_text_without_replayed_outputs_or_images(self):
+        cutoff = stats_mod.LARGE_RESULT_CHARS
+        events = [
+            {"type": "session_meta", "payload": {"id": "c", "forked_from_id": "p"}},
+            {"type": "session_meta", "payload": {"id": "p"}},
+            {"type": "response_item", "payload": {"type": "function_call_output", "output": "x" * (cutoff + 1)}},
+            {"type": "event_msg", "payload": {"type": "thread_settings_applied", "thread_id": "c"}},
+            {"type": "response_item", "payload": {"type": "function_call", "name": "read_file"}},
+            {"type": "response_item", "payload": {"type": "function_call_output", "output": "中" * cutoff}},
+            {"type": "response_item", "payload": {"type": "custom_tool_call_output", "output": [
+                {"type": "text", "text": "a" * cutoff}, {"type": "text", "text": "b"},
+                {"type": "image", "data": "ignored"}]}},
+        ]
+        with TemporaryDirectory() as tmp:
+            log = Path(tmp) / "rollout-2026-12-12T10-00-00-child.jsonl"
+            log.write_text("\n".join(json.dumps(e) for e in events), encoding="utf-8")
+            row = stats_mod.analyze_file(log)
+            self.assertEqual(row["result_chars"], 2 * cutoff + 1)
+            self.assertEqual((row["large_results"], row["large_chars"]), (1, cutoff + 1))
+            self.assertIn("50.0% of text", run_stats(Path(tmp), "-n", "1"))
 
 
     def test_stats_tracks_skill_hits_and_antigravity_diagnostics(self):

@@ -80,9 +80,9 @@ flowchart TD
 | 研发主干 | [0-build](skills/0-build/SKILL.md) | 执行端施工：按已批 Spec 或明确需求小步实施、验证与按级评审 |
 | 按需工具 | [0-setup](skills/0-setup/SKILL.md) | 项目接入、文档漂移核对与工作区清理 |
 | 按需工具 | [0-review](skills/0-review/SKILL.md) | 只读评审规格、技术方案或代码变更，默认主会话完成，L2 或点名独评时启用独立评审 |
-| 按需工具 | [0-optimize](skills/0-optimize/SKILL.md) | 全工程降复杂度和性能优化 |
+| 按需工具 | [0-optimize](skills/0-optimize/SKILL.md) | 全工程优化，Agent 项目同时检查提示词、技能读取与重复执行 |
 | 按需工具 | [0-handoff](skills/0-handoff/SKILL.md) | 换工具、换目录或分出支线时的本地交接 |
-| 按需工具 | [0-learn](skills/0-learn/SKILL.md) | 会话复盘和规则维护 |
+| 按需工具 | [0-learn](skills/0-learn/SKILL.md) | 会话复盘和规则维护，按需统计 Codex 工具返回文本量 |
 | 按需工具 | [0-retro](skills/0-retro/SKILL.md) | 给定项目路径，从关联会话正文复盘需求、返工和验收 |
 | 自动挂载 | [me-ui](skills/me-ui/SKILL.md) | 统一设计参考（84 品牌蓝本 + 151 风格与布局）、UI 组件、设计规范和页面验收 |
 | 自动挂载 | [me-tools](skills/me-tools/SKILL.md) | CLI、构建和部署 |
