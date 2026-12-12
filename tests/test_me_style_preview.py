@@ -1,9 +1,52 @@
+import json
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
 WORKSPACE = Path(__file__).resolve().parents[1]
 ME_STYLE = WORKSPACE / "skills" / "me-style"
 ME_UI = WORKSPACE / "skills" / "me-ui"
+
+
+@unittest.skipUnless(shutil.which("node"), "me-ui selection CLI requires Node.js")
+class MeUiSelectionTest(unittest.TestCase):
+    def select(self, brief):
+        output = subprocess.check_output(
+            ["node", str(ME_UI / "scripts" / "select.mjs"), brief], encoding="utf-8"
+        )
+        return json.loads(output)
+
+    def test_negative_and_positive_clauses(self):
+        for brief in ("不能用渐变", "不能使用渐变", "不要渐变且要深色", "不要渐变 要深色", "禁止 使用渐变且要深色"):
+            with self.subTest(brief=brief):
+                result = self.select("订阅商城，" + brief)
+                self.assertIn("排除渐变", result["constraints"])
+                self.assertNotIn("渐变", result["constraints"])
+                self.assertTrue(result["candidates"])
+                if "深色" in brief:
+                    self.assertIn("深色", result["constraints"])
+                    self.assertNotIn("排除深色", result["constraints"])
+
+    def test_context_required_for_theme_density_or_layout(self):
+        for brief in ("双主题", "紧凑", "浅色仪表盘布局", "深色固定侧边栏布局", "紧凑，双主题，仪表盘布局",
+                      "新项目，浅色仪表盘布局", "做一个紧凑的页面"):
+            with self.subTest(brief=brief):
+                result = self.select(brief)
+                self.assertEqual(result["candidates"], [])
+                self.assertIn("补充", result["message"])
+        for brief in ("极简", "深色监控后台", "节点列表", "Linear"):
+            self.assertTrue(self.select(brief)["candidates"], brief)
+
+    def test_exclude_brand_family_or_specific_entry(self):
+        for brief, name in (("订阅商城，不要 Stripe 风格", "Stripe"), ("监控后台，禁止 Linear", "Linear")):
+            result = self.select(brief)
+            self.assertTrue(result["candidates"])
+            for label in (name, name + " 风格"):
+                self.assertIn("排除" + label, result["constraints"])
+                self.assertNotIn(label, [c["name"] for c in result["candidates"]])
+        self.assertEqual(self.select("Linear，排除 styles:linear-style")["candidates"][0]["name"], "Linear")
+        self.assertEqual(self.select("Linear 风格，排除 brands:linear")["candidates"][0]["name"], "Linear 风格")
 
 
 class MeStyleAndUiSourceTest(unittest.TestCase):
