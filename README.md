@@ -37,6 +37,8 @@ python -B scripts/deploy.py --check
 | cc-switch | 本机配置的技能目录存在时同步技能 |
 | Gemini CLI | 已有 `~/.gemini/skills` 时仅同步技能（未接硬护栏） |
 
+Git 护栏用于防误操作，拦截常见的整库暂存、丢弃改动、强删本地分支、删除远端引用、清空 stash 和删除主目录或 .git 目录等命令，无法防止刻意绕过。
+
 | 命令 | 用途 |
 | --- | --- |
 | `python -B scripts/deploy.py --skills-only` | 只同步仓库维护的 10 个技能目录并清理已退役技能 |
@@ -93,7 +95,7 @@ python -B -m unittest discover -s tests -b
 python -B evals/run_replay.py --dry-run
 ```
 
-- 全量测试包含仓库技能审计。单独核对规则时运行 `python -B skills/0-learn/scripts/audit_skills.py --repo-root .`。
+- CI 先用 Ruff 检查重复定义和未定义名称（F811、F821），再运行包含技能审计的全量测试。单独核对技能时运行 `python -B skills/0-learn/scripts/audit_skills.py --repo-root .`。
 - [sync.py](scripts/sync.py) 从本机 cc-switch 技能目录反向更新仓库。预览只列文件差异。正式同步默认只推本次新建的提交；若本地已有未推提交或远端尚无 main，会先列出待推范围并停止。核对并单独发布后可重试。仅需本地提交时用 `--no-push`。
 - [install.py](scripts/install.py) 的 `--tune-codex` 用于另外应用 Codex 设置和 hook 调优。
 - [行为回放脚本](evals/run_replay.py) 的 `--dry-run` 只校验[回放清单](evals/replay_cases.jsonl)。比较两个版本的实际表现时，需提供各自的运行证据。

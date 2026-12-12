@@ -121,23 +121,15 @@ class DeployAuditStatsTest(unittest.TestCase):
                 self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 0)
             self.assertIn(str(target), out.getvalue())
 
-    def test_deploy_rejects_conflicting_mode_flags(self):
-        with TemporaryDirectory(prefix="deploy-flags-") as tmp:
-            for argv in (
-                ["deploy", "--skills-only", "--global-only", "--check"],
-                ["deploy", "--target", tmp, "--global-only"],
-            ):
-                with self.subTest(argv=argv), patch.object(sys, "argv", argv), patch("sys.stderr", new_callable=io.StringIO):
-                    with self.assertRaises(SystemExit) as ctx:
-                        deploy_mod.main()
-                    self.assertEqual(ctx.exception.code, 2)
-            # Modify one file and verify re-deploy replaces it and leaves no .bak/.tmp
-            (target / "me-ui" / "SKILL.md").write_text("corrupted", encoding="utf-8")
+            entry = target / "me-ui" / "SKILL.md"
+            original = entry.read_bytes()
+            entry.write_text("corrupted", encoding="utf-8")
             self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 1)
             self.assertEqual(deploy_mod.deploy(targets=[target], check=False), 0)
-            with patch("sys.stdout", new_callable=io.StringIO) as out:
-                self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 0)
-            self.assertIn(str(target), out.getvalue())
+            self.assertEqual(entry.read_bytes(), original)
+            self.assertFalse((target / ".me-ui.bak").exists())
+            self.assertFalse((target / ".me-ui.tmp").exists())
+            self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 0)
 
     def test_deploy_rejects_conflicting_mode_flags(self):
         with TemporaryDirectory(prefix="deploy-flags-") as tmp:
