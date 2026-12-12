@@ -1,146 +1,190 @@
-# 0
+# 0 · 个人 Agent 系统
 
-个人 Agent 配置仓库，集中维护全局规则、Codex 子代理、Git 护栏和 10 个技能。
+**低常驻、高信噪比、渐进式披露。** 软约定交给提示词，硬红线用代码约束 AI，追求效率与 Token 的甜点位。
 
-**项目哲学：低常驻、高信噪比、渐进式披露；软约定交给提示词，硬红线用代码约束 AI，追求效率与 Token 的甜点位。**
+日常直接说目标、范围和交付要求。明确的小改由主会话完成，需要固定流程时再点名技能。默认本地交付。
 
-```text
-输入  global/AGENTS.md、agents/、rules/、hooks/、skills/
-同步  python scripts/deploy.py
-输出  各客户端的本地配置或技能，具体范围见下方同步表
+[日常工作流](#日常工作流) · [技能导航](#技能导航) · [上下文与效率](#上下文与效率) · [安全与授权](#安全与授权) · [持续进化](#持续进化) · [安装与维护](#安装与维护) · [命令速查](#命令速查)
+
+## 系统架构
+
+| 维护入口 | 职责 |
+| --- | --- |
+| [全局约定](global/AGENTS.md) | 跨项目的沟通习惯、执行边界和授权，同步到客户端的 `AGENTS.md` 或 `CLAUDE.md` |
+| [仓库约定](AGENTS.md) | 仅维护本仓库时使用，不随全局配置分发 |
+| [技能](#技能导航) | 8 个工作流按需点名，2 个通用技能可自动触发 |
+| [Codex 子代理](agents/) | 分担调查、实施和独立评审 |
+| [命令策略](rules/default.rules) · [Git 护栏](hooks/git_guard.py) | 在已接入的客户端拦截高风险命令 |
+
+## 日常工作流
+
+```mermaid
+flowchart TD
+    Task{"本次要交付什么？"}
+    Task -->|只查| Read["只读核对，报告依据和缺口"]
+    Task -->|只定方案| Plan["交付方案即停"]
+    Task -->|实施| Scope{"改动范围"}
+    Scope -->|低风险小改| Small["直接定位和修改"]
+    Scope -->|已对齐需求或已批规格| Build["按约定实施"]
+    Scope -->|需求未明或大改缺规格| Align["对齐范围、数据流和验收"]
+    Align --> Build
+    Small --> Verify["验证效果和项目必验项"]
+    Build --> Verify
+    Verify -->|失败| Fix["修复并复测"]
+    Fix -->|仍有缺口| Stop["说明原因，不报完成"]
+    Fix -->|通过| Review{"L2 或点名独评？"}
+    Verify -->|通过| Review
+    Review -->|是| Check["独立评审，主会话复核"]
+    Review -->|否| Done["本地交付"]
+    Check -->|复核通过| Done
+    Done -.->|按需| Learn["交接或复盘"]
 ```
 
-## Quick Start
+**常用说法**（以 Codex 为例）
 
-需要 Git 和 Python 3.11 或更新版本。先在 PowerShell 运行只读检查，再同步本机配置。
+```text
+把保存按钮改成“立即提交”，沿用现有样式，核对实际展示。
+只查订单模块 README 与实现的差异，先别改。
+$0-plan 梳理退款流程的状态变化、回滚路径和验收条件，只定方案。
+$0-build 按已批准的 docs/specs/refund.md 实施并验收，本地交付。
+```
+
+## 技能导航
+
+Codex 用 `$技能名`，Antigravity 用 `/技能名`。Codex 对 `0-*` 关闭自动选择，Antigravity 依靠技能描述区分场景。[触发清单](evals/triggers.md)收录了正反例。
+
+| 按需点名 | 什么时候用 | 什么时候可以跳过 |
+| --- | --- | --- |
+| [0-plan](skills/0-plan/SKILL.md) | 把待拍板项、数据流和验收条件写成 Markdown 规格 | 需求明确的小改，或已有可执行的已批规格 |
+| [0-build](skills/0-build/SKILL.md) | 按规格或明确需求实施、验证和交付 | 只查原因、只定方案，或直接能完成的小改 |
+| [0-review](skills/0-review/SKILL.md) | 对照需求只读评审方案、提交或工作区 | 普通自查由主会话完成 |
+| [0-docs](skills/0-docs/SKILL.md) | 从源码为全库、复杂模块或完整业务流程深度建档 | 项目接入、日常文档核对和随改动更新 |
+| [0-optimize](skills/0-optimize/SKILL.md) | 诊断性能、复杂度或 Agent 开销，也可只查[清理候选](skills/0-optimize/references/workspace.md) | 单点修复 |
+| [0-handoff](skills/0-handoff/SKILL.md) | 换工具、换目录或拆分任务时交接进度 | 当前会话能继续或只需压缩上下文 |
+| [0-learn](skills/0-learn/SKILL.md) | 从本次纠正、排障或重复劳动中提炼可复用经验 | 偶发且无法复用，或只想听原因 |
+| [0-retro](skills/0-retro/SKILL.md) | 按项目路径跨会话复盘决策、返工和验收 | 只复盘当前会话 |
+
+| 可自动触发 | 适用场景 | 通常跳过 |
+| --- | --- | --- |
+| [me-ui](skills/me-ui/SKILL.md) | 视觉定调、组件选择、页面验收与前端排障。按需检索 84 个品牌蓝本和 151 套风格与布局 | 纯文案或沿用现成模式的小改 |
+| [me-tools](skills/me-tools/SKILL.md) | Git 接入、CLI 安装、构建排障、打包、部署与发布 | 日常项目命令，如运行已有测试 |
+
+## 上下文与效率
+
+- **按需读。** 先看路径、关键片段和失败摘要，证据足够就停，依赖或语义不清再展开。
+- **按需验。** 复用同版本、同配置、同范围的结果，补验受影响部分和缺口，保留运行态等独立验证。`0-build` 同类报错自修两轮仍失败时暂停并报告。
+- **按需分工。** 跨模块先定端到端验收条件。能独立验收、写入不重叠且明显省时才并行。角色配置见 [explorer 调查](agents/explorer.toml)、[worker 实施](agents/worker.toml)、[reviewer 独评](agents/reviewer.toml)。
+
+接入其他项目时，先找已有[总验收入口](skills/0-build/references/verify.md)。缺失时用原生工具串联有效检查，或配置 [Python 模板](skills/0-build/assets/verify.py)。空模板会报错。
+
+## 安全与授权
+
+**独评条件。** 改变公共契约、权限或安全边界、持久化数据或并发语义属于 L2。仅 L2 或用户点名独评时，由无会话历史的只读代理按原需求评审，主会话按原验收条件复核。`0-plan` 在这两种情况下先独立预审草案。
+
+**发布范围。** 只暂存授权路径，提交前说明范围，推送前核对待推提交。提交、推送和部署可一次性授权。
+
+**护栏用于防误操作。** 拦截常见的整库暂存或丢弃、强推、强删分支、删除远端引用、清空 stash、删除主目录或 `.git` 目录（含相对路径）。Codex Code Mode 检查 `exec_command` 中直接写出的 `cmd` 字符串，变量、动态拼接或刻意绕过可能漏检。
+
+<details>
+<summary>需要强制只读时，如何隔离 Codex 评审</summary>
+
+[子代理继承主会话的权限和速度档](https://learn.chatgpt.com/docs/agent-configuration/subagents)。调查和评审角色的只读要求属于行为约定。需要文件系统强制只读时，从只读主会话发起评审。
+
+在支持 [MXC](https://learn.chatgpt.com/docs/windows/windows-sandbox) 的 Windows 上，可在项目根目录单独启动以下会话。示例只查暂存区，使用时补充原始需求和验收条件。
+
+```powershell
+codex -a never -c windows.sandbox=mxc exec -s read-only --disable apps --disable plugins -c mcp_servers.node_repl.enabled=false "用一名无历史 reviewer 独评 git diff --cached 相对 HEAD 的改动。"
+```
+
+开关仅对本次运行生效。MXC 隔离本地命令，其他可写 MCP 服务需单独停用。Git 无法枚举工作区时见[只读评审](skills/0-review/references/git-scope.md)。
+
+</details>
+
+## 持续进化
+
+`0-retro` 从历史会话找返工原因，交付复盘后停止。`0-learn` 先查已有规则为何没生效，优先合并、下沉或淘汰。低频细节放参考资料，高频决策放技能入口，几乎每次都用的偏好才进全局约定。
+
+| 对本系统的经验提案说 | 执行范围 |
+| --- | --- |
+| “同意采纳” | 修改源文件并本地验证，到此停止 |
+| “只同步本机” | 核对并同步授权的本机差异，不提交、不推送 |
+| “采纳并发布这次经验” | 验证、提交、推送 `main`、同步本机并复核。混入其他改动或未授权差异时停止 |
+
+评估效率时固定客户端、模型、起点和任务。用 [stats.py](skills/0-learn/scripts/stats.py) 对比非缓存输入、工具次数和耗时，再核对首轮完成率、用户纠正次数、漏验、误改和越权。Codex 的 `Uncached` 取同一累计记录的输入减缓存输入，缺数据时显示 `n/a`。工具返回字符数只用于定位长输出。
+
+## 安装与维护
+
+- **仓库 → 本机** 用 [deploy.py](scripts/deploy.py) 分发规则与技能。
+- **本机 → 仓库** 用 [sync.py](scripts/sync.py) 回写 cc-switch 技能，有变化时默认创建本地提交。
+
+### 首次安装
+
+准备 Git 和 Python 3.11+。在 PowerShell 克隆仓库，先只读检查。
 
 ```powershell
 git clone https://github.com/Avlonjune7/0.git
-cd 0
+Set-Location 0
 python -B scripts/deploy.py --check
 ```
 
-`--check` 返回 0 表示本机与仓库一致。返回 1 时先看输出：若报告源文件或目标目录错误，先修复；若只列出待同步差异，确认后再执行部署。
+返回 0 表示一致。返回 1 时先检查输出，修复源文件或目标目录错误。**同步会覆盖受管技能并清理退役目录，包括旧版 `0-setup`。** 确认差异都在授权范围内并保留本机独有内容后，再同步和复核。
 
 ```powershell
 python -B scripts/deploy.py
 python -B scripts/deploy.py --check
 ```
 
-## 核心用法
+<details>
+<summary>各客户端同步范围与本机偏好</summary>
 
-| 目标 | 同步内容 |
+| 客户端 | 同步范围 |
 | --- | --- |
 | Codex | 全局规则、子代理、命令策略、Git 护栏、技能 |
 | Antigravity | 全局规则、Git 护栏、技能 |
-| Claude Code（可选） | 仅当能找到 `claude` 命令且已有 `~/.claude` 时同步，残留目录不触发安装 |
-| cc-switch | 本机配置的技能目录存在时同步技能 |
-| Gemini CLI | 已有 `~/.gemini/skills` 时仅同步技能（未接硬护栏） |
+| Claude Code | 能找到 `claude` 命令且已有 `~/.claude` 时，同步全局规则、Git 护栏和技能 |
+| cc-switch | 已配置的技能目录存在时，仅同步技能 |
+| Gemini CLI | 已有 `~/.gemini/skills` 时仅同步技能，未接硬护栏 |
 
-Git 护栏用于防误操作，拦截常见的整库暂存、丢弃改动、强删本地分支、删除远端引用、清空 stash 和删除主目录或 .git 目录等命令，无法防止刻意绕过。
-删除检查覆盖绝对路径和相对路径下的 `.git` 目录。Codex Code Mode 会逐条检查 `exec_command` 中直接写出的 `cmd` 字符串，变量和动态拼接的命令无法保证识别。
-
-| 命令 | 用途 |
-| --- | --- |
-| `python -B scripts/deploy.py --skills-only` | 只同步仓库维护的 10 个技能目录并清理已退役技能 |
-| `python -B scripts/deploy.py --global-only` | 只同步全局规则、子代理、策略和护栏 |
-| `python -B scripts/deploy.py --skills-only --check` | 只检查技能文件差异 |
-
-部署会覆盖本机受管技能并清理已退役技能目录（含旧版 `0-setup`）。先用上表的 `--skills-only --check` 核对差异，保留需要的本机改动。
-
-### 仓库入口
-
-| 路径 | 用途 |
-| --- | --- |
-| [global/AGENTS.md](global/AGENTS.md) | 各客户端共用的全局约定，安装时写入目标 AGENTS.md 或 CLAUDE.md |
-| [AGENTS.md](AGENTS.md) | 仅维护本仓库时使用，不同步给其他项目 |
-| [agents/](agents/) | Codex 的只读调查（explorer）、实施（worker）和独立评审（reviewer）角色 |
-| [rules/default.rules](rules/default.rules) | Codex 命令执行规则 |
-| [hooks/git_guard.py](hooks/git_guard.py) | Codex、Antigravity 和 Claude Code 的 Git 命令护栏 |
-| [scripts/deploy.py](scripts/deploy.py) | 从仓库同步规则与技能到本机 |
-
-### Codex 角色和权限
-
-调查用 Sol medium，实施用 Sol high，独评用 Astra high。模型名和推理强度见 [agents/](agents/)。主会话模型、记忆、插件和个人表达偏好留在本机，安装与同步均不改写 `~/.codex/config.toml`。
-
-[子代理继承主会话的权限和速度档](https://learn.chatgpt.com/docs/agent-configuration/subagents)。`explorer` 和 `reviewer` 的只读要求属于行为约定。需要文件系统强制只读时，从只读主会话发起评审。
-
-<details>
-<summary>在支持 MXC 的 Windows 上隔离评审</summary>
-
-在项目根目录启动独立的只读会话。以下示例仅评审暂存区，按任务补充原始需求和验收条件。
-
-```powershell
-codex -a never -c windows.sandbox=mxc exec -s read-only --disable apps --disable plugins -c mcp_servers.node_repl.enabled=false "用一名无历史 reviewer 独评 git diff --cached 相对 HEAD 的改动。"
-```
-
-这些开关仅对本次运行生效。[MXC](https://learn.chatgpt.com/docs/windows/windows-sandbox) 隔离本地命令，外部工具另受各自权限控制。若本机还有其他可写 MCP 服务，需单独停用。Git 无法枚举工作区时，见[只读评审](skills/0-review/references/git-scope.md)。
+Codex、Antigravity 和 cc-switch 只向已存在的技能目录同步。主会话模型、记忆、插件和个人偏好留在本机，不改写 `~/.codex/config.toml`。[install.py](scripts/install.py) 的兼容参数 `--tune-codex` 仅额外清理 Impeccable 的 `PostToolUse` 和 `Stop` 钩子。
 
 </details>
 
-### 技能入口
+### 命令速查
 
-8 个 `0-*` 工作流按需点名，Codex 用 `$技能名`，Antigravity 用 `/技能名`。Codex 通过调用策略关闭自动选择，Antigravity 依靠技能描述区分适用场景。`me-ui` 和 `me-tools` 可按任务自动触发。
+以下命令在仓库根目录运行。总验收需要 [uv](https://docs.astral.sh/uv/)，首次运行时 uvx 会下载 Ruff。
 
-明确的低风险小改直接定位、修改、验证、交付。已有证据足够时停止扩读，保留项目必验项。接入项目、核对或修订文档时直接说明范围即可。仅检查时只读。需要为全库、复杂模块或完整业务流程深度建档时，调用 `0-docs`。
+| 目的 | 命令 |
+| --- | --- |
+| 总验收，依次检查 Ruff F811/F821、单测和技能审计 | `python -B scripts/verify.py` |
+| 只检查本机差异 | `python -B scripts/deploy.py --check` |
+| 只检查技能差异 | `python -B scripts/deploy.py --skills-only --check` |
+| 只同步技能并清理退役目录 | `python -B scripts/deploy.py --skills-only` |
+| 只同步全局规则、角色、策略和护栏 | `python -B scripts/deploy.py --global-only` |
+| 预览本机技能回写仓库的差异 | `python -B scripts/sync.py --preview` |
+| 单独审计技能 | `python -B skills/0-learn/scripts/audit_skills.py --repo-root .` |
+| 统计当前 Codex 会话 | `python -B skills/0-learn/scripts/stats.py` |
+| 只读扫描结构和清理候选，跳过性能测量 | `python -B skills/0-optimize/scripts/baseline_snapshot.py --workspace --root .` |
+| 只校验[回放清单](evals/replay_cases.jsonl)，不执行用例 | `python -B evals/run_replay.py --dry-run` |
 
-```mermaid
-flowchart TD
-    Start["新任务"] --> Split{"需求是否清晰、范围是否小？"}
-
-    Split -->|"未明 / 较大 / 新项目"| Plan["0-plan：主脑定方案（查事实 · L2 先预审 · 批准落盘 Spec 即停）"]
-    Plan -.->|"仅要方案到此为止；要实施则把 Spec 交执行端"| Build
-
-    Split -->|"明确小改 / 已有已批 Spec"| Build["0-build：按图施工（小步改 · verify 自修 2 轮熔断 · L2 触发独评）"]
-
-    Build --> Done["停在本地交卷（提交 / 推送 / 部署需单独确认）"]
-```
-
-| 层级 | 技能 | 处理的任务 |
-| --- | --- | --- |
-| 研发主干 | [0-plan](skills/0-plan/SKILL.md) | 主脑定方案：澄清边界并落盘纯文本 Markdown Spec（不改代码） |
-| 研发主干 | [0-build](skills/0-build/SKILL.md) | 按已批 Spec 或明确需求实施，复用或建立[项目验收入口](skills/0-build/references/verify.md)，按风险评审 |
-| 按需工具 | [0-docs](skills/0-docs/SKILL.md) | 从源码梳理模块边界、业务流程和验证入口，建立文档导航 |
-| 按需工具 | [0-review](skills/0-review/SKILL.md) | 只读评审规格、技术方案或代码变更，默认主会话完成，L2 或点名独评时启用独立评审 |
-| 按需工具 | [0-optimize](skills/0-optimize/SKILL.md) | 全工程优化，含提示词、技能读取与重复执行。可单独[扫描结构与清理候选](skills/0-optimize/references/workspace.md) |
-| 按需工具 | [0-handoff](skills/0-handoff/SKILL.md) | 换工具、换目录或分出支线时的本地交接 |
-| 按需工具 | [0-learn](skills/0-learn/SKILL.md) | 会话复盘和规则维护，按需统计 Codex 工具返回文本量 |
-| 按需工具 | [0-retro](skills/0-retro/SKILL.md) | 给定项目路径，从关联会话正文复盘需求、返工和验收 |
-| 自动挂载 | [me-ui](skills/me-ui/SKILL.md) | 统一设计参考（84 品牌蓝本 + 151 风格与布局）、UI 组件、设计规范和页面验收 |
-| 自动挂载 | [me-tools](skills/me-tools/SKILL.md) | CLI、构建和部署 |
-
-### 本地验收
-
-在仓库根目录运行以下命令。需要安装 [uv](https://docs.astral.sh/uv/)，首次运行时 uvx 会下载 Ruff。
-
-```powershell
-python -B scripts/verify.py
-```
-
-先用 Ruff 检查重复定义和未定义名称（F811、F821），通过后再跑全量单测和技能审计。任一步失败即返回非零退出码。推送到 GitHub 不会自动运行验收。
-
-接入其他项目时，先找现有总验收命令。缺失时用项目原生工具串联有效检查，或按需配置 [Python 模板](skills/0-build/assets/verify.py)。空模板会报错。只查工作区结构和清理候选时可单独运行以下命令，默认不写文件，也不跑性能测量。
-
-```powershell
-python -B skills/0-optimize/scripts/baseline_snapshot.py --workspace --root .
-```
+总验收任一步失败即返回非零退出码。推送到 GitHub 不会自动运行验收。用[行为回放脚本](evals/run_replay.py)比较版本时，需提供两版各自的实际运行证据。
 
 <details>
-<summary>维护和行为回放</summary>
+<summary>从 cc-switch 回写仓库并按需推送</summary>
+
+在干净的 `main` 工作树中先运行预览。确认后运行以下命令，有变化时只创建本地提交，不访问远端，兼容 `--no-push`。
 
 ```powershell
-python -B scripts/sync.py --preview
-python -B evals/run_replay.py --dry-run
+python -B scripts/sync.py
 ```
 
-- [0-learn](skills/0-learn/SKILL.md) 优先合并、下沉或淘汰旧规则。采纳提案只改源文件并本地验证。明确要求发布本系统的经验时，才提交、推送 main 并同步本机。单独授权某个动作时只执行该动作。
-- 单独核对技能时运行 `python -B skills/0-learn/scripts/audit_skills.py --repo-root .`。按需用 [stats.py](skills/0-learn/scripts/stats.py) 对照同条件任务，Codex 的 Uncached 为同一累计记录中输入减去缓存输入的 Token 数，缺数据时显示 n/a。另按原需求核对首轮完成、纠正次数、漏验、误改和越权。
-- [sync.py](scripts/sync.py) 从本机 cc-switch 技能目录反向更新仓库。`--preview` 只列差异。默认有变化时创建本地提交，不访问远端，兼容 `--no-push`。要同时推送本次新建的提交，须在同步时显式指定 `--push`。推送要求 origin 只有一个推送地址且与拉取地址一致。已有未推提交或远端尚无 main 时，发布模式会先列出待推范围并停止，须另行核对和发布。
-- [install.py](scripts/install.py) 保留 `--tune-codex` 兼容旧命令，仅额外清理 Codex 的 Impeccable `PostToolUse` 和 `Stop` 钩子。
-- [行为回放脚本](evals/run_replay.py) 的 `--dry-run` 只校验[回放清单](evals/replay_cases.jsonl)。比较两个版本的实际表现时，需提供各自的运行证据。
+若已授权同步并推送，在首次回写时直接选择以下命令。它只推送本次新建的提交。
+
+```powershell
+python -B scripts/sync.py --push
+```
+
+`origin` 必须只有一个推送地址且与拉取地址一致。已有未推提交或远端尚无 `main` 时，发布模式会列出待推范围并停止，需另行核对和发布。
 
 </details>
 
-## License
-
-[MIT](LICENSE)
+[MIT License](LICENSE)
