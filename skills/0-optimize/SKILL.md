@@ -1,10 +1,12 @@
 ---
 name: 0-optimize
-description: 全工程源码级降复杂度与性能优化：静态结构与动态性能双基线、4象限 Opportunities/Diagnostics/Passed 诊断，经拍板后分批原子重构并同口径复测。常规功能开发与局部小修不使用。
+description: 全工程降复杂度与性能优化，或单独扫描项目结构、排查工作区清理候选。按范围只读诊断，确认后再改动。常规开发和局部小修不使用。
 disable-model-invocation: true
 ---
 
 # 0-optimize
+
+只需项目结构或工作区清理时，按[工作区扫描](references/workspace.md)执行后停止，跳过性能测量。全工程体检按范围选用。
 
 ## 1. 先只读，按任务找瓶颈
 

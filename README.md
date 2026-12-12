@@ -98,10 +98,10 @@ flowchart TD
 | 层级 | 技能 | 处理的任务 |
 | --- | --- | --- |
 | 研发主干 | [0-plan](skills/0-plan/SKILL.md) | 主脑定方案：澄清边界并落盘纯文本 Markdown Spec（不改代码） |
-| 研发主干 | [0-build](skills/0-build/SKILL.md) | 执行端施工：按已批 Spec 或明确需求小步实施、验证与按级评审 |
+| 研发主干 | [0-build](skills/0-build/SKILL.md) | 按已批 Spec 或明确需求实施，复用或建立[项目验收入口](skills/0-build/references/verify.md)，按风险评审 |
 | 按需工具 | [0-docs](skills/0-docs/SKILL.md) | 从源码梳理模块边界、业务流程和验证入口，建立文档导航 |
 | 按需工具 | [0-review](skills/0-review/SKILL.md) | 只读评审规格、技术方案或代码变更，默认主会话完成，L2 或点名独评时启用独立评审 |
-| 按需工具 | [0-optimize](skills/0-optimize/SKILL.md) | 全工程优化，Agent 项目同时检查提示词、技能读取与重复执行 |
+| 按需工具 | [0-optimize](skills/0-optimize/SKILL.md) | 全工程优化，含提示词、技能读取与重复执行。可单独[扫描结构与清理候选](skills/0-optimize/references/workspace.md) |
 | 按需工具 | [0-handoff](skills/0-handoff/SKILL.md) | 换工具、换目录或分出支线时的本地交接 |
 | 按需工具 | [0-learn](skills/0-learn/SKILL.md) | 会话复盘和规则维护，按需统计 Codex 工具返回文本量 |
 | 按需工具 | [0-retro](skills/0-retro/SKILL.md) | 给定项目路径，从关联会话正文复盘需求、返工和验收 |
@@ -117,6 +117,12 @@ python -B scripts/verify.py
 ```
 
 先用 Ruff 检查重复定义和未定义名称（F811、F821），通过后再跑全量单测和技能审计。任一步失败即返回非零退出码。推送到 GitHub 不会自动运行验收。
+
+接入其他项目时，先找现有总验收命令。缺失时用项目原生工具串联有效检查，或按需配置 [Python 模板](skills/0-build/assets/verify.py)。空模板会报错。只查工作区结构和清理候选时可单独运行以下命令，默认不写文件，也不跑性能测量。
+
+```powershell
+python -B skills/0-optimize/scripts/baseline_snapshot.py --workspace --root .
+```
 
 <details>
 <summary>维护和行为回放</summary>

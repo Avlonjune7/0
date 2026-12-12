@@ -76,17 +76,110 @@ def iter_project_files(root: Path):
                 yield rel, info.st_size
         return
 
-    for loc, dirs, files in os.walk(root):
+    yield from walk_filesystem(root)
+
+
+def walk_filesystem(root: Path, *, workspace=False):
+    """In workspace mode also surface pruned artifact directories, without entering them."""
+    def fail(error):
+        raise error
+
+    for loc, dirs, files in os.walk(root, onerror=fail if workspace else None):
         cur = Path(loc)
-        dirs[:] = sorted(
-            d for d in dirs
-            if d.casefold() not in SKIP_DIRECTORIES and entry_stat(cur / d) is not None
-        )
+        if workspace and cur != root and (
+            not VCS_MARKERS.isdisjoint(map(str.casefold, dirs))
+            or not VCS_MARKERS.isdisjoint(map(str.casefold, files))
+        ):
+            dirs.clear()
+            continue
+        descend = []
+        for d in sorted(dirs):
+            path = cur / d
+            name = d.casefold()
+            if not workspace and name in SKIP_DIRECTORIES:
+                continue
+            if entry_stat(path) is None:
+                continue
+            if workspace:
+                if name in PRIVATE_DIRS or name.startswith(".env"):
+                    continue
+                if name in ARTIFACT_DIRS:
+                    if not any(os.path.lexists(path / marker) for marker in VCS_MARKERS):
+                        yield path.relative_to(root), None
+                    continue
+            if name not in SKIP_DIRECTORIES:
+                descend.append(d)
+        dirs[:] = descend
         for name in sorted(files):
             p = cur / name
             info = entry_stat(p)
             if info is not None and stat.S_ISREG(info.st_mode):
                 yield p.relative_to(root), info.st_size
+
+
+VCS_MARKERS = {".git", ".hg", ".svn"}
+PRIVATE_DIRS = VCS_MARKERS | {".ssh", ".gnupg", ".aws", ".azure", ".kube", "secrets"}
+ARTIFACT_DIRS = {
+    ".tmp", ".cache", ".pytest_cache", ".mypy_cache", ".ruff_cache", "__pycache__", ".parcel-cache",
+    ".turbo", ".next", ".nuxt", "build", "dist", "coverage", "target",
+}
+CONFIG_FILES = {
+    "package.json", "pyproject.toml", "requirements.txt", "go.mod", "cargo.toml",
+    "pom.xml", "build.gradle", "build.gradle.kts", "makefile", "justfile", "dockerfile",
+    "taskfile.yml", "taskfile.yaml", "tsconfig.json", "config.toml", "compose.yaml",
+}
+
+
+def workspace_inventory(root: Path, top_n: int, max_files: int):
+    """Collect path hints only. No content reads, executable probes, writes or deletions."""
+    for directory in (*reversed(root.parents), root):
+        info = entry_stat(directory)
+        if info is None or not stat.S_ISDIR(info.st_mode):
+            raise ValueError(f"expected a readable, non-link directory: {directory}")
+    structure = defaultdict(set)
+    candidates = defaultdict(set)
+    scanned = 0
+    truncated = False
+    for rel, size in walk_filesystem(root, workspace=True):
+        name, suffix = rel.name.casefold(), rel.suffix.casefold()
+        if name.startswith((".env", "id_rsa", "id_ed25519", "credentials.", "secrets.")) or suffix in {".key", ".pem", ".pfx", ".p12"}:
+            continue
+        if scanned >= max_files:
+            truncated = True
+            break
+        scanned += 1
+        path = rel.as_posix()
+        if size is None:
+            candidates["artifact_dirs"].add(path)
+            continue
+        if suffix in {".md", ".mdx", ".rst", ".adoc"} or name in {"readme", "license", "changelog"}:
+            structure["documents"].add(path)
+        elif name in CONFIG_FILES or path.startswith(".github/workflows/") or name.startswith(("vite.config.", "webpack.config.")):
+            structure["configurations"].add(path)
+        elif suffix in SOURCE_SUFFIXES:
+            structure["source_dirs"].add(rel.parent.as_posix())
+        if name in {
+            "verify", "verify.py", "verify.sh", "verify.ps1", "verify.cmd",
+            "verify.bat", "verify.js", "verify.mjs", "verify.ts",
+        } and "assets" not in path.casefold().split("/"):
+            structure["verify_candidates"].add(path)
+
+        if rel.parent == Path("docs") and (suffix == ".txt" or re.search(r"20\d\d-?\d\d-?\d\d", name)):
+            candidates["historical_docs"].add(path)
+        elif suffix in {".zip", ".tar", ".gz", ".tgz", ".7z", ".rar"}:
+            candidates["archives"].add(path)
+        elif suffix in {".tmp", ".log", ".bak", ".swp"} or name.startswith(("screenshot-", "screenshot_", "屏幕截图", "截图")):
+            candidates["temporary_files"].add(path)
+        elif len(rel.parts) == 1 and name.startswith(("tmp_", "temp_", "debug_", "scratch", "test-output")):
+            candidates["root_misc"].add(path)
+
+    def samples(groups):
+        return {key: {"count": len(paths), "paths": sorted(paths)[:top_n]} for key, paths in sorted(groups.items())}
+
+    return {
+        "entries_scanned": scanned, "truncated": truncated,
+        "structure": samples(structure), "cleanup_candidates": samples(candidates),
+    }
 
 
 def count_lines(path: Path):
@@ -306,14 +399,23 @@ def compact_view(snapshot: dict) -> dict:
 def main():
     parser = argparse.ArgumentParser(description="Collect a deterministic project baseline snapshot for 0-optimize.")
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="project root (default: cwd)")
-    parser.add_argument("--top", type=int, default=10, help="number of largest source files to list (default: 10)")
+    parser.add_argument("--top", type=int, default=10, help="largest files or workspace samples per group (default: 10)")
     parser.add_argument("--max-files", type=int, default=5000, help="max files to scan (default: 5000)")
     parser.add_argument("--out", type=Path, help="optional path to save full snapshot JSON (stdout prints compact summary)")
     parser.add_argument("--compare", type=Path, help="optional baseline JSON path to compute delta")
     parser.add_argument("--summary", action="store_true", help="print compact summary instead of full JSON")
+    parser.add_argument("--workspace", action="store_true", help="read-only structure and cleanup hints, --top paths per group")
     args = parser.parse_args()
 
+    if args.workspace and (args.compare or args.out):
+        parser.error("--workspace is read-only and cannot be combined with --out or --compare")
     try:
+        if args.workspace:
+            top = min(args.top, 5) if args.summary else args.top
+            report = workspace_inventory(args.root, max(1, top), max(1, args.max_files))
+            sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+            return 0
         snapshot = build_snapshot(args.root.resolve(strict=True), max(1, args.top), max(1, args.max_files))
         if args.compare:
             before = json.loads(args.compare.read_text(encoding="utf-8-sig"))

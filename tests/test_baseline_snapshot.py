@@ -1,7 +1,12 @@
 import importlib.util
+import json
 from pathlib import Path
+import stat
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import Mock, patch
 
 WORKSPACE = Path(__file__).resolve().parents[1]
 
@@ -15,6 +20,82 @@ def load_snapshot_module():
 
 
 snapshot_mod = load_snapshot_module()
+
+
+class WorkspaceInventoryTest(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory(prefix="workspace inventory ")))
+
+    def write(self, name):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("fixture", encoding="utf-8")
+
+    def test_names_only_and_no_changes(self):
+        for name in (
+            "README.md", "src/app.py", "scripts/verify.py", "package.json", "docs/verify.md",
+            "docs/report-2026-01-01.md", "docs/notes.txt", "dist/generated.js", ".cache/tool/shadow.py",
+            "tmp_oneoff.ps1", "old.tar.gz", "logs/app.log", "screenshot-2.png", ".gitignore",
+            "private/.git", "private/sub.py", "node_modules/lib/index.js", ".git/config",
+            "repo/.hg/store", "repo/app.log", "wc/.svn/entries", "wc/debug.log", "build/.git/config",
+            ".env.local", "secrets/token.log", ".ssh/config.toml", "assets/verify.py",
+        ):
+            self.write(name)
+        (self.root / ".gitignore").write_text("dist/\n.cache/\n", encoding="utf-8")
+        before = {p: p.stat().st_mtime_ns for p in self.root.rglob("*")}
+        with patch.object(Path, "open", side_effect=AssertionError("read contents")), \
+             patch.object(subprocess, "run", side_effect=AssertionError("executed tools")):
+            result = snapshot_mod.workspace_inventory(self.root, 10, 100)
+        self.assertEqual(before, {p: p.stat().st_mtime_ns for p in self.root.rglob("*")})
+        self.assertFalse(result["truncated"])
+        structure = result["structure"]
+        self.assertEqual(structure["source_dirs"]["paths"], [".", "assets", "scripts", "src"])
+        self.assertEqual(structure["configurations"]["paths"], ["package.json"])
+        self.assertEqual(structure["verify_candidates"]["paths"], ["scripts/verify.py"])
+        self.assertIn("README.md", structure["documents"]["paths"])
+        self.assertEqual({k: v["paths"] for k, v in result["cleanup_candidates"].items()}, {
+            "archives": ["old.tar.gz"], "artifact_dirs": [".cache", "dist"],
+            "historical_docs": ["docs/notes.txt", "docs/report-2026-01-01.md"],
+            "root_misc": ["tmp_oneoff.ps1"], "temporary_files": ["logs/app.log", "screenshot-2.png"],
+        })
+
+    def test_skips_reparse_points_and_rejects_link_root(self):
+        self.write("linked/subdir/external.log")
+        link = self.root / "linked"
+        original = Path.lstat
+
+        def lstat(path):
+            if path == link:
+                return Mock(st_mode=stat.S_IFDIR, st_file_attributes=stat.FILE_ATTRIBUTE_REPARSE_POINT)
+            return original(path)
+
+        with patch.object(Path, "lstat", lstat):
+            self.assertEqual(snapshot_mod.workspace_inventory(self.root, 10, 100)["entries_scanned"], 0)
+            for root in (link, link / "subdir"):
+                with self.assertRaises(ValueError):
+                    snapshot_mod.workspace_inventory(root, 10, 100)
+
+    def test_limits_and_default_mode(self):
+        for name in ("a.log", "b.log", "c.log"):
+            self.write(name)
+        result = snapshot_mod.workspace_inventory(self.root, top_n=1, max_files=2)
+        self.assertTrue(result["truncated"])
+        self.assertEqual(result["cleanup_candidates"]["temporary_files"], {"count": 2, "paths": ["a.log"]})
+        with patch.object(snapshot_mod, "workspace_inventory", side_effect=AssertionError("extra scan")):
+            baseline = snapshot_mod.build_snapshot(self.root, 10, 3)
+        self.assertNotIn("cleanup_candidates", baseline)
+        self.assertEqual(baseline["files_scanned"], 3)
+
+    def test_read_only_cli_does_not_overwrite_a_report(self):
+        self.write("keep.json")
+        cmd = [sys.executable, "-B", snapshot_mod.__file__, "--workspace", "--root", str(self.root)]
+        report = self.root / "keep.json"
+        for option in ("--out", "--compare"):
+            result = subprocess.run([*cmd, option, str(report)], capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(report.read_text(encoding="utf-8"), "fixture")
+        result = subprocess.run(cmd, capture_output=True, check=True)
+        self.assertEqual(json.loads(result.stdout)["entries_scanned"], 1)
 
 
 class BaselineSnapshotTest(unittest.TestCase):
