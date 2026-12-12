@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import runpy
 import shutil
 import stat
 import subprocess
@@ -14,18 +15,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from textwrap import dedent
 
-ALL_SKILL_NAMES = (
-    "0-docs",
-    "0-plan",
-    "0-build",
-    "0-review",
-    "0-optimize",
-    "0-handoff",
-    "0-learn",
-    "0-retro",
-    "me-ui",
-    "me-tools",
-)
+CATALOG_SCRIPT = "skills/0-learn/scripts/skill_catalog.py"
+PROTECTED_FILES = {CATALOG_SCRIPT, CATALOG_SCRIPT.removesuffix(".py") + ".json"}
+ALL_SKILL_NAMES = runpy.run_path(str(Path(__file__).resolve().parents[1] / CATALOG_SCRIPT))["SKILLS"]
 DEFAULT_SKILLS_ROOT = r"D:\DATA\cc switch\skills"
 IGNORED_NAMES = {
     ".git",
@@ -255,6 +247,8 @@ def sync_skills(
         for src_file in files:
             rel_suffix = src_file.relative_to(source_dir).as_posix()
             relative = f"skills/{name}/{rel_suffix}"
+            if relative.casefold() in PROTECTED_FILES:
+                continue
             source_paths.add(relative)
             target = resolve_target(repo, relative, checked_dirs=checked_dirs)
             if target.is_file():
@@ -265,7 +259,7 @@ def sync_skills(
             changes.append(Change("Copy", relative, src_file, target))
 
     for relative in sorted(tracked):
-        if relative not in source_paths:
+        if relative.casefold() not in PROTECTED_FILES and relative not in source_paths:
             changes.append(Change("Remove", relative, None, resolve_target(repo, relative, checked_dirs=checked_dirs)))
 
     if preview:

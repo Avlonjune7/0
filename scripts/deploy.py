@@ -8,6 +8,7 @@ import argparse
 import importlib.util
 import os
 import re
+import runpy
 import shutil
 import stat
 import sys
@@ -15,8 +16,9 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REPO_SKILLS = REPO_ROOT / "skills"
-SKILLS = ["0-docs", "0-plan", "0-build", "0-review", "0-optimize", "0-handoff", "0-learn", "0-retro", "me-ui", "me-tools"]
-RETIRED_SKILLS: list[str] = ["me-style", "0-setup"]
+CATALOG = runpy.run_path(str(REPO_SKILLS / "0-learn/scripts/skill_catalog.py"))
+SKILLS = CATALOG["SKILLS"]
+RETIRED_SKILLS = CATALOG["RETIRED_SKILLS"]
 HOME = Path.home()
 PRIMARY_TARGETS = [
     Path(r"D:\DATA\cc switch\skills"),
@@ -29,6 +31,11 @@ OPTIONAL_TARGETS = [
 if shutil.which("claude"):
     OPTIONAL_TARGETS.append(HOME / ".claude" / "skills")
 SKIP = {"__pycache__", ".pytest_cache", ".DS_Store", "Thumbs.db"}
+SUMMARY_LIMIT = 20
+
+
+class DeployError(RuntimeError):
+    """A deployment precondition failed."""
 
 
 def is_reparse_or_link(p: Path) -> bool:
@@ -75,60 +82,60 @@ def drift(src: Path, dst: Path) -> list[str]:
     return out
 
 
-def recover_if_interrupted(dst: Path) -> bool:
-    """If a previous run crashed after renaming dst -> .bak, restore .bak before comparing or replacing."""
-    bak = dst.parent / f".{dst.name}.bak"
-    if not dst.exists() and bak.exists():
-        bak.rename(dst)
-        return True
-    return False
+def assert_plain_tree(path: Path, *, optional: bool = False) -> None:
+    """Reject links before any reads or copies of the managed tree."""
+    if optional and not os.path.lexists(path):
+        return
+    if is_reparse_or_link(path) or not path.is_dir():
+        raise DeployError(f"expected an ordinary directory: {path}")
+    pending = [path]
+    while pending:
+        for child in pending.pop().iterdir():
+            if is_reparse_or_link(child):
+                raise DeployError(f"unexpected nested link: {child}")
+            if child.is_dir():
+                pending.append(child)
+            elif not child.is_file():
+                raise DeployError(f"expected an ordinary file: {child}")
 
 
-def sync_in_place(src: Path, dst: Path) -> None:
-    """Fallback when Windows holds a directory handle on dst (cannot rename dir, can update files)."""
-    dst.mkdir(parents=True, exist_ok=True)
-    src_files = files(src)
-    dst_files = files(dst)
-    for rel in sorted(dst_files - src_files):
-        (dst / rel).unlink(missing_ok=True)
-    for rel in sorted(src_files):
-        target = dst / rel
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src / rel, target)
-    for d in sorted((p for p in dst.rglob("*") if p.is_dir()), reverse=True):
-        if not any(d.iterdir()):
-            d.rmdir()
+def check_destination(dst: Path) -> None:
+    assert_plain_tree(dst, optional=True)
+    tmp = dst.with_name(f".{dst.name}.tmp")
+    bak = dst.with_name(f".{dst.name}.bak")
+    for leftover in (tmp, bak):
+        if os.path.lexists(leftover):
+            raise DeployError(f"inspect the previous staging or backup before retrying: {leftover}")
 
 
 def safe_replace_dir(src: Path, dst: Path) -> None:
-    """Copy to a sibling temp directory, swap via backup, and fall back to in-place sync on Windows lock."""
-    recover_if_interrupted(dst)
+    """Swap a prepared directory and restore the original if the swap fails."""
+    check_destination(dst)
     parent = dst.parent
     tmp = parent / f".{dst.name}.tmp"
     bak = parent / f".{dst.name}.bak"
-    for p in (tmp, bak):
-        if p.exists():
-            shutil.rmtree(p)
-    shutil.copytree(src, tmp, ignore=shutil.ignore_patterns(*SKIP, "*.pyc"))
+    parent.mkdir(parents=True, exist_ok=True)
+    tmp.mkdir()
+    moved_original = False
     try:
+        shutil.copytree(src, tmp, symlinks=True, dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns(*SKIP, "*.pyc"))
+        assert_plain_tree(tmp)
         if dst.exists():
+            assert_plain_tree(dst)
             dst.rename(bak)
+            moved_original = True
         tmp.rename(dst)
-    except PermissionError:
-        if not dst.exists() and bak.exists():
-            bak.rename(dst)
-        if tmp.exists():
-            shutil.rmtree(tmp, ignore_errors=True)
-        sync_in_place(src, dst)
     except Exception:
-        if not dst.exists() and bak.exists():
+        if moved_original and not os.path.lexists(dst):
             bak.rename(dst)
-        if tmp.exists():
-            shutil.rmtree(tmp, ignore_errors=True)
         raise
     else:
-        if bak.exists():
-            shutil.rmtree(bak, ignore_errors=True)
+        if moved_original:
+            shutil.rmtree(bak)
+    finally:
+        if tmp.exists():
+            shutil.rmtree(tmp)
 
 
 def resolve_targets(explicit: list[Path] | None, check: bool = False) -> tuple[list[Path], list[Path]]:
@@ -136,74 +143,145 @@ def resolve_targets(explicit: list[Path] | None, check: bool = False) -> tuple[l
         found = [p for p in explicit if p.is_dir()]
         missing = [p for p in explicit if not p.is_dir()]
         return found, missing
-    found = [p for p in PRIMARY_TARGETS if p.is_dir()]
+    found = [p for p in PRIMARY_TARGETS if os.path.lexists(p)]
     for opt in OPTIONAL_TARGETS:
-        if opt.is_dir() and opt not in found:
+        if os.path.lexists(opt) and opt not in found:
             found.append(opt)
         elif opt.name == "skills" and (HOME / ".claude") == opt.parent and opt.parent.is_dir():
-            if not check:
-                opt.mkdir(parents=True, exist_ok=True)
             if opt not in found:
                 found.append(opt)
     return found, []
 
 
-def deploy(targets: list[Path] | None = None, check: bool = False) -> int:
-    for name in SKILLS:
-        entry = REPO_SKILLS / name / "SKILL.md"
-        try:
-            text = entry.read_text(encoding="utf-8")
-        except (OSError, UnicodeError) as exc:
-            print(f"ERROR: invalid source {entry}: {exc}")
-            return 1
+def validate_sources(names: tuple[str, ...]) -> None:
+    for name in names:
+        source = REPO_SKILLS / name
+        assert_plain_tree(source)
+        entry = source / "SKILL.md"
+        text = entry.read_text(encoding="utf-8")
         header = re.match(r"\A---[ \t]*\n(.*?)\n---[ \t]*(?:\n|$)", text, re.S)
         if not header or re.findall(r"^name:[ \t]*(.*?)[ \t]*$", header[1], re.M) != [name]:
-            print(f"ERROR: invalid source {entry}: expected frontmatter name {name!r}")
-            return 1
-    active, missing_explicit = resolve_targets(targets, check=check)
-    if missing_explicit:
-        for m in missing_explicit:
-            print(f"ERROR: target directory does not exist: {m}")
-        return 1
-    if not active:
-        print("ERROR: no active target skill directories found")
-        return 1
+            raise DeployError(f"invalid source {entry}: expected frontmatter name {name!r}")
 
-    dirty = False
+
+def plan_destinations(
+    active: list[Path], names: tuple[str, ...]
+) -> tuple[dict[Path, str], dict[Path, Path]]:
+    """Allow links only to an ordinary copy of the same skill in the selected roots."""
+    roots: dict[Path, Path] = {}
     for root in active:
-        for name in SKILLS:
-            src, dst = REPO_SKILLS / name, root / name
-            if not check and root.is_dir():
-                recover_if_interrupted(dst)
-            changes = drift(src, dst)
-            if not changes:
-                continue
-            dirty = True
-            print(f"{dst}: {len(changes)} change(s)")
-            for c in changes:
-                print(f"  {c}")
-            if not check:
-                safe_replace_dir(src, dst)
-        for name in RETIRED_SKILLS:
-            for p in (root / name, root / f".{name}.bak", root / f".{name}.tmp"):
-                if not os.path.lexists(p):
-                    continue
-                dirty = True
-                removed = sorted(files(p)) if p.is_dir() and not is_reparse_or_link(p) else []
-                print(f"{p}: retired ({len(removed) or 1} change(s))")
-                for r in (removed or [p.name]):
-                    print(f"  - {r}")
+        present = os.path.lexists(root)
+        if present and not root.is_dir():
+            raise DeployError(f"expected a skill root directory: {root}")
+        roots[Path(os.path.abspath(root))] = root.resolve(strict=present)
+    # A link in a parent directory redirects writes just like a linked root.
+    physical_roots = {path for full, path in roots.items() if full == path and not is_reparse_or_link(full)}
+    if not set(roots.values()) <= physical_roots:
+        raise DeployError("a skill root links to a directory outside the selected physical roots")
+    source_root = REPO_SKILLS.resolve()
+    ordinary: dict[Path, str] = {}
+    aliases: dict[Path, Path] = {
+        full: real for full, real in roots.items() if full != real
+    }
+    skill_links: dict[Path, str] = {}
+    for root in sorted(physical_roots):
+        for other in physical_roots - {root}:
+            if any(other.is_relative_to(root / label) for name in (*SKILLS, *RETIRED_SKILLS)
+                   for label in (name, f".{name}.tmp", f".{name}.bak")):
+                raise DeployError(f"selected root is inside another root's managed path: {other}")
+        for name in names:
+            dst = root / name
+            if dst.is_relative_to(source_root) or source_root.is_relative_to(dst):
+                raise DeployError(f"target overlaps the source: {dst}")
+            if is_reparse_or_link(dst):
+                skill_links[dst] = name
+            else:
+                check_destination(dst)
+                ordinary[dst] = name
+    for dst, name in skill_links.items():
+        actual = dst.resolve(strict=True)
+        if ordinary.get(actual) != name:
+            raise DeployError(f"target link does not point to a selected physical copy of {name}: {dst} -> {actual}")
+        for suffix in ("tmp", "bak"):
+            if os.path.lexists(dst.with_name(f".{name}.{suffix}")):
+                raise DeployError(f"previous staging or backup exists beside link: {dst}")
+        aliases[dst] = actual
+    return ordinary, aliases
+
+
+def deploy(
+    targets: list[Path] | None = None,
+    check: bool = False,
+    *,
+    skills: list[str] | None = None,
+    verbose: bool = False,
+) -> int:
+    names = tuple(dict.fromkeys(skills)) if skills is not None else SKILLS
+    if not names or not set(names) <= set(SKILLS):
+        print("ERROR: empty selection or unknown managed skill")
+        return 1
+    try:
+        validate_sources(names)
+        active, missing = resolve_targets(targets, check=check)
+        if missing:
+            raise DeployError("target directory does not exist: " + ", ".join(map(str, missing)))
+        if not active:
+            raise DeployError("no active target skill directories found")
+        destinations, aliases = plan_destinations(active, names)
+        changes = {dst: drift(REPO_SKILLS / name, dst) for dst, name in destinations.items()}
+        retired: dict[Path, list[str]] = {}
+        if skills is None:
+            physical_roots = {p.resolve() for p in active}
+            for root in sorted(physical_roots):
+                for name in RETIRED_SKILLS:
+                    for p in (root / name, root / f".{name}.bak", root / f".{name}.tmp"):
+                        if os.path.lexists(p):
+                            if p.is_dir() and not is_reparse_or_link(p):
+                                assert_plain_tree(p)
+                                retired[p] = sorted(files(p))
+                            else:
+                                retired[p] = []
+        reports = 0
+
+        def report(message: str, details: tuple[str, ...] | list[str] = ()) -> None:
+            nonlocal reports
+            if verbose or reports < SUMMARY_LIMIT:
+                print(message)
+            if verbose and details:
+                print("\n".join(f"  {line}" for line in details))
+            reports += 1
+
+        if len(aliases) > 1 and not verbose:
+            report(f"{len(aliases)} shared paths counted once. Use --verbose for mappings.")
+        else:
+            for alias, actual in aliases.items():
+                report(f"{alias}: shares {actual}")
+        for dst, diff in changes.items():
+            if diff:
+                counts = [sum(line.startswith(marker) for line in diff) for marker in ("+", "~", "-")]
+                report(f"{dst}: {len(diff)} change(s) (+{counts[0]} ~{counts[1]} -{counts[2]})", diff)
                 if not check:
-                    remove_entry(p)
-    if not dirty:
-        print(f"all {len(active)} active target(s) match the repository: " + ", ".join(str(p) for p in active))
-    return 1 if (dirty and check) else 0
+                    safe_replace_dir(REPO_SKILLS / destinations[dst], dst)
+        for p, removed in retired.items():
+            report(f"{p}: retired ({len(removed) or 1} change(s))", [f"- {r}" for r in (removed or [p.name])])
+            if not check:
+                remove_entry(p)
+    except (OSError, UnicodeError, RuntimeError) as exc:
+        print(f"ERROR: {exc}")
+        return 1
+    if not verbose and reports > SUMMARY_LIMIT:
+        print(f"{reports - SUMMARY_LIMIT} more entries. Use --verbose for all details.")
+    if not any(changes.values()) and not retired:
+        scope = " (" + ", ".join(names) + ")" if skills else ""
+        print(f"all {len(active)} active target(s) match the repository{scope}: " + ", ".join(str(p) for p in active))
+    return int(check and (any(changes.values()) or bool(retired)))
 
 
 def deploy_global(check: bool = False) -> int:
     install_script = REPO_ROOT / "scripts" / "install.py"
     if not install_script.is_file():
-        return 0
+        print(f"ERROR: missing global installer: {install_script}")
+        return 1
     spec = importlib.util.spec_from_file_location("install_mod", install_script)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -211,22 +289,24 @@ def deploy_global(check: bool = False) -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__)
+    ap = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     ap.add_argument("--check", action="store_true", help="report drift only; exit 1 when any target differs")
     ap.add_argument("--target", action="append", type=Path, help="explicit target skill root(s) (implies --skills-only)")
+    ap.add_argument("--skill", action="append", choices=SKILLS, help="sync only the selected skill(s); repeatable")
+    ap.add_argument("--verbose", action="store_true", help="list individual skill file differences")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--skills-only", action="store_true", help=f"sync only the {len(SKILLS)} managed skill folders")
     mode.add_argument("--global-only", action="store_true", help="sync only global AGENTS.md, hooks, rules, and subagents")
     args = ap.parse_args()
-    if args.global_only and args.target:
-        ap.error("--target cannot be combined with --global-only")
+    if args.global_only and (args.target or args.skill):
+        ap.error("--target and --skill cannot be combined with --global-only")
 
     rc = 0
     if not args.global_only:
-        rc |= deploy(args.target, check=args.check)
+        rc |= deploy(args.target, check=args.check, skills=args.skill, verbose=args.verbose)
         if rc and not args.check:
             return 1
-    if not args.skills_only and not args.target:
+    if not args.skills_only and not args.target and not args.skill:
         rc |= deploy_global(check=args.check)
     return 1 if rc else 0
 

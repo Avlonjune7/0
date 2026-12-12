@@ -1,5 +1,6 @@
 """Summarize the current Codex thread, an explicit Antigravity transcript, or a Codex trend."""
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -11,6 +12,95 @@ SESSIONS_DIR = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex") / "s
 SKILL_REF_RE = re.compile(r"(?:^|[/\\\"'\s])skills[/\\]((?:0|me)-[a-z0-9-]+)[/\\](SKILL\.md|references[/\\][\w.-]+\.md)", re.I)
 CMD_EXIT_RE = re.compile(r"^Command exited with code (-?\d+)\.?\s*$", re.M)
 LARGE_RESULT_CHARS = 8000
+ANSI_CSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+ENV_DIAGNOSTIC_RE = re.compile(
+    r"^\s*(?:"
+    r"(?:\S+: )?The term '[^'\r\n]+' is not recognized as (?:the name|a name) of a cmdlet"
+    r"|(?:\+\s*)?FullyQualifiedErrorId\s*:\s*CommandNotFoundException\s*$"
+    r"|(?:\S+\s*[:：]\s*)?无法将[“'][^”'\r\n]+[”']项识别为\s*cmdlet"
+    r"|(?:bash|zsh|sh|/bin/(?:ba)?sh): (?:line \d+: )?[^\r\n]+: command not found\s*$"
+    r"|zsh: command not found: [^\r\n]+"
+    r"|'[^'\r\n]+' is not recognized as an internal or external command"
+    r"|ParserError\s*:"
+    r")",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+
+def command_args(command: object) -> list[str]:
+    if isinstance(command, list) and all(isinstance(arg, str) for arg in command):
+        args = command
+    elif isinstance(command, str):
+        args = [command]
+    else:
+        return []
+    # The event can carry either an argv or a shell's single script argument.
+    if not args:
+        return []
+    program = args[0].replace("\\", "/").rsplit("/", 1)[-1].lower().removesuffix(".exe")
+    if program in ("pwsh", "powershell", "bash", "sh", "zsh") and len(args) >= 3:
+        if args[-2].lower() not in ("-c", "-lc", "-command"):
+            return []
+        script = args[-1]
+    elif len(args) == 1:
+        script = args[0]
+    else:
+        return args
+    # Compound commands and quoted switches need a real parser. Leave them unclassified.
+    return script.split() if not re.search(r"""[\r\n|;&<>$()`"'\\]""", script) else []
+
+
+def nonzero_status(command: object, code: int, output: object) -> str:
+    if isinstance(output, str):
+        sample = output if len(output) <= 8192 else output[:4096] + "\n" + output[-4096:]
+        if ENV_DIAGNOSTIC_RE.search(ANSI_CSI_RE.sub("", sample)):
+            return "env_fail"
+    args = command_args(command)
+    if code == 1 and args:
+        program = args[0].replace("\\", "/").rsplit("/", 1)[-1].lower().removesuffix(".exe")
+        if program in ("rg", "grep") and isinstance(output, str) and not output.strip():
+            return "known_status"
+        if program == "git" and args[1:2] == ["diff"]:
+            options = args[2:args.index("--") if "--" in args else len(args)]
+            if {"--quiet", "--exit-code", "--no-index"}.intersection(options):
+                return "known_status"
+    return "unknown_fail"
+
+
+class CommandDiagnostics:
+    def __init__(self) -> None:
+        self.counts = dict.fromkeys(("env_fail", "known_status", "unknown_fail", "repeat_fail", "repeat_read"), 0)
+        self.failures: set[tuple[bytes, int]] = set()
+        self.reads: set[tuple[bytes, bytes]] = set()
+
+    def observe(self, item: dict, code: int) -> None:
+        command = item.get("command")
+        output = item.get("aggregated_output")
+        category = nonzero_status(command, code, output) if code else None
+        if category:
+            self.counts[category] += 1
+        cwd = item.get("cwd")
+        if (not command or not cwd or item.get("source") in ("unified_exec_interaction", "user_shell")
+                or (code and category == "known_status")):
+            return
+        parsed = item.get("parsed_cmd")
+        read = (code == 0 and isinstance(output, str) and bool(output)
+                and isinstance(parsed, list) and len(parsed) == 1
+                and isinstance(parsed[0], dict) and parsed[0].get("type") == "read" and parsed[0].get("path"))
+        if not code and not read:
+            return
+        # Fingerprints are session-local. Never report command text, paths or output.
+        scope = hashlib.sha256(json.dumps([cwd, command], sort_keys=True).encode()).digest()
+        if code:
+            key = (scope, code)
+            if key in self.failures:
+                self.counts["repeat_fail"] += 1
+            self.failures.add(key)
+        elif read:
+            read_key = (scope, hashlib.sha256(output.encode(errors="replace")).digest())
+            if read_key in self.reads:
+                self.counts["repeat_read"] += 1
+            self.reads.add(read_key)
 
 
 def extract_skill_hits(text: str, hits: dict[str, int]) -> None:
@@ -41,6 +131,7 @@ def analyze_file(path: Path) -> dict | None:
     cached_in = None
     commands = failed_cmds = subagents = tool_calls = 0
     result_chars = large_results = large_chars = 0
+    diagnostics = CommandDiagnostics()
     thread_id = parent_id = None
     replaying_parent = False
     duration_ms = 0
@@ -54,6 +145,8 @@ def analyze_file(path: Path) -> dict | None:
                 try:
                     obj = json.loads(line)
                 except ValueError:
+                    continue
+                if not isinstance(obj, dict):
                     continue
                 typ = obj.get("type")
                 pay = obj.get("payload") or {}
@@ -93,6 +186,7 @@ def analyze_file(path: Path) -> dict | None:
                         peak_in = total_in = total_out = 0
                         cached_in = None
                         result_chars = large_results = large_chars = 0
+                        diagnostics = CommandDiagnostics()
                         skill_hits.clear()
                         replaying_parent = False
                         parent_id = None
@@ -100,8 +194,10 @@ def analyze_file(path: Path) -> dict | None:
                         item = pay.get("item") or {}
                         if item.get("type") == "CommandExecution":
                             commands += 1
-                            if item.get("exit_code", 0) != 0:
-                                failed_cmds += 1
+                            code = item.get("exit_code")
+                            if type(code) is int:
+                                failed_cmds += int(code != 0)
+                                diagnostics.observe(item, code)
                     elif et == "task_complete":
                         duration_ms += pay.get("duration_ms", 0)
                 elif typ == "token_usage_record":
@@ -117,7 +213,7 @@ def analyze_file(path: Path) -> dict | None:
     except OSError:
         return None
 
-    if total_in == 0 and tool_calls == 0:
+    if total_in == 0 and tool_calls == 0 and commands == 0:
         return None
     cache_pct = (cached_in / total_in * 100) if total_in and cached_in is not None else None
     return {
@@ -134,6 +230,7 @@ def analyze_file(path: Path) -> dict | None:
         "large_chars": large_chars,
         "cmds": commands,
         "fail": failed_cmds,
+        **diagnostics.counts,
         "agents": subagents,
         "sec": duration_ms / 1000,
         "skill_hits": skill_hits,
@@ -243,6 +340,7 @@ def print_antigravity_metrics(path: Path) -> None:
     parts.append(f"cmds_fail={data['cmds']}/{data['fail']}")
     parts.append(f"subagents={data['agents']}")
     print(" ".join(parts))
+    print("[Command diagnostics] n/a for Antigravity transcripts")
     hints = diagnose_rows([data])
     if hints:
         print("[Efficiency Hints]")
@@ -333,6 +431,14 @@ def main() -> int:
     avg_tools = sum(r["tools"] for r in rows) / n
     avg_sec = sum(r["sec"] for r in rows) / n
     print(f"{'AVERAGE':<33} {avg_peak:>8.1f} {avg_in:>8.1f} {avg_uncached:>10} {avg_cache:>7} {avg_out:>6.0f} {avg_tools:>5.1f} {'':>15} {avg_sec:>8.1f}")
+    if any(r["cmds"] for r in rows):
+        counts = {key: sum(r[key] for r in rows) for key in (
+            "fail", "env_fail", "known_status", "unknown_fail", "repeat_fail", "repeat_read",
+        )}
+        print(f"[Command diagnostics] nonzero={counts['fail']} (environment={counts['env_fail']}, "
+              f"known status={counts['known_status']}, unknown={counts['unknown_fail']}); "
+              f"repeat nonzero={counts['repeat_fail']}, repeat reads={counts['repeat_read']} "
+              "(same cwd and command, same exit code or same recorded read output)")
     total_chars = sum(r["result_chars"] for r in rows)
     if total_chars:
         count = sum(r["large_results"] for r in rows)

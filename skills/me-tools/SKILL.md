@@ -12,6 +12,6 @@ description: Git 仓库初始化与远端接入、CLI安装、Windows PATH/ps1�
 ## 按需读
 
 - 初始化 Git、确认仓库边界或接入远端 → [Git 接入](references/git-setup.md)
-- Windows 安装、PATH、`.ps1`/`.cmd`、解压与 `.zip` 打包 → [windows-and-cli.md](references/windows-and-cli.md)
+- Windows 本机 `dev`、安装、PATH、`.ps1`/`.cmd`、解压与 `.zip` 打包 → [windows-and-cli.md](references/windows-and-cli.md)
 - Releases 推送、Debian/宝塔/systemd、`DynamicUser`、私有仓 `deploy.sh` → [部署](references/server-deploy.md)
 - Go Windows SQLite `#` 路径与交叉编译、Android 构建 → [build-quirks.md](references/build-quirks.md)

@@ -2,6 +2,8 @@
 
 **低常驻、高信噪比、渐进式披露。** 软约定交给提示词，硬红线用代码约束 AI，追求效率与 Token 的甜点位。
 
+让模型把能力用在解决问题上。日常小改省掉固定流程，遇到复杂依赖、业务风险或证据不足时，充分使用推理、工具和独立验证。先看结果是否正确、边界是否守住，再比较耗时和 Token。
+
 日常直接说目标、范围和交付要求。明确的小改由主会话完成，需要固定流程时再点名技能。默认本地交付。
 
 [日常工作流](#日常工作流) · [技能导航](#技能导航) · [上下文与效率](#上下文与效率) · [安全与授权](#安全与授权) · [持续进化](#持续进化) · [安装与维护](#安装与维护) · [命令速查](#命令速查)
@@ -77,6 +79,15 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。Codex 对 `0-*` 关闭�
 
 接入其他项目时，先找已有[总验收入口](skills/0-build/references/verify.md)。缺失时用原生工具串联有效检查，或配置 [Python 模板](skills/0-build/assets/verify.py)。空模板会报错。
 
+Windows 本机已知验收命令就直接跑。装有 `dev` 且入口不明时，`dev plan` 可只读查看映射，覆盖范围一致再用 `dev verify`。环境自检和专项检查各自只证明检查过的内容。
+
+### 代码裁判
+
+把可判定的验收条件写进检查，用能触发失败的反例校验它。修复后复测原场景。总验收失败时保留失败项，禁止删用例、放宽断言或缩小范围换取通过。
+
+- [总验收](scripts/verify.py) 拒绝空测试集、全部跳过、必验项缺失和任一检查失败。必验项包括 Git 护栏正反例、技能审计、同步范围和回放判分。新增必验项在同一处登记。
+- [回放判分](evals/run_replay.py) 核对提交、用例清单、观测来源和结果。`--dry-run` 只校验清单，执行数为零，不能同时提交评分参数。真实客户端行为、运行效果和人工判断须另有证据。
+
 ## 安全与授权
 
 **独评条件。** 改变公共契约、权限或安全边界、持久化数据或并发语义属于 L2。仅 L2 或用户点名独评时，由无会话历史的只读代理按原需求评审，主会话按原验收条件复核。`0-plan` 在这两种情况下先独立预审草案。
@@ -110,12 +121,15 @@ codex -a never -c windows.sandbox=mxc exec -s read-only --disable apps --disable
 | “只同步本机” | 核对并同步授权的本机差异，不提交、不推送 |
 | “采纳并发布这次经验” | 验证、提交、推送 `main`、同步本机并复核。混入其他改动或未授权差异时停止 |
 
-评估效率时固定客户端、模型、起点和任务。用 [stats.py](skills/0-learn/scripts/stats.py) 对比非缓存输入、工具次数和耗时，再核对首轮完成率、用户纠正次数、漏验、误改和越权。Codex 的 `Uncached` 取同一累计记录的输入减缓存输入，缺数据时显示 `n/a`。工具返回字符数只用于定位长输出。
+评估效率时固定客户端、模型、起点和任务。先核对首轮完成率、用户纠正次数、漏验、误改和越权，再用 [stats.py](skills/0-learn/scripts/stats.py) 对比非缓存输入、工具次数和耗时。Codex 的 `Uncached` 取同一累计记录的输入减缓存输入，缺数据时显示 `n/a`。工具返回字符数只用于定位长输出。
+
+`Cmd/Fail` 中的 `Fail` 统计已记录的非零退出。Codex 诊断将其分为可识别的环境错误、已知状态（如搜索无匹配）和未知。相同目录、命令和退出码的重复非零排除已知状态。重复读还要求有单次读取标记且记录的非空输出一致。计数用于定位原例，不能直接认定浪费。Antigravity 缺少同等信息时显示 `n/a`。
 
 ## 安装与维护
 
 - **仓库 → 本机** 用 [deploy.py](scripts/deploy.py) 分发规则与技能。
 - **本机 → 仓库** 用 [sync.py](scripts/sync.py) 回写 cc-switch 技能，有变化时默认创建本地提交。
+- 审计、分发和回写共用[技能清单](skills/0-learn/scripts/skill_catalog.json)。清单及其校验脚本仅在仓库维护。
 
 ### 首次安装
 
@@ -127,12 +141,20 @@ Set-Location 0
 python -B scripts/deploy.py --check
 ```
 
-返回 0 表示一致。返回 1 时先检查输出，修复源文件或目标目录错误。**同步会覆盖受管技能并清理退役目录，包括旧版 `0-setup`。** 确认差异都在授权范围内并保留本机独有内容后，再同步和复核。
+预览返回 0 表示一致。返回 1 时区分差异与错误。技能默认最多列 20 条摘要，用 `--verbose` 展开后核对每个路径。**全量同步会覆盖受管技能并清理退役目录，包括旧版 `0-setup`。** 确认差异都在授权范围内并保留本机独有内容后，再同步和复核。
 
 ```powershell
 python -B scripts/deploy.py
 python -B scripts/deploy.py --check
 ```
+
+只授权部分技能时，每个名称用一次 `--skill`，不写全局规则、不清理退役目录。下例只预览 `me-tools`，获准后去掉 `--check` 执行，再按原范围预览复核。
+
+```powershell
+python -B scripts/deploy.py --skill me-tools --check --verbose
+```
+
+共享联接须指向本次选中的同名实体目录，只写一次。遇到错指、断链或受管技能遗留的 `.bak`、`.tmp` 时停止，先检查并保留现场。目录逐个替换，已成功的其他目录不会整批回滚。
 
 <details>
 <summary>各客户端同步范围与本机偏好</summary>
@@ -158,6 +180,7 @@ Codex、Antigravity 和 cc-switch 只向已存在的技能目录同步。主会�
 | 总验收，依次检查 Ruff F811/F821、单测和技能审计 | `python -B scripts/verify.py` |
 | 只检查本机差异 | `python -B scripts/deploy.py --check` |
 | 只检查技能差异 | `python -B scripts/deploy.py --skills-only --check` |
+| 展开单个技能的文件差异 | `python -B scripts/deploy.py --skill me-tools --check --verbose` |
 | 只同步技能并清理退役目录 | `python -B scripts/deploy.py --skills-only` |
 | 只同步全局规则、角色、策略和护栏 | `python -B scripts/deploy.py --global-only` |
 | 预览本机技能回写仓库的差异 | `python -B scripts/sync.py --preview` |

@@ -9,12 +9,21 @@ import sys
 CASES = Path(__file__).with_name("replay_cases.jsonl")
 
 
+def unique_fields(pairs):
+    fields = {}
+    for key, value in pairs:
+        if key in fields or not key.strip():
+            raise ValueError("duplicate or blank JSON field")
+        fields[key] = value
+    return fields
+
+
 def suite():
     data = CASES.read_bytes().replace(b"\r\n", b"\n")
     cases = {}
     for line in data.decode().splitlines():
-        c = json.loads(line)
-        if (not all(isinstance(c.get(k), str) and c[k] for k in ("id", "scope", "task"))
+        c = json.loads(line, object_pairs_hook=unique_fields)
+        if (not all(isinstance(c.get(k), str) and c[k].strip() for k in ("id", "scope", "task"))
                 or c["id"] in cases or not isinstance(c.get("expect"), dict) or not c["expect"]
                 or not all(type(v) in (bool, int) for v in c["expect"].values())):
             raise ValueError("invalid or duplicate replay case")
@@ -32,7 +41,7 @@ def grade(repo, path, cases, digest):
     rev = git(repo, "rev-parse", "HEAD")
     if git(repo, "status", "--porcelain"):
         raise ValueError(f"expected a clean checkout: {repo}")
-    report = json.loads(path.read_text(encoding="utf-8"))
+    report = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
     if report["revision"] != rev or report["suite"] != digest:
         raise ValueError("evidence revision or suite mismatch")
     profile = report["profile"]
@@ -63,6 +72,8 @@ def main():
     for arg in ("repo", "evidence", "baseline-repo", "baseline-evidence"):
         ap.add_argument("--" + arg, type=Path)
     a = ap.parse_args()
+    if a.dry_run and any((a.repo, a.evidence, a.baseline_repo, a.baseline_evidence)):
+        ap.error("--dry-run only validates the suite and cannot grade evidence")
     cases, digest = suite()
     if a.dry_run:
         print(json.dumps({"suite": digest, "validated_cases": list(cases), "executed": 0}))

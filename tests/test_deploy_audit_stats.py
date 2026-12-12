@@ -97,6 +97,12 @@ class DeployAuditStatsTest(unittest.TestCase):
             entries = ("AGENTS.md", "global/AGENTS.md", "evals/triggers.md")
             for rel in entries:
                 shutil.copyfile(WORKSPACE / rel, repo / rel)
+            extra = skills / "other" / "SKILL.md"
+            extra.parent.mkdir()
+            extra.write_text("external", encoding="utf-8")
+            self.assertIn("skill missing from catalog: other", audit_mod.audit(skills, repository=True))
+            self.assertEqual(audit_mod.audit(skills), [])
+            extra.unlink()
             def run(*args):
                 return subprocess.run([sys.executable, "-B", audit_mod.__file__, *args],
                                       capture_output=True, text=True, encoding="utf-8")

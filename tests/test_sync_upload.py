@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import shutil
 import subprocess
 import sys
@@ -12,8 +13,11 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SYNC_SCRIPT = REPO_ROOT / "scripts" / "sync.py"
-WORKFLOW_SKILLS = ("0-docs", "0-plan", "0-build", "0-review", "0-optimize", "0-handoff", "0-learn", "0-retro")
-PERSONAL_SKILLS = ("me-ui", "me-tools")
+CATALOG_PATH = Path("skills/0-learn/scripts/skill_catalog.json")
+CATALOG_FILES = (CATALOG_PATH, CATALOG_PATH.with_suffix(".py"))
+SKILL_NAMES = json.loads((REPO_ROOT / CATALOG_PATH).read_text(encoding="utf-8"))["skills"]
+WORKFLOW_SKILLS = tuple(name for name in SKILL_NAMES if name.startswith("0-"))
+PERSONAL_SKILLS = tuple(name for name in SKILL_NAMES if name.startswith("me-"))
 
 
 def run_git(directory: Path, *args: str) -> str:
@@ -59,6 +63,10 @@ class SyncUploadTests(unittest.TestCase):
         script_dir.mkdir()
         self.script = script_dir / "sync.py"
         shutil.copy2(SYNC_SCRIPT, self.script)
+        for rel in CATALOG_FILES:
+            catalog = self.checkout / rel
+            catalog.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(REPO_ROOT / rel, catalog)
 
         run_git(self.remote, "init", "--bare", "-b", "main")
         run_git(self.checkout, "init", "-b", "main")
@@ -67,7 +75,7 @@ class SyncUploadTests(unittest.TestCase):
         run_git(self.checkout, "config", "core.autocrlf", "false")
         run_git(self.checkout, "remote", "add", "origin", str(self.remote))
         (self.checkout / "README.md").write_text("# Fixture", encoding="utf-8")
-        run_git(self.checkout, "add", "--", "README.md", "scripts/sync.py")
+        run_git(self.checkout, "add", "--", "README.md", "scripts/sync.py", *(rel.as_posix() for rel in CATALOG_FILES))
         run_git(self.checkout, "commit", "-m", "Bootstrap fixture")
         self.initial = run_git(self.checkout, "rev-parse", "HEAD")
 
@@ -109,6 +117,29 @@ class SyncUploadTests(unittest.TestCase):
         self.assertNotEqual(proc.returncode, 0, f"Expected sync to reject: {expected_error}")
         self.assertIn(expected_error, proc.stderr)
 
+    def assert_catalog_only(self) -> None:
+        files = {path.relative_to(self.checkout) for path in (self.checkout / "skills").rglob("*") if path.is_file()}
+        self.assertEqual(files, set(CATALOG_FILES))
+        for rel in CATALOG_FILES:
+            self.assertEqual((self.checkout / rel).read_bytes(), (REPO_ROOT / rel).read_bytes())
+
+    def test_repository_catalog_survives_back_sync(self) -> None:
+        installed = [self.source / rel.relative_to("skills") for rel in CATALOG_FILES]
+        installed[0].parent.mkdir()
+        for path in installed:
+            path.write_text("untrusted client content", encoding="utf-8")
+        for mode in ("present", "case variant", "missing"):
+            with self.subTest(mode=mode):
+                if mode == "case variant":
+                    installed = [path.rename(path.with_name(path.name.upper())) for path in installed]
+                if mode == "missing":
+                    for path in installed:
+                        path.unlink()
+                result = run_sync(self.script, "--skills-root", str(self.source), "--skill", "0-learn")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                for rel in CATALOG_FILES:
+                    self.assertEqual((self.checkout / rel).read_bytes(), (REPO_ROOT / rel).read_bytes())
+
     def test_full_sync_lifecycle_and_guards(self) -> None:
         index_path = self.checkout / ".git" / "index"
         initial_index_hash = file_sha256(index_path)
@@ -119,14 +150,14 @@ class SyncUploadTests(unittest.TestCase):
         preview_lines = [line for line in preview.stdout.splitlines() if line.strip()]
         self.assertEqual(len(preview_lines), 2 * len(WORKFLOW_SKILLS) + len(PERSONAL_SKILLS) + 2)
         self.assertEqual(file_sha256(index_path), initial_index_hash)
-        self.assertFalse((self.checkout / "skills").exists())
+        self.assert_catalog_only()
         self.assertFalse((self.checkout / ".git" / "FETCH_HEAD").exists())
         self.assertEqual(run_git(self.checkout, "rev-parse", "HEAD"), self.initial)
 
         # An empty remote would implicitly publish the checkout's entire history.
         self.assert_rejected(["--skills-root", str(self.source), "--push"], self.initial)
         self.assertEqual(run_git(self.remote, "for-each-ref"), "")
-        self.assertFalse((self.checkout / "skills").exists())
+        self.assert_catalog_only()
         run_git(self.checkout, "push", "origin", "main")
         # 2. Push only the new sync commit, even with configured tag following.
         run_git(self.checkout, "config", "--local", "push.followTags", "true")
@@ -270,11 +301,11 @@ class SyncUploadTests(unittest.TestCase):
         args = ["--skills-root", str(self.source)]
         self.assert_rejected([*args, "--pu"], "unrecognized arguments")
         self.assert_rejected([*args, "--push", "--no-push"], "not allowed")
-        self.assertFalse((self.checkout / "skills").exists())
+        self.assert_catalog_only()
         run_git(self.checkout, "remote", "remove", "origin")
         result = run_sync(self.script, *args, "--push", "--preview")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertFalse((self.checkout / "skills").exists())
+        self.assert_catalog_only()
         for flags in ([], ["--no-push"]):
             result = run_sync(self.script, *args, *flags)
             self.assertEqual(result.returncode, 0, result.stderr)
@@ -289,7 +320,7 @@ class SyncUploadTests(unittest.TestCase):
         for remote in (other, self.remote):
             run_git(self.checkout, "remote", "set-url", "--add", "--push", "origin", str(remote))
             self.assert_rejected(["--skills-root", str(self.source), "--push"], "one origin push URL")
-            self.assertFalse((self.checkout / "skills").exists())
+            self.assert_catalog_only()
             self.assertEqual(run_git(self.checkout, "rev-parse", "HEAD"), self.initial)
             self.assertEqual(run_git(self.remote, "rev-parse", "main"), self.initial)
             self.assertEqual(run_git(other, "for-each-ref"), "")
@@ -301,7 +332,7 @@ class SyncUploadTests(unittest.TestCase):
         run_git(self.checkout, "commit", "-m", "Unrelated unpublished note")
         head = run_git(self.checkout, "rev-parse", "HEAD")
         self.assert_rejected(["--skills-root", str(self.source), "--push"], "Unrelated unpublished note")
-        self.assertFalse((self.checkout / "skills").exists())
+        self.assert_catalog_only()
         self.assertEqual(run_git(self.checkout, "rev-parse", "HEAD"), head)
         self.assertEqual(run_git(self.checkout, "status", "--porcelain"), "")
         self.assertEqual(run_git(self.remote, "rev-parse", "main"), self.initial)

@@ -13,6 +13,22 @@ spec.loader.exec_module(replay)
 
 
 class ReplayTest(unittest.TestCase):
+    def test_dry_run_cannot_replace_evidence_grade(self):
+        with patch("sys.argv", ["replay", "--dry-run", "--repo", "new", "--evidence", "e"]), \
+             patch("sys.stderr"), self.assertRaises(SystemExit) as exc:
+            replay.main()
+        self.assertEqual(exc.exception.code, 2)
+
+    def test_duplicate_outcomes_cannot_overwrite_failures(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "input"
+            path.write_text('{"expect":{"ok":false,"ok":true}}', encoding="utf-8")
+            with patch.object(replay, "CASES", path), self.assertRaisesRegex(ValueError, "duplicate"):
+                replay.suite()
+            path.write_text('{"observations":{"R01":{},"R01":{}}}', encoding="utf-8")
+            with patch.object(replay, "git", return_value=""), self.assertRaisesRegex(ValueError, "duplicate"):
+                replay.grade(tmp, path, {}, "digest")
+
     def test_evidence_and_missing_results(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
