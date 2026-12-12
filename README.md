@@ -73,7 +73,7 @@ Git 护栏用于防误操作，拦截常见的整库暂存、丢弃改动、强�
 codex -a never -c windows.sandbox=mxc exec -s read-only --disable apps --disable plugins -c mcp_servers.node_repl.enabled=false "用一名无历史 reviewer 独评 git diff --cached 相对 HEAD 的改动。"
 ```
 
-这些开关仅对本次运行生效。[MXC](https://learn.chatgpt.com/docs/windows/windows-sandbox) 隔离本地命令，外部工具另受各自权限控制。若本机还有其他可写 MCP 服务，需单独停用。部分 Windows 环境下 Git 读取未暂存差异会失败，可用 `git ls-files -m` 确认遗漏，再对照源码与基线。
+这些开关仅对本次运行生效。[MXC](https://learn.chatgpt.com/docs/windows/windows-sandbox) 隔离本地命令，外部工具另受各自权限控制。若本机还有其他可写 MCP 服务，需单独停用。Git 无法枚举工作区时，见[只读评审](skills/0-review/references/git-scope.md)。
 
 </details>
 
