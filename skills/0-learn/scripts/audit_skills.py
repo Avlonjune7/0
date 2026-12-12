@@ -17,10 +17,11 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from textwrap import dedent
 
 DEFAULT_SKILLS_DIR = Path(__file__).resolve().parents[2]
-EXPECTED_SKILLS = ("0-setup", "0-plan", "0-build", "0-review", "0-optimize", "0-handoff", "0-learn", "0-retro", "me-ui", "me-tools")
-RETIRED_SKILLS: tuple[str, ...] = ("me-style",)
+EXPECTED_SKILLS = ("0-docs", "0-plan", "0-build", "0-review", "0-optimize", "0-handoff", "0-learn", "0-retro", "me-ui", "me-tools")
+RETIRED_SKILLS: tuple[str, ...] = ("me-style", "0-setup")
 
 TRIGGER_KEYWORDS = {
     "me-tools": [".zip", "EdgeOne Pages", "Windows SQLite", "Debian/宝塔/systemd/私有仓服务部署更新", "普通项目日常命令不触发"],
@@ -98,10 +99,8 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
         if len(text) > max_chars:
             errors.append(f"{name}/SKILL.md exceeds limit ({len(text)}/{max_chars} chars)")
 
-        if is_workflow and fm.get("disable-model-invocation") != "true":
-            errors.append(f"{name}: workflow skill must set disable-model-invocation: true")
-        if not is_workflow and fm.get("disable-model-invocation") == "true":
-            errors.append(f"{name}: preference skill must not set disable-model-invocation: true")
+        if "disable-model-invocation" in fm and fm["disable-model-invocation"] != str(is_workflow).lower():
+            errors.append(f"{name}: disable-model-invocation conflicts with invocation policy")
 
         yaml_path = sdir / "agents" / "openai.yaml"
         if not yaml_path.is_file():
@@ -109,7 +108,11 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
         else:
             ytext = yaml_path.read_text(encoding="utf-8")
             expected_implicit = "false" if is_workflow else "true"
-            if f"allow_implicit_invocation: {expected_implicit}" not in ytext:
+            # Only direct policy keys count, never examples inside an indented scalar.
+            blocks = re.findall(r"^policy:[ \t]*\n((?:[ \t]+.*\n?)*)", ytext, re.M)
+            fields = dedent(blocks[0]) if len(blocks) == 1 else ""
+            flags = re.findall(r"^allow_implicit_invocation:[ \t]+(\S+)[ \t]*(?:#.*)?$", fields, re.M)
+            if flags != [expected_implicit]:
                 errors.append(f"{name}: openai.yaml must set allow_implicit_invocation: {expected_implicit}")
 
         ref_dir = sdir / "references"
@@ -143,7 +146,7 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
         if sdir.is_dir():
             md_files += [p.relative_to(repo_root).as_posix() for p in sdir.rglob("*.md")]
 
-    checker = skills_dir / "0-setup" / "scripts" / "check_links.py"
+    checker = skills_dir / "0-docs" / "scripts" / "check_links.py"
     if md_files:
         if not checker.is_file():
             errors.append(f"missing link checker: {checker}")

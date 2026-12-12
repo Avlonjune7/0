@@ -13,8 +13,8 @@ disable-model-invocation: true
 
 ## Spec
 
-- 缺本地 Git 或根 `AGENTS.md` 时先按 `0-setup` 极简接入。尚缺的 `verify` 列入首个施工阶段。
-- 路径以用户指定为先。需入库或已有约定时用 `docs/specs/<主题>.md`，否则用 `.specs/<主题>.md`，将该目录加入 `git rev-parse --git-path info/exclude` 返回的文件。
+- 只定方案时不初始化项目。尚缺的 `verify` 列入首个施工阶段。
+- 路径遵循用户指定或项目约定。需入库时用 `docs/specs/<主题>.md`，否则用 `.specs/<主题>.md`。仅在 Git 工作树中将本地草稿目录加入 `git rev-parse --git-path info/exclude` 返回的文件。
 - 初稿标 `状态：草案`。正文保留三项，关键事实附路径与行号。
   1. 目标与 MVP 边界。
   2. 入口、输入输出、数据或状态流转、兼容与回滚。仅在有依赖、回滚边界或确认点时分阶段。

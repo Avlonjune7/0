@@ -1,6 +1,6 @@
 ---
 name: 0-build
-description: 按已批 Spec 或明确需求实施、验证并本地交付。需先定方案用 0-plan，项目接入与文档漂移用 0-setup。
+description: 按已批 Spec 或明确需求实施、验证并本地交付。需先定方案用 0-plan。
 disable-model-invocation: true
 ---
 

@@ -12,9 +12,10 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from textwrap import dedent
 
 ALL_SKILL_NAMES = (
-    "0-setup",
+    "0-docs",
     "0-plan",
     "0-build",
     "0-review",
@@ -42,11 +43,6 @@ ENV_FILE_RE = re.compile(r"^\.env(?:\.|$)", re.IGNORECASE)
 ENV_SAFE_RE = re.compile(r"^\.env\.(?:example|sample|template)$", re.IGNORECASE)
 PRIVATE_NAME_RE = re.compile(r"^(?:id_(?:rsa|dsa|ecdsa|ed25519)|credentials\.json)$", re.IGNORECASE)
 FRONTMATTER_RE = re.compile(r"\A---[ \t]*\r?\n(?P<fields>.*?)^---[ \t]*\r?$", re.MULTILINE | re.DOTALL)
-POLICY_BLOCK_RE = re.compile(r"^policy:[ \t]*\r?\n(?P<fields>(?:[ \t]+[^\r\n]*\r?\n?)*)", re.MULTILINE)
-ALLOW_IMPLICIT_FALSE_RE = re.compile(
-    r"^[ \t]+allow_implicit_invocation:[ \t]+false[ \t]*(?:#[^\r\n]*)?\r?$",
-    re.MULTILINE,
-)
 
 
 class SyncError(RuntimeError):
@@ -240,8 +236,12 @@ def sync_skills(
             metadata_path = source_dir / "agents" / "openai.yaml"
             if metadata_path not in files:
                 raise SyncError(f"{name} requires agents/openai.yaml.")
-            policy = POLICY_BLOCK_RE.search(metadata_path.read_text(encoding="utf-8"))
-            if not policy or not ALLOW_IMPLICIT_FALSE_RE.search(policy.group("fields")):
+            ytext = metadata_path.read_text(encoding="utf-8")
+            # Only direct policy keys count, never examples inside an indented scalar.
+            blocks = re.findall(r"^policy:[ \t]*\n((?:[ \t]+.*\n?)*)", ytext, re.M)
+            fields = dedent(blocks[0]) if len(blocks) == 1 else ""
+            flags = re.findall(r"^allow_implicit_invocation:[ \t]+(\S+)[ \t]*(?:#.*)?$", fields, re.M)
+            if flags != ["false"]:
                 raise SyncError(f"{name} must retain policy.allow_implicit_invocation: false.")
 
         for src_file in files:

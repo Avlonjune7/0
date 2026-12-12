@@ -12,7 +12,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SYNC_SCRIPT = REPO_ROOT / "scripts" / "sync.py"
-WORKFLOW_SKILLS = ("0-setup", "0-plan", "0-build", "0-review", "0-optimize", "0-handoff", "0-learn", "0-retro")
+WORKFLOW_SKILLS = ("0-docs", "0-plan", "0-build", "0-review", "0-optimize", "0-handoff", "0-learn", "0-retro")
 PERSONAL_SKILLS = ("me-ui", "me-tools")
 
 
@@ -203,11 +203,16 @@ class SyncUploadTests(unittest.TestCase):
         saved_policy = workflow_policy.read_text(encoding="utf-8")
         workflow_policy.unlink()
         self.assert_rejected(["--skills-root", str(self.source), "--no-push"], "0-build requires agents/openai.yaml")
-        workflow_policy.write_text(personal_policy, encoding="utf-8")
-        self.assert_rejected(
-            ["--skills-root", str(self.source), "--no-push"],
-            "0-build must retain policy.allow_implicit_invocation: false",
-        )
+        for invalid in (
+            personal_policy,
+            "policy:\n  nested:\n    allow_implicit_invocation: false\n",
+            "policy:\n  example: |\n    allow_implicit_invocation: false\n",
+        ):
+            workflow_policy.write_text(invalid, encoding="utf-8")
+            self.assert_rejected(
+                ["--skills-root", str(self.source), "--no-push"],
+                "0-build must retain policy.allow_implicit_invocation: false",
+            )
         workflow_policy.write_text(saved_policy, encoding="utf-8")
 
         # 6. Dirty checkout guard preserves untracked work.

@@ -33,7 +33,7 @@ python -B scripts/deploy.py --check
 | --- | --- |
 | Codex | 全局规则、子代理、命令策略、Git 护栏、技能 |
 | Antigravity | 全局规则、Git 护栏、技能 |
-| Claude Code | 已有 `~/.claude` 时同步 `CLAUDE.md`、Git 护栏和技能 |
+| Claude Code（可选） | 仅当能找到 `claude` 命令且已有 `~/.claude` 时同步，残留目录不触发安装 |
 | cc-switch | 本机配置的技能目录存在时同步技能 |
 | Gemini CLI | 已有 `~/.gemini/skills` 时仅同步技能（未接硬护栏） |
 
@@ -46,7 +46,7 @@ Git 护栏用于防误操作，拦截常见的整库暂存、丢弃改动、强�
 | `python -B scripts/deploy.py --global-only` | 只同步全局规则、子代理、策略和护栏 |
 | `python -B scripts/deploy.py --skills-only --check` | 只检查技能文件差异 |
 
-部署会覆盖本机受管技能并清理已退役技能目录。先用上表的 `--skills-only --check` 核对差异。
+部署会覆盖本机受管技能并清理已退役技能目录（含旧版 `0-setup`）。先用上表的 `--skills-only --check` 核对差异，保留需要的本机改动。
 
 ### 仓库入口
 
@@ -79,7 +79,9 @@ codex -a never -c windows.sandbox=mxc exec -s read-only --disable apps --disable
 
 ### 技能入口
 
-8 个 `0-*` 工作流由用户显式调用。Codex 用 `$技能名`，Antigravity 和 Claude Code 用 `/技能名`。`me-ui` 和 `me-tools` 可按任务自动触发。
+8 个 `0-*` 工作流按需点名，Codex 用 `$技能名`，Antigravity 用 `/技能名`。Codex 通过调用策略关闭自动选择，Antigravity 依靠技能描述区分适用场景。`me-ui` 和 `me-tools` 可按任务自动触发。
+
+接入项目、核对或修订文档时直接说明范围即可。仅检查时只读。需要为全库、复杂模块或完整业务流程深度建档时，调用 `0-docs`。
 
 ```mermaid
 flowchart TD
@@ -97,7 +99,7 @@ flowchart TD
 | --- | --- | --- |
 | 研发主干 | [0-plan](skills/0-plan/SKILL.md) | 主脑定方案：澄清边界并落盘纯文本 Markdown Spec（不改代码） |
 | 研发主干 | [0-build](skills/0-build/SKILL.md) | 执行端施工：按已批 Spec 或明确需求小步实施、验证与按级评审 |
-| 按需工具 | [0-setup](skills/0-setup/SKILL.md) | 项目接入、文档漂移核对与工作区清理 |
+| 按需工具 | [0-docs](skills/0-docs/SKILL.md) | 从源码梳理模块边界、业务流程和验证入口，建立文档导航 |
 | 按需工具 | [0-review](skills/0-review/SKILL.md) | 只读评审规格、技术方案或代码变更，默认主会话完成，L2 或点名独评时启用独立评审 |
 | 按需工具 | [0-optimize](skills/0-optimize/SKILL.md) | 全工程优化，Agent 项目同时检查提示词、技能读取与重复执行 |
 | 按需工具 | [0-handoff](skills/0-handoff/SKILL.md) | 换工具、换目录或分出支线时的本地交接 |

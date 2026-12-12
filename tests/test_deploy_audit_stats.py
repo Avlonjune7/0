@@ -36,7 +36,7 @@ def make_audit_skills(root: Path) -> None:
         (root / name / "SKILL.md").write_text(header + delimiter, encoding="utf-8")
         policy = Path(name, "agents", "openai.yaml")
         shutil.copyfile(source / policy, root / policy)
-    checker = Path("0-setup", "scripts", "check_links.py")
+    checker = Path("0-docs", "scripts", "check_links.py")
     (root / checker).parent.mkdir()
     shutil.copyfile(source / checker, root / checker)
 
@@ -58,6 +58,32 @@ def run_stats(sessions_dir: Path, *args: str, thread_id: str | None = None) -> s
 
 
 class DeployAuditStatsTest(unittest.TestCase):
+    def test_docs_requires_direct_invocation_policy(self):
+        with TemporaryDirectory() as tmp:
+            skills = Path(tmp)
+            make_audit_skills(skills)
+            policy = skills / "0-docs" / "agents" / "openai.yaml"
+            for fields in (
+                "  # allow_implicit_invocation: false\n  allow_implicit_invocation: true",
+                "  nested:\n    allow_implicit_invocation: false",
+                "  example: |\n    allow_implicit_invocation: false",
+            ):
+                with self.subTest(fields=fields):
+                    policy.write_text(f"policy:\n{fields}\n", encoding="utf-8")
+                    self.assertTrue(any("0-docs: openai.yaml" in e for e in audit_mod.audit(skills)))
+
+    def test_inactive_client_directory_does_not_enable_automatic_install(self):
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            skills = home / ".claude" / "skills"
+            skills.mkdir(parents=True)
+            with patch.object(Path, "home", return_value=home), patch("shutil.which", return_value=None):
+                deploy = load_module("deploy_without_cli", "scripts/deploy.py")
+                install = load_module("install_without_cli", "scripts/install.py")
+            self.assertNotIn(skills, deploy.resolve_targets(None, check=True)[0])
+            self.assertEqual(install.run_install(), 0)
+            self.assertEqual(list(skills.parent.iterdir()), [skills])
+
     def test_audit_passes_on_repository_skills(self):
         subprocess.run([sys.executable, "-B", audit_mod.__file__, "--repo-root", str(WORKSPACE)], check=True)
 
@@ -165,30 +191,30 @@ class DeployAuditStatsTest(unittest.TestCase):
             target = Path(tmp) / "target"
             target.mkdir()
             self.assertEqual(deploy_mod.deploy(targets=[target], check=False), 0)
-            retired_dir = target / "0-retired"
-            retired_dir.mkdir()
-            (retired_dir / "SKILL.md").write_text("---\nname: 0-retired\n---\n", encoding="utf-8")
-            (target / ".0-retired.bak").mkdir()
-            with patch.object(deploy_mod, "RETIRED_SKILLS", ["0-retired"]), \
-                 patch.object(audit_mod, "RETIRED_SKILLS", ("0-retired",)):
-                errors = audit_mod.audit(target)
-                self.assertTrue(any("0-retired: retired skill directory must be removed" in e for e in errors))
-                with patch("sys.stdout", new_callable=io.StringIO) as out:
-                    self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 1)
-                self.assertIn(str(retired_dir), out.getvalue())
-                self.assertIn(str(target / ".0-retired.bak"), out.getvalue())
-                self.assertTrue(retired_dir.exists())
-                self.assertEqual(deploy_mod.deploy(targets=[target], check=False), 0)
-                self.assertFalse(retired_dir.exists())
-                self.assertFalse((target / ".0-retired.bak").exists())
-                self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 0)
-                self.assertEqual(audit_mod.audit(target), [])
+            retired_dir = target / "0-setup"
+            (target / "0-docs").rename(retired_dir)
+            (retired_dir / "SKILL.md").write_text("---\nname: 0-setup\n---\n", encoding="utf-8")
+            (target / ".0-setup.bak").mkdir()
+            errors = audit_mod.audit(target)
+            self.assertTrue(any("0-setup: retired skill directory must be removed" in e for e in errors))
+            with patch("sys.stdout", new_callable=io.StringIO) as out:
+                self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 1)
+            self.assertIn(str(retired_dir), out.getvalue())
+            self.assertIn(str(target / ".0-setup.bak"), out.getvalue())
+            self.assertTrue(retired_dir.exists())
+            self.assertFalse((target / "0-docs").exists())
+            self.assertEqual(deploy_mod.deploy(targets=[target], check=False), 0)
+            self.assertFalse(retired_dir.exists())
+            self.assertFalse((target / ".0-setup.bak").exists())
+            self.assertTrue((target / "0-docs" / "scripts" / "check_links.py").is_file())
+            self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 0)
+            self.assertEqual(audit_mod.audit(target), [])
 
             # Verify broken link detection in --skills-root mode and missing checker reporting
             with (target / "0-build" / "SKILL.md").open("a", encoding="utf-8") as entry:
                 entry.write("\n[bad](missing.md)\n")
             self.assertTrue(any("broken links" in e for e in audit_mod.audit(target)))
-            (target / "0-setup" / "scripts" / "check_links.py").unlink()
+            (target / "0-docs" / "scripts" / "check_links.py").unlink()
             self.assertTrue(any("missing link checker" in e for e in audit_mod.audit(target)))
 
     def test_stats_measures_peak_context_and_failed_commands(self):
