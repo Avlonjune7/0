@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
+from functools import lru_cache
 import json
 import ntpath
 import os
@@ -24,6 +25,12 @@ def open_jsonl(path: Path):
 def absolute_path(raw):
     if not isinstance(raw, str) or not raw:
         return None
+    return _parse_path(raw)
+
+
+@lru_cache(maxsize=128)
+def _parse_path(raw):
+    # A rollout repeats the same working directory across thousands of records.
     if PureWindowsPath(raw).is_absolute():
         return PureWindowsPath(ntpath.normpath(raw))
     if raw.startswith("/"):

@@ -26,6 +26,21 @@ audit_mod = load_module("audit_mod", "skills/0-learn/scripts/audit_skills.py")
 stats_mod = load_module("stats_mod", "skills/0-learn/scripts/stats.py")
 
 
+def make_audit_skills(root: Path) -> None:
+    # Keep real metadata and link checking without copying the entire UI catalog.
+    source = WORKSPACE / "skills"
+    for name in audit_mod.EXPECTED_SKILLS:
+        (root / name / "agents").mkdir(parents=True)
+        entry = (source / name / "SKILL.md").read_text(encoding="utf-8")
+        header, delimiter, _ = entry.partition("\n---\n")
+        (root / name / "SKILL.md").write_text(header + delimiter, encoding="utf-8")
+        policy = Path(name, "agents", "openai.yaml")
+        shutil.copyfile(source / policy, root / policy)
+    checker = Path("0-setup", "scripts", "check_links.py")
+    (root / checker).parent.mkdir()
+    shutil.copyfile(source / checker, root / checker)
+
+
 def run_stats(sessions_dir: Path, *args: str, thread_id: str | None = None) -> str:
     env = os.environ.copy()
     if thread_id is None:
@@ -50,7 +65,7 @@ class DeployAuditStatsTest(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             repo = Path(tmp).resolve()
             skills = repo / "skills"
-            shutil.copytree(WORKSPACE / "skills", skills)
+            make_audit_skills(skills)
             (repo / "evals").mkdir()
             entries = ("AGENTS.md", "evals/triggers.md")
             for rel in entries:
@@ -75,7 +90,7 @@ class DeployAuditStatsTest(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             source, target = root / "src", root / "target"
-            shutil.copytree(WORKSPACE / "skills", source)
+            make_audit_skills(source)
             target.mkdir()
             existing = target / deploy_mod.SKILLS[0]
             existing.mkdir()
@@ -99,7 +114,7 @@ class DeployAuditStatsTest(unittest.TestCase):
     def test_audit_detects_missing_trigger_keyword_and_size_limit(self):
         with TemporaryDirectory(prefix="audit-test-") as tmp:
             root = Path(tmp)
-            deploy_mod.deploy(targets=[root], check=False)
+            make_audit_skills(root)
             me_ui = root / "me-ui" / "SKILL.md"
             me_ui.write_text("---\nname: me-ui\ndescription: short desc without keywords\n---\n" + ("x" * 1600), encoding="utf-8")
             errors = audit_mod.audit(root)
@@ -144,7 +159,11 @@ class DeployAuditStatsTest(unittest.TestCase):
 
     def test_deploy_and_audit_handle_retired_skill_directories(self):
         with TemporaryDirectory(prefix="deploy-retired-") as tmp:
-            target = Path(tmp)
+            source = Path(tmp) / "source"
+            make_audit_skills(source)
+            self.enterContext(patch.object(deploy_mod, "REPO_SKILLS", source))
+            target = Path(tmp) / "target"
+            target.mkdir()
             self.assertEqual(deploy_mod.deploy(targets=[target], check=False), 0)
             retired_dir = target / "0-retired"
             retired_dir.mkdir()
@@ -166,10 +185,8 @@ class DeployAuditStatsTest(unittest.TestCase):
                 self.assertEqual(audit_mod.audit(target), [])
 
             # Verify broken link detection in --skills-root mode and missing checker reporting
-            (target / "0-build" / "SKILL.md").write_text(
-                (WORKSPACE / "skills" / "0-build" / "SKILL.md").read_text(encoding="utf-8") + "\n[bad](missing.md)\n",
-                encoding="utf-8",
-            )
+            with (target / "0-build" / "SKILL.md").open("a", encoding="utf-8") as entry:
+                entry.write("\n[bad](missing.md)\n")
             self.assertTrue(any("broken links" in e for e in audit_mod.audit(target)))
             (target / "0-setup" / "scripts" / "check_links.py").unlink()
             self.assertTrue(any("missing link checker" in e for e in audit_mod.audit(target)))
@@ -371,9 +388,10 @@ class DeployAuditStatsTest(unittest.TestCase):
     def test_audit_reference_soft_warn_and_hard_limits(self):
         with TemporaryDirectory(prefix="audit-ref-limits-") as tmp:
             skills = Path(tmp) / "skills"
-            shutil.copytree(WORKSPACE / "skills", skills)
+            make_audit_skills(skills)
             target_label = "me-ui/references/workflow.md"
             ref = skills / "me-ui" / "references" / "workflow.md"
+            ref.parent.mkdir()
 
             def run_cli():
                 return subprocess.run(
@@ -427,12 +445,13 @@ class DeployAuditStatsTest(unittest.TestCase):
         with TemporaryDirectory(prefix="audit-budgets-") as tmp:
             repo = Path(tmp)
             skills = repo / "skills"
-            shutil.copytree(WORKSPACE / "skills", skills)
+            make_audit_skills(skills)
             (repo / "evals").mkdir()
             for rel in ("AGENTS.md", "evals/triggers.md"):
                 shutil.copyfile(WORKSPACE / rel, repo / rel)
 
             me_ui = skills / "me-ui" / "SKILL.md"
+            original_me = me_ui.read_bytes()
             kws = " ".join(audit_mod.TRIGGER_KEYWORDS["me-ui"])
             desc_250 = kws + " " + ("x" * (250 - len(kws) - 1))
             self.assertEqual(len(desc_250), 250)
@@ -448,15 +467,16 @@ class DeployAuditStatsTest(unittest.TestCase):
             self.assertEqual(audit_mod.audit(skills), [])
             me_ui.write_text(base_me + ("a" * (1501 - len(base_me))), encoding="utf-8")
             self.assertTrue(any("1501/1500 chars" in e for e in audit_mod.audit(skills)))
-            shutil.copyfile(WORKSPACE / "skills" / "me-ui" / "SKILL.md", me_ui)
+            me_ui.write_bytes(original_me)
 
             build_md = skills / "0-build" / "SKILL.md"
+            original_build = build_md.read_bytes()
             base_build = "---\nname: 0-build\ndescription: build\ndisable-model-invocation: true\n---\n"
             build_md.write_text(base_build + ("b" * (2500 - len(base_build))), encoding="utf-8")
             self.assertEqual(audit_mod.audit(skills), [])
             build_md.write_text(base_build + ("b" * (2501 - len(base_build))), encoding="utf-8")
             self.assertTrue(any("2501/2500 chars" in e for e in audit_mod.audit(skills)))
-            shutil.copyfile(WORKSPACE / "skills" / "0-build" / "SKILL.md", build_md)
+            build_md.write_bytes(original_build)
 
             agents_md = repo / "AGENTS.md"
             agents_md.write_text("c" * 1400, encoding="utf-8")

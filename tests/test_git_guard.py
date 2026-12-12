@@ -1,20 +1,35 @@
+import importlib.util
+import io
 import json
 import subprocess
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 GUARD = Path(__file__).resolve().parents[1] / "hooks" / "git_guard.py"
+_spec = importlib.util.spec_from_file_location("git_guard", GUARD)
+guard = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(guard)
+
+
+def command_payload(command: str, agy: bool) -> str:
+    payload = {"toolCall": {"name": "run_command", "args": {"CommandLine": command}}} if agy else {"tool_name": "Bash", "tool_input": {"command": command}}
+    return json.dumps(payload)
 
 
 def run(command: str, agy: bool = False) -> str:
-    payload = {"toolCall": {"name": "run_command", "args": {"CommandLine": command}}} if agy else {"tool_name": "Bash", "tool_input": {"command": command}}
-    return run_payload(json.dumps(payload), agy)
+    return run_payload(command_payload(command, agy), agy)
 
 
 def run_payload(payload: str, agy: bool = False) -> str:
-    argv = [sys.executable, str(GUARD)] + (["--agy"] if agy else [])
-    return subprocess.run(argv, input=payload, capture_output=True, text=True, encoding="utf-8", check=True).stdout
+    argv = [str(GUARD)] + (["--agy"] if agy else [])
+    with io.TextIOWrapper(io.BytesIO(payload.encode())) as stdin, \
+            patch.object(sys, "argv", argv), patch.object(sys, "stdin", stdin), \
+            patch.object(sys, "stdout", new_callable=io.StringIO) as stdout:
+        if guard.main() != 0:
+            raise AssertionError("Git guard returned a nonzero exit code")
+        return stdout.getvalue()
 
 
 class GitGuardTest(unittest.TestCase):
@@ -137,6 +152,15 @@ class GitGuardTest(unittest.TestCase):
         'git commit -m "avoid rm -rf / and format D:"',
         'echo "reg delete HKLM\\Software\\Test"',
     ]
+
+    def test_cli_matches_in_process_decisions(self):
+        for agy in (False, True):
+            argv = [sys.executable, "-B", str(GUARD)] + (["--agy"] if agy else [])
+            for command in ("git status", "git add ."):
+                with self.subTest(agy=agy, command=command):
+                    result = subprocess.run(argv, input=command_payload(command, agy), capture_output=True,
+                                            text=True, encoding="utf-8", check=True)
+                    self.assertEqual(result.stdout, run(command, agy))
 
     def test_blocked_codex(self):
         for cmd in self.blocked:
