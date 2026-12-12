@@ -5,11 +5,11 @@ description: 个人 UI 设计系统与工作流（设计参考：84 品牌蓝本
 
 # 个人 UI 设计系统与工作流
 
-以用户本次要求和项目根 `DESIGN.md` 为准。新项目或明确重新选型时，强制统一使用 **shadcn（React 用 `shadcn/ui`，Vue 用 `shadcn-vue`）**；既有项目沿用现成体系不臆断迁移。
+以用户本次要求和项目根 `DESIGN.md` 为准。新项目或明确重新选型时统一使用 **shadcn（React 用 `shadcn/ui`，Vue 用 `shadcn-vue`）**；既有项目沿用现成体系。
 
 同级元素沿用项目规范和公共样式。用户要求与现状不一致时，先核对是否已有页面偏离规范；确需改变规范时，说明影响范围，确认全局调整或局部例外。
 
-- **设计参考（严禁批量加载全库，按需只读选中的 1 份主参考；叠加可选布局时再按需读对应布局文档）**：
+- **设计参考（只读选中的 1 份主参考，叠加布局时再读对应布局文档）**：
   - **品牌蓝本**（84 套，`brands/` 为唯一真相源）→ 查 [brands-catalog.md](brands-catalog.md)
   - **风格蓝本**（136 套：133 视觉风格 + 3 套完整视觉版式 `scrollytelling` / `parallax-editorial` / `horizontal-gallery`，`styles/` 为唯一真相源）→ 查 [styles-catalog.md](styles-catalog.md)
   - **可选布局参考**（15 套纯内容排布，见 [styles-catalog.md](styles-catalog.md)）：始终可选、不占主参考名额，借用时须注明用于具体页面或区域。

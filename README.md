@@ -79,7 +79,7 @@ flowchart TD
 | 研发主干 | [0-plan](skills/0-plan/SKILL.md) | 主脑定方案：澄清边界并落盘纯文本 Markdown Spec（不改代码） |
 | 研发主干 | [0-build](skills/0-build/SKILL.md) | 执行端施工：按已批 Spec 或明确需求小步实施、验证与按级评审 |
 | 按需工具 | [0-setup](skills/0-setup/SKILL.md) | 项目接入、文档漂移核对与工作区清理 |
-| 按需工具 | [0-review](skills/0-review/SKILL.md) | 独立只读评审规格、技术方案或代码变更 |
+| 按需工具 | [0-review](skills/0-review/SKILL.md) | 只读评审规格、技术方案或代码变更，默认主会话完成，L2 或点名独评时启用独立评审 |
 | 按需工具 | [0-optimize](skills/0-optimize/SKILL.md) | 全工程降复杂度和性能优化 |
 | 按需工具 | [0-handoff](skills/0-handoff/SKILL.md) | 换工具、换目录或分出支线时的本地交接 |
 | 按需工具 | [0-learn](skills/0-learn/SKILL.md) | 会话复盘和规则维护 |
