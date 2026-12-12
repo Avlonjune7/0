@@ -105,6 +105,29 @@ class ProjectSessionsTest(unittest.TestCase):
         self.assertEqual(r["sessions"][0]["messages"][0]["text"], "owned")
         self.assertEqual(len(r["sessions"][0]["messages"]), 1)
 
+    def test_guardians_excluded_by_source_once_per_project_session(self):
+        guardian = {"subagent": {"other": "guardian"}}
+        approval = (meta("g", "/app", source=guardian), message("approval history"),
+                    {"type": "event_msg", "payload": {"type": "agent_message", "message": "allow"}})
+        self.log("active/g.jsonl", *approval)
+        self.log_zst("archive/g.jsonl.zst", *approval)
+        self.log("empty.jsonl", meta("empty", "/app", source=guardian))
+        self.log("outside.jsonl", meta("foreign", "/app-old", source=guardian), message("/app"))
+        self.log("switch.jsonl", meta("switch", "/other", source=guardian),
+                 {"type": "turn_context", "payload": {"cwd": "/app/sub"}}, message("hidden"))
+        self.log("user.jsonl", meta("user", "/app", source="vscode"), message("guardian"))
+        self.log("agent.jsonl", meta("agent", "/app", source={"subagent": {"other": "reviewer"}}),
+                 message("review"))
+        self.log("worker.jsonl", meta("worker", "/app", source={"subagent": {"thread_spawn": {}}}),
+                 meta("inherited", "/app", source=guardian), message("inherited approval"),
+                 {"type": "event_msg", "payload": {"type": "thread_settings_applied", "thread_id": "worker"}},
+                 message("implementation"))
+        r = collect("/app", [self.root])
+        self.assertEqual(r["excluded_guardians"], 3)
+        self.assertEqual((r["found"], r["with_text"]), (3, 3))
+        self.assertEqual({e["id"]: [m["text"] for m in e["messages"]] for e in r["sessions"]},
+                         {"user": ["guardian"], "agent": ["review"], "worker": ["implementation"]})
+
     def test_spawned_child_and_plain_event_fallback(self):
         self.log("child.jsonl", meta("c", "/app", source={"subagent": {"thread_spawn":
                  {"parent_thread_id": "p"}}}), meta("p", "/other"), message("foreign"),

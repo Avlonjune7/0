@@ -75,9 +75,10 @@ def timestamp(raw):
     return str(raw or "")
 
 
-def scan(path, root, sessions, seen, issues, known_paths):
+def scan(path, root, sessions, seen, issues, known_paths, guardians):
     sid = cwd = client = parent = None
     inherited = False
+    guardian = False
     counts = Counter()
     event_turns = []
     recorded_text = Counter()
@@ -111,6 +112,9 @@ def scan(path, root, sessions, seen, issues, known_paths):
                 if sid is None:
                     client, sid = "codex", p.get("id")
                     cwd = p.get("cwd")
+                    source = p.get("source")
+                    agent = source.get("subagent") if isinstance(source, dict) else None
+                    guardian = isinstance(agent, dict) and agent.get("other") == "guardian"
                 elif p.get("id") != sid:
                     inherited = True
             if client == "codex":
@@ -120,6 +124,11 @@ def scan(path, root, sessions, seen, issues, known_paths):
                     continue
                 if kind == "turn_context" and "cwd" in p:
                     cwd = p["cwd"]
+                if guardian:
+                    if isinstance(sid, str) and sid and in_project(cwd, root):
+                        guardians.add(sid)
+                        return
+                    continue
                 if kind == "response_item" and p.get("type") == "message":
                     role = p.get("role")
                     text = body(p.get("content"), {"input_text", "output_text", "text"})
@@ -247,6 +256,7 @@ def collect(project, roots):
     root = absolute_path(project) or absolute_path(str(Path(project).resolve()))
     sessions, seen, issues = {}, set(), Counter()
     scanned = set()
+    guardians = set()
     available = []
     for folder in roots:
         known_paths = project_index(folder, root, sessions, issues)
@@ -276,7 +286,7 @@ def collect(project, roots):
                     continue
                 scanned.add(path)
                 try:
-                    scan(path, root, sessions, seen, issues, known_paths)
+                    scan(path, root, sessions, seen, issues, known_paths, guardians)
                 except unreadable_excs:
                     issues["unreadable_files"] += 1
     entries = []
@@ -288,6 +298,7 @@ def collect(project, roots):
         entries.append(entry)
     return {"project": str(root), "scanned_roots": available, "scanned_files": len(scanned), "found": len(entries),
             "with_text": sum(bool(e["messages"]) for e in entries),
+            "excluded_guardians": len(guardians),
             "issues": dict(issues), "sessions": entries}
 
 
