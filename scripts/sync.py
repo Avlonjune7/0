@@ -164,12 +164,21 @@ def paths_overlap(a: Path, b: Path) -> bool:
     return norm_a == norm_b or norm_a.startswith(norm_b + sep) or norm_b.startswith(norm_a + sep)
 
 
+def checked_origin(repo: Path) -> bytes:
+    """Verify that the remote checked before copying is the sole push target."""
+    fetch = run_git(repo, ["remote", "get-url", "origin"]).stdout.splitlines()
+    push = run_git(repo, ["remote", "get-url", "--push", "--all", "origin"]).stdout.splitlines()
+    if len(push) != 1 or not push[0] or push != fetch:
+        raise SyncError("Expected one origin push URL matching the fetch URL. Nothing was pushed.")
+    return push[0]
+
+
 def sync_skills(
     repo: Path,
     skills_root: Path,
     skills: list[str] | None = None,
     message: str = "Sync 0 skills",
-    no_push: bool = False,
+    no_push: bool = True,
     preview: bool = False,
 ) -> list[str]:
     if not message:
@@ -197,7 +206,6 @@ def sync_skills(
         raise SyncError("Switch this checkout to main before syncing.")
     local_head = git_lines(repo, ["rev-parse", "--verify", "HEAD"])[1][0]
 
-    run_git(repo, ["remote", "get-url", "origin"])
     assert_clean(repo, scope)
 
     if not os.path.lexists(skills_root):
@@ -267,6 +275,7 @@ def sync_skills(
 
     remote_head: str | None = None
     if not no_push:
+        origin = checked_origin(repo)
         fetch = subprocess.run(
             ["git", "--no-optional-locks", "-C", str(repo), "fetch", "--no-tags", "--quiet", "origin", "refs/heads/main"],
             capture_output=True,
@@ -333,6 +342,8 @@ def sync_skills(
         _, parents = git_lines(repo, ["show", "-s", "--format=%P", local_head])
         if parents != [remote_head]:
             raise SyncError("Local history changed during synchronization. Nothing was pushed.")
+        if checked_origin(repo) != origin:
+            raise SyncError("Origin changed during synchronization. Nothing was pushed.")
         _, push_out = git_lines(repo, ["push", "--no-follow-tags", "origin", f"{local_head}:refs/heads/main"])
         output_lines.extend(push_out)
 
@@ -341,7 +352,8 @@ def sync_skills(
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Synchronize local 0-* and me-* skills to this Git repository.",
+        description="Synchronize local 0-* and me-* skills and commit locally by default.",
+        allow_abbrev=False,
     )
     parser.add_argument(
         "--skills-root",
@@ -360,10 +372,18 @@ def build_parser() -> argparse.ArgumentParser:
         default="Sync 0 skills",
         help="Git commit message for the synchronized changes.",
     )
-    parser.add_argument(
-        "--no-push",
+    publish = parser.add_mutually_exclusive_group()
+    parser.set_defaults(push=False)
+    publish.add_argument(
+        "--push",
         action="store_true",
-        help="Synchronize and commit locally without pushing to origin.",
+        help="Push only the new synchronization commit to origin/main.",
+    )
+    publish.add_argument(
+        "--no-push",
+        action="store_false",
+        dest="push",
+        help="Commit locally without contacting origin (default).",
     )
     parser.add_argument(
         "--preview",
@@ -382,7 +402,7 @@ def main(argv: list[str] | None = None) -> int:
             skills_root=Path(args.skills_root),
             skills=args.skills,
             message=args.message,
-            no_push=args.no_push,
+            no_push=not args.push,
             preview=args.preview,
         )
     except SyncError as exc:

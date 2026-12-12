@@ -1,6 +1,6 @@
 interface:
   display_name: "0-learn 经验沉淀与效率体检"
-  short_description: "复盘当前会话，按需排查耗时与 Token，确认后验证并同步"
+  short_description: "复盘当前会话，按需排查耗时与 Token，采纳后本地验证，按授权发布"
   default_prompt: "使用 $0-learn 复盘当前会话，合并重复经验，先给精简提案。"
 
 policy:

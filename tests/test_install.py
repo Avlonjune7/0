@@ -50,7 +50,10 @@ class InstallTest(unittest.TestCase):
 
             self.assertTrue((codex / "AGENTS.md.bak").is_file())
             self.assertTrue((codex / "hooks.json.bak").is_file())
-            self.assertTrue((claude / "CLAUDE.md").is_file())
+            global_rules = (WORKSPACE / "global" / "AGENTS.md").read_bytes()
+            self.assertNotEqual(global_rules, (WORKSPACE / "AGENTS.md").read_bytes())
+            for target in (codex / "AGENTS.md", agy / "AGENTS.md", claude / "CLAUDE.md"):
+                self.assertEqual(target.read_bytes(), global_rules)
             self.assertTrue((claude / "hooks" / "git_guard.py").is_file())
             self.assertTrue((codex / "rules" / "default.rules").is_file())
             claude_settings = json.loads((claude / "settings.json").read_text(encoding="utf-8"))

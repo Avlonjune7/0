@@ -4,7 +4,7 @@ Can audit either the repository skills directory or an installed skills root (--
 Verifies:
 1. Frontmatter (name, description) and platform invocation policy (0-* manual, me-* implicit).
 2. 0-learn progressive disclosure limits (char budget only; line breaks are free for readability):
-   - root AGENTS.md (when auditing repo) <= 1400 chars
+   - global/AGENTS.md and root AGENTS.md (when auditing repo) <= 1400 chars each
    - me-* SKILL.md <= 1500 chars (description <= 250 chars); 0-* SKILL.md <= 2500 chars
    - references/*.md <= 5000 chars (WARN > 3000 chars; split by topic when growing) and flat single-level directory
 3. Trigger keywords from evals/triggers.md match me-tools / me-ui descriptions.
@@ -70,7 +70,7 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
     repo_root = skills_dir.parent if repository else skills_dir
     triggers_path = repo_root / "evals" / "triggers.md"
     if repository:
-        for required in ("AGENTS.md", "evals/triggers.md"):
+        for required in ("AGENTS.md", "global/AGENTS.md", "evals/triggers.md"):
             if not (repo_root / required).is_file():
                 errors.append(f"missing repository file: {repo_root / required}")
     trigger_keywords = (parse_trigger_evals(triggers_path) or TRIGGER_KEYWORDS) if repository else TRIGGER_KEYWORDS
@@ -133,11 +133,12 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
 
     md_files = []
     if repository:
-        root_agents = repo_root / "AGENTS.md"
-        if root_agents.is_file():
-            atext = root_agents.read_text(encoding="utf-8")
-            if len(atext) > 1400:
-                errors.append(f"AGENTS.md exceeds limit ({len(atext)}/1400 chars)")
+        for rel in ("AGENTS.md", "global/AGENTS.md"):
+            path = repo_root / rel
+            if path.is_file():
+                atext = path.read_text(encoding="utf-8")
+                if len(atext) > 1400:
+                    errors.append(f"{rel} exceeds limit ({len(atext)}/1400 chars)")
         for extra in ("README.md", "evals/triggers.md"):
             if (repo_root / extra).is_file():
                 md_files.append(extra)

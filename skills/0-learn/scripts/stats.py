@@ -37,7 +37,8 @@ def all_skill_references() -> list[str]:
 
 
 def analyze_file(path: Path) -> dict | None:
-    peak_in = total_in = cached_in = total_out = 0
+    peak_in = total_in = total_out = 0
+    cached_in = None
     commands = failed_cmds = subagents = tool_calls = 0
     result_chars = large_results = large_chars = 0
     thread_id = parent_id = None
@@ -89,6 +90,8 @@ def analyze_file(path: Path) -> dict | None:
                     et = pay.get("type")
                     if replaying_parent and et == "thread_settings_applied" and pay.get("thread_id") == thread_id:
                         commands = failed_cmds = tool_calls = subagents = duration_ms = 0
+                        peak_in = total_in = total_out = 0
+                        cached_in = None
                         result_chars = large_results = large_chars = 0
                         skill_hits.clear()
                         replaying_parent = False
@@ -105,20 +108,24 @@ def analyze_file(path: Path) -> dict | None:
                     usage = pay.get("usage") or {}
                     peak_in = max(peak_in, usage.get("input_tokens", 0))
                     tu = pay.get("thread_token_usage") or {}
-                    total_in = max(total_in, tu.get("input_tokens", 0))
-                    cached_in = max(cached_in, tu.get("cached_input_tokens", 0))
+                    # Both counters must come from the same cumulative record.
+                    if isinstance(inputs := tu.get("input_tokens"), int) and inputs >= total_in:
+                        total_in = inputs
+                        cached = tu.get("cached_input_tokens")
+                        cached_in = cached if isinstance(cached, int) and 0 <= cached <= inputs else None
                     total_out = max(total_out, tu.get("output_tokens", 0))
     except OSError:
         return None
 
     if total_in == 0 and tool_calls == 0:
         return None
-    cache_pct = (cached_in / total_in * 100) if total_in else 0.0
+    cache_pct = (cached_in / total_in * 100) if total_in and cached_in is not None else None
     return {
         "time": path.stem[8:24].replace("T", " "),
         "project": cwd or "-",
         "peak_k": peak_in / 1000,
         "in_k": total_in / 1000,
+        "uncached_in": total_in - cached_in if cached_in is not None else None,
         "cache_pct": cache_pct,
         "out_tok": total_out,
         "tools": tool_calls,
@@ -253,11 +260,11 @@ def diagnose_rows(rows: list[dict]) -> list[str]:
     if not meaningful:
         return []
     n = len(meaningful)
-    avg_cache = sum(r["cache_pct"] for r in meaningful) / n
+    cache_rates = [r["cache_pct"] for r in meaningful if r["cache_pct"] is not None]
     avg_out = sum(r["out_tok"] for r in meaningful) / n
     avg_tools = sum(r["tools"] for r in meaningful) / n
     hints: list[str] = []
-    if avg_cache < 75.0:
+    if cache_rates and (avg_cache := sum(cache_rates) / len(cache_rates)) < 75.0:
         hints.append(f"low cache hit ({avg_cache:.1f}% < 75%): avoid mid-session tool/prefix changes or excessive cold subagents")
     if avg_out >= 8000:
         hints.append(f"high output/reasoning ({avg_out:.0f} tok >= 8000): compare similar tasks for repeated work or verbose reports")
@@ -307,20 +314,25 @@ def main() -> int:
         return 0
 
     print("[Codex Local Session Metrics]")
-    print(f"{'Time':<16} {'Project':<16} {'Peak(K)':>8} {'In(K)':>8} {'Cache%':>7} {'Out':>6} {'Tools':>5} {'Cmd/Fail':>9} {'SubAg':>5} {'Time(s)':>8}")
-    print("-" * 96)
+    print(f"{'Time':<16} {'Project':<16} {'Peak(K)':>8} {'In(K)':>8} {'Uncached':>10} {'Cache%':>7} {'Out':>6} {'Tools':>5} {'Cmd/Fail':>9} {'SubAg':>5} {'Time(s)':>8}")
+    print("-" * 107)
     for r in rows:
         cf = f"{r['cmds']}/{r['fail']}"
-        print(f"{r['time']:<16} {r['project']:<16.16} {r['peak_k']:>8.1f} {r['in_k']:>8.1f} {r['cache_pct']:>6.1f}% {r['out_tok']:>6} {r['tools']:>5} {cf:>9} {r['agents']:>5} {r['sec']:>8.1f}")
-    print("-" * 96)
+        uncached = r["uncached_in"] if r["uncached_in"] is not None else "n/a"
+        cache = f"{r['cache_pct']:.1f}%" if r["cache_pct"] is not None else "n/a"
+        print(f"{r['time']:<16} {r['project']:<16.16} {r['peak_k']:>8.1f} {r['in_k']:>8.1f} {uncached:>10} {cache:>7} {r['out_tok']:>6} {r['tools']:>5} {cf:>9} {r['agents']:>5} {r['sec']:>8.1f}")
+    print("-" * 107)
     n = len(rows)
     avg_peak = sum(r["peak_k"] for r in rows) / n
     avg_in = sum(r["in_k"] for r in rows) / n
-    avg_cache = sum(r["cache_pct"] for r in rows) / n
+    avg_uncached = (round(sum(r["uncached_in"] for r in rows) / n)
+                    if all(r["uncached_in"] is not None for r in rows) else "n/a")
+    avg_cache = (f"{sum(r['cache_pct'] for r in rows) / n:.1f}%"
+                 if all(r["cache_pct"] is not None for r in rows) else "n/a")
     avg_out = sum(r["out_tok"] for r in rows) / n
     avg_tools = sum(r["tools"] for r in rows) / n
     avg_sec = sum(r["sec"] for r in rows) / n
-    print(f"{'AVERAGE':<33} {avg_peak:>8.1f} {avg_in:>8.1f} {avg_cache:>6.1f}% {avg_out:>6.0f} {avg_tools:>5.1f} {'':>15} {avg_sec:>8.1f}")
+    print(f"{'AVERAGE':<33} {avg_peak:>8.1f} {avg_in:>8.1f} {avg_uncached:>10} {avg_cache:>7} {avg_out:>6.0f} {avg_tools:>5.1f} {'':>15} {avg_sec:>8.1f}")
     total_chars = sum(r["result_chars"] for r in rows)
     if total_chars:
         count = sum(r["large_results"] for r in rows)

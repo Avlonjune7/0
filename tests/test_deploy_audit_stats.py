@@ -93,7 +93,8 @@ class DeployAuditStatsTest(unittest.TestCase):
             skills = repo / "skills"
             make_audit_skills(skills)
             (repo / "evals").mkdir()
-            entries = ("AGENTS.md", "evals/triggers.md")
+            (repo / "global").mkdir()
+            entries = ("AGENTS.md", "global/AGENTS.md", "evals/triggers.md")
             for rel in entries:
                 shutil.copyfile(WORKSPACE / rel, repo / rel)
             def run(*args):
@@ -236,10 +237,20 @@ class DeployAuditStatsTest(unittest.TestCase):
             self.assertAlmostEqual(res["peak_k"], 95.0)
             self.assertAlmostEqual(res["in_k"], 135.0)
             self.assertAlmostEqual(res["cache_pct"], 80.0)
+            self.assertEqual(res["uncached_in"], 27000)
+            output = run_stats(Path(tmp), "-n", "1")
+            self.assertIn("Uncached", output)
+            self.assertIn("27000", output)
             self.assertEqual(res["cmds"], 2)
             self.assertEqual(res["fail"], 1)
             self.assertEqual(res["agents"], 1)
             self.assertEqual(res["tools"], 2)
+            del events[-2]["payload"]["thread_token_usage"]["cached_input_tokens"]
+            log.write_text("\n".join(json.dumps(e) for e in events), encoding="utf-8")
+            self.assertIsNone(stats_mod.analyze_file(log)["uncached_in"])
+            output = run_stats(Path(tmp), "-n", "1")
+            self.assertIn("n/a", output)
+            self.assertNotIn("low cache hit", output)
 
     def test_stats_excludes_replayed_fork_calls_only_at_the_first_local_boundary(self):
         parent = {"type": "session_meta", "payload": {"id": "parent"}}
@@ -266,6 +277,16 @@ class DeployAuditStatsTest(unittest.TestCase):
                     row = stats_mod.analyze_file(log)
                     self.assertEqual((row["tools"], row["agents"], row["skill_hits"], row["sec"],
                                       row["cmds"], row["fail"]), expected)
+
+            def usage(inputs, cached, outputs):
+                return {"type": "token_usage_record", "payload": {"usage": {"input_tokens": inputs},
+                        "thread_token_usage": {"input_tokens": inputs, "cached_input_tokens": cached,
+                                               "output_tokens": outputs}}}
+            events = [child, parent, usage(100000, 70000, 500), start, read, usage(5000, 3000, 100), start]
+            log.write_text("\n".join(map(json.dumps, events)), encoding="utf-8")
+            row = stats_mod.analyze_file(log)
+            self.assertEqual((row["peak_k"], row["in_k"], row["uncached_in"], row["out_tok"], row["cache_pct"]),
+                             (5.0, 5.0, 2000, 100, 60.0))
 
     def test_stats_selects_current_thread_and_reserves_recent_selection_for_explicit_limit(self):
         with TemporaryDirectory(prefix="stats-selection-") as tmp:
@@ -496,7 +517,8 @@ class DeployAuditStatsTest(unittest.TestCase):
             skills = repo / "skills"
             make_audit_skills(skills)
             (repo / "evals").mkdir()
-            for rel in ("AGENTS.md", "evals/triggers.md"):
+            (repo / "global").mkdir()
+            for rel in ("AGENTS.md", "global/AGENTS.md", "evals/triggers.md"):
                 shutil.copyfile(WORKSPACE / rel, repo / rel)
 
             me_ui = skills / "me-ui" / "SKILL.md"
@@ -527,11 +549,13 @@ class DeployAuditStatsTest(unittest.TestCase):
             self.assertTrue(any("2501/2500 chars" in e for e in audit_mod.audit(skills)))
             build_md.write_bytes(original_build)
 
-            agents_md = repo / "AGENTS.md"
-            agents_md.write_text("c" * 1400, encoding="utf-8")
-            self.assertEqual(audit_mod.audit(skills, repository=True), [])
-            agents_md.write_text("c" * 1401, encoding="utf-8")
-            self.assertTrue(any("1401/1400 chars" in e for e in audit_mod.audit(skills, repository=True)))
+            for rel in ("AGENTS.md", "global/AGENTS.md"):
+                agents_md = repo / rel
+                agents_md.write_text("c" * 1400, encoding="utf-8")
+                self.assertEqual(audit_mod.audit(skills, repository=True), [])
+                agents_md.write_text("c" * 1401, encoding="utf-8")
+                self.assertIn(f"{rel} exceeds limit (1401/1400 chars)", audit_mod.audit(skills, repository=True))
+                shutil.copyfile(WORKSPACE / rel, agents_md)
 
 
 if __name__ == "__main__":

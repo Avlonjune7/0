@@ -5,7 +5,7 @@
 **项目哲学：低常驻、高信噪比、渐进式披露；软约定交给提示词，硬红线用代码约束 AI，追求效率与 Token 的甜点位。**
 
 ```text
-输入  AGENTS.md、agents/、rules/、hooks/、skills/
+输入  global/AGENTS.md、agents/、rules/、hooks/、skills/
 同步  python scripts/deploy.py
 输出  各客户端的本地配置或技能，具体范围见下方同步表
 ```
@@ -52,7 +52,8 @@ Git 护栏用于防误操作，拦截常见的整库暂存、丢弃改动、强�
 
 | 路径 | 用途 |
 | --- | --- |
-| [AGENTS.md](AGENTS.md) | 各 Agent 共用的工作约定 |
+| [global/AGENTS.md](global/AGENTS.md) | 各客户端共用的全局约定，安装时写入目标 AGENTS.md 或 CLAUDE.md |
+| [AGENTS.md](AGENTS.md) | 仅维护本仓库时使用，不同步给其他项目 |
 | [agents/](agents/) | Codex 的只读调查（explorer）、实施（worker）和独立评审（reviewer）角色 |
 | [rules/default.rules](rules/default.rules) | Codex 命令执行规则 |
 | [hooks/git_guard.py](hooks/git_guard.py) | Codex、Antigravity 和 Claude Code 的 Git 命令护栏 |
@@ -81,7 +82,7 @@ codex -a never -c windows.sandbox=mxc exec -s read-only --disable apps --disable
 
 8 个 `0-*` 工作流按需点名，Codex 用 `$技能名`，Antigravity 用 `/技能名`。Codex 通过调用策略关闭自动选择，Antigravity 依靠技能描述区分适用场景。`me-ui` 和 `me-tools` 可按任务自动触发。
 
-接入项目、核对或修订文档时直接说明范围即可。仅检查时只读。需要为全库、复杂模块或完整业务流程深度建档时，调用 `0-docs`。
+明确的低风险小改直接定位、修改、验证、交付。已有证据足够时停止扩读，保留项目必验项。接入项目、核对或修订文档时直接说明范围即可。仅检查时只读。需要为全库、复杂模块或完整业务流程深度建档时，调用 `0-docs`。
 
 ```mermaid
 flowchart TD
@@ -132,8 +133,9 @@ python -B scripts/sync.py --preview
 python -B evals/run_replay.py --dry-run
 ```
 
-- 单独核对技能时运行 `python -B skills/0-learn/scripts/audit_skills.py --repo-root .`。
-- [sync.py](scripts/sync.py) 从本机 cc-switch 技能目录反向更新仓库。预览只列文件差异。正式同步默认只推本次新建的提交；若本地已有未推提交或远端尚无 main，会先列出待推范围并停止。核对并单独发布后可重试。仅需本地提交时用 `--no-push`。
+- [0-learn](skills/0-learn/SKILL.md) 优先合并、下沉或淘汰旧规则。采纳提案只改源文件并本地验证。明确要求发布本系统的经验时，才提交、推送 main 并同步本机。单独授权某个动作时只执行该动作。
+- 单独核对技能时运行 `python -B skills/0-learn/scripts/audit_skills.py --repo-root .`。按需用 [stats.py](skills/0-learn/scripts/stats.py) 对照同条件任务，Codex 的 Uncached 为同一累计记录中输入减去缓存输入的 Token 数，缺数据时显示 n/a。另按原需求核对首轮完成、纠正次数、漏验、误改和越权。
+- [sync.py](scripts/sync.py) 从本机 cc-switch 技能目录反向更新仓库。`--preview` 只列差异。默认有变化时创建本地提交，不访问远端，兼容 `--no-push`。要同时推送本次新建的提交，须在同步时显式指定 `--push`。推送要求 origin 只有一个推送地址且与拉取地址一致。已有未推提交或远端尚无 main 时，发布模式会先列出待推范围并停止，须另行核对和发布。
 - [install.py](scripts/install.py) 保留 `--tune-codex` 兼容旧命令，仅额外清理 Codex 的 Impeccable `PostToolUse` 和 `Stop` 钩子。
 - [行为回放脚本](evals/run_replay.py) 的 `--dry-run` 只校验[回放清单](evals/replay_cases.jsonl)。比较两个版本的实际表现时，需提供各自的运行证据。
 

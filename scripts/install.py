@@ -32,9 +32,10 @@ def backup_once(path: Path) -> None:
 
 
 def copies(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path | None = DEFAULT_CLAUDE) -> list[tuple[Path, Path]]:
-    pairs = [(REPO / "AGENTS.md", codex_dir / "AGENTS.md"), (REPO / "AGENTS.md", agy_dir / "AGENTS.md")]
+    global_rules = REPO / "global" / "AGENTS.md"
+    pairs = [(global_rules, codex_dir / "AGENTS.md"), (global_rules, agy_dir / "AGENTS.md")]
     if claude_dir and claude_dir.is_dir():
-        pairs += [(REPO / "AGENTS.md", claude_dir / "CLAUDE.md"), (REPO / "hooks" / GUARD, claude_dir / "hooks" / GUARD)]
+        pairs += [(global_rules, claude_dir / "CLAUDE.md"), (REPO / "hooks" / GUARD, claude_dir / "hooks" / GUARD)]
     pairs += [(p, codex_dir / "agents" / p.name) for p in sorted((REPO / "agents").glob("*.toml"))]
     pairs += [(REPO / "hooks" / GUARD, codex_dir / "hooks" / GUARD), (REPO / "hooks" / GUARD, agy_dir / "hooks" / GUARD)]
     pairs += [(REPO / "rules" / "default.rules", codex_dir / "rules" / "default.rules")]
