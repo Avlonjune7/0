@@ -9,6 +9,19 @@
 - 打包用于云平台或 Linux 上传的 `.zip` 时，避免使用 PowerShell `Compress-Archive`（会写入 `\` 反斜杠路径，易触发 EdgeOne Pages 等平台非法字符报错）；改用 `tar.exe --strip-components=1 -a -cf <out.zip> -C <dir> .` 或 Python `zipfile` 显式写入 `/` 路径分隔符，并确认入口文件位于压缩包根目录；打 Linux `.tar.gz` 发布包用 Python `tarfile` 显式设 `mode=0o755/0o644` 与 `uid=gid=0`，防丢可执行位。
 - Windows 多 GitHub 账号下 `git push` 私有仓报 `Repository not found`（GCM 串号）时，先查 `gh auth status`，改用 `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push ...` 复用当前活跃账号。
 
+## Git 中文路径与 Windows 长路径
+
+重装时先核对原值。以下为用户级 Git 设置，第一项让中文路径直接显示，第二项为 Git for Windows 开启长路径支持。脚本解析文件名仍用支持 `-z` 的命令，按 NUL 分隔。
+
+```powershell
+git config --global core.quotepath false
+git config --global core.longpaths true
+```
+
+Windows 长路径另由 `HKLM\SYSTEM\CurrentControlSet\Control\FileSystem` 下的 `LongPathsEnabled`（DWORD）控制。获准后用管理员权限设为 `1`。仅支持长路径的程序受益，旧工具仍用短目录。
+
+在目标终端用 `git config --show-origin --get` 分别核对两项。新开进程，在临时仓库用绝对路径超过 260 字符的中文文件实测普通路径读写、Git 暂存和文件名回读。回滚按原作用域恢复原值，原先未设置的项才移除。
+
 ## Windows 在线更新
 
 - Windows 自更新时，旧进程退出后，替换 EXE 仍可能短暂返回 ACCESS_DENIED、SHARING_VIOLATION 或 LOCK_VIOLATION。仅对这三类错误限时重试，超时保留原始错误；安装与回滚共用同一替换逻辑。
