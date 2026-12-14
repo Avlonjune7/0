@@ -517,7 +517,7 @@ class DeployAuditStatsTest(unittest.TestCase):
             ref.write_text("line\n" * 61, encoding="utf-8")
             self.assertEqual(audit_mod.audit(skills), [])
 
-    def test_audit_enforces_updated_char_budgets_and_me_description_limit(self):
+    def test_audit_enforces_document_budgets_and_allows_descriptive_triggers(self):
         with TemporaryDirectory(prefix="audit-budgets-") as tmp:
             repo = Path(tmp)
             skills = repo / "skills"
@@ -537,7 +537,11 @@ class DeployAuditStatsTest(unittest.TestCase):
 
             desc_251 = desc_250 + "x"
             me_ui.write_text(f"---\nname: me-ui\ndescription: {desc_251}\n---\n", encoding="utf-8")
-            self.assertTrue(any("me-ui: description exceeds limit (251/250 chars)" in e for e in audit_mod.audit(skills)))
+            warnings = []
+            self.assertEqual(audit_mod.audit(skills, warnings=warnings), [])
+            self.assertEqual(warnings, [])
+            me_ui.write_text(f"---\nname: me-ui\ndescription: {desc_251.replace('换肤', '换装')}\n---\n", encoding="utf-8")
+            self.assertTrue(any("missing trigger keyword" in e for e in audit_mod.audit(skills)))
 
             base_me = f"---\nname: me-ui\ndescription: {kws}\n---\n"
             me_ui.write_text(base_me + ("a" * (1500 - len(base_me))), encoding="utf-8")

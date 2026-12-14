@@ -5,7 +5,7 @@ Verifies:
 1. Frontmatter (name, description) and platform invocation policy (0-* manual, me-* implicit).
 2. 0-learn progressive disclosure limits (char budget only; line breaks are free for readability):
    - global/AGENTS.md and root AGENTS.md (when auditing repo) <= 1400 chars each
-   - me-* SKILL.md <= 1500 chars (description <= 250 chars); 0-* SKILL.md <= 2500 chars
+   - me-* SKILL.md <= 1500 chars; 0-* SKILL.md <= 2500 chars
    - references/*.md <= 5000 chars (WARN > 3000 chars; split by topic when growing) and flat single-level directory
 3. Trigger keywords from evals/triggers.md match me-tools / me-ui descriptions.
 4. Markdown relative links across all skills (and repo README.md / evals/triggers.md when present).
@@ -98,8 +98,6 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
             errors.append(f"{name}: missing description")
 
         is_workflow = name.startswith("0-")
-        if not is_workflow and len(desc) > 250:
-            errors.append(f"{name}: description exceeds limit ({len(desc)}/250 chars)")
         max_chars = 2500 if is_workflow else 1500
         if len(text) > max_chars:
             errors.append(f"{name}/SKILL.md exceeds limit ({len(text)}/{max_chars} chars)")
