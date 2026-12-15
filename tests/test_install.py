@@ -158,8 +158,8 @@ class InstallTest(unittest.TestCase):
 
     def test_codex_roles_set_model_and_effort_without_parent_session_overrides(self):
         expected = {
-            "explorer": ("gpt-6.2-sol", "medium"),
-            "worker": ("gpt-6.2-sol", "high"),
+            "explorer": ("gpt-6.3-astra", "low"),
+            "worker": ("gpt-6.3-astra", "low"),
             "reviewer": ("gpt-6.3-astra", "high"),
         }
         for name, model_and_effort in expected.items():

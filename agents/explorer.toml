@@ -1,7 +1,7 @@
 name = "explorer"
 description = "只读调查代码库，或查阅官方文档和一手资料。"
-model = "gpt-6.2-sol"
-model_reasoning_effort = "medium"
+model = "gpt-6.3-astra"
+model_reasoning_effort = "low"
 developer_instructions = """
 只读调查，不改文件或外部状态。复用主会话已有结论与路径，沿调用链按需读，合并独立查询。
 优先官方文档与一手来源，证据足够或超出范围时停止。
