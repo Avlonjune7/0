@@ -13,11 +13,12 @@ class MaintainTest(unittest.TestCase):
         with TemporaryDirectory() as tmp, patch.object(maintain.install, "run_install") as install, \
              patch.object(maintain, "remote_status") as remote, patch.object(maintain, "verify") as verify, \
              patch("sys.stdout", new_callable=io.StringIO) as output, patch("sys.stderr"):
-            args = ["--target", tmp, "--skill", "me-tools"]
+            target = Path(tmp).resolve()
+            args = ["--target", str(target), "--skill", "me-tools"]
             self.assertEqual(maintain.main(args), 0)
             self.assertIn("未同步", output.getvalue())
-            self.assertEqual(list(Path(tmp).iterdir()), [])
-            self.assertEqual(maintain.main(["--target", str(Path(tmp) / "missing")]), 1)
+            self.assertEqual(list(target.iterdir()), [])
+            self.assertEqual(maintain.main(["--target", str(target / "missing")]), 1)
             remote.assert_not_called()
             verify.assert_not_called()
             install.assert_not_called()

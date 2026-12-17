@@ -167,7 +167,7 @@ class DeployAuditStatsTest(unittest.TestCase):
 
     def test_deploy_syncs_and_check_passes_with_backup_cleanup(self):
         with TemporaryDirectory(prefix="deploy-sync-") as tmp:
-            target = Path(tmp)
+            target = Path(tmp).resolve()
             self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 1)
             self.assertEqual(deploy_mod.deploy(targets=[target], check=False), 0)
             with patch("sys.stdout", new_callable=io.StringIO) as out:
@@ -197,10 +197,11 @@ class DeployAuditStatsTest(unittest.TestCase):
 
     def test_deploy_and_audit_handle_retired_skill_directories(self):
         with TemporaryDirectory(prefix="deploy-retired-") as tmp:
-            source = Path(tmp) / "source"
+            root = Path(tmp).resolve()
+            source = root / "source"
             make_audit_skills(source)
             self.enterContext(patch.object(deploy_mod, "REPO_SKILLS", source))
-            target = Path(tmp) / "target"
+            target = root / "target"
             target.mkdir()
             self.assertEqual(deploy_mod.deploy(targets=[target], check=False), 0)
             legacy = target / "0-docs"
