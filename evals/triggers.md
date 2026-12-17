@@ -4,9 +4,9 @@
 
 | 编号 | 用户输入示例 | 预期结果 | 说明 |
 | --- | --- | --- | --- |
-| T-01 | 把 `dist/` 打成 zip 上传到 EdgeOne Pages | 触发 `me-tools` | 命中 `.zip` 与 `EdgeOne Pages` |
+| T-01 | 把 `dist/` 打成跨平台 .zip 包，检查目录结构 | 触发 `me-tools` | 命中 `.zip` |
 | T-02 | Windows 下 `go test` 报 SQLite 无法打开临时库 | 触发 `me-tools` | 命中 `Windows SQLite` 报错 |
-| T-03 | 更新一下 Debian 服务器上的后端服务 | 触发 `me-tools` | 命中 `Debian/宝塔/systemd/私有仓服务部署更新` |
+| T-03 | 更新一下 Debian 服务器上的后端服务 | 触发 `me-tools` | 命中 `Debian/宝塔/systemd` |
 | T-04 | 运行一下 `npm test` 看测试过没过 | 不触发 `me-tools` | `普通项目日常命令不触发` |
 | T-05 | 用 React 写一个新的后台设置页 | 触发 `me-ui` | 命中 `React/Vue（shadcn/ui / shadcn-vue）` 与 `新建页面` |
 | T-06 | 检查一下当前页面的响应式布局和性能 | 触发 `me-ui` | 命中 `页面验收` 与 `前端性能测量` |
@@ -33,3 +33,6 @@
 | T-27 | 只把 README 的标题从“订单”改为“订单演示” | 不触发 `me-docs` | `文档小改` 直接处理 |
 | T-28 | 把超时时间改成 30 秒，顺手同步 README | 不触发 `me-docs` | `随代码同步` 直接处理 |
 | T-29 | 接入这个项目，补一个最小 README 和验收入口 | 不触发 `me-docs` | `项目接入` 不做深度建档 |
+| T-30 | 帮我给新私有项目接入 get.ktkk.net 一键安装 | 触发 `me-tools` | 命中 `get.ktkk.net` |
+| T-31 | 已有私有服务要改成统一安装和更新方式 | 触发 `me-tools` | 命中 `私有服务部署` |
+| T-32 | 只同步这台电脑的 AI 技能，先看差异 | 不触发 `me-tools` | 由仓库本机同步命令处理 |

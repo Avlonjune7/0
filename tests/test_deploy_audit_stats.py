@@ -456,6 +456,8 @@ class DeployAuditStatsTest(unittest.TestCase):
         self.assertIn("me-tools", parsed)
         self.assertIn("me-ui", parsed)
         self.assertIn(".zip", parsed["me-tools"])
+        self.assertIn("get.ktkk.net", parsed["me-tools"])
+        self.assertIn("私有服务部署", parsed["me-tools"])
         self.assertIn("仅改文案", parsed["me-ui"])
 
         proc = subprocess.run(

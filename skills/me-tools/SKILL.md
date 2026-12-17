@@ -1,6 +1,6 @@
 ---
 name: me-tools
-description: Git 仓库初始化与远端接入、CLI安装、Windows PATH/ps1排障、.zip上传打包（EdgeOne Pages）、ShellCheck/PSScriptAnalyzer/actionlint、uv/Python、Go交叉编译与Windows SQLite报错、Debian/宝塔/systemd/私有仓服务部署更新及Android便携构建。项目通过 GitHub Releases 更新时，用户说“推送代码”或“上传 Git”即核对发布条款。普通项目日常命令不触发。
+description: Git 仓库初始化与远端接入、CLI 安装、Windows PATH/ps1 排障、.zip 打包、ShellCheck/PSScriptAnalyzer/actionlint、uv/Python、Go 交叉编译与 Windows SQLite 报错、Android 便携构建。私有服务部署、Debian/宝塔/systemd、get.ktkk.net 安装接入、GitHub Releases 发版与更新。涉及发版或自动部署时，“推送代码”或“上传 Git”先核对授权。普通项目日常命令不触发。
 ---
 
 # me-tools
@@ -13,5 +13,5 @@ description: Git 仓库初始化与远端接入、CLI安装、Windows PATH/ps1�
 
 - [Git 初始化、仓库边界与远端接入](references/git-setup.md)
 - [Windows 安装、dev、PATH、脚本与解压打包](references/windows-and-cli.md)
-- [Releases、Debian、宝塔、systemd 与私有仓部署](references/server-deploy.md)
+- [私有服务安装、发版、更新与恢复](references/server-deploy.md)
 - [Go 交叉编译、Windows SQLite 路径、Android 构建](references/build-quirks.md)

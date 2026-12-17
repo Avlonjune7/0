@@ -34,7 +34,7 @@ Codex 用 `$技能名` 点名 7 个 `0-*` 工作流，`me-docs`、`me-ui` 和 `m
 | [0-retro](skills/0-retro/SKILL.md) | 按项目路径跨会话复盘决策、返工和验收 |
 | [me-docs](skills/me-docs/SKILL.md) | 整理、合并文档，统一命名与导航，或沿源码深度建档。小改、随改同步和单纯核对直接处理 |
 | [me-ui](skills/me-ui/SKILL.md) | 设计与页面验收，按需查 84 个品牌和 151 套风格与布局。纯文案和沿用模式的小改跳过 |
-| [me-tools](skills/me-tools/SKILL.md) | Git 接入、工具安装、构建排障、打包部署与发布。日常命令跳过 |
+| [me-tools](skills/me-tools/SKILL.md) | Git 接入、工具安装、构建排障与[私有服务部署](skills/me-tools/references/server-deploy.md)。日常命令跳过 |
 
 ## 上下文与效率
 

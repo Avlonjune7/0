@@ -6,7 +6,7 @@
 - 命令找不到时，核对当前进程与用户/系统 PATH 差异及已知入口（常用 `D:\code\cli`、WinGet 便携包 `D:\code\Portable\User`）。临时补 PATH 只改当前进程。配置 pnpm 时在各目标终端和项目目录核对 `packageManager`、`pnpm --version` 和 `pnpm store path`，避免只验证客户端内置版本。
 - 以宿主实际 Shell 为准。怀疑回退时，直接在默认 Shell 查 `$PSVersionTable.PSVersion` 和 `(Get-Process -Id $PID).Path`，不另起 `pwsh` 验证。仅在 5.1 下避开 `&&`、`||` 和原生 `2>&1`。原生命令按 `$LASTEXITCODE` 判断成功或失败，禁用分号直接替代条件执行。复杂引号用脚本文件，二进制流用临时文件。
 - PowerShell 禁止执行 `.ps1` 时改用 `.cmd` 或 `cmd /c` 调用（如 `pnpm.cmd --version`）；Windows 下 CLI 派活给 Codex 用 `codex.cmd exec -C "<项目根目录>"`（禁设到 `Temp` 等项目外目录，否则 Codex 桌面端不归档到对应项目）；解压深层目录压缩包避开 `MAX_PATH` 限制时，优先短根目录 + `tar.exe -xf` 而非 `Expand-Archive`。
-- 仅打包干净的发布目录，核对包内清单，排除本机私有资料。云平台或 Linux 的 `.zip` 避免使用 PowerShell `Compress-Archive`（会写入 `\` 反斜杠路径，易触发 EdgeOne Pages 等平台非法字符报错）；改用 `tar.exe --strip-components=1 -a -cf <out.zip> -C <发布目录> .` 或 Python `zipfile` 显式写入 `/` 路径分隔符，并确认入口文件位于压缩包根目录；打 Linux `.tar.gz` 发布包用 Python `tarfile` 显式设 `mode=0o755/0o644` 与 `uid=gid=0`，防丢可执行位。
+- 只打包干净的产物目录，核对清单并排除私有资料。跨平台 `.zip` 用 Python `zipfile` 写入相对路径（`/` 分隔），确认入口位于包根目录。Linux `.tar.gz` 用 `tarfile` 明确设置可执行文件 `0755`、普通文件 `0644` 与 `uid=gid=0`。
 - Windows 多 GitHub 账号下 `git push` 私有仓报 `Repository not found`（GCM 串号）时，先查 `gh auth status`，改用 `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push ...` 复用当前活跃账号。
 
 ## Git 中文路径与 Windows 长路径

@@ -26,7 +26,7 @@ RETIRED_SKILLS = CATALOG["RETIRED_SKILLS"]
 
 TRIGGER_KEYWORDS = {
     "me-docs": ["统一命名与导航", "深度建档", "文档小改", "随代码同步", "项目接入"],
-    "me-tools": [".zip", "EdgeOne Pages", "Windows SQLite", "Debian/宝塔/systemd/私有仓服务部署更新", "普通项目日常命令不触发"],
+    "me-tools": [".zip", "Windows SQLite", "Debian/宝塔/systemd", "私有服务部署", "get.ktkk.net", "GitHub Releases", "推送代码", "普通项目日常命令不触发"],
     "me-ui": ["React/Vue（shadcn/ui / shadcn-vue）", "新建页面", "界面设计与评审", "页面验收", "前端性能测量", "151 套", "新项目", "独立页面", "换肤", "仅改文案"],
 }
 
