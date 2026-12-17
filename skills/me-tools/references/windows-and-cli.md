@@ -9,6 +9,13 @@
 - 只打包干净的产物目录，核对清单并排除私有资料。跨平台 `.zip` 用 Python `zipfile` 写入相对路径（`/` 分隔），确认入口位于包根目录。Linux `.tar.gz` 用 `tarfile` 明确设置可执行文件 `0755`、普通文件 `0644` 与 `uid=gid=0`。
 - Windows 多 GitHub 账号下 `git push` 私有仓报 `Repository not found`（GCM 串号）时，先查 `gh auth status`，改用 `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push ...` 复用当前活跃账号。
 
+## Windows 批处理与硬件加速
+
+- 优先用已有原生 CLI 一次处理一批文件。大量搜索用 `rg` 限定目录与类型，解析和聚合放进同一进程，只返回摘要与定位线索。避免逐文件启动 PowerShell 或 Python。
+- 仅在资源会影响决策时看任务管理器或用 `Get-CimInstance Win32_OperatingSystem` 查可用内存（`FreePhysicalMemory` 单位为 KiB）。结合当前负载、单任务峰值和桌面余量控制批次，内存紧张时分块处理。复用输入、版本和配置匹配的缓存，避免多个任务写同一产物。
+- CPU 密集任务先用编译器或测试工具自带的并行能力。Python 多进程要摊平 Windows 启动和序列化成本，批量派发，小批次保留串行路径。磁盘与网络等待可有限并发，遇吞吐停滞、限流或桌面卡顿就降并发。
+- OCR、媒体编解码、本地推理或渲染先查工具支持的后端和可用显存。NVIDIA 环境已有 `nvidia-smi` 时可用它看占用，再从任务日志确认实际后端。用同一输入核对精度或画质与全程耗时，计入加载和传输。加速不可用时沿用满足要求的 CPU 路径。云端模型等待优先安排独立本地工作。
+
 ## Git 中文路径与 Windows 长路径
 
 重装时先核对原值。以下为用户级 Git 设置，第一项让中文路径直接显示，第二项为 Git for Windows 开启长路径支持。脚本解析文件名仍用支持 `-z` 的命令，按 NUL 分隔。

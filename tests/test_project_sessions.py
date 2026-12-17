@@ -62,6 +62,23 @@ class ProjectSessionsTest(unittest.TestCase):
         self.assertEqual({e["id"]: [m["text"] for m in e["messages"]] for e in r["sessions"]},
                          {"root": ["again", "again"], "child": ["local"]})
 
+    def test_windows_scan_avoids_spawn_for_small_plain_batches(self):
+        self.log("small.jsonl", meta("test", "/p"), message("text"))
+        small = self.root / "small.jsonl"
+        with patch.object(mod.sys, "platform", "win32"):
+            self.assertFalse(mod.use_parallel_scan([small] * 512))
+            self.assertTrue(mod.use_parallel_scan([small] * 513))
+            self.assertTrue(mod.use_parallel_scan([small] * 63 + [self.root / "missing.jsonl"]))
+            self.assertTrue(mod.use_parallel_scan([small] * 63 + [self.log_zst("archive.jsonl.zst")]))
+            with patch.object(Path, "stat") as stat:
+                stat.return_value.st_size = 128 * 1024 - 1
+                self.assertFalse(mod.use_parallel_scan([small] * 64))
+                stat.return_value.st_size += 1
+                self.assertTrue(mod.use_parallel_scan([small] * 64))
+        with patch.object(mod.sys, "platform", "linux"):
+            self.assertFalse(mod.use_parallel_scan([small] * 63))
+            self.assertTrue(mod.use_parallel_scan([small] * 64))
+
     def test_parallel_cli_matches_serial_order_and_deduplication(self):
         for n in range(64):
             self.log(f"{n:02}.jsonl", meta("thread", "/p"), message(str(n)), message("repeat"))
@@ -69,6 +86,12 @@ class ProjectSessionsTest(unittest.TestCase):
         self.log("guardian.jsonl", meta("g", "/p", source={"subagent": {"other": "guardian"}}))
         self.log("empty.jsonl", meta("empty", "/p"))
         self.log("invalid.jsonl", [])
+        # Keep this CLI test on the real process-pool path even on Windows.
+        with (self.root / "00.jsonl").open("ab") as log:
+            log.write(b"\n")
+            for _ in range(128):
+                log.write(b" " * 65535 + b"\n")
+        self.assertTrue(mod.use_parallel_scan(list(self.root.glob("*.jsonl"))))
         for sid in ("first", "second"):
             self.log(f"{sid}.jsonl", {"type": "user", "cwd": "/p", "sessionId": sid,
                                      "uuid": "same", "message": {"content": sid}})

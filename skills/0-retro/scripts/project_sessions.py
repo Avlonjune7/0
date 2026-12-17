@@ -293,6 +293,26 @@ def log_paths(folder, scanned, issues):
                 yield path
 
 
+def use_parallel_scan(paths):
+    if len(paths) < 64:
+        return False
+    # Windows spawn dominates small batches. Bound the extra metadata reads;
+    # compressed size is not a reliable estimate of parsing work.
+    if sys.platform != "win32" or len(paths) > 512:
+        return True
+    size = 0
+    try:
+        for path in paths:
+            if path.suffix == ".zst":
+                return True
+            size += path.stat().st_size
+            if size >= 8 * 1024 * 1024:
+                return True
+    except OSError:
+        return True  # scan_file handles unreadable files and records the gap.
+    return False
+
+
 def collect(project, roots, *, workers=1, summary_only=False):
     root = absolute_path(project) or absolute_path(str(Path(project).resolve()))
     sessions, seen, issues = {}, set(), Counter()
@@ -306,7 +326,7 @@ def collect(project, roots, *, workers=1, summary_only=False):
             paths = list(log_paths(folder, scanned, issues))
             read = partial(scan_file, root=root, known_paths=known_paths)
             # Ordered results preserve first-seen UUIDs and equal-timestamp messages.
-            if pool and len(paths) >= 64:
+            if pool and use_parallel_scan(paths):
                 # Each batch carries the directory index. Bound copies for large archives.
                 chunk = max(8, ceil(len(paths) / (4 * workers))) if known_paths else 8
                 results = pool.map(read, paths, chunksize=chunk)
