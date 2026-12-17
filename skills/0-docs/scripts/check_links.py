@@ -28,6 +28,7 @@ EXPLICIT_ANCHOR = re.compile(
 PUNCTUATION_ESCAPE = re.compile(r"\\([!-/:-@\[-\x60{-~])")
 LIMITS = (
     "Checks the listed Markdown files and opens linked Markdown targets only for anchors.",
+    "Skips root PRIVATE.md and ssh.md as both input files and link targets.",
     "Checks common inline and reference links, including image paths, with single-line destinations.",
     "Anchor checks use common GitHub-style ATX/Setext headings and quoted HTML id/name attributes.",
     "External URLs, HTML links, custom rendering, and advanced Markdown syntax are unverified.",
@@ -147,6 +148,15 @@ def find_links(lines):
                 yield line_no, match.group(), "reference definition not found"
 
 
+def document_path(path, root):
+    """Exclude local notes by both supplied name and resolved path."""
+    def private(p):
+        return p.name.casefold() in {"private.md", "ssh.md"} and p.parent.resolve() == root
+
+    resolved = path.resolve()
+    return None if private(path) or private(resolved) else resolved
+
+
 def inspect_target(source, target, root, anchor_cache):
     target = html.unescape(PUNCTUATION_ESCAPE.sub(r"\1", target.strip("<>")))
     if re.match(r"^[A-Za-z]:[/\\]", target):
@@ -159,10 +169,10 @@ def inspect_target(source, target, root, anchor_cache):
         fragment = unquote(url.fragment, errors="strict")
         if "\\" in path or "\x00" in path:
             return "unverified", "unsupported path separator or character"
-        if path.startswith("/"):
-            destination = (root / path.lstrip("/")).resolve()
-        else:
-            destination = (source.parent / path).resolve() if path else source
+        base = root if path.startswith("/") else source.parent
+        destination = document_path(base / path.lstrip("/"), root) if path else source
+        if destination is None:
+            return "private", None
         if not destination.is_relative_to(root):
             return "unverified", "target outside the project root"
         destination.stat()
@@ -196,7 +206,7 @@ def main():
     )
     parser.add_argument("files", type=Path, nargs="+", help="Markdown files relative to --root or absolute")
     args = parser.parse_args()
-    report = {"files": [], "checked": 0, "skipped_external": 0, "broken": [], "unverified": [],
+    report = {"files": [], "checked": 0, "skipped_external": 0, "skipped_private": 0, "broken": [], "unverified": [],
               "input_errors": [], "limits": LIMITS}
     try:
         root = args.root.resolve(strict=True)
@@ -208,7 +218,10 @@ def main():
         documents = {}
         for supplied in args.files:
             try:
-                source = (root / supplied).resolve(strict=True)
+                source = document_path(root / supplied, root)
+                if source is None:
+                    report["skipped_private"] += 1
+                    continue
                 if not source.is_relative_to(root) or source.suffix.lower() not in {".md", ".markdown"}:
                     raise ValueError("expected a Markdown file inside the project root")
                 if source not in documents:
@@ -223,8 +236,8 @@ def main():
                 status, reason = (
                     ("unverified", reason) if reason else inspect_target(source, target, root, anchor_cache)
                 )
-                if status == "external":
-                    report["skipped_external"] += 1
+                if status in {"external", "private"}:
+                    report[f"skipped_{status}"] += 1
                     continue
                 if status in {"ok", "broken"}:
                     report["checked"] += 1

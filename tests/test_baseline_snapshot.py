@@ -31,6 +31,15 @@ class WorkspaceInventoryTest(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("fixture", encoding="utf-8")
 
+    def test_private_notes_are_not_project_documents(self):
+        for name in ("PRIVATE.md", "ssh.md", "docs/ssh.md", "README.md"):
+            self.write(name)
+        result = snapshot_mod.workspace_inventory(self.root, 10, 100)
+        self.assertEqual(result["structure"]["documents"]["paths"], ["README.md", "docs/ssh.md"])
+        self.assertEqual(result["cleanup_candidates"], {})
+        self.assertEqual(result["entries_scanned"], 2)
+        self.assertEqual(snapshot_mod.build_snapshot(self.root, 10, 100)["files_scanned"], 2)
+
     def test_names_only_and_no_changes(self):
         for name in (
             "README.md", "src/app.py", "scripts/verify.py", "package.json", "docs/verify.md",

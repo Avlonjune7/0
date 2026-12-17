@@ -110,6 +110,33 @@ class CheckLinksTest(unittest.TestCase):
         self.assertEqual(report["checked"], 1)
         self.assertEqual(report["input_errors"][0]["file"], "missing.md")
 
+    def test_private_root_notes_are_skipped_as_inputs_and_link_targets(self):
+        for name in ("PRIVATE.md", "ssh.md"):
+            self.write(name, "[private](not-for-output.md)")
+        self.write("docs/ssh.md", "# Guide")
+        self.write("docs/index.md", """[Local](../%50RIVATE.md#local)
+[Legacy](/ssh.md?not-for-output#local)
+[Manual](ssh.md#guide)
+""")
+        code, report = self.run_checker("docs/index.md", "PRIVATE.md", self.root / "ssh.md")
+        self.assertEqual(code, 0, report)
+        self.assertEqual(report["files"], ["docs/index.md"])
+        self.assertEqual(report["checked"], 1)
+        self.assertEqual(report["skipped_private"], 4)
+        self.assertNotIn("not-for-output", json.dumps(report))
+
+    def test_alias_to_private_note_is_skipped(self):
+        self.write("Private.MD", "[private](missing.md)")
+        try:
+            (self.root / "alias.md").symlink_to("Private.MD")
+        except OSError as error:
+            self.skipTest(str(error))
+        self.write("README.md", "[Alias](alias.md#local)")
+        code, report = self.run_checker("README.md", "alias.md")
+        self.assertEqual(code, 0, report)
+        self.assertEqual(report["skipped_private"], 2)
+        self.assertEqual(report["files"], ["README.md"])
+
     def test_invalid_utf8_input_and_anchor_are_reported(self):
         (self.root / "invalid.md").write_bytes(b"# \xff")
         self.write("README.md", "[Invalid encoding](invalid.md#test)")

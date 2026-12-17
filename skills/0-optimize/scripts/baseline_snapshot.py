@@ -119,6 +119,7 @@ def walk_filesystem(root: Path, *, workspace=False):
 
 VCS_MARKERS = {".git", ".hg", ".svn"}
 PRIVATE_DIRS = VCS_MARKERS | {".ssh", ".gnupg", ".aws", ".azure", ".kube", "secrets"}
+PRIVATE_ROOT_NOTES = {"private.md", "ssh.md"}
 ARTIFACT_DIRS = {
     ".tmp", ".cache", ".pytest_cache", ".mypy_cache", ".ruff_cache", "__pycache__", ".parcel-cache",
     ".turbo", ".next", ".nuxt", "build", "dist", "coverage", "target",
@@ -142,6 +143,8 @@ def workspace_inventory(root: Path, top_n: int, max_files: int):
     truncated = False
     for rel, size in walk_filesystem(root, workspace=True):
         name, suffix = rel.name.casefold(), rel.suffix.casefold()
+        if len(rel.parts) == 1 and name in PRIVATE_ROOT_NOTES:
+            continue
         if name.startswith((".env", "id_rsa", "id_ed25519", "credentials.", "secrets.")) or suffix in {".key", ".pem", ".pfx", ".p12"}:
             continue
         if scanned >= max_files:
@@ -314,6 +317,8 @@ def build_snapshot(root: Path, top_n: int, max_files: int):
 
     for rel, size in iter_project_files(root):
         name = rel.name.casefold()
+        if len(rel.parts) == 1 and name in PRIVATE_ROOT_NOTES:
+            continue
         if name == ".git" or (name == ".env" or name.startswith(".env.")) and name not in {".env.example", ".env.sample", ".env.template"}:
             continue
         if files_scanned >= max_files:
