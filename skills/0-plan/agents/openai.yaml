@@ -1,7 +1,7 @@
 interface:
-  display_name: "0-plan 主脑定方案（SDD Spec）"
-  short_description: "查清现状与澄清边界，批准后落盘纯文本 Spec 供执行端按图施工"
-  default_prompt: "使用 $0-plan 查清现状并和我聊透需求边界，批准后落盘为干净的 Markdown Spec（不改业务代码），给我直接丢给执行端的施工指令。"
+  display_name: "0-plan 需求与方案"
+  short_description: "讨论需求或编写待批准的 Markdown 规格"
+  default_prompt: "使用 $0-plan 先澄清范围和验收条件，再写 Spec 草案，不改业务代码。"
 
 policy:
   allow_implicit_invocation: false

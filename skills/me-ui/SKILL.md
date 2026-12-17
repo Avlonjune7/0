@@ -5,7 +5,7 @@ description: 个人 UI 设计系统与工作流（设计参考：84 品牌蓝本
 
 # 个人 UI 设计系统与工作流
 
-以本次需求和根 `DESIGN.md` 为准。沿用项目组件与同级页面样式，有冲突先核对偏差，再确认全局调整还是局部例外。新项目或明确重新选型时用 shadcn（React 用 `shadcn/ui`，Vue 用 `shadcn-vue`）。
+按需求和根 `DESIGN.md` 复用组件与同级样式。冲突先核对偏差，确认全局调整或局部例外。新项目或明确重选时 React 用 `shadcn/ui`，Vue 用 `shadcn-vue`。
 
 ## 按任务选读
 
@@ -15,6 +15,6 @@ description: 个人 UI 设计系统与工作流（设计参考：84 品牌蓝本
 
 ## 需要定调时
 
-新项目、换肤或获准独立定调的页面只选一份主参考。已定路径直接读取，仅有明确名称时在[品牌索引](brands-catalog.md)或[风格索引](styles-catalog.md)定位对应行，不重选。仅有需求或收到预览台复选指令时，按[选型流程](references/workflow.md#按场景选型)比较候选。按需读入选蓝本，不展开整份索引。
+新项目、换肤或获准独立定调时只选一份主参考。已定路径直接读，已知名称只查[品牌](brands-catalog.md)或[风格](styles-catalog.md)对应行，不重选。仅有需求或预览台复选时按[选型流程](references/workflow.md#按场景选型)比较，只读入选蓝本。
 
 84 套品牌与 136 套风格可作主参考，后者含滚动叙事、视差杂志、横滚画廊。另有 15 套布局可按页面或区域叠加，注明用途。用户预览入口为 `D:\project\design-preview\dist\index.html`，实施无需加载。

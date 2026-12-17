@@ -3,7 +3,7 @@
 Can audit either the repository skills directory or an installed skills root (--skills-root).
 Verifies:
 1. Frontmatter (name, description) and platform invocation policy (0-* manual, me-* implicit).
-2. 0-learn progressive disclosure limits (char budget only; line breaks are free for readability):
+2. 0-learn progressive disclosure limits (character counts include line breaks):
    - global/AGENTS.md and root AGENTS.md (when auditing repo) <= 1400 chars each
    - me-* SKILL.md <= 1500 chars; 0-* SKILL.md <= 2500 chars
    - references/*.md <= 5000 chars (WARN > 3000 chars; split by topic when growing) and flat single-level directory
@@ -89,7 +89,6 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
             errors.append(f"{name}: missing SKILL.md")
             continue
         text = skill_md.read_text(encoding="utf-8")
-        lines = text.splitlines()
         fm = parse_frontmatter(text)
         if fm.get("name") != name:
             errors.append(f"{name}: frontmatter name mismatch ({fm.get('name')!r})")

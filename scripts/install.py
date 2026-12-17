@@ -42,6 +42,24 @@ def copies(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path | None
     return pairs
 
 
+def _register_guard(hooks: dict, matcher: str, commands: dict[str, str], **defaults) -> bool:
+    """Update only our command and matcher, preserving custom handler settings."""
+    groups = hooks.setdefault("PreToolUse", [])
+    managed = re.compile(rf"""python\s+['"]?(?:[^'"\r\n]*[\\/])?{re.escape(GUARD)}['"]?""", re.I)
+    for group in groups:
+        for handler in group.get("hooks", []):
+            if not any(managed.fullmatch(handler.get(key, "")) for key in commands):
+                continue
+            if group.get("matcher") == matcher and commands.items() <= handler.items():
+                return False
+            handler.update(commands)
+            group["matcher"] = matcher
+            return True
+    handler = {"type": "command", **commands, "timeout": 5, **defaults}
+    groups.append({"matcher": matcher, "hooks": [handler]})
+    return True
+
+
 def codex_hooks(data: dict, codex_dir: Path = CODEX, strip_impeccable: bool = False) -> bool:
     hooks = data.setdefault("hooks", {})
     changed = False
@@ -63,31 +81,10 @@ def codex_hooks(data: dict, codex_dir: Path = CODEX, strip_impeccable: bool = Fa
                     hooks[evt] = new_groups
                 else:
                     del hooks[evt]
-    groups = hooks.setdefault("PreToolUse", [])
     wanted_matcher = "Bash|shell|exec_command|local_shell|exec|code_mode_exec"
     script = codex_dir / "hooks" / GUARD
     commands = {"command": f"python '{script.as_posix()}'", "commandWindows": f'python "{script}"'}
-    managed = re.compile(rf"""python\s+['"]?(?:[^'"\r\n]*[\\/])?{re.escape(GUARD)}['"]?""", re.I)
-    for g in groups:
-        for h in g.get("hooks", []):
-            if any(managed.fullmatch(h.get(key, "")) for key in commands):
-                if any(h.get(key) != value for key, value in commands.items()):
-                    h.update(commands)
-                    changed = True
-                if g.get("matcher") != wanted_matcher:
-                    g["matcher"] = wanted_matcher
-                    return True
-                return changed
-    groups.append({
-        "matcher": wanted_matcher,
-        "hooks": [{
-            "type": "command",
-            **commands,
-            "timeout": 5,
-            "statusMessage": "Git guard",
-        }],
-    })
-    return True
+    return _register_guard(hooks, wanted_matcher, commands, statusMessage="Git guard") or changed
 
 
 def agy_hooks(data: dict, agy_dir: Path = AGY) -> bool:
@@ -135,31 +132,8 @@ def agy_hooks(data: dict, agy_dir: Path = AGY) -> bool:
 
 def claude_hooks(data: dict, claude_dir: Path = CLAUDE) -> bool:
     hooks = data.setdefault("hooks", {})
-    groups = hooks.setdefault("PreToolUse", [])
-    wanted_matcher = "Bash"
     script = claude_dir.resolve() / "hooks" / GUARD
-    wanted_cmd = f'python "{script.as_posix()}"'
-    managed = re.compile(rf"""python\s+['"]?(?:[^'"\r\n]*[\\/])?{re.escape(GUARD)}['"]?""", re.I)
-    for g in groups:
-        for h in g.get("hooks", []):
-            if managed.fullmatch(h.get("command", "")):
-                changed = False
-                if h.get("command") != wanted_cmd:
-                    h["command"] = wanted_cmd
-                    changed = True
-                if g.get("matcher") != wanted_matcher:
-                    g["matcher"] = wanted_matcher
-                    changed = True
-                return changed
-    groups.append({
-        "matcher": wanted_matcher,
-        "hooks": [{
-            "type": "command",
-            "command": wanted_cmd,
-            "timeout": 5,
-        }],
-    })
-    return True
+    return _register_guard(hooks, "Bash", {"command": f'python "{script.as_posix()}"'})
 
 
 def run_install(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path | None = DEFAULT_CLAUDE, check: bool = False, tune_codex: bool = False) -> int:

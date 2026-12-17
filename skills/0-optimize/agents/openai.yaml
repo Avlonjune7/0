@@ -1,7 +1,7 @@
 interface:
-  display_name: "0-optimize 全工程降复杂度与性能优化"
-  short_description: "优化工程性能与复杂度，也可单独扫描项目结构、排查工作区清理候选"
-  default_prompt: "使用 $0-optimize 对当前工程做全景测绘与基线采集，提出高杠杆全局降复杂度与性能优化方案，经我确认后分批实施并量化验收。"
+  display_name: "0-optimize 工程优化"
+  short_description: "诊断复杂度和性能，或只读排查工作区清理候选"
+  default_prompt: "使用 $0-optimize 先只读定位瓶颈并提出方案，确认后分批实施并对比实测结果。"
 
 policy:
   allow_implicit_invocation: false
