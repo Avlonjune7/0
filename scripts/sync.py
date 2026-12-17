@@ -170,7 +170,8 @@ def sync_skills(
     skills_root: Path,
     skills: list[str] | None = None,
     message: str = "Sync 0 skills",
-    no_push: bool = True,
+    *,
+    push: bool = False,
     preview: bool = False,
 ) -> list[str]:
     if not message:
@@ -265,7 +266,7 @@ def sync_skills(
         return [f"{c.action} {c.relative}" for c in changes]
 
     remote_head: str | None = None
-    if not no_push:
+    if push:
         origin = checked_origin(repo)
         fetch = subprocess.run(
             ["git", "--no-optional-locks", "-C", str(repo), "fetch", "--no-tags", "--quiet", "origin", "refs/heads/main"],
@@ -329,7 +330,7 @@ def sync_skills(
             output_lines.extend(commit_out)
             local_head = git_lines(repo, ["rev-parse", "--verify", "HEAD"])[1][0]
 
-    if not no_push and remote_head != local_head:
+    if push and remote_head != local_head:
         _, parents = git_lines(repo, ["show", "-s", "--format=%P", local_head])
         if parents != [remote_head]:
             raise SyncError("Local history changed during synchronization. Nothing was pushed.")
@@ -363,18 +364,10 @@ def build_parser() -> argparse.ArgumentParser:
         default="Sync 0 skills",
         help="Git commit message for the synchronized changes.",
     )
-    publish = parser.add_mutually_exclusive_group()
-    parser.set_defaults(push=False)
-    publish.add_argument(
+    parser.add_argument(
         "--push",
         action="store_true",
         help="Push only the new synchronization commit to origin/main.",
-    )
-    publish.add_argument(
-        "--no-push",
-        action="store_false",
-        dest="push",
-        help="Commit locally without contacting origin (default).",
     )
     parser.add_argument(
         "--preview",
@@ -393,7 +386,7 @@ def main(argv: list[str] | None = None) -> int:
             skills_root=Path(args.skills_root),
             skills=args.skills,
             message=args.message,
-            no_push=not args.push,
+            push=args.push,
             preview=args.preview,
         )
     except SyncError as exc:

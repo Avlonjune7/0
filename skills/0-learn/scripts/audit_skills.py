@@ -7,7 +7,7 @@ Verifies:
    - global/AGENTS.md and root AGENTS.md (when auditing repo) <= 1400 chars each
    - me-* SKILL.md <= 1500 chars; 0-* SKILL.md <= 2500 chars
    - references/*.md <= 5000 chars (WARN > 3000 chars; split by topic when growing) and flat single-level directory
-3. Trigger keywords from evals/triggers.md match me-* descriptions.
+3. Repository and installed skills use the same description checks and root README template.
 4. Markdown relative links across all skills (and repo README.md / evals/triggers.md when present).
 """
 import argparse
@@ -24,35 +24,18 @@ CATALOG = runpy.run_path(str(Path(__file__).with_name("skill_catalog.py")))
 EXPECTED_SKILLS = CATALOG["SKILLS"]
 RETIRED_SKILLS = CATALOG["RETIRED_SKILLS"]
 
+# Both targets ship this file. Trigger examples describe behavior, not audit rules.
 TRIGGER_KEYWORDS = {
-    "me-docs": ["统一命名与导航", "深度建档", "文档小改", "随代码同步", "项目接入"],
-    "me-tools": [".zip", "Windows SQLite", "Debian/宝塔/systemd", "私有服务部署", "get.ktkk.net", "GitHub Releases", "推送代码", "普通项目日常命令不触发"],
-    "me-ui": ["React/Vue（shadcn/ui / shadcn-vue）", "新建页面", "界面设计与评审", "页面验收", "前端性能测量", "151 套", "新项目", "独立页面", "换肤", "仅改文案"],
+    "me-docs": ["根 README", "统一命名与导航", "深度建档", "文档小改", "随代码同步", "项目接入"],
+    "me-tools": [
+        "Git 仓库初始化与远端接入", ".zip", "Windows SQLite", "Debian/宝塔/systemd", "私有服务部署",
+        "get.ktkk.net", "GitHub Releases", "推送代码", "普通项目日常命令不触发",
+    ],
+    "me-ui": [
+        "React/Vue（shadcn/ui / shadcn-vue）", "新建页面", "界面设计与评审", "页面验收", "前端性能测量",
+        "151 套", "新项目", "独立页面", "换肤", "仅改文案", "沿用现成模式的小改", "DESIGN.md",
+    ],
 }
-
-
-def parse_trigger_evals(triggers_path: Path) -> dict[str, list[str]]:
-    if not triggers_path.is_file():
-        return {}
-    keywords: dict[str, list[str]] = {}
-    for line in triggers_path.read_text(encoding="utf-8").splitlines():
-        if not line.startswith("| T-"):
-            continue
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) < 4:
-            continue
-        expected, note = cells[2], cells[3]
-        target_match = re.search(r"`(me-[a-z0-9-]+)`", expected)
-        if not target_match:
-            continue
-        target = target_match.group(1)
-        kws = re.findall(r"`([^`]+)`", note)
-        if kws:
-            bucket = keywords.setdefault(target, [])
-            for kw in kws:
-                if kw not in bucket:
-                    bucket.append(kw)
-    return keywords
 
 
 def parse_frontmatter(text: str) -> dict[str, str]:
@@ -70,7 +53,6 @@ def parse_frontmatter(text: str) -> dict[str, str]:
 def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | None = None) -> list[str]:
     errors: list[str] = []
     repo_root = skills_dir.parent if repository else skills_dir
-    triggers_path = repo_root / "evals" / "triggers.md"
     if repository:
         for entry in skills_dir.glob("*/SKILL.md"):
             if entry.parent.name not in EXPECTED_SKILLS:
@@ -78,7 +60,6 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
         for required in ("AGENTS.md", "global/AGENTS.md", "evals/triggers.md"):
             if not (repo_root / required).is_file():
                 errors.append(f"missing repository file: {repo_root / required}")
-    trigger_keywords = (parse_trigger_evals(triggers_path) or TRIGGER_KEYWORDS) if repository else TRIGGER_KEYWORDS
     for retired in RETIRED_SKILLS:
         if os.path.lexists(skills_dir / retired):
             errors.append(f"{retired}: retired skill directory must be removed")
@@ -125,7 +106,14 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
                     elif len(rtext) > 3000 and warnings is not None:
                         warnings.append(f"{name}/{p.relative_to(sdir).as_posix()} exceeds soft char budget ({len(rtext)}/3000 chars; consider splitting by topic in references/ and routing from SKILL.md)")
 
-        for kw in trigger_keywords.get(name, ()):
+        if name == "me-docs":
+            template = sdir / "assets/root-readme.md"
+            if not template.is_file() or not template.read_text(encoding="utf-8").strip():
+                errors.append(f"missing or empty template: {template}")
+            if "](assets/root-readme.md)" not in text:
+                errors.append("me-docs: SKILL.md must link to assets/root-readme.md")
+
+        for kw in TRIGGER_KEYWORDS.get(name, ()):
             if kw not in desc:
                 errors.append(f"{name}: description missing trigger keyword {kw!r}")
 

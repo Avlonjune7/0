@@ -2,7 +2,6 @@
 
 Sync global instructions and Git guards to Codex, Antigravity and existing Claude installs.
 Codex also receives agent roles and command rules. Personal config.toml is never modified.
-Optional --tune-codex removes legacy Impeccable PostToolUse and Stop hooks only.
 """
 import argparse
 import json
@@ -60,31 +59,12 @@ def _register_guard(hooks: dict, matcher: str, commands: dict[str, str], **defau
     return True
 
 
-def codex_hooks(data: dict, codex_dir: Path = CODEX, strip_impeccable: bool = False) -> bool:
+def codex_hooks(data: dict, codex_dir: Path = CODEX) -> bool:
     hooks = data.setdefault("hooks", {})
-    changed = False
-    if strip_impeccable:
-        for evt in ("PostToolUse", "Stop"):
-            if evt in hooks:
-                new_groups = []
-                for g in hooks[evt]:
-                    inner = g.get("hooks", [])
-                    kept_inner = [
-                        h for h in inner
-                        if "impeccable" not in (h.get("command", "") + h.get("commandWindows", "")).lower()
-                    ]
-                    if len(kept_inner) != len(inner):
-                        changed = True
-                    if kept_inner:
-                        new_groups.append({**g, "hooks": kept_inner})
-                if new_groups:
-                    hooks[evt] = new_groups
-                else:
-                    del hooks[evt]
     wanted_matcher = "Bash|shell|exec_command|local_shell|exec|code_mode_exec"
     script = codex_dir / "hooks" / GUARD
     commands = {"command": f"python '{script.as_posix()}'", "commandWindows": f'python "{script}"'}
-    return _register_guard(hooks, wanted_matcher, commands, statusMessage="Git guard") or changed
+    return _register_guard(hooks, wanted_matcher, commands, statusMessage="Git guard")
 
 
 def agy_hooks(data: dict, agy_dir: Path = AGY) -> bool:
@@ -136,7 +116,7 @@ def claude_hooks(data: dict, claude_dir: Path = CLAUDE) -> bool:
     return _register_guard(hooks, "Bash", {"command": f'python "{script.as_posix()}"'})
 
 
-def run_install(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path | None = DEFAULT_CLAUDE, check: bool = False, tune_codex: bool = False) -> int:
+def run_install(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path | None = DEFAULT_CLAUDE, check: bool = False) -> int:
     dirty = False
     for src, dst in copies(codex_dir, agy_dir, claude_dir):
         if norm(src) != norm(dst):
@@ -148,7 +128,7 @@ def run_install(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path |
                 shutil.copyfile(src, dst)
 
     hook_targets = [
-        (codex_dir / "hooks.json", lambda d: codex_hooks(d, codex_dir=codex_dir, strip_impeccable=tune_codex)),
+        (codex_dir / "hooks.json", lambda d: codex_hooks(d, codex_dir=codex_dir)),
         (agy_dir / "hooks.json", lambda d: agy_hooks(d, agy_dir=agy_dir)),
     ]
     if claude_dir and claude_dir.is_dir():
@@ -171,9 +151,8 @@ def run_install(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path |
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--check", action="store_true", help="report drift only; exit 1 when anything differs")
-    ap.add_argument("--tune-codex", action="store_true", help="also remove legacy Impeccable PostToolUse and Stop hooks (leaves config.toml untouched)")
     args = ap.parse_args()
-    return run_install(check=args.check, tune_codex=args.tune_codex)
+    return run_install(check=args.check)
 
 
 if __name__ == "__main__":

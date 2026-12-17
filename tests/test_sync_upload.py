@@ -246,7 +246,7 @@ class SyncUploadTests(unittest.TestCase):
         workflow_policy = self.source / "0-build" / "agents" / "openai.yaml"
         saved_policy = workflow_policy.read_text(encoding="utf-8")
         workflow_policy.unlink()
-        self.assert_rejected(["--skills-root", str(self.source), "--no-push"], "0-build requires agents/openai.yaml")
+        self.assert_rejected(["--skills-root", str(self.source)], "0-build requires agents/openai.yaml")
         for invalid in (
             personal_policy,
             "policy:\n  nested:\n    allow_implicit_invocation: false\n",
@@ -254,7 +254,7 @@ class SyncUploadTests(unittest.TestCase):
         ):
             workflow_policy.write_text(invalid, encoding="utf-8")
             self.assert_rejected(
-                ["--skills-root", str(self.source), "--no-push"],
+                ["--skills-root", str(self.source)],
                 "0-build must retain policy.allow_implicit_invocation: false",
             )
         workflow_policy.write_text(saved_policy, encoding="utf-8")
@@ -262,14 +262,14 @@ class SyncUploadTests(unittest.TestCase):
         # 6. Dirty checkout guard preserves untracked work.
         untracked = self.checkout / "other-session.txt"
         untracked.write_text("Untracked work", encoding="utf-8")
-        self.assert_rejected(["--skills-root", str(self.source), "--no-push"], "checkout has local changes")
+        self.assert_rejected(["--skills-root", str(self.source)], "checkout has local changes")
         self.assertEqual(untracked.read_text(encoding="utf-8"), "Untracked work")
         untracked.unlink()
 
         # 7. Private file guard.
         private_file = self.source / "0-review" / ".env.local"
         private_file.write_text("Fixture only", encoding="utf-8")
-        self.assert_rejected(["--skills-root", str(self.source), "--no-push"], "private-looking file")
+        self.assert_rejected(["--skills-root", str(self.source)], "private-looking file")
         private_file.unlink()
 
         # 8. skip-worktree guard.
@@ -278,7 +278,7 @@ class SyncUploadTests(unittest.TestCase):
         run_git(self.checkout, "update-index", "--skip-worktree", "--", "skills/0-review/SKILL.md")
         skip_target.write_text("Local skip-worktree edit", encoding="utf-8")
         (self.source / "0-review" / "SKILL.md").write_text(saved_skip + "\n# Source change\n", encoding="utf-8")
-        self.assert_rejected(["--skills-root", str(self.source), "--no-push"], "skip-worktree")
+        self.assert_rejected(["--skills-root", str(self.source)], "skip-worktree")
         self.assertEqual(skip_target.read_text(encoding="utf-8"), "Local skip-worktree edit")
         run_git(self.checkout, "update-index", "--no-skip-worktree", "--", "skills/0-review/SKILL.md")
         skip_target.write_text(saved_skip, encoding="utf-8")
@@ -289,7 +289,7 @@ class SyncUploadTests(unittest.TestCase):
         nested_hidden = self.source / "0-review" / "ignored.txt"
         nested_ignore.write_text("ignored.txt\n", encoding="utf-8")
         nested_hidden.write_text("Should not be silently omitted", encoding="utf-8")
-        self.assert_rejected(["--skills-root", str(self.source), "--no-push"], "not staged")
+        self.assert_rejected(["--skills-root", str(self.source)], "not staged")
         self.assertEqual(run_git(self.checkout, "rev-parse", "HEAD"), second)
         run_git(self.checkout, "reset", "--hard", "HEAD")
         run_git(self.checkout, "clean", "-fd")
@@ -313,17 +313,16 @@ class SyncUploadTests(unittest.TestCase):
     def test_push_requires_explicit_flag(self):
         args = ["--skills-root", str(self.source)]
         self.assert_rejected([*args, "--pu"], "unrecognized arguments")
-        self.assert_rejected([*args, "--push", "--no-push"], "not allowed")
+        self.assert_rejected([*args, "--no-push"], "unrecognized arguments")
         self.assert_catalog_only()
         run_git(self.checkout, "remote", "remove", "origin")
         result = run_sync(self.script, *args, "--push", "--preview")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assert_catalog_only()
-        for flags in ([], ["--no-push"]):
-            result = run_sync(self.script, *args, *flags)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertFalse((self.checkout / ".git" / "FETCH_HEAD").exists())
-            self.assertEqual(run_git(self.remote, "for-each-ref"), "")
+        result = run_sync(self.script, *args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertFalse((self.checkout / ".git" / "FETCH_HEAD").exists())
+        self.assertEqual(run_git(self.remote, "for-each-ref"), "")
         self.assertNotEqual(run_git(self.checkout, "rev-parse", "HEAD"), self.initial)
 
     def test_different_or_multiple_push_targets_block_before_copy(self):

@@ -30,6 +30,9 @@ REQUIRED = {
     "test_trigger_eval.TriggerEvalTest.test_grades_only_complete_labels_and_continues_after_invalid_responses",
     "test_verification_gate.VerificationGateTest.test_no_success_or_missing_required_coverage_fails_closed",
     "test_deploy_audit_stats.DeployAuditStatsTest.test_audit_passes_on_repository_skills",
+    "test_deploy_audit_stats.DeployAuditStatsTest.test_audit_requires_root_readme_even_if_references_disappear",
+    "test_deploy_audit_stats.DeployAuditStatsTest.test_audit_checks_same_triggers_on_both_targets",
+    "test_trigger_eval.TriggerEvalTest.test_docs_routing",
 }
 
 

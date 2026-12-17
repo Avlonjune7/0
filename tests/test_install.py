@@ -27,10 +27,11 @@ class InstallTest(unittest.TestCase):
                 "hooks": {
                     "Stop": [{
                         "hooks": [
-                            {"type": "command", "command": "impeccable hook"},
+                            {"type": "command", "command": "echo first"},
                             {"type": "command", "command": "echo keep-me"},
                         ]
-                    }]
+                    }],
+                    "PostToolUse": [{"hooks": [{"type": "command", "command": "echo after"}]}],
                 }
             }
             (codex / "hooks.json").write_text(json.dumps(initial_hooks), encoding="utf-8")
@@ -43,10 +44,10 @@ class InstallTest(unittest.TestCase):
             (codex / "config.toml").write_bytes(config)
             (claude / "settings.json").write_text(json.dumps({"permissions": {"allow": ["Read"]}}), encoding="utf-8")
 
-            # Default mode: should NOT strip impeccable or touch config.toml, but MUST create .bak
-            self.assertEqual(install_mod.run_install(codex, agy, claude, check=True, tune_codex=False), 1)
-            self.assertEqual(install_mod.run_install(codex, agy, claude, check=False, tune_codex=False), 0)
-            self.assertEqual(install_mod.run_install(codex, agy, claude, check=True, tune_codex=False), 0)
+            self.assertEqual(install_mod.run_install(codex, agy, claude, check=True), 1)
+            self.assertEqual(json.loads((codex / "hooks.json").read_bytes()), initial_hooks)
+            self.assertEqual(install_mod.run_install(codex, agy, claude, check=False), 0)
+            self.assertEqual(install_mod.run_install(codex, agy, claude, check=True), 0)
 
             self.assertTrue((codex / "AGENTS.md.bak").is_file())
             self.assertTrue((codex / "hooks.json.bak").is_file())
@@ -60,21 +61,12 @@ class InstallTest(unittest.TestCase):
             self.assertEqual(claude_settings["permissions"], {"allow": ["Read"]})
             self.assertEqual(claude_settings["hooks"]["PreToolUse"][0]["matcher"], "Bash")
 
-            hooks_after_default = json.loads((codex / "hooks.json").read_text(encoding="utf-8"))
-            self.assertEqual(len(hooks_after_default["hooks"]["Stop"][0]["hooks"]), 2)
+            installed = json.loads((codex / "hooks.json").read_bytes())["hooks"]
+            for event, handlers in initial_hooks["hooks"].items():
+                self.assertEqual(installed[event], handlers)
+            self.assertEqual(json.loads((codex / "hooks.json.bak").read_bytes()), initial_hooks)
             self.assertEqual((codex / "config.toml").read_bytes(), config)
-
-            # The opt-in cleanup keeps sibling hooks and ignores personal config, even in check mode.
-            self.assertEqual(install_mod.run_install(codex, agy, claude, check=True, tune_codex=True), 1)
-            self.assertEqual(json.loads((codex / "hooks.json").read_bytes()), hooks_after_default)
-            self.assertEqual(install_mod.run_install(codex, agy, claude, check=False, tune_codex=True), 0)
-            self.assertEqual(install_mod.run_install(codex, agy, claude, check=True, tune_codex=True), 0)
             self.assertFalse((codex / "config.toml.bak").exists())
-            self.assertEqual((codex / "config.toml").read_bytes(), config)
-            hooks_after_tune = json.loads((codex / "hooks.json").read_text(encoding="utf-8"))
-            stop_hooks = hooks_after_tune["hooks"]["Stop"][0]["hooks"]
-            self.assertEqual(len(stop_hooks), 1)
-            self.assertEqual(stop_hooks[0]["command"], "echo keep-me")
 
     def test_codex_install_repairs_stale_guard_paths(self):
         with TemporaryDirectory(prefix="guard path ") as tmp:

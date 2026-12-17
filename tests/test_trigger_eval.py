@@ -13,7 +13,7 @@ class TriggerEvalTest(unittest.TestCase):
         prompt = router.build_router_prompt(descs, "整理整个项目的文档")
         self.assertIn("me-docs", prompt.splitlines()[-1])
         cases = {c["id"]: c["expected"] for c in router.load_cases(router.TRIGGERS_MD)}
-        for case in ("T-20", "T-26"):
+        for case in ("T-20", "T-26", "T-33"):
             self.assertEqual(cases[case], "me-docs")
         for case in ("T-21", "T-27", "T-28", "T-29"):
             self.assertEqual(cases[case], "none")

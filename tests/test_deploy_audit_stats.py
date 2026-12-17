@@ -33,12 +33,17 @@ def make_audit_skills(root: Path) -> None:
         (root / name / "agents").mkdir(parents=True)
         entry = (source / name / "SKILL.md").read_text(encoding="utf-8")
         header, delimiter, _ = entry.partition("\n---\n")
-        (root / name / "SKILL.md").write_text(header + delimiter, encoding="utf-8")
+        body = ""
+        if name == "me-docs":
+            body = "[template](assets/root-readme.md)\n"
+            (root / name / "assets").mkdir()
+            (root / name / "assets/root-readme.md").write_text("# Project", encoding="utf-8")
+        (root / name / "SKILL.md").write_text(header + delimiter + body, encoding="utf-8")
         policy = Path(name, "agents", "openai.yaml")
         shutil.copyfile(source / policy, root / policy)
-    checker = Path("me-docs", "scripts", "check_links.py")
-    (root / checker).parent.mkdir()
-    shutil.copyfile(source / checker, root / checker)
+    for script in ("me-docs/scripts/check_links.py", "0-learn/scripts/audit_skills.py"):
+        (root / script).parent.mkdir()
+        shutil.copyfile(source / script, root / script)
 
 
 def run_stats(sessions_dir: Path, *args: str, thread_id: str | None = None) -> str:
@@ -450,16 +455,42 @@ class DeployAuditStatsTest(unittest.TestCase):
             codex_out = run_stats(root, "-n", "1")
             self.assertIn("[Skill/Reference Hits] (Codex tool-arg refs only; excludes slash-injected & other clients)", codex_out)
 
-    def test_audit_parses_triggers_md_and_dry_run_eval(self):
-        triggers = WORKSPACE / "evals" / "triggers.md"
-        parsed = audit_mod.parse_trigger_evals(triggers)
-        self.assertIn("me-tools", parsed)
-        self.assertIn("me-ui", parsed)
-        self.assertIn(".zip", parsed["me-tools"])
-        self.assertIn("get.ktkk.net", parsed["me-tools"])
-        self.assertIn("私有服务部署", parsed["me-tools"])
-        self.assertIn("仅改文案", parsed["me-ui"])
+    def test_audit_requires_root_readme_even_if_references_disappear(self):
+        with TemporaryDirectory() as tmp:
+            skills = Path(tmp) / "skills"
+            make_audit_skills(skills)
+            entry = skills / "me-docs/SKILL.md"
+            template = skills / "me-docs/assets/root-readme.md"
+            self.assertEqual(audit_mod.audit(skills), [])
+            entry.write_text(entry.read_text(encoding="utf-8").split("[template]")[0], encoding="utf-8")
+            for state in ("unlinked", "removed"):
+                if state == "removed":
+                    template.unlink()
+                with self.subTest(state=state):
+                    self.assertTrue(any("root-readme.md" in e for e in audit_mod.audit(skills)))
 
+    def test_audit_checks_same_triggers_on_both_targets(self):
+        self.assertEqual(set(audit_mod.TRIGGER_KEYWORDS), set(audit_mod.CATALOG["IMPLICIT_SKILLS"]))
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            skills = root / "skills"
+            make_audit_skills(skills)
+            for rel in ("AGENTS.md", "global/AGENTS.md", "evals/triggers.md"):
+                (root / rel).parent.mkdir(exist_ok=True)
+                shutil.copyfile(WORKSPACE / rel, root / rel)
+            for name, keyword in (("me-ui", "DESIGN.md"), ("me-ui", "沿用现成模式的小改"),
+                                  ("me-tools", "Git 仓库初始化与远端接入"), ("me-tools", "get.ktkk.net"),
+                                  ("me-docs", "根 README")):
+                path = skills / name / "SKILL.md"
+                text = path.read_text(encoding="utf-8")
+                path.write_text(text.replace(keyword, ""), encoding="utf-8")
+                with self.subTest(keyword=keyword):
+                    errors = audit_mod.audit(skills, repository=True)
+                    self.assertTrue(any(keyword in e for e in errors))
+                    self.assertEqual(errors, audit_mod.audit(skills))
+                path.write_text(text, encoding="utf-8")
+
+    def test_trigger_eval_dry_run(self):
         proc = subprocess.run(
             [sys.executable, "-B", str(WORKSPACE / "evals" / "run_trigger_eval.py"), "--dry-run"],
             capture_output=True,
@@ -470,6 +501,7 @@ class DeployAuditStatsTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("T-01", proc.stdout)
         self.assertIn("T-08", proc.stdout)
+        self.assertIn("T-33 -> expect=me-docs", proc.stdout)
 
     def test_audit_reference_soft_warn_and_hard_limits(self):
         with TemporaryDirectory(prefix="audit-ref-limits-") as tmp:
