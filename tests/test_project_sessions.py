@@ -216,3 +216,40 @@ class ProjectSessionsTest(unittest.TestCase):
         self.assertEqual([m["text"] for m in by_id["main-1"]["messages"]], ["main question", "main answer"])
         self.assertEqual(by_id["sub1"]["parent"], "main-1")
         self.assertEqual([m["text"] for m in by_id["sub1"]["messages"]], ["delegated prompt"])
+
+    def test_summary_only_omits_message_text_and_aggregates_stats(self):
+        secret_body = "SYNTHETIC_LARGE_CONVERSATION_BODY_MUST_NOT_APPEAR"
+        self.log("codex.jsonl",
+                 meta("c1", "/app"),
+                 {"type": "response_item", "timestamp": "2026-12-01T10:00:00Z",
+                  "payload": {"type": "message", "role": "user", "content": [{"type": "input_text", "text": secret_body}]}},
+                 {"type": "response_item", "timestamp": "2026-12-01T10:05:00Z",
+                  "payload": {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "done"}]}})
+        self.log("empty.jsonl", meta("c2", "/app"))
+        self.log("claude.jsonl",
+                 {"type": "user", "cwd": "/app", "sessionId": "cl1", "uuid": "u1", "timestamp": "invalid-private-time",
+                  "message": {"role": "user", "content": "hi"}})
+
+        out = subprocess.check_output(
+            [sys.executable, "-B", mod.__file__, "/app", "--logs", str(self.root), "--summary-only"],
+            text=True, encoding="utf-8",
+        )
+        self.assertNotIn(secret_body, out)
+        self.assertNotIn("invalid-private-time", out)
+        full = collect("/app", [self.root])
+        self.assertIn(secret_body, json.dumps(full))
+        self.assertNotIn("summary_only", full)
+        data = json.loads(out)
+        self.assertTrue(data["summary_only"])
+        self.assertEqual((data["found"], data["with_text"]), (3, 2))
+        self.assertEqual(data["by_client"], {"claude": 1, "codex": 2})
+        self.assertEqual(data["total_messages"], 3)
+        self.assertEqual(data["total_chars"], len(secret_body) + len("done") + len("hi"))
+        by_id = {e["id"]: e for e in data["sessions"]}
+        for entry in data["sessions"]:
+            self.assertNotIn("messages", entry)
+        self.assertEqual(by_id["c1"]["message_count"], 2)
+        self.assertEqual((by_id["c1"]["user_messages"], by_id["c1"]["assistant_messages"]), (1, 1))
+        self.assertEqual(by_id["c1"]["first_time"], "2026-12-01T10:00:00+00:00")
+        self.assertEqual(by_id["c1"]["last_time"], "2026-12-01T10:05:00+00:00")
+        self.assertEqual((by_id["c2"]["message_count"], by_id["c2"]["chars"], by_id["c2"]["first_time"]), (0, 0, ""))

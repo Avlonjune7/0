@@ -17,3 +17,5 @@ description: 新建或重写项目根 README，整理文档、合并精简 Markd
 ```text
 python <技能目录>/scripts/check_links.py --root <项目根> <文档相对路径...>
 ```
+
+默认输出含 `error_summary`（按错误类型汇总），加 `--summary-only` 仅输出统计与汇总。

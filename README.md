@@ -107,6 +107,7 @@ Codex 和 Antigravity 也只向已有技能目录分发。限定技能时每个�
 | 目的 | 命令 |
 | --- | --- |
 | 总验收 | `python -B scripts/verify.py` |
+| 只读巡检（状态与同步预览） | `python -B scripts/maintain.py`（可加 `--verify`、`--remote`、`--verbose`） |
 | 只预览文档技能 | `python -B scripts/deploy.py --skill me-docs --check --verbose` |
 | 只预览技能差异和退役目录 | `python -B scripts/deploy.py --skills-only --check` |
 | 只预览全局规则、角色与护栏 | `python -B scripts/deploy.py --global-only --check` |

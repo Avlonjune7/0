@@ -134,6 +134,89 @@ class TestStatsDiagnostics(unittest.TestCase):
         self.assertNotIn(command_marker, out)
         self.assertNotIn(output_marker, out)
 
+    def test_cli_json_codex_and_antigravity_and_empty(self):
+        command_marker = "sample-private-command-json"
+        output_marker = "sample-private-output-json"
+        events = [
+            {"type": "turn_context", "payload": {"cwd": None}},
+            {"type": "response_item", "payload": ["bad"]},
+            {"type": "token_usage_record", "payload": {"usage": {"input_tokens": None}}},
+            {"type": "turn_context", "payload": {"cwd": "/work/DemoApp"}},
+            command([command_marker], 1, output_marker),
+            command([command_marker], 1, output_marker),
+            {"type": "token_usage_record", "payload": {
+                "usage": {"input_tokens": 25000},
+                "thread_token_usage": {"input_tokens": 25000, "cached_input_tokens": 20000, "output_tokens": 500},
+            }},
+            {"type": "response_item", "payload": {
+                "type": "function_call_output",
+                "output": output_marker.ljust(stats.LARGE_RESULT_CHARS + 1),
+            }},
+        ]
+        with TemporaryDirectory() as directory:
+            write_log(directory, events)
+            out = subprocess.run(
+                [sys.executable, "-B", str(SCRIPT), "--sessions-dir", directory, "-n", "1", "--json"],
+                check=True, capture_output=True, text=True, encoding="utf-8",
+            ).stdout
+            data = json.loads(out)
+            self.assertEqual(data["mode"], "codex")
+            self.assertEqual(data["status"], "ok")
+            self.assertEqual(len(data["sessions"]), 1)
+            self.assertEqual(data["sessions"][0]["project"], "DemoApp")
+            self.assertEqual(data["average"]["uncached_in"], 5000)
+            self.assertAlmostEqual(data["average"]["cache_pct"], 80.0)
+            self.assertEqual(data["command_diagnostics"]["fail"], 2)
+            self.assertEqual(data["command_diagnostics"]["repeat_fail"], 1)
+            self.assertEqual(data["tool_result_text"]["large_results"], 1)
+            self.assertNotIn(command_marker, out)
+            self.assertNotIn(output_marker, out)
+
+            empty_out = subprocess.run(
+                [sys.executable, "-B", str(SCRIPT), "--sessions-dir", directory, "-n", "1", "--project", "nope", "--json"],
+                check=True, capture_output=True, text=True, encoding="utf-8",
+            ).stdout
+            self.assertEqual(json.loads(empty_out)["status"], "empty")
+
+            transcript = Path(directory) / "transcript.jsonl"
+            transcript.write_text("\n".join(map(json.dumps, [
+                {"type": "PLANNER_RESPONSE", "input_tokens": 5000, "cache_read_tokens": 15000, "output_tokens": 400,
+                 "tool_calls": [{"name": "run_command", "args": {"CommandLine": "echo ok"}}]},
+                {"type": "RUN_COMMAND", "status": "ERROR", "content": "Command exited with code 1\nCommand output:\nfail"},
+            ])), encoding="utf-8")
+            agy_out = subprocess.run(
+                [sys.executable, "-B", str(SCRIPT), "--transcript", str(transcript), "--json"],
+                check=True, capture_output=True, text=True, encoding="utf-8",
+            ).stdout
+            agy = json.loads(agy_out)
+            self.assertEqual(agy["mode"], "antigravity")
+            self.assertEqual(agy["status"], "ok")
+            self.assertEqual(agy["metrics"]["cmds"], 1)
+            self.assertEqual(agy["metrics"]["fail"], 1)
+            self.assertAlmostEqual(agy["metrics"]["cache_pct"], 75.0)
+
+            missing_out = subprocess.run(
+                [sys.executable, "-B", str(SCRIPT), "--transcript", str(Path(directory) / "missing.jsonl"), "--json"],
+                check=True, capture_output=True, text=True, encoding="utf-8",
+            ).stdout
+            self.assertEqual(json.loads(missing_out)["status"], "error")
+            self.assertNotIn("missing.jsonl", missing_out)
+            self.assertNotIn(Path(directory).name, missing_out)
+
+            for field in ("input_tokens", "cache_read_tokens"):
+                transcript.write_text(json.dumps({"type": "PLANNER_RESPONSE", field: 25000}), encoding="utf-8")
+                partial = json.loads(subprocess.check_output(
+                    [sys.executable, "-B", str(SCRIPT), "--transcript", str(transcript), "--json"]))
+                self.assertIsNone(partial["metrics"]["cache_pct"])
+                self.assertIsNone(partial["metrics"]["out_tok"])
+                self.assertEqual(partial["efficiency_hints"], [])
+
+            transcript.write_text(json.dumps({"type": "PLANNER_RESPONSE", "input_tokens": 25000,
+                                              "cache_read_tokens": 0, "output_tokens": 0}), encoding="utf-8")
+            zero = stats.analyze_antigravity_transcript(transcript)
+            self.assertEqual((zero["cache_pct"], zero["out_tok"]), (0, 0))
+            self.assertTrue(stats.diagnose_rows([zero]))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,7 @@
 """Check local Markdown file links and common GitHub-style heading anchors."""
 
 import argparse
+from collections import Counter
 import html
 import json
 import re
@@ -198,22 +199,28 @@ def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
         epilog="Exit 0: no broken links found. Exit 1: broken links. Exit 2: input error. "
-        "Check the JSON unverified entries and limits for coverage gaps.",
+        "Check the JSON unverified entries, error_summary, and limits for coverage gaps.",
     )
     parser.add_argument(
         "--root", type=Path, default=Path.cwd(),
         help="project root (default: current directory), also used for links starting with /",
     )
+    parser.add_argument(
+        "--summary-only", action="store_true",
+        help="omit per-item broken/unverified/input_errors details and output counts with error_summary only",
+    )
     parser.add_argument("files", type=Path, nargs="+", help="Markdown files relative to --root or absolute")
     args = parser.parse_args()
     report = {"files": [], "checked": 0, "skipped_external": 0, "skipped_private": 0, "broken": [], "unverified": [],
               "input_errors": [], "limits": LIMITS}
+    input_error_types = Counter()
     try:
         root = args.root.resolve(strict=True)
         if not root.is_dir():
             raise NotADirectoryError("project root must be a directory")
     except (OSError, ValueError, RuntimeError) as error:
         report["input_errors"].append({"file": str(args.root), "reason": str(error)})
+        input_error_types[type(error).__name__] += 1
     if not report["input_errors"]:
         documents = {}
         for supplied in args.files:
@@ -228,6 +235,7 @@ def main():
                     documents[source] = prose_lines(source.read_text(encoding="utf-8-sig"))
             except (OSError, ValueError, RuntimeError) as error:
                 report["input_errors"].append({"file": str(supplied), "reason": str(error)})
+                input_error_types[type(error).__name__] += 1
         anchor_cache = {source: anchors(lines) for source, lines in documents.items()}
         for source, lines in documents.items():
             path = source.relative_to(root).as_posix()
@@ -243,8 +251,18 @@ def main():
                     report["checked"] += 1
                 if status in {"broken", "unverified"}:
                     report[status].append({"file": path, "line": line_no, "target": target, "reason": reason})
+    report["error_summary"] = {
+        "broken": Counter(item["reason"] for item in report["broken"]),
+        "unverified": Counter(item["reason"] for item in report["unverified"]),
+        "input_errors": input_error_types,
+    }
+    exit_code = 2 if report["input_errors"] else int(bool(report["broken"]))
+    if args.summary_only:
+        for key, count in (("files", "file_count"), ("broken", "broken_count"),
+                           ("unverified", "unverified_count"), ("input_errors", "input_error_count")):
+            report[count] = len(report.pop(key))
     print(json.dumps(report, ensure_ascii=True))
-    return 2 if report["input_errors"] else int(bool(report["broken"]))
+    return exit_code
 
 
 if __name__ == "__main__":

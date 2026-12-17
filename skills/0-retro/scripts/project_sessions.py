@@ -293,7 +293,7 @@ def log_paths(folder, scanned, issues):
                 yield path
 
 
-def collect(project, roots, *, workers=1):
+def collect(project, roots, *, workers=1, summary_only=False):
     root = absolute_path(project) or absolute_path(str(Path(project).resolve()))
     sessions, seen, issues = {}, set(), Counter()
     scanned, guardians, available = set(), set(), []
@@ -329,20 +329,46 @@ def collect(project, roots, *, workers=1):
         if parent:
             entry["parent"] = parent
         entries.append(entry)
-    return {"project": str(root), "scanned_roots": available, "scanned_files": len(scanned), "found": len(entries),
+    result = {"project": str(root), "scanned_roots": available, "scanned_files": len(scanned), "found": len(entries),
             "with_text": sum(bool(e["messages"]) for e in entries),
             "excluded_guardians": len(guardians),
             "issues": dict(issues), "sessions": entries}
+    if summary_only:
+        result.update(summary_only=True, by_client=Counter(e["client"] for e in entries),
+                      total_messages=0, total_chars=0)
+        for entry in entries:
+            messages = entry.pop("messages")
+            chars = sum(len(m["text"]) for m in messages)
+            users = sum(m["role"] == "user" for m in messages)
+            first = last = ""
+            for message in messages:
+                time = message["time"]
+                if not time:
+                    continue
+                try:
+                    datetime.fromisoformat(time)
+                except ValueError:
+                    continue
+                first = first or time
+                last = time
+            entry.update(message_count=len(messages), user_messages=users, assistant_messages=len(messages) - users,
+                         chars=chars, first_time=first, last_time=last)
+            result["total_messages"] += len(messages)
+            result["total_chars"] += chars
+    return result
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project")
     parser.add_argument("--logs", type=Path, action="append", help="explicit JSONL archive (repeatable)")
+    parser.add_argument("--summary-only", action="store_true",
+                        help="output session counts and metadata only, omitting conversation message text")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     workers = min(6, os.cpu_count() or 1)
-    print(json.dumps(collect(args.project, args.logs or defaults(), workers=workers), ensure_ascii=False))
+    print(json.dumps(collect(args.project, args.logs or defaults(), workers=workers, summary_only=args.summary_only),
+                     ensure_ascii=False))
 
 
 if __name__ == "__main__":

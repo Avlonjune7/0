@@ -1,3 +1,4 @@
+from functools import partial
 import io
 from pathlib import Path
 import subprocess
@@ -52,3 +53,40 @@ class MaintainTest(unittest.TestCase):
                 git("remote", "set-url", "--push", "origin", str(Path(tmp) / "other.git"))
                 with self.assertRaises(maintain.sync.SyncError):
                     maintain.remote_status()
+
+    def test_error_messages_identify_stage_and_help_explains_usage(self):
+        with TemporaryDirectory() as tmp, patch.object(maintain, "git_status"), \
+             patch.object(maintain, "preview") as preview, patch.object(maintain, "verify") as verify, \
+             patch.object(maintain, "remote_status") as remote, \
+             patch("sys.stderr", new_callable=io.StringIO) as err:
+            preview.side_effect = RuntimeError("技能预览失败：请检查目标路径")
+            verify.side_effect = subprocess.CalledProcessError(2, ["verify.py"])
+            remote.side_effect = maintain.sync.SyncError("missing origin")
+            self.assertEqual(maintain.main(["--target", tmp, "--verify", "--remote"]), 1)
+            text = err.getvalue()
+            self.assertIn("ERROR [preview]:", text)
+            self.assertIn("ERROR [verify]:", text)
+            self.assertIn("python -B scripts/verify.py", text)
+            self.assertIn("ERROR [remote]:", text)
+
+        with patch("sys.stdout", new_callable=io.StringIO) as help_out:
+            with self.assertRaises(SystemExit) as ctx:
+                maintain.main(["--help"])
+            self.assertEqual(ctx.exception.code, 0)
+            self.assertIn("退出码", help_out.getvalue())
+            self.assertIn("scripts/maintain.py --verify --remote", help_out.getvalue())
+
+    def test_malformed_hooks_are_reported_without_writing(self):
+        with TemporaryDirectory() as tmp, patch.object(maintain.deploy, "deploy", return_value=0), \
+             patch.object(maintain, "git_status"), patch("sys.stdout"), \
+             patch("sys.stderr", new_callable=io.StringIO) as err:
+            root = Path(tmp)
+            hooks = root / "hooks.json"
+            hooks.write_text('{"hooks": null}', encoding="utf-8")
+            preview = partial(maintain.install.run_install, root, root / "agy", None)
+            with patch.object(maintain.install, "run_install", preview):
+                self.assertEqual(maintain.main([]), 1)
+            self.assertIn("ERROR [preview]", err.getvalue())
+            self.assertIn("钩子", err.getvalue())
+            self.assertEqual(hooks.read_text(encoding="utf-8"), '{"hooks": null}')
+            self.assertEqual(list(root.iterdir()), [hooks])

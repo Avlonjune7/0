@@ -151,6 +151,45 @@ class CheckLinksTest(unittest.TestCase):
         self.assertEqual(code, 1, report)
         self.assertEqual([item["target"] for item in report["broken"]], ["missing.md"])
 
+    def test_error_summary_groups_by_error_type_and_summary_only_mode(self):
+        self.write("target.md", "# Existing")
+        self.write("source.py")
+        self.write("README.md", """[Missing1](absent1.md)
+[Missing2](absent2.md)
+[BadAnchor](target.md#nope)
+[NonMd1](source.py#L1)
+[NonMd2](source.py#L2)
+[MissingRef][no-def]
+""")
+        code, report = self.run_checker("README.md")
+        self.assertEqual(code, 1, report)
+        self.assertEqual(report["error_summary"], {
+            "broken": {
+                "target does not exist": 2,
+                "Markdown anchor does not exist": 1,
+            },
+            "unverified": {
+                "anchor belongs to a non-Markdown target": 2,
+                "reference definition not found": 1,
+            },
+            "input_errors": {},
+        })
+
+        code_s, summary = self.run_checker("--summary-only", "README.md")
+        self.assertEqual(code_s, 1, summary)
+        self.assertNotIn("files", summary)
+        self.assertEqual(summary["file_count"], 1)
+        self.assertNotIn("broken", summary)
+        self.assertNotIn("unverified", summary)
+        self.assertNotIn("input_errors", summary)
+        self.assertEqual((summary["broken_count"], summary["unverified_count"], summary["input_error_count"]), (3, 3, 0))
+        self.assertEqual(summary["error_summary"], report["error_summary"])
+
+        code_in, summary_in = self.run_checker("--summary-only", "README.md", "missing.md")
+        self.assertEqual(code_in, 2, summary_in)
+        self.assertEqual(summary_in["input_error_count"], 1)
+        self.assertEqual(summary_in["error_summary"]["input_errors"], {"FileNotFoundError": 1})
+
 
 if __name__ == "__main__":
     unittest.main()

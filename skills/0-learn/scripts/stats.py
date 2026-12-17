@@ -149,7 +149,9 @@ def analyze_file(path: Path, project_filter: str = "") -> dict | None:
                 if not isinstance(obj, dict):
                     continue
                 typ = obj.get("type")
-                pay = obj.get("payload") or {}
+                pay = obj.get("payload")
+                if not isinstance(pay, dict):
+                    continue
                 if typ == "session_meta":
                     if thread_id is None:
                         thread_id = pay.get("id")
@@ -157,7 +159,9 @@ def analyze_file(path: Path, project_filter: str = "") -> dict | None:
                     elif parent_id and pay.get("id") == parent_id:
                         replaying_parent = True
                 elif typ == "turn_context" and not cwd:
-                    cwd = Path(pay.get("cwd", "")).name
+                    if not isinstance(pay.get("cwd"), str):
+                        continue
+                    cwd = Path(pay["cwd"]).name
                     # The first nonempty directory fixes the project for this report.
                     if cwd and project_filter not in cwd.lower():
                         return None
@@ -195,24 +199,30 @@ def analyze_file(path: Path, project_filter: str = "") -> dict | None:
                         parent_id = None
                     if et == "item_completed":
                         item = pay.get("item") or {}
-                        if item.get("type") == "CommandExecution":
+                        if isinstance(item, dict) and item.get("type") == "CommandExecution":
                             commands += 1
                             code = item.get("exit_code")
                             if type(code) is int:
                                 failed_cmds += int(code != 0)
                                 diagnostics.observe(item, code)
                     elif et == "task_complete":
-                        duration_ms += pay.get("duration_ms", 0)
+                        duration = pay.get("duration_ms")
+                        if type(duration) in (int, float) and 0 <= duration < float("inf"):
+                            duration_ms += duration
                 elif typ == "token_usage_record":
                     usage = pay.get("usage") or {}
-                    peak_in = max(peak_in, usage.get("input_tokens", 0))
+                    if isinstance(usage, dict) and type(peak := usage.get("input_tokens")) is int:
+                        peak_in = max(peak_in, peak)
                     tu = pay.get("thread_token_usage") or {}
+                    if not isinstance(tu, dict):
+                        continue
                     # Both counters must come from the same cumulative record.
                     if isinstance(inputs := tu.get("input_tokens"), int) and inputs >= total_in:
                         total_in = inputs
                         cached = tu.get("cached_input_tokens")
                         cached_in = cached if isinstance(cached, int) and 0 <= cached <= inputs else None
-                    total_out = max(total_out, tu.get("output_tokens", 0))
+                    if type(output_tokens := tu.get("output_tokens")) is int:
+                        total_out = max(total_out, output_tokens)
     except OSError:
         return None
 
@@ -255,6 +265,7 @@ def analyze_antigravity_transcript(path: Path) -> dict | None:
     fields = ("input_tokens", "cache_read_tokens", "output_tokens")
     totals: dict[str, int] = {}
     peak_in = tools = cmds = fail = subagents = 0
+    paired_inputs = True
     skill_hits: dict[str, int] = {}
     with path.open(encoding="utf-8", errors="replace") as log:
         for line in log:
@@ -267,12 +278,16 @@ def analyze_antigravity_transcript(path: Path) -> dict | None:
             rtype = record.get("type")
             if rtype == "PLANNER_RESPONSE":
                 step_in = 0
+                input_fields = 0
                 for field in fields:
                     value = record.get(field)
                     if type(value) is int and value >= 0:
                         totals[field] = totals.get(field, 0) + value
                         if field in ("input_tokens", "cache_read_tokens"):
                             step_in += value
+                            input_fields += 1
+                if input_fields == 1:
+                    paired_inputs = False
                 peak_in = max(peak_in, step_in)
                 calls = record.get("tool_calls")
                 if isinstance(calls, list):
@@ -295,13 +310,15 @@ def analyze_antigravity_transcript(path: Path) -> dict | None:
     if not totals:
         return None
     total_in = totals.get("input_tokens", 0) + totals.get("cache_read_tokens", 0)
-    cache_pct = (totals["cache_read_tokens"] / total_in * 100) if total_in > 0 and "cache_read_tokens" in totals else 0.0
+    cache_pct = None
+    if total_in and paired_inputs:
+        cache_pct = totals["cache_read_tokens"] / total_in * 100
     return {
         "totals": totals,
         "peak_k": peak_in / 1000,
         "in_k": total_in / 1000,
         "cache_pct": cache_pct,
-        "out_tok": totals.get("output_tokens", 0),
+        "out_tok": totals.get("output_tokens"),
         "tools": tools,
         "cmds": cmds,
         "fail": fail,
@@ -325,21 +342,28 @@ def print_skill_hits(
             print(f"Cold references (0 hits): {', '.join(cold)}")
 
 
-def print_antigravity_metrics(path: Path) -> None:
+def print_antigravity_metrics(path: Path, *, as_json: bool = False) -> None:
     fields = ("input_tokens", "cache_read_tokens", "output_tokens")
     try:
         data = analyze_antigravity_transcript(path)
     except OSError as error:
-        print(f"Skipping Antigravity metrics: {error}")
+        print(json.dumps({"mode": "antigravity", "status": "error", "error": type(error).__name__})
+              if as_json else f"Skipping Antigravity metrics: {error}")
         return
     if not data:
-        print("No recorded Antigravity token metrics; skipping statistics.")
+        print(json.dumps({"mode": "antigravity", "status": "empty", "metrics": None})
+              if as_json else "No recorded Antigravity token metrics; skipping statistics.")
+        return
+    scope = "Antigravity tool-arg refs only; excludes slash-injected prompts"
+    hints = diagnose_rows([data])
+    if as_json:
+        print(json.dumps({"mode": "antigravity", "status": "ok", "metrics": data,
+                          "efficiency_hints": hints, "skill_hits_scope": scope}))
         return
     totals = data["totals"]
     print("[Antigravity transcript: recorded token totals]")
     parts = [f"{field}={totals.get(field, 'N/A')}" for field in fields]
-    total_in = totals.get("input_tokens", 0) + totals.get("cache_read_tokens", 0)
-    if total_in > 0 and "cache_read_tokens" in totals:
+    if data["cache_pct"] is not None:
         parts.append(f"cache_pct={data['cache_pct']:.1f}%")
     parts.append(f"peak_k={data['peak_k']:.1f}")
     parts.append(f"tools={data['tools']}")
@@ -347,7 +371,6 @@ def print_antigravity_metrics(path: Path) -> None:
     parts.append(f"subagents={data['agents']}")
     print(" ".join(parts))
     print("[Command diagnostics] n/a for Antigravity transcripts")
-    hints = diagnose_rows([data])
     if hints:
         print("[Efficiency Hints]")
         for h in hints:
@@ -355,7 +378,7 @@ def print_antigravity_metrics(path: Path) -> None:
     print_skill_hits(
         data["skill_hits"],
         show_cold=False,
-        scope="Antigravity tool-arg refs only; excludes slash-injected prompts",
+        scope=scope,
     )
 
 
@@ -365,7 +388,7 @@ def diagnose_rows(rows: list[dict]) -> list[str]:
         return []
     n = len(meaningful)
     cache_rates = [r["cache_pct"] for r in meaningful if r["cache_pct"] is not None]
-    avg_out = sum(r["out_tok"] for r in meaningful) / n
+    avg_out = sum(r["out_tok"] or 0 for r in meaningful) / n
     avg_tools = sum(r["tools"] for r in meaningful) / n
     hints: list[str] = []
     if cache_rates and (avg_cache := sum(cache_rates) / len(cache_rates)) < 75.0:
@@ -384,26 +407,29 @@ def main() -> int:
     mode.add_argument("--transcript", type=Path, help="Antigravity transcriptPath supplied for the current conversation")
     ap.add_argument("--project", type=str, default="", help="filter sessions by project directory name substring (case-insensitive)")
     ap.add_argument("--sessions-dir", type=Path, default=SESSIONS_DIR, help="Codex sessions root directory")
+    ap.add_argument("--json", action="store_true", dest="as_json", help="output metrics as JSON instead of formatted text")
     args = ap.parse_args()
+
+    def empty(message):
+        print(json.dumps({"mode": "codex", "status": "empty", "sessions": []}) if args.as_json else message)
+        return 0
 
     if args.transcript is not None:
         if args.project:
             ap.error("--project applies only to Codex sessions")
-        print_antigravity_metrics(args.transcript.expanduser())
+        print_antigravity_metrics(args.transcript.expanduser(), as_json=args.as_json)
         return 0
     if args.limit is not None and args.limit < 1:
         ap.error("--limit must be positive")
     if not args.sessions_dir.is_dir():
-        print(f"No Codex sessions directory found at {args.sessions_dir}")
-        return 0
+        return empty(f"No Codex sessions directory found at {args.sessions_dir}")
 
     if args.limit is not None:
         files = sorted(args.sessions_dir.rglob("rollout-*.jsonl"), key=lambda p: p.stat().st_mtime, reverse=True)
     else:
         files = current_rollouts(args.sessions_dir)
         if not files:
-            print("Current Codex conversation log unavailable; skipping statistics.")
-            return 0
+            return empty("Current Codex conversation log unavailable; skipping statistics.")
     rows = []
     proj_filter = args.project.lower()
     for f in files:
@@ -414,7 +440,64 @@ def main() -> int:
             rows.append(r)
 
     if not rows:
-        print("No active Codex session metrics found.")
+        return empty("No active Codex session metrics found.")
+
+    n = len(rows)
+    avg_peak = sum(r["peak_k"] for r in rows) / n
+    avg_in = sum(r["in_k"] for r in rows) / n
+    avg_uncached_val = (round(sum(r["uncached_in"] for r in rows) / n)
+                        if all(r["uncached_in"] is not None for r in rows) else None)
+    avg_cache_val = (sum(r["cache_pct"] for r in rows) / n
+                     if all(r["cache_pct"] is not None for r in rows) else None)
+    avg_out = sum(r["out_tok"] for r in rows) / n
+    avg_tools = sum(r["tools"] for r in rows) / n
+    avg_sec = sum(r["sec"] for r in rows) / n
+    cmd_counts = (
+        {key: sum(r[key] for r in rows) for key in (
+            "fail", "env_fail", "known_status", "unknown_fail", "repeat_fail", "repeat_read",
+        )}
+        if any(r["cmds"] for r in rows) else None
+    )
+    total_chars = sum(r["result_chars"] for r in rows)
+    large_count = sum(r["large_results"] for r in rows)
+    large_chars = sum(r["large_chars"] for r in rows)
+    hints = diagnose_rows(rows)
+    merged_hits: dict[str, int] = {}
+    for r in rows:
+        for k, v in r.get("skill_hits", {}).items():
+            merged_hits[k] = merged_hits.get(k, 0) + v
+    show_cold = args.limit is not None and args.limit >= 10
+    scope = "Codex tool-arg refs only; excludes slash-injected & other clients"
+
+    if args.as_json:
+        cold_refs = [ref for ref in all_skill_references() if merged_hits.get(ref, 0) == 0] if show_cold else []
+        payload = {
+            "mode": "codex",
+            "status": "ok",
+            "sessions": rows,
+            "average": {
+                "peak_k": avg_peak,
+                "in_k": avg_in,
+                "uncached_in": avg_uncached_val,
+                "cache_pct": avg_cache_val,
+                "out_tok": avg_out,
+                "tools": avg_tools,
+                "sec": avg_sec,
+            },
+            "command_diagnostics": cmd_counts,
+            "tool_result_text": {
+                "total_chars": total_chars,
+                "large_results": large_count,
+                "large_chars": large_chars,
+                "large_threshold_chars": LARGE_RESULT_CHARS,
+                "large_share": (large_chars / total_chars) if total_chars else 0.0,
+            },
+            "efficiency_hints": hints,
+            "skill_hits": merged_hits,
+            "cold_references": cold_refs,
+            "skill_hits_scope": scope,
+        }
+        print(json.dumps(payload))
         return 0
 
     print("[Codex Local Session Metrics]")
@@ -426,45 +509,26 @@ def main() -> int:
         cache = f"{r['cache_pct']:.1f}%" if r["cache_pct"] is not None else "n/a"
         print(f"{r['time']:<16} {r['project']:<16.16} {r['peak_k']:>8.1f} {r['in_k']:>8.1f} {uncached:>10} {cache:>7} {r['out_tok']:>6} {r['tools']:>5} {cf:>9} {r['agents']:>5} {r['sec']:>8.1f}")
     print("-" * 107)
-    n = len(rows)
-    avg_peak = sum(r["peak_k"] for r in rows) / n
-    avg_in = sum(r["in_k"] for r in rows) / n
-    avg_uncached = (round(sum(r["uncached_in"] for r in rows) / n)
-                    if all(r["uncached_in"] is not None for r in rows) else "n/a")
-    avg_cache = (f"{sum(r['cache_pct'] for r in rows) / n:.1f}%"
-                 if all(r["cache_pct"] is not None for r in rows) else "n/a")
-    avg_out = sum(r["out_tok"] for r in rows) / n
-    avg_tools = sum(r["tools"] for r in rows) / n
-    avg_sec = sum(r["sec"] for r in rows) / n
+    avg_uncached = avg_uncached_val if avg_uncached_val is not None else "n/a"
+    avg_cache = f"{avg_cache_val:.1f}%" if avg_cache_val is not None else "n/a"
     print(f"{'AVERAGE':<33} {avg_peak:>8.1f} {avg_in:>8.1f} {avg_uncached:>10} {avg_cache:>7} {avg_out:>6.0f} {avg_tools:>5.1f} {'':>15} {avg_sec:>8.1f}")
-    if any(r["cmds"] for r in rows):
-        counts = {key: sum(r[key] for r in rows) for key in (
-            "fail", "env_fail", "known_status", "unknown_fail", "repeat_fail", "repeat_read",
-        )}
-        print(f"[Command diagnostics] nonzero={counts['fail']} (environment={counts['env_fail']}, "
-              f"known status={counts['known_status']}, unknown={counts['unknown_fail']}); "
-              f"repeat nonzero={counts['repeat_fail']}, repeat reads={counts['repeat_read']} "
+    if cmd_counts is not None:
+        print(f"[Command diagnostics] nonzero={cmd_counts['fail']} (environment={cmd_counts['env_fail']}, "
+              f"known status={cmd_counts['known_status']}, unknown={cmd_counts['unknown_fail']}); "
+              f"repeat nonzero={cmd_counts['repeat_fail']}, repeat reads={cmd_counts['repeat_read']} "
               "(same cwd and command, same exit code or same recorded read output)")
-    total_chars = sum(r["result_chars"] for r in rows)
     if total_chars:
-        count = sum(r["large_results"] for r in rows)
-        large = sum(r["large_chars"] for r in rows)
-        print(f"[Tool result text] {total_chars:,} chars; {count} results > {LARGE_RESULT_CHARS:,} chars "
-              f"account for {large / total_chars:.1%} of text (not tokens)")
-    hints = diagnose_rows(rows)
+        print(f"[Tool result text] {total_chars:,} chars; {large_count} results > {LARGE_RESULT_CHARS:,} chars "
+              f"account for {large_chars / total_chars:.1%} of text (not tokens)")
     if hints:
         print("[Efficiency Hints]")
         for h in hints:
             print(f"- {h}")
-    merged_hits: dict[str, int] = {}
-    for r in rows:
-        for k, v in r.get("skill_hits", {}).items():
-            merged_hits[k] = merged_hits.get(k, 0) + v
     if args.limit is not None or merged_hits:
         print_skill_hits(
             merged_hits,
-            show_cold=(args.limit is not None and args.limit >= 10),
-            scope="Codex tool-arg refs only; excludes slash-injected & other clients",
+            show_cold=show_cold,
+            scope=scope,
         )
     return 0
 

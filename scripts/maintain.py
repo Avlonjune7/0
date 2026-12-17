@@ -37,7 +37,7 @@ def remote_status():
 def preview(args):
     code = deploy.deploy(args.target, check=True, skills=args.skill, verbose=args.verbose, drift_code=2)
     if code == 1:
-        raise RuntimeError("技能预览失败")
+        raise RuntimeError("技能预览失败，请核对目标目录及上方 ERROR 提示。")
     if not args.target and not args.skill:
         code |= install.run_install(check=True)
     if code:
@@ -50,26 +50,51 @@ def verify():
     subprocess.run([sys.executable, "-B", "scripts/verify.py"], cwd=ROOT, check=True)
 
 
+def _format_error(stage: str, exc: Exception) -> str:
+    if stage == "verify" and isinstance(exc, subprocess.CalledProcessError):
+        return f"ERROR [verify]: 总验收未通过（退出码 {exc.returncode}）。请单独运行 python -B scripts/verify.py 查看详情。"
+    if stage == "preview" and isinstance(exc, (AttributeError, TypeError, KeyError)):
+        return f"ERROR [preview]: 请核对本机钩子配置结构（{type(exc).__name__}）。"
+    if stage == "remote":
+        return f"ERROR [remote]: {exc}（请确认 origin 远端配置及 main 分支状态）"
+    return f"ERROR [{stage}]: {exc}"
+
+
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    ap = argparse.ArgumentParser(
+        description=__doc__,
+        epilog=(
+            "默认并发执行工作区状态检查与本机同步预览（均只读）。\n"
+            "退出码：0 表示检查均无错误（存在待同步差异仍返回 0）；1 表示检查失败，2 表示参数错误。\n"
+            "示例：\n"
+            "  python -B scripts/maintain.py\n"
+            "  python -B scripts/maintain.py --verify --remote\n"
+            "  python -B scripts/maintain.py --skill me-docs --verbose"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        allow_abbrev=False,
+    )
     ap.add_argument("--verify", action="store_true", help="also run the repository gates and validate the replay manifest")
     ap.add_argument("--remote", action="store_true", help="query origin/main and list local commits without fetching")
-    ap.add_argument("--skill", action="append", choices=deploy.SKILLS, help="limit the preview to named skills")
-    ap.add_argument("--target", action="append", type=Path, help="preview an explicit local skills directory")
+    ap.add_argument("--skill", action="append", choices=deploy.SKILLS, help="limit the preview to named skills (repeatable)")
+    ap.add_argument("--target", action="append", type=Path, help="preview an explicit local skills directory (repeatable)")
     ap.add_argument("--verbose", action="store_true", help="list every deployment difference")
     args = ap.parse_args(argv)
     with ThreadPoolExecutor(max_workers=4) as pool:
-        tasks = [pool.submit(git_status), pool.submit(preview, args)]
+        tasks = [
+            ("git_status", pool.submit(git_status)),
+            ("preview", pool.submit(preview, args)),
+        ]
         if args.remote:
-            tasks.append(pool.submit(remote_status))
+            tasks.append(("remote", pool.submit(remote_status)))
         if args.verify:
-            tasks.append(pool.submit(verify))
+            tasks.append(("verify", pool.submit(verify)))
         failed = False
-        for task in tasks:
+        for stage, task in tasks:
             try:
                 task.result()
-            except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as exc:
-                print(f"ERROR: {exc}", file=sys.stderr)
+            except Exception as exc:  # Report each failed task without hiding other results.
+                print(_format_error(stage, exc), file=sys.stderr)
                 failed = True
     return int(failed)
 
