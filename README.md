@@ -73,7 +73,9 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。七个 `0-*` 工作流�
 
 ## 上下文与效率
 
-主会话默认执行。能独立验收、写入不重叠且明显省时才并行。见 [Explorer 调查](agents/explorer.toml)与 [Worker 实施](agents/worker.toml)。改变公共契约、权限或安全边界、持久化数据或并发语义属于 L2。仅 L2 或点名独评时用无历史只读 [Reviewer](agents/reviewer.toml) 评审方案或实现。
+简单任务由主会话直接处理。大型任务优先启动影响整体交付的关键工作。能独立验收、写入互不重叠且明显省时的任务优先并行。专项调查和实施优先交给 [Explorer](agents/explorer.toml) 和 [Worker](agents/worker.toml)，需要长期独立上下文时使用关联目标项目目录的独立会话。主会话按依赖和资源占用调整并发，负责公共契约、集成和最终验收。
+
+调查只读，委派不扩大授权。改变公共契约、权限或安全边界、持久化数据或并发语义属于 L2。仅 L2 或点名独评时用无历史只读 [Reviewer](agents/reviewer.toml) 评审方案或实现。
 
 ## 持续进化
 
