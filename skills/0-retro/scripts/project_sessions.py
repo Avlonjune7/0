@@ -1,9 +1,12 @@
 """Collect project-scoped conversation text from local JSONL logs (read-only)."""
 import argparse
 from collections import Counter, defaultdict
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import nullcontext
 from datetime import datetime, timezone
-from functools import lru_cache
+from functools import lru_cache, partial
 import json
+from math import ceil
 import ntpath
 import os
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -82,7 +85,7 @@ def timestamp(raw):
     return str(raw or "")
 
 
-def scan(path, root, sessions, seen, issues, known_paths, guardians):
+def scan(path, root, sessions, messages, issues, known_paths, guardians):
     sid = cwd = client = parent = None
     inherited = False
     guardian = False
@@ -184,7 +187,8 @@ def scan(path, root, sessions, seen, issues, known_paths, guardians):
             if not isinstance(sid, str) or not sid or not in_project(cwd, root):
                 continue
             bound = True
-            session = sessions.setdefault((client, sid, parent), [])
+            session = (client, sid, parent)
+            sessions.setdefault(session, [])
             if role not in ("user", "assistant") or not text or not text.strip():
                 continue
             ts = timestamp(row.get("timestamp") or row.get("created_at"))
@@ -192,9 +196,7 @@ def scan(path, root, sessions, seen, issues, known_paths, guardians):
             counts[signature] += 1
             recorded_text[role, text] += 1
             identity = (client, key) if isinstance(key, str) and key else (client, sid, parent, signature, counts[signature])
-            if identity not in seen:
-                seen.add(identity)
-                session.append({"time": ts, "role": role, "text": text})
+            messages.setdefault(identity, (session, {"time": ts, "role": role, "text": text}))
     for raw_time, role, text in event_turns:
         if recorded_text[role, text]:
             recorded_text[role, text] -= 1
@@ -204,9 +206,7 @@ def scan(path, root, sessions, seen, issues, known_paths, guardians):
             signature = (ts, role, text)
             counts[signature] += 1
             identity = (client, sid, parent, signature, counts[signature])
-            if identity not in seen:
-                seen.add(identity)
-                sessions[(client, sid, parent)].append({"time": ts, "role": role, "text": text})
+            messages.setdefault(identity, ((client, sid, parent), {"time": ts, "role": role, "text": text}))
     if not bound and not absolute_path(cwd):
         issues["unattributed_files"] += 1
     if inherited:
@@ -259,43 +259,69 @@ def project_index(folder, root, sessions, issues):
     return known
 
 
-def collect(project, roots):
+def scan_file(path, *, root, known_paths):
+    sessions, messages, issues, guardians = {}, {}, Counter(), set()
+    unreadable = (OSError, UnicodeError, _zstd.ZstdError) if _zstd is not None else (OSError, UnicodeError)
+    try:
+        scan(path, root, sessions, messages, issues, known_paths, guardians)
+    except unreadable:
+        issues["unreadable_files"] += 1
+    return sessions, messages, issues, guardians
+
+
+def log_paths(folder, scanned, issues):
+    def failed(_):
+        issues["unreadable_directories"] += 1
+
+    for directory, subdirs, names in os.walk(folder, onerror=failed):
+        subdirs.sort()
+        name_set = set(names)
+        for name in sorted(names):
+            if name == "transcript.jsonl" and "transcript_full.jsonl" in name_set:
+                continue
+            if name.endswith(".jsonl.zst"):
+                if name[:-4] in name_set:
+                    continue
+                if _zstd is None:
+                    issues["compressed_unread"] += 1
+                    continue
+            elif not name.endswith(".jsonl"):
+                continue
+            path = Path(directory, name).absolute()
+            if path not in scanned:
+                scanned.add(path)
+                yield path
+
+
+def collect(project, roots, *, workers=1):
     root = absolute_path(project) or absolute_path(str(Path(project).resolve()))
     sessions, seen, issues = {}, set(), Counter()
-    scanned = set()
-    guardians = set()
-    available = []
-    for folder in roots:
-        known_paths = project_index(folder, root, sessions, issues)
-        if not folder.is_dir():
-            continue
-        available.append(str(folder))
+    scanned, guardians, available = set(), set(), []
+    with ProcessPoolExecutor(max_workers=workers) if workers > 1 else nullcontext() as pool:
+        for folder in roots:
+            known_paths = project_index(folder, root, sessions, issues)
+            if not folder.is_dir():
+                continue
+            available.append(str(folder))
+            paths = list(log_paths(folder, scanned, issues))
+            read = partial(scan_file, root=root, known_paths=known_paths)
+            # Ordered results preserve first-seen UUIDs and equal-timestamp messages.
+            if pool and len(paths) >= 64:
+                # Each batch carries the directory index. Bound copies for large archives.
+                chunk = max(8, ceil(len(paths) / (4 * workers))) if known_paths else 8
+                results = pool.map(read, paths, chunksize=chunk)
+            else:
+                results = map(read, paths)
+            for found, messages, problems, excluded in results:
+                issues.update(problems)
+                guardians.update(excluded)
+                for key in found:
+                    sessions.setdefault(key, [])
+                for identity, (key, message) in messages.items():
+                    if identity not in seen:
+                        seen.add(identity)
+                        sessions[key].append(message)
 
-        def failed(_):
-            issues["unreadable_directories"] += 1
-        unreadable_excs = (OSError, UnicodeError, _zstd.ZstdError) if _zstd is not None else (OSError, UnicodeError)
-        for directory, subdirs, names in os.walk(folder, onerror=failed):
-            subdirs.sort()
-            name_set = set(names)
-            for name in sorted(names):
-                if name == "transcript.jsonl" and "transcript_full.jsonl" in name_set:
-                    continue
-                if name.endswith(".jsonl.zst"):
-                    if name[:-4] in name_set:
-                        continue
-                    if _zstd is None:
-                        issues["compressed_unread"] += 1
-                        continue
-                elif not name.endswith(".jsonl"):
-                    continue
-                path = Path(directory, name).absolute()
-                if path in scanned:
-                    continue
-                scanned.add(path)
-                try:
-                    scan(path, root, sessions, seen, issues, known_paths, guardians)
-                except unreadable_excs:
-                    issues["unreadable_files"] += 1
     entries = []
     for (client, sid, parent), messages in sorted(sessions.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[0][2] or "")):
         messages.sort(key=lambda m: m["time"] or "~")
@@ -315,7 +341,8 @@ def main():
     parser.add_argument("--logs", type=Path, action="append", help="explicit JSONL archive (repeatable)")
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
-    print(json.dumps(collect(args.project, args.logs or defaults()), ensure_ascii=False))
+    workers = min(6, os.cpu_count() or 1)
+    print(json.dumps(collect(args.project, args.logs or defaults(), workers=workers), ensure_ascii=False))
 
 
 if __name__ == "__main__":

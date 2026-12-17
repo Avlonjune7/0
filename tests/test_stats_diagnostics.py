@@ -33,6 +33,18 @@ def write_log(directory, events):
 
 
 class TestStatsDiagnostics(unittest.TestCase):
+    def test_project_filter_uses_first_nonempty_directory_or_placeholder(self):
+        activity = command(["test"], 0, "")
+        with TemporaryDirectory() as directory:
+            log = write_log(directory, [activity])
+            self.assertIsNone(stats.analyze_file(log, "app"))
+            self.assertEqual(stats.analyze_file(log, "-")["project"], "-")
+            contexts = [{"type": "turn_context", "payload": {"cwd": cwd}}
+                        for cwd in ("", "/work/MyApp", "/work/other")]
+            log = write_log(directory, [activity, *contexts, activity])
+            self.assertIsNone(stats.analyze_file(log, "other"))
+            self.assertEqual(stats.analyze_file(log, "app"), stats.analyze_file(log))
+
     def test_nonzero_classes_and_repeat_scope(self):
         missing = ["pwsh.exe", "-NoProfile", "-Command", "missing-sample-cli --version"]
         missing_output = "missing-sample-cli: The term 'missing-sample-cli' is not recognized as a name of a cmdlet."

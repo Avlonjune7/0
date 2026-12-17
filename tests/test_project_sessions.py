@@ -1,6 +1,8 @@
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -59,6 +61,25 @@ class ProjectSessionsTest(unittest.TestCase):
         r = collect("/p", [self.root])
         self.assertEqual({e["id"]: [m["text"] for m in e["messages"]] for e in r["sessions"]},
                          {"root": ["again", "again"], "child": ["local"]})
+
+    def test_parallel_cli_matches_serial_order_and_deduplication(self):
+        for n in range(64):
+            self.log(f"{n:02}.jsonl", meta("thread", "/p"), message(str(n)), message("repeat"))
+        self.log("archived.jsonl", meta("thread", "/p"), message("repeat"), message("repeat"))
+        self.log("guardian.jsonl", meta("g", "/p", source={"subagent": {"other": "guardian"}}))
+        self.log("empty.jsonl", meta("empty", "/p"))
+        self.log("invalid.jsonl", [])
+        for sid in ("first", "second"):
+            self.log(f"{sid}.jsonl", {"type": "user", "cwd": "/p", "sessionId": sid,
+                                     "uuid": "same", "message": {"content": sid}})
+        expected = collect("/p", [self.root])
+        output = subprocess.check_output([sys.executable, "-B", mod.__file__, "/p", "--logs", str(self.root)])
+        self.assertEqual(json.loads(output), expected)
+        messages = {e["id"]: [m["text"] for m in e["messages"]] for e in expected["sessions"]}
+        self.assertEqual(messages["first"], ["first"])
+        self.assertEqual(messages["second"], [])
+        self.assertEqual(messages["thread"], ["0", "repeat", *map(str, range(1, 64)), "repeat"])
+        self.assertEqual(expected["issues"], {"invalid_lines": 1, "unattributed_files": 1})
 
     def test_claude_filters_and_corrupt_line(self):
         rows = [{"type": "user", "cwd": "/p", "sessionId": "p", "uuid": "prompt",

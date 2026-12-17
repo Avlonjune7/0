@@ -1,9 +1,12 @@
 """Run the repository gates. Empty discovery or missing mandatory coverage cannot pass."""
+from concurrent.futures import ProcessPoolExecutor
 import io
 import os
 from pathlib import Path
 import subprocess
 import sys
+import time
+from typing import NamedTuple
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,6 +22,9 @@ REQUIRED = {
     "test_sync_upload.SyncUploadTests.test_full_sync_lifecycle_and_guards",
     "test_sync_upload.SyncUploadTests.test_repository_catalog_survives_back_sync",
     "test_scoped_deploy.ScopedDeployTests.test_preview_reports_summary_and_scoped_cli_preserves_neighbors",
+    "test_scoped_deploy.ScopedDeployTests.test_cli_recheck_retains_disappearing_default_target",
+    "test_maintain.MaintainTest.test_preview_distinguishes_drift_from_errors_and_never_writes",
+    "test_maintain.MaintainTest.test_remote_comparison_does_not_publish_or_fetch",
     "test_scoped_deploy.ScopedDeployTests.test_same_skill_junction_is_kept_and_written_once",
     "test_scoped_deploy.ScopedDeployTests.test_wrong_skill_outside_and_nested_links_block_the_whole_batch",
     "test_scoped_deploy.ScopedDeployTests.test_interrupted_backup_blocks_all_writes",
@@ -28,6 +34,7 @@ REQUIRED = {
     "test_scoped_deploy.ScopedDeployTests.test_catalog_rejects_invalid_scopes",
     "test_stats_diagnostics.TestStatsDiagnostics.test_nonzero_classes_and_repeat_scope",
     "test_trigger_eval.TriggerEvalTest.test_grades_only_complete_labels_and_continues_after_invalid_responses",
+    "test_trigger_eval.TriggerEvalTest.test_parallel_requests_keep_order_and_bound_failures",
     "test_verification_gate.VerificationGateTest.test_no_success_or_missing_required_coverage_fails_closed",
     "test_deploy_audit_stats.DeployAuditStatsTest.test_audit_passes_on_repository_skills",
     "test_deploy_audit_stats.DeployAuditStatsTest.test_audit_requires_root_readme_even_if_references_disappear",
@@ -46,18 +53,70 @@ class GateResult(unittest.TextTestResult):
         self.passed.add(test.id())
 
 
-def check_suite(suite, required, stream):
+class Outcome(NamedTuple):
+    passed: set[str]
+    count: int
+    skipped: int
+    failure: str
+
+
+def run_suite(suite):
     report = io.StringIO()
     result = unittest.TextTestRunner(
         stream=report, verbosity=0, buffer=True, resultclass=GateResult,
     ).run(suite)
-    missing = sorted(required - result.passed)
-    if not result.wasSuccessful() or (result.passed and not missing):
-        stream.write(report.getvalue())
-    if not result.passed or missing:
+    return Outcome(result.passed, result.testsRun, len(result.skipped),
+                   "" if result.wasSuccessful() else report.getvalue())
+
+
+def summarize(outcomes, required, stream, elapsed):
+    passed = set().union(*(o.passed for o in outcomes))
+    missing = sorted(required - passed)
+    for outcome in outcomes:
+        if outcome.failure:
+            stream.write(outcome.failure)
+    if not passed or missing:
         print("FAIL 未通过必验项：" + (", ".join(missing) or "没有实际通过的测试"), file=stream)
         return 1
-    return 0 if result.wasSuccessful() else 1
+    if any(o.failure for o in outcomes):
+        return 1
+    skipped = sum(o.skipped for o in outcomes)
+    print(f"Ran {sum(o.count for o in outcomes)} tests in {elapsed:.3f}s", file=stream)
+    print(f"OK (skipped={skipped})" if skipped else "OK", file=stream)
+    return 0
+
+
+def split_suite(suite):
+    # Only split cases with independent temp directories. Keep custom suites intact.
+    lifecycle, sync, audit, deploy, rest = (unittest.TestSuite() for _ in range(5))
+
+    def assign(test):
+        if type(test) is unittest.TestSuite:
+            for child in test:
+                assign(child)
+        elif test.__class__.__module__ == "test_sync_upload":
+            target = lifecycle if test.id().endswith(".test_full_sync_lifecycle_and_guards") else sync
+            target.addTest(test)
+        elif test.__class__.__module__ == "test_deploy_audit_stats":
+            target = audit if ".test_audit_" in test.id() else deploy
+            target.addTest(test)
+        else:
+            rest.addTest(test)
+
+    assign(suite)
+    return lifecycle, sync, audit, deploy, rest
+
+
+def check_suite(suite, required, stream, *, parallel=False):
+    start = time.perf_counter()
+    if parallel:
+        *isolated, rest = split_suite(suite)
+        with ProcessPoolExecutor(max_workers=len(isolated)) as pool:
+            jobs = [pool.submit(run_suite, group) for group in isolated]
+            outcomes = [run_suite(rest), *(job.result() for job in jobs)]
+    else:
+        outcomes = [run_suite(suite)]
+    return summarize(outcomes, required, stream, time.perf_counter() - start)
 
 
 def main() -> int:
@@ -74,7 +133,7 @@ def main() -> int:
     os.environ["PYTHONUTF8"] = "1"
     sys.path.insert(0, str(ROOT))
     suite = unittest.TestLoader().discover(str(ROOT / "tests"))
-    return check_suite(suite, REQUIRED, sys.stderr)
+    return check_suite(suite, REQUIRED, sys.stderr, parallel=True)
 
 
 if __name__ == "__main__":

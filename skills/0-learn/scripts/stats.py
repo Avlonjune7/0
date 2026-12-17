@@ -126,7 +126,7 @@ def all_skill_references() -> list[str]:
     return refs
 
 
-def analyze_file(path: Path) -> dict | None:
+def analyze_file(path: Path, project_filter: str = "") -> dict | None:
     peak_in = total_in = total_out = 0
     cached_in = None
     commands = failed_cmds = subagents = tool_calls = 0
@@ -158,6 +158,9 @@ def analyze_file(path: Path) -> dict | None:
                         replaying_parent = True
                 elif typ == "turn_context" and not cwd:
                     cwd = Path(pay.get("cwd", "")).name
+                    # The first nonempty directory fixes the project for this report.
+                    if cwd and project_filter not in cwd.lower():
+                        return None
                 elif typ == "response_item":
                     pt = pay.get("type")
                     if pt in ("function_call", "custom_tool_call"):
@@ -213,12 +216,15 @@ def analyze_file(path: Path) -> dict | None:
     except OSError:
         return None
 
+    project = cwd or "-"
+    if project_filter not in project.lower():
+        return None
     if total_in == 0 and tool_calls == 0 and commands == 0:
         return None
     cache_pct = (cached_in / total_in * 100) if total_in and cached_in is not None else None
     return {
         "time": path.stem[8:24].replace("T", " "),
-        "project": cwd or "-",
+        "project": project,
         "peak_k": peak_in / 1000,
         "in_k": total_in / 1000,
         "uncached_in": total_in - cached_in if cached_in is not None else None,
@@ -403,8 +409,8 @@ def main() -> int:
     for f in files:
         if len(rows) >= (args.limit or 1):
             break
-        r = analyze_file(f)
-        if r and (not proj_filter or proj_filter in r["project"].lower()):
+        r = analyze_file(f, proj_filter)
+        if r:
             rows.append(r)
 
     if not rows:

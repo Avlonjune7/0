@@ -186,6 +186,7 @@ class SyncUploadTests(unittest.TestCase):
         self.assertEqual(first_run.returncode, 0, first_run.stderr)
         first = run_git(self.checkout, "rev-parse", "HEAD")
         self.assertNotEqual(first, self.initial)
+        self.assertIn(f"Verified origin/main at {first}", first_run.stdout)
         self.assertEqual(run_git(self.remote, "rev-parse", "refs/heads/main"), first)
         self.assertEqual(run_git(self.remote, "for-each-ref", "--format=%(refname)"), "refs/heads/main")
         self.assertEqual(run_git(self.checkout, "tag", "--list", "local-only"), "local-only")

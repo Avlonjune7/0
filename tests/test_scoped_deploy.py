@@ -77,6 +77,38 @@ class ScopedDeployTests(unittest.TestCase):
         self.assertIn("shares", self.out.getvalue())
         self.assertEqual(deploy_mod.deploy([self.second, self.first], skills=["me-tools"], check=True), 0)
 
+    def test_cli_rechecks_exact_scope_and_detects_drift_without_repairing_twice(self):
+        entry = self.first / "me-tools/SKILL.md"
+        swap = deploy_mod.safe_replace_dir
+
+        def changed_after_swap(src, dst):
+            swap(src, dst)
+            entry.write_text("concurrent edit", encoding="utf-8")
+
+        with patch.object(sys, "argv", ["deploy", "--skill", "me-tools", "--target", str(self.first)]), \
+             patch.object(deploy_mod, "safe_replace_dir", side_effect=changed_after_swap) as write, \
+             patch.object(deploy_mod, "deploy_global") as global_install:
+            self.assertEqual(deploy_mod.main(), 1)
+            global_install.assert_not_called()
+            write.assert_called_once()
+        self.assertEqual(entry.read_text(encoding="utf-8"), "concurrent edit")
+
+    def test_cli_recheck_retains_disappearing_default_target(self):
+        swap = deploy_mod.safe_replace_dir
+
+        def lose_first_client(src, dst):
+            swap(src, dst)
+            if dst.parent == self.second:
+                self.first.rename(self.base / "offline")
+
+        with patch.object(sys, "argv", ["deploy", "--skill", "me-tools"]), \
+             patch.object(deploy_mod, "PRIMARY_TARGETS", [self.first, self.second]), \
+             patch.object(deploy_mod, "OPTIONAL_TARGETS", []), \
+             patch.object(deploy_mod, "safe_replace_dir", side_effect=lose_first_client):
+            self.assertEqual(deploy_mod.main(), 1)
+        self.assertIn("target directory does not exist", self.out.getvalue())
+        self.assertFalse(self.first.exists())
+
     def test_wrong_skill_outside_and_nested_links_block_the_whole_batch(self) -> None:
         for case in ("wrong skill", "unselected root", "nested link", "broken link"):
             with self.subTest(case=case), TemporaryDirectory(dir=self.base) as tmp:

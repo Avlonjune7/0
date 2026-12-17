@@ -1,5 +1,6 @@
 """On-demand LLM routing regression runner for me-* skills using evals/triggers.md."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 import re
@@ -76,12 +77,40 @@ def call_llm(prompt: str, api_key: str, base_url: str, model: str) -> str:
     return raw.strip().lower() if isinstance(raw, str) else ""
 
 
+def evaluate(cases, descs, api_key, base_url, model, jobs):
+    def classify(case):
+        return call_llm(build_router_prompt(descs, case["prompt"]), api_key, base_url, model)
+
+    passed = 0
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        # Finish a bounded batch before issuing more billable requests.
+        for offset in range(0, len(cases), jobs):
+            batch = cases[offset:offset + jobs]
+            responses = [pool.submit(classify, case) for case in batch]
+            for case, response in zip(batch, responses):
+                try:
+                    got = response.result()
+                except (OSError, KeyError, ValueError, IndexError, TypeError) as err:
+                    print(f"FAIL {case['id']}: request error: {err}", file=sys.stderr)
+                    return 1
+                ok = got == case["expected"]
+                passed += int(ok)
+                status = "PASS" if ok else "FAIL"
+                print(f"{status} {case['id']}: expected={case['expected']} got={got}")
+
+    print(f"Summary: {passed}/{len(cases)} passed ({model})")
+    return 0 if passed == len(cases) else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dry-run", action="store_true", help="parse cases and print prompts without calling an LLM")
+    ap.add_argument("--jobs", type=int, default=1, help="concurrent requests per batch (1-16, default 1)")
     ap.add_argument("--triggers", type=Path, default=TRIGGERS_MD, help="path to triggers.md")
     ap.add_argument("--skills-dir", type=Path, default=ROOT / "skills", help="path to skills directory")
     args = ap.parse_args(argv)
+    if not 1 <= args.jobs <= 16:
+        ap.error("--jobs must be between 1 and 16")
 
     descs = load_skill_descriptions(args.skills_dir)
     cases = load_cases(args.triggers)
@@ -102,21 +131,7 @@ def main(argv: list[str] | None = None) -> int:
 
     base_url = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1")
     model = os.environ.get("EVAL_MODEL", "gpt-4o-mini")
-    passed = 0
-    for c in cases:
-        prompt = build_router_prompt(descs, c["prompt"])
-        try:
-            got = call_llm(prompt, api_key, base_url, model)
-        except (urllib.error.URLError, KeyError, ValueError) as err:
-            print(f"FAIL {c['id']}: request error: {err}", file=sys.stderr)
-            return 1
-        ok = got == c["expected"]
-        passed += int(ok)
-        status = "PASS" if ok else "FAIL"
-        print(f"{status} {c['id']}: expected={c['expected']} got={got}")
-
-    print(f"Summary: {passed}/{len(cases)} passed ({model})")
-    return 0 if passed == len(cases) else 1
+    return evaluate(cases, descs, api_key, base_url, model, args.jobs)
 
 
 if __name__ == "__main__":

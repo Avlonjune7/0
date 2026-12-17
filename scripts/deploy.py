@@ -215,6 +215,8 @@ def deploy(
     *,
     skills: list[str] | None = None,
     verbose: bool = False,
+    drift_code: int = 1,
+    recheck: bool = False,
 ) -> int:
     names = tuple(dict.fromkeys(skills)) if skills is not None else SKILLS
     if not names or not set(names) <= set(SKILLS):
@@ -274,7 +276,11 @@ def deploy(
     if not any(changes.values()) and not retired:
         scope = " (" + ", ".join(names) + ")" if skills else ""
         print(f"all {len(active)} active target(s) match the repository{scope}: " + ", ".join(str(p) for p in active))
-    return int(check and (any(changes.values()) or bool(retired)))
+    if recheck and not check:
+        # A default client may disappear between the write and the readback.
+        print("Rechecking deployed skills...")
+        return deploy(active, check=True, skills=skills, verbose=verbose)
+    return drift_code if check and (any(changes.values()) or retired) else 0
 
 
 def deploy_global(check: bool = False) -> int:
@@ -303,11 +309,13 @@ def main() -> int:
 
     rc = 0
     if not args.global_only:
-        rc |= deploy(args.target, check=args.check, skills=args.skill, verbose=args.verbose)
+        rc |= deploy(args.target, check=args.check, skills=args.skill, verbose=args.verbose, recheck=True)
         if rc and not args.check:
             return 1
     if not args.skills_only and not args.target and not args.skill:
         rc |= deploy_global(check=args.check)
+        if not args.check and not rc:
+            rc |= deploy_global(check=True)
     return 1 if rc else 0
 
 

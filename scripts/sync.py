@@ -91,13 +91,16 @@ def assert_regular_path(path: Path) -> None:
         raise SyncError(f"Symbolic links and junctions are outside the sync scope: {path}")
 
 
-def assert_clean(repo: Path, scope: list[str]) -> None:
+def clean_tracked_files(repo: Path, scope: list[str]) -> set[str]:
     _, status = git_lines(repo, ["status", "--porcelain=v1", "--untracked-files=all"])
     if status:
         raise SyncError("The checkout has local changes. Commit or move them before syncing.")
+    tracked = set()
     for entry in git_nul_entries(repo, ["ls-files", "-v", "-z", "--", *scope]):
-        if len(entry) >= 2 and entry[0] != "H":
+        if not entry.startswith("H "):
             raise SyncError(f"A tracked skill file has skip-worktree or assume-unchanged set: {entry[2:]}")
+        tracked.add(entry[2:])
+    return tracked
 
 
 def files_identical(source: Path, target: Path) -> bool:
@@ -165,6 +168,16 @@ def checked_origin(repo: Path) -> bytes:
     return push[0]
 
 
+def remote_main(repo: Path) -> str:
+    try:
+        rows = git_lines(repo, ["ls-remote", "--exit-code", "--refs", "origin", "refs/heads/main"])[1]
+    except SyncError:
+        raise SyncError("Could not confirm origin/main.") from None
+    if len(rows) != 1 or not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\trefs/heads/main", rows[0]):
+        raise SyncError("Unexpected origin/main response.")
+    return rows[0].split("\t")[0]
+
+
 def sync_skills(
     repo: Path,
     skills_root: Path,
@@ -192,14 +205,13 @@ def sync_skills(
     scope = [f"skills/{name}" for name in skill_names]
     repo = repo.resolve()
 
-    _, rev_info = git_lines(repo, ["rev-parse", "--show-toplevel", "--abbrev-ref", "HEAD"])
+    _, rev_info = git_lines(repo, ["rev-parse", "--show-toplevel", "HEAD", "--abbrev-ref", "HEAD"])
     if os.path.normcase(os.path.abspath(rev_info[0])) != os.path.normcase(str(repo)):
         raise SyncError("Run this script from its own Git checkout.")
-    if rev_info[1] != "main":
+    if rev_info[2] != "main":
         raise SyncError("Switch this checkout to main before syncing.")
-    local_head = git_lines(repo, ["rev-parse", "--verify", "HEAD"])[1][0]
-
-    assert_clean(repo, scope)
+    local_head = rev_info[1]
+    tracked = clean_tracked_files(repo, scope)
 
     if not os.path.lexists(skills_root):
         raise SyncError(f"SkillsRoot does not exist: {skills_root}")
@@ -211,7 +223,6 @@ def sync_skills(
     if paths_overlap(source_root, target_root):
         raise SyncError("SkillsRoot and the repository skill directory must be separate.")
 
-    tracked = set(git_nul_entries(repo, ["ls-files", "-z", "--", *scope]))
     checked_dirs: set[str] = set()
     source_paths: set[str] = set()
     changes: list[Change] = []
@@ -338,6 +349,13 @@ def sync_skills(
             raise SyncError("Origin changed during synchronization. Nothing was pushed.")
         _, push_out = git_lines(repo, ["push", "--no-follow-tags", "origin", f"{local_head}:refs/heads/main"])
         output_lines.extend(push_out)
+        try:
+            confirmed = checked_origin(repo) == origin and remote_main(repo) == local_head
+        except SyncError:
+            confirmed = False
+        if not confirmed:
+            raise SyncError("Push completed but origin/main could not be verified. Inspect the remote before retrying.")
+        output_lines.append(f"Verified origin/main at {local_head}")
 
     return output_lines
 
