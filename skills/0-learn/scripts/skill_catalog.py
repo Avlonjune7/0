@@ -3,6 +3,7 @@
 import json
 import re
 from pathlib import Path
+from textwrap import dedent
 
 NAME = re.compile(r"(?:0|me)-[a-z0-9]+(?:-[a-z0-9]+)*")
 
@@ -24,3 +25,12 @@ def validate_catalog(data: object) -> tuple[tuple[str, ...], tuple[str, ...]]:
 SKILLS, RETIRED_SKILLS = validate_catalog(
     json.loads(Path(__file__).with_name("skill_catalog.json").read_text(encoding="utf-8"))
 )
+IMPLICIT_SKILLS = tuple(name for name in SKILLS if name.startswith("me-"))
+
+
+def has_invocation_policy(ytext: str, expected: str) -> bool:
+    # Only direct policy keys count, never examples inside an indented scalar.
+    blocks = re.findall(r"^policy:[ \t]*\n((?:[ \t]+.*\n?)*)", ytext, re.M)
+    fields = dedent(blocks[0]) if len(blocks) == 1 else ""
+    flags = re.findall(r"^allow_implicit_invocation:[ \t]+(\S+)[ \t]*(?:#.*)?$", fields, re.M)
+    return flags == [expected]

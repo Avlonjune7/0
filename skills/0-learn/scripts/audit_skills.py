@@ -7,7 +7,7 @@ Verifies:
    - global/AGENTS.md and root AGENTS.md (when auditing repo) <= 1400 chars each
    - me-* SKILL.md <= 1500 chars; 0-* SKILL.md <= 2500 chars
    - references/*.md <= 5000 chars (WARN > 3000 chars; split by topic when growing) and flat single-level directory
-3. Trigger keywords from evals/triggers.md match me-tools / me-ui descriptions.
+3. Trigger keywords from evals/triggers.md match me-* descriptions.
 4. Markdown relative links across all skills (and repo README.md / evals/triggers.md when present).
 """
 import argparse
@@ -18,7 +18,6 @@ import runpy
 import subprocess
 import sys
 from pathlib import Path
-from textwrap import dedent
 
 DEFAULT_SKILLS_DIR = Path(__file__).resolve().parents[2]
 CATALOG = runpy.run_path(str(Path(__file__).with_name("skill_catalog.py")))
@@ -26,6 +25,7 @@ EXPECTED_SKILLS = CATALOG["SKILLS"]
 RETIRED_SKILLS = CATALOG["RETIRED_SKILLS"]
 
 TRIGGER_KEYWORDS = {
+    "me-docs": ["统一命名与导航", "深度建档", "文档小改", "随代码同步", "项目接入"],
     "me-tools": [".zip", "EdgeOne Pages", "Windows SQLite", "Debian/宝塔/systemd/私有仓服务部署更新", "普通项目日常命令不触发"],
     "me-ui": ["React/Vue（shadcn/ui / shadcn-vue）", "新建页面", "界面设计与评审", "页面验收", "前端性能测量", "151 套", "新项目", "独立页面", "换肤", "仅改文案"],
 }
@@ -96,7 +96,7 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
         if not desc:
             errors.append(f"{name}: missing description")
 
-        is_workflow = name.startswith("0-")
+        is_workflow = name not in CATALOG["IMPLICIT_SKILLS"]
         max_chars = 2500 if is_workflow else 1500
         if len(text) > max_chars:
             errors.append(f"{name}/SKILL.md exceeds limit ({len(text)}/{max_chars} chars)")
@@ -110,11 +110,7 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
         else:
             ytext = yaml_path.read_text(encoding="utf-8")
             expected_implicit = "false" if is_workflow else "true"
-            # Only direct policy keys count, never examples inside an indented scalar.
-            blocks = re.findall(r"^policy:[ \t]*\n((?:[ \t]+.*\n?)*)", ytext, re.M)
-            fields = dedent(blocks[0]) if len(blocks) == 1 else ""
-            flags = re.findall(r"^allow_implicit_invocation:[ \t]+(\S+)[ \t]*(?:#.*)?$", fields, re.M)
-            if flags != [expected_implicit]:
+            if not CATALOG["has_invocation_policy"](ytext, expected_implicit):
                 errors.append(f"{name}: openai.yaml must set allow_implicit_invocation: {expected_implicit}")
 
         ref_dir = sdir / "references"
@@ -149,7 +145,7 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
         if sdir.is_dir():
             md_files += [p.relative_to(repo_root).as_posix() for p in sdir.rglob("*.md")]
 
-    checker = skills_dir / "0-docs" / "scripts" / "check_links.py"
+    checker = skills_dir / "me-docs" / "scripts" / "check_links.py"
     if md_files:
         if not checker.is_file():
             errors.append(f"missing link checker: {checker}")

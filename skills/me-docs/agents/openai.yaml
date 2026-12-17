@@ -1,0 +1,7 @@
+interface:
+  display_name: "me-docs 文档整理与建档"
+  short_description: "合并重复文档、统一命名和导航，按需沿源码梳理模块与业务流程"
+  default_prompt: "使用 $me-docs 按我的要求整理文档或沿源码深度建档，核对导航与引用。"
+
+policy:
+  allow_implicit_invocation: true

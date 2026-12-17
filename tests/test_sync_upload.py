@@ -123,6 +123,19 @@ class SyncUploadTests(unittest.TestCase):
         for rel in CATALOG_FILES:
             self.assertEqual((self.checkout / rel).read_bytes(), (REPO_ROOT / rel).read_bytes())
 
+    def test_docs_back_sync_keeps_implicit_policy(self) -> None:
+        policy = Path("me-docs/agents/openai.yaml")
+        source = self.source / policy
+        source.parent.mkdir()
+        args = ["--skills-root", str(self.source), "--skill", "me-docs"]
+        source.write_text("policy:\n  allow_implicit_invocation: false\n", encoding="utf-8")
+        self.assert_rejected(args, "me-docs must retain policy.allow_implicit_invocation: true")
+        self.assert_catalog_only()
+        source.write_text("policy:\n  allow_implicit_invocation: true\n", encoding="utf-8")
+        result = run_sync(self.script, *args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.checkout / "skills" / policy).read_bytes(), source.read_bytes())
+
     def test_repository_catalog_survives_back_sync(self) -> None:
         installed = [self.source / rel.relative_to("skills") for rel in CATALOG_FILES]
         installed[0].parent.mkdir()

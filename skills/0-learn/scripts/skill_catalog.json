@@ -1,6 +1,5 @@
 {
   "skills": [
-    "0-docs",
     "0-plan",
     "0-build",
     "0-review",
@@ -8,8 +7,9 @@
     "0-handoff",
     "0-learn",
     "0-retro",
+    "me-docs",
     "me-ui",
     "me-tools"
   ],
-  "retired": ["me-style", "0-setup"]
+  "retired": ["me-style", "0-setup", "0-docs"]
 }

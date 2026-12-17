@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 import re
+import runpy
 import sys
 import urllib.error
 import urllib.request
@@ -10,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TRIGGERS_MD = ROOT / "evals" / "triggers.md"
-ROUTED_SKILLS = ("me-tools", "me-ui")
+ROUTED_SKILLS = runpy.run_path(str(ROOT / "skills/0-learn/scripts/skill_catalog.py"))["IMPLICIT_SKILLS"]
 
 
 def load_skill_descriptions(skills_dir: Path) -> dict[str, str]:
@@ -51,7 +52,7 @@ def build_router_prompt(descs: dict[str, str], user_input: str) -> str:
         "You are a skill router. Choose the single best skill for the user request, or 'none' if none should trigger.\n"
         f"Available skills:\n{options}\n\n"
         f"User request: {user_input}\n"
-        "Reply with ONLY one token: me-tools, me-ui, or none."
+        f"Reply with ONLY one label: {', '.join(descs)}, or none."
     )
 
 

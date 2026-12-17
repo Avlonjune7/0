@@ -21,18 +21,18 @@ $0-build 按已批准的 docs/specs/refund.md 实施并验收，本地交付。
 
 ## 技能导航
 
-Codex 用 `$技能名` 点名 8 个 `0-*` 工作流，`me-ui` 和 `me-tools` 可按需自动触发。Antigravity 用 `/技能名`，靠描述区分场景。参见[触发正反例](evals/triggers.md)。
+Codex 用 `$技能名` 点名 7 个 `0-*` 工作流，`me-docs`、`me-ui` 和 `me-tools` 可按需自动触发。Antigravity 用 `/技能名`，靠描述区分场景。参见[触发正反例](evals/triggers.md)。
 
 | 入口 | 适用场景 |
 | --- | --- |
 | [0-plan](skills/0-plan/SKILL.md) | 讨论需求与取舍，或把范围、数据流和验收写成规格 |
 | [0-build](skills/0-build/SKILL.md) | 按明确需求或已批规格实施并验收 |
 | [0-review](skills/0-review/SKILL.md) | 只读评审方案、提交或工作区 |
-| [0-docs](skills/0-docs/SKILL.md) | 全库、复杂模块或业务流程深度建档。日常核对和随改更新直接处理 |
 | [0-optimize](skills/0-optimize/SKILL.md) | 诊断复杂度、性能或 Agent 开销，也可只查[清理候选](skills/0-optimize/references/workspace.md) |
 | [0-handoff](skills/0-handoff/SKILL.md) | 换工具、换目录或分支线时交接 |
 | [0-learn](skills/0-learn/SKILL.md) | 从当前会话的纠正、排障与重复劳动中提炼经验 |
 | [0-retro](skills/0-retro/SKILL.md) | 按项目路径跨会话复盘决策、返工和验收 |
+| [me-docs](skills/me-docs/SKILL.md) | 整理、合并文档，统一命名与导航，或沿源码深度建档。小改、随改同步和单纯核对直接处理 |
 | [me-ui](skills/me-ui/SKILL.md) | 设计与页面验收，按需查 84 个品牌和 151 套风格与布局。纯文案和沿用模式的小改跳过 |
 | [me-tools](skills/me-tools/SKILL.md) | Git 接入、工具安装、构建排障、打包部署与发布。日常命令跳过 |
 
@@ -79,7 +79,7 @@ Set-Location 0
 python -B scripts/deploy.py --check
 ```
 
-预览返回 0 表示一致。返回 1 时区分差异与错误。技能默认最多列 20 条摘要，用 `--verbose` 展开后核对每个路径。**全量同步会覆盖受管技能并清理退役目录，包括旧版 `0-setup`。** 确认差异都在授权范围内并保留本机独有内容后，再同步和复核。
+预览返回 0 表示一致。返回 1 时区分差异与错误。技能默认最多列 20 条摘要，用 `--verbose` 展开后核对每个路径。**全量同步会覆盖受管技能并清理退役目录，包括 `0-setup` 和旧版 `0-docs`（现为 `me-docs`）。** 确认差异都在授权范围内并保留本机独有内容后，再同步和复核。
 
 ```powershell
 python -B scripts/deploy.py

@@ -13,11 +13,11 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from textwrap import dedent
 
 CATALOG_SCRIPT = "skills/0-learn/scripts/skill_catalog.py"
 PROTECTED_FILES = {CATALOG_SCRIPT, CATALOG_SCRIPT.removesuffix(".py") + ".json"}
-ALL_SKILL_NAMES = runpy.run_path(str(Path(__file__).resolve().parents[1] / CATALOG_SCRIPT))["SKILLS"]
+CATALOG = runpy.run_path(str(Path(__file__).resolve().parents[1] / CATALOG_SCRIPT))
+ALL_SKILL_NAMES = CATALOG["SKILLS"]
 DEFAULT_SKILLS_ROOT = r"D:\DATA\cc switch\skills"
 IGNORED_NAMES = {
     ".git",
@@ -232,17 +232,14 @@ def sync_skills(
         if not frontmatter or not name_re.search(frontmatter.group("fields")):
             raise SyncError(f"SKILL.md must declare name: {name}")
 
-        if name.startswith("0-"):
-            metadata_path = source_dir / "agents" / "openai.yaml"
-            if metadata_path not in files:
-                raise SyncError(f"{name} requires agents/openai.yaml.")
-            ytext = metadata_path.read_text(encoding="utf-8")
-            # Only direct policy keys count, never examples inside an indented scalar.
-            blocks = re.findall(r"^policy:[ \t]*\n((?:[ \t]+.*\n?)*)", ytext, re.M)
-            fields = dedent(blocks[0]) if len(blocks) == 1 else ""
-            flags = re.findall(r"^allow_implicit_invocation:[ \t]+(\S+)[ \t]*(?:#.*)?$", fields, re.M)
-            if flags != ["false"]:
-                raise SyncError(f"{name} must retain policy.allow_implicit_invocation: false.")
+        metadata_path = source_dir / "agents" / "openai.yaml"
+        implicit = name in CATALOG["IMPLICIT_SKILLS"]
+        if metadata_path in files:
+            expected = str(implicit).lower()
+            if not CATALOG["has_invocation_policy"](metadata_path.read_text(encoding="utf-8"), expected):
+                raise SyncError(f"{name} must retain policy.allow_implicit_invocation: {expected}.")
+        elif not implicit:
+            raise SyncError(f"{name} requires agents/openai.yaml.")
 
         for src_file in files:
             rel_suffix = src_file.relative_to(source_dir).as_posix()
