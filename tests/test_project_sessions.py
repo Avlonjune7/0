@@ -110,6 +110,37 @@ class ProjectSessionsTest(unittest.TestCase):
             self.assertFalse(mod.use_parallel_scan([small] * 63))
             self.assertTrue(mod.use_parallel_scan([small] * 64))
 
+    def test_wide_directory_preserves_root_order_dedup_and_errors(self):
+        self.log("root.jsonl")
+        for n in reversed(range(63)):
+            self.log(f"{n:02}/nested/log.jsonl")
+        with patch.object(mod, "ThreadPoolExecutor") as pool:
+            list(mod.log_paths(self.root, set(), mod.Counter(), workers=8))
+            pool.assert_not_called()
+
+        self.log("63/transcript.jsonl")
+        self.log("63/transcript_full.jsonl")
+        self.log("63/extra.jsonl.zst")
+        self.log("00/first.jsonl")
+        expected = [self.root / "root.jsonl", self.root / "00/first.jsonl",
+                    *(self.root / f"{n:02}/nested/log.jsonl" for n in range(63)),
+                    self.root / "63/transcript_full.jsonl"]
+        with patch.object(mod, "_zstd", None), patch.object(
+            mod, "ThreadPoolExecutor", wraps=mod.ThreadPoolExecutor
+        ) as pool:
+            for workers in (1, 8):
+                seen, issues = set(), mod.Counter()
+                self.assertEqual(list(mod.log_paths(self.root, seen, issues, workers)), expected)
+                self.assertEqual(list(mod.log_paths(self.root / "00", seen, issues, workers)), [])
+                self.assertEqual(issues, {"compressed_unread": 1})
+            pool.assert_called_once_with(max_workers=8)
+
+    def test_subtree_skips_directory_symlink_and_reports_walk_error(self):
+        with patch.object(mod.os.path, "islink", return_value=True):
+            self.log("ignored.jsonl")
+            self.assertEqual(mod.subtree_logs(self.root), ([], {}))
+        self.assertEqual(mod.subtree_logs(self.root / "missing"), ([], {"unreadable_directories": 1}))
+
     def test_parallel_cli_matches_serial_order_and_deduplication(self):
         for n in range(64):
             self.log(f"{n:02}.jsonl", meta("thread", "/p"), message(str(n)), message("repeat"))

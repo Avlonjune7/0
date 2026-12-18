@@ -63,6 +63,17 @@ class CheckLinksTest(unittest.TestCase):
         self.assertEqual(report["skipped_external"], 1)
         self.assertEqual(report["unverified"], [])
 
+    def test_referenced_input_anchors_and_original_line_numbers(self):
+        self.write("target.md", "Heading\n=======\n# Heading\n")
+        self.write("README.md", "Introduction\n`inline\n[hidden](missing.md)\ncode`\n"
+                   "[First](target.md#heading)\n[Second][id]\n\n[id]: target.md#heading-1\n"
+                   "[Missing](target.md#missing)\n")
+        code, report = self.run_checker("README.md", "target.md")
+        self.assertEqual(code, 1, report)
+        self.assertEqual(report["checked"], 3)
+        self.assertEqual([item["line"] for item in report["broken"]], [9])
+        self.assertEqual(report["unverified"], [])
+
     def test_broken_and_unverified_targets(self):
         self.write("target.md", "# Existing")
         self.write("outside.md", "# Outside")

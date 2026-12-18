@@ -88,7 +88,7 @@ def summarize(outcomes, required, stream, elapsed):
 
 def split_suite(suite):
     # Only split cases with independent temp directories. Keep custom suites intact.
-    lifecycle, sync, audit, deploy, rest = (unittest.TestSuite() for _ in range(5))
+    lifecycle, sync, audit, deploy, sessions, rest = (unittest.TestSuite() for _ in range(6))
 
     def assign(test):
         if type(test) is unittest.TestSuite:
@@ -100,11 +100,16 @@ def split_suite(suite):
         elif test.__class__.__module__ == "test_deploy_audit_stats":
             target = audit if ".test_audit_" in test.id() else deploy
             target.addTest(test)
+        elif isinstance(test, unittest.TestCase) and test.__class__.__module__ in (
+            "test_learn_timeline", "test_project_sessions", "test_maintain",
+        ):
+            sessions.addTest(test)
         else:
             rest.addTest(test)
 
     assign(suite)
-    return lifecycle, sync, audit, deploy, rest
+    groups = (lifecycle, sync, audit, deploy)
+    return (*groups, sessions, rest) if sessions.countTestCases() else (*groups, rest)
 
 
 def check_suite(suite, required, stream, *, parallel=False):

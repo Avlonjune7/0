@@ -127,6 +127,8 @@ def find_links(lines):
     definitions = {}
     body = []
     for line_no, line in enumerate(lines, 1):
+        if "[" not in line:
+            continue
         definition = DEFINITION.match(line)
         if definition:
             definitions.setdefault(reference_key(definition["label"]), definition["target"])
@@ -158,7 +160,7 @@ def document_path(path, root):
     return None if private(path) or private(resolved) else resolved
 
 
-def inspect_target(source, target, root, anchor_cache):
+def inspect_target(source, target, root, anchor_cache, documents):
     target = html.unescape(PUNCTUATION_ESCAPE.sub(r"\1", target.strip("<>")))
     if re.match(r"^[A-Za-z]:[/\\]", target):
         return "unverified", "absolute drive path"
@@ -187,7 +189,10 @@ def inspect_target(source, target, root, anchor_cache):
         return "unverified", "anchor belongs to a non-Markdown target"
     if destination not in anchor_cache:
         try:
-            anchor_cache[destination] = anchors(prose_lines(destination.read_text(encoding="utf-8-sig")))
+            lines = documents.get(destination)
+            if lines is None:
+                lines = prose_lines(destination.read_text(encoding="utf-8-sig"))
+            anchor_cache[destination] = anchors(lines)
         except (OSError, UnicodeError):
             return "unverified", "target Markdown could not be read as UTF-8"
     if fragment not in anchor_cache[destination]:
@@ -236,13 +241,13 @@ def main():
             except (OSError, ValueError, RuntimeError) as error:
                 report["input_errors"].append({"file": str(supplied), "reason": str(error)})
                 input_error_types[type(error).__name__] += 1
-        anchor_cache = {source: anchors(lines) for source, lines in documents.items()}
+        anchor_cache = {}
         for source, lines in documents.items():
             path = source.relative_to(root).as_posix()
             report["files"].append(path)
             for line_no, target, reason in find_links(lines):
                 status, reason = (
-                    ("unverified", reason) if reason else inspect_target(source, target, root, anchor_cache)
+                    ("unverified", reason) if reason else inspect_target(source, target, root, anchor_cache, documents)
                 )
                 if status in {"external", "private"}:
                     report[f"skipped_{status}"] += 1

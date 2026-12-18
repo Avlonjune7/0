@@ -1,7 +1,7 @@
 """Collect project-scoped conversation text from local JSONL logs (read-only)."""
 import argparse
 from collections import Counter, defaultdict
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from contextlib import nullcontext
 from datetime import datetime, timezone
 from functools import lru_cache, partial
@@ -251,7 +251,15 @@ def scan_file(path, *, root, known_paths):
     return sessions, messages, issues, guardians
 
 
-def log_paths(folder, scanned, issues):
+def subtree_logs(folder):
+    # os.walk skips symlink children but follows its starting path.
+    problems = Counter()
+    if os.path.islink(folder):
+        return [], problems
+    return list(log_candidates(folder, problems)), problems
+
+
+def log_candidates(folder, issues, workers=1):
     def failed(_):
         issues["unreadable_directories"] += 1
 
@@ -269,10 +277,22 @@ def log_paths(folder, scanned, issues):
                     continue
             elif not name.endswith(".jsonl"):
                 continue
-            path = Path(directory, name).absolute()
-            if path not in scanned:
-                scanned.add(path)
-                yield path
+            yield Path(directory, name).absolute()
+        if workers > 1 and len(subdirs) >= 64 and directory == os.fspath(folder):
+            # Preserve sorted depth-first order and merge diagnostics on the caller.
+            with ThreadPoolExecutor(max_workers=min(workers, 8)) as pool:
+                children = (Path(directory, name) for name in subdirs)
+                for paths, problems in pool.map(subtree_logs, children):
+                    issues.update(problems)
+                    yield from paths
+            return
+
+
+def log_paths(folder, scanned, issues, workers=1):
+    for path in log_candidates(folder, issues, workers):
+        if path not in scanned:
+            scanned.add(path)
+            yield path
 
 
 def use_parallel_scan(paths):
@@ -306,7 +326,7 @@ def collect(project, roots, *, workers=1, summary_only=False, since=None, until=
             if not folder.is_dir():
                 continue
             available.append(str(folder))
-            paths = list(log_paths(folder, scanned, issues))
+            paths = list(log_paths(folder, scanned, issues, workers))
             read = partial(scan_file, root=root, known_paths=known_paths)
             # Ordered results preserve first-seen UUIDs and equal-timestamp messages.
             if pool and use_parallel_scan(paths):
@@ -382,7 +402,7 @@ def main():
     if args.since and args.until and args.since >= args.until:
         parser.error("--since must precede --until")
     sys.stdout.reconfigure(encoding="utf-8")
-    workers = min(6, os.cpu_count() or 1)
+    workers = min(8, getattr(os, "process_cpu_count", os.cpu_count)() or 1)
     print(json.dumps(collect(args.project, args.logs or defaults(), workers=workers, summary_only=args.summary_only,
                              since=args.since, until=args.until),
                      ensure_ascii=False))
