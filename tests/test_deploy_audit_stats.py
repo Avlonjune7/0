@@ -481,7 +481,7 @@ class DeployAuditStatsTest(unittest.TestCase):
                 shutil.copyfile(WORKSPACE / rel, root / rel)
             for name, keyword in (("me-ui", "DESIGN.md"), ("me-ui", "沿用现成模式的小改"),
                                   ("me-tools", "Git 仓库初始化与远端接入"), ("me-tools", "get.ktkk.net"),
-                                  ("me-docs", "根 README")):
+                                  ("me-docs", "根 README"), ("me-docs", "漂移")):
                 path = skills / name / "SKILL.md"
                 text = path.read_text(encoding="utf-8")
                 path.write_text(text.replace(keyword, ""), encoding="utf-8")

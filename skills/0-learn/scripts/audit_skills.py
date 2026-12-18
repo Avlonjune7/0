@@ -26,7 +26,7 @@ RETIRED_SKILLS = CATALOG["RETIRED_SKILLS"]
 
 # Both targets ship this file. Trigger examples describe behavior, not audit rules.
 TRIGGER_KEYWORDS = {
-    "me-docs": ["根 README", "统一命名与导航", "深度建档", "文档小改", "随代码同步", "项目接入"],
+    "me-docs": ["根 README", "统一命名与导航", "深度建档", "文档小改", "随代码同步", "项目接入", "漂移"],
     "me-tools": [
         "Git 仓库初始化与远端接入", ".zip", "Windows SQLite", "Debian/宝塔/systemd", "私有服务部署",
         "get.ktkk.net", "GitHub Releases", "推送代码", "普通项目日常命令不触发",

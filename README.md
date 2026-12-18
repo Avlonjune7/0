@@ -54,7 +54,7 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。六个 `0-*` 工作流�
 | [0-optimize](skills/0-optimize/SKILL.md) | 排查开销、简化架构或[只读扫描工作区](skills/0-optimize/references/workspace.md) |
 | [0-handoff](skills/0-handoff/SKILL.md) | 换工具、工作目录或任务分支时交接 |
 | [0-learn](skills/0-learn/SKILL.md) | 复盘当前会话或按[项目](skills/0-learn/references/project.md)跨会话复盘，提炼可复用经验 |
-| [me-docs](skills/me-docs/SKILL.md) | 用[根 README 模板](skills/me-docs/assets/root-readme.md)重写首页、整理文档或深度建档。小改直接处理 |
+| [me-docs](skills/me-docs/SKILL.md) | 轻量接入、漂移核对、深度建档、文档整理。新建或重写首页用[根 README 模板](skills/me-docs/assets/root-readme.md) |
 | [me-ui](skills/me-ui/SKILL.md) | 视觉选型、组件与页面验收，按需查品牌和风格参考 |
 | [me-tools](skills/me-tools/SKILL.md) | Git 接入、工具排障、构建打包与私有服务发版 |
 
