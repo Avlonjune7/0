@@ -44,7 +44,7 @@ python -B scripts/deploy.py --check
 
 ## 技能导航
 
-Codex 用 `$技能名`，Antigravity 用 `/技能名`。七个 `0-*` 工作流按需点名，三个 `me-*` 技能可自动触发。
+Codex 用 `$技能名`，Antigravity 用 `/技能名`。六个 `0-*` 工作流按需点名，三个 `me-*` 技能可自动触发。
 
 | 入口 | 适用场景 |
 | --- | --- |
@@ -53,8 +53,7 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。七个 `0-*` 工作流�
 | [0-review](skills/0-review/SKILL.md) | 单独调用默认[全项目收尾评审](skills/0-review/references/project.md)，指定对象或联动时只审对应范围，默认只读 |
 | [0-optimize](skills/0-optimize/SKILL.md) | 排查开销、简化架构或[只读扫描工作区](skills/0-optimize/references/workspace.md) |
 | [0-handoff](skills/0-handoff/SKILL.md) | 换工具、工作目录或任务分支时交接 |
-| [0-learn](skills/0-learn/SKILL.md) | 从当前会话提炼可复用经验 |
-| [0-retro](skills/0-retro/SKILL.md) | 按项目跨会话复盘，报告后停止 |
+| [0-learn](skills/0-learn/SKILL.md) | 复盘当前会话或按[项目](skills/0-learn/references/project.md)跨会话复盘，提炼可复用经验 |
 | [me-docs](skills/me-docs/SKILL.md) | 用[根 README 模板](skills/me-docs/assets/root-readme.md)重写首页、整理文档或深度建档。小改直接处理 |
 | [me-ui](skills/me-ui/SKILL.md) | 视觉选型、组件与页面验收，按需查品牌和风格参考 |
 | [me-tools](skills/me-tools/SKILL.md) | Git 接入、工具排障、构建打包与私有服务发版 |
@@ -81,7 +80,7 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。七个 `0-*` 工作流�
 
 ## 持续进化
 
-`0-learn` 复盘当前会话全程及可归属的子代理，先提案并列明交付范围。确认提案中推送 0 的安排后，验收通过即推送 `Avlonjune7/0` 的 `main`。业务仓库默认仅本地修改和验证。本机同步和发版另需明确授权。
+`$0-learn` 默认复盘当前会话全程及可归属的子代理。`$0-learn 复盘整个项目` 或 `$0-learn 复盘最近一周` 按项目跨会话查证。先给报告，值得沉淀时再列提案和交付范围。确认提案中推送 0 的安排后，验收通过即推送 `Avlonjune7/0` 的 `main`。业务仓库默认仅本地修改和验证。本机同步和发版另需明确授权。
 
 <a id="新模型发布后"></a>新模型发布后，固定客户端、模型、起点和任务，只替换待测规则。先比首轮完成、返工和越权，再用[统计脚本](skills/0-learn/scripts/stats.py)比较耗时、非缓存输入和工具次数。
 

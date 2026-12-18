@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 _SPEC = importlib.util.spec_from_file_location(
     "project_sessions_mod",
-    Path(__file__).resolve().parents[1] / "skills/0-retro/scripts/project_sessions.py",
+    Path(__file__).resolve().parents[1] / "skills/0-learn/scripts/project_sessions.py",
 )
 mod = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(mod)
@@ -61,6 +61,37 @@ class ProjectSessionsTest(unittest.TestCase):
         r = collect("/p", [self.root])
         self.assertEqual({e["id"]: [m["text"] for m in e["messages"]] for e in r["sessions"]},
                          {"root": ["again", "again"], "child": ["local"]})
+
+    def test_cli_window_filters_messages_before_summary(self):
+        start, end = "2026-12-11T08:00:00+08:00", "2026-12-18T08:00:00+08:00"
+        rows = [meta("a", "/p"), message("undated"), dict(message("naive"), timestamp="2026-12-14T20:00"),
+                dict(message("before"), timestamp="2026-12-10T23:59:59.999Z"),
+                dict(message("start"), timestamp="2026-12-11T00:00:00Z"),
+                dict(message("end"), timestamp=end)]
+        self.log("a.jsonl", *rows)
+        self.log("archive/a.jsonl", *rows)
+        self.log("old.jsonl", meta("old", "/p"), dict(message("old"), timestamp="2025-01-01T00:00:00Z"))
+        self.log("other.jsonl", meta("other", "/p2"), dict(message("neighbor"), timestamp=start))
+        self.log("transcript.jsonl", {"conversationId": "b", "cwd": "/p", "type": "USER_INPUT",
+                                     "content": "inside", "created_at": "2026-12-17T23:59:59.999Z"})
+        cmd = [sys.executable, "-B", mod.__file__, "/p", "--logs", self.root, "--since", start, "--until", end]
+        report = json.loads(subprocess.check_output(cmd))
+        self.assertEqual(report["found"], 2)
+        self.assertEqual(report["issues"], {"undated_messages": 2})
+        self.assertEqual({s["id"]: [m["text"] for m in s["messages"]] for s in report["sessions"]},
+                         {"a": ["start"], "b": ["inside"]})
+        summary = json.loads(subprocess.check_output([*cmd, "--summary-only"]))
+        self.assertEqual((summary["total_messages"], summary["total_chars"]), (2, 11))
+        self.assertNotIn("inside", str(summary))
+        self.assertEqual(summary["window"], report["window"])
+
+    def test_cli_rejects_ambiguous_or_empty_window(self):
+        cmd = [sys.executable, "-B", mod.__file__, "/p", "--logs", self.root]
+        end = "2026-12-18T00:00:00Z"
+        for start in ("bad", "2026-12-17T00:00", end, "2026-12-19T00:00:00Z"):
+            result = subprocess.run([*cmd, "--since", start, "--until", end], capture_output=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertFalse(result.stdout)
 
     def test_windows_scan_avoids_spawn_for_small_plain_batches(self):
         self.log("small.jsonl", meta("test", "/p"), message("text"))

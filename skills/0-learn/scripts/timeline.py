@@ -5,18 +5,11 @@ import json
 import os
 from pathlib import Path
 import re
-import runpy
 import sys
 from uuid import UUID
 
+import project_sessions as reader
 from stats import CMD_EXIT_RE, SESSIONS_DIR, nonzero_status
-
-# Use the same content filters and compressed-log support as the project reader.
-READER_PATH = Path(__file__).resolve().parents[2] / "0-retro/scripts/project_sessions.py"
-reader = runpy.run_path(str(READER_PATH)) if READER_PATH.is_file() else None
-READ_ERRORS = (OSError, UnicodeError, EOFError)
-if reader and reader["_zstd"]:
-    READ_ERRORS += (reader["_zstd"].ZstdError,)
 
 
 def thread(value):
@@ -40,7 +33,7 @@ def scan(path, sid, parent, read, agy=False):
 
     def message(role, text, mirror=False):
         if role == "user":
-            text = reader["user_body"](text)
+            text = reader.user_body(text)
         if role not in ("assistant", "user") or not text.strip():
             return
         key = (role, text)
@@ -76,7 +69,7 @@ def scan(path, sid, parent, read, agy=False):
         status = nonzero_status(item.get("command"), code, item.get("aggregated_output")) if code else "ok"
         events.append([lines, "command", code, status])
 
-    with reader["open_jsonl"](path) as stream:
+    with reader.open_jsonl(path) as stream:
         for lines, raw in enumerate(stream, 1):
             if not raw.strip():
                 continue
@@ -95,7 +88,7 @@ def scan(path, sid, parent, read, agy=False):
                     break
                 conversation = current or conversation
                 if kind in ("USER_INPUT", "PLANNER_RESPONSE"):
-                    text = reader["body"](row.get("content"), {"text"})
+                    text = reader.body(row.get("content"), {"text"})
                     if kind == "USER_INPUT" and text.startswith("<USER_REQUEST>"):
                         text = text[len("<USER_REQUEST>"):].partition("</USER_REQUEST>")[0]
                     message("user" if kind == "USER_INPUT" else "assistant", text)
@@ -139,7 +132,7 @@ def scan(path, sid, parent, read, agy=False):
                 events.append([lines, "compacted"])
             elif kind == "response_item":
                 if typ == "message":
-                    message(p.get("role"), reader["body"](p.get("content"), {"input_text", "output_text", "text"}))
+                    message(p.get("role"), reader.body(p.get("content"), {"input_text", "output_text", "text"}))
                 elif typ in ("function_call", "custom_tool_call"):
                     tool(p.get("name"))
                     if p.get("name") == "spawn_agent":
@@ -187,8 +180,6 @@ def scan(path, sid, parent, read, agy=False):
 
 def collect(transcript, read):
     root = "agy" if transcript else thread(os.environ.get("CODEX_THREAD_ID"))
-    if reader is None:
-        return dict(status="unavailable", issues={"missing_retro_reader": 1}, sessions=[])
     if not root:
         return dict(status="unavailable", issues={"missing_thread_id": 1}, sessions=[])
     sessions, issues, seen = [], Counter(), set()
@@ -212,12 +203,12 @@ def collect(transcript, read):
         if not path:
             issues["missing_or_ambiguous_log"] += 1
             continue
-        if path.suffix == ".zst" and reader["_zstd"] is None:
+        if path.suffix == ".zst" and not reader.HAS_ZSTD:
             issues["compressed_unread"] += 1
             continue
         try:
             result = scan(path, sid, parent, read, bool(transcript))
-        except READ_ERRORS:
+        except reader.READ_ERRORS:
             issues["unreadable_log"] += 1
             continue
         if not result:

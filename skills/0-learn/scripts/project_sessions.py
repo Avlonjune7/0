@@ -18,6 +18,11 @@ try:
 except ImportError:
     _zstd = None
 
+HAS_ZSTD = _zstd is not None
+READ_ERRORS = (OSError, UnicodeError, EOFError)
+if HAS_ZSTD:
+    READ_ERRORS += (_zstd.ZstdError,)
+
 
 def open_jsonl(path: Path):
     if path.name.endswith(".jsonl.zst"):
@@ -75,14 +80,26 @@ def user_body(text):
     return rest
 
 
-def timestamp(raw):
+def instant(raw):
     try:
         dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
         if dt.tzinfo:
-            return dt.astimezone(timezone.utc).isoformat()
+            return dt.astimezone(timezone.utc)
     except (ValueError, TypeError, AttributeError, OverflowError):
         pass
-    return str(raw or "")
+    return None
+
+
+def timestamp(raw):
+    dt = instant(raw)
+    return dt.isoformat() if dt else str(raw or "")
+
+
+def boundary(value):
+    dt = instant(value)
+    if dt is None:
+        raise argparse.ArgumentTypeError("expected ISO 8601 date and time with UTC offset")
+    return dt
 
 
 def scan(path, root, sessions, messages, issues, known_paths, guardians):
@@ -261,10 +278,9 @@ def project_index(folder, root, sessions, issues):
 
 def scan_file(path, *, root, known_paths):
     sessions, messages, issues, guardians = {}, {}, Counter(), set()
-    unreadable = (OSError, UnicodeError, _zstd.ZstdError) if _zstd is not None else (OSError, UnicodeError)
     try:
         scan(path, root, sessions, messages, issues, known_paths, guardians)
-    except unreadable:
+    except READ_ERRORS:
         issues["unreadable_files"] += 1
     return sessions, messages, issues, guardians
 
@@ -282,7 +298,7 @@ def log_paths(folder, scanned, issues):
             if name.endswith(".jsonl.zst"):
                 if name[:-4] in name_set:
                     continue
-                if _zstd is None:
+                if not HAS_ZSTD:
                     issues["compressed_unread"] += 1
                     continue
             elif not name.endswith(".jsonl"):
@@ -313,7 +329,8 @@ def use_parallel_scan(paths):
     return False
 
 
-def collect(project, roots, *, workers=1, summary_only=False):
+def collect(project, roots, *, workers=1, summary_only=False, since=None, until=None):
+    windowed = since is not None or until is not None
     root = absolute_path(project) or absolute_path(str(Path(project).resolve()))
     sessions, seen, issues = {}, set(), Counter()
     scanned, guardians, available = set(), set(), []
@@ -340,10 +357,19 @@ def collect(project, roots, *, workers=1, summary_only=False):
                 for identity, (key, message) in messages.items():
                     if identity not in seen:
                         seen.add(identity)
+                        if windowed:
+                            dt = instant(message["time"])
+                            if dt is None:
+                                issues["undated_messages"] += 1
+                                continue
+                            if (since and dt < since) or (until and dt >= until):
+                                continue
                         sessions[key].append(message)
 
     entries = []
     for (client, sid, parent), messages in sorted(sessions.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[0][2] or "")):
+        if windowed and not messages:
+            continue
         messages.sort(key=lambda m: m["time"] or "~")
         entry = {"client": client, "id": sid, "messages": messages}
         if parent:
@@ -353,6 +379,8 @@ def collect(project, roots, *, workers=1, summary_only=False):
             "with_text": sum(bool(e["messages"]) for e in entries),
             "excluded_guardians": len(guardians),
             "issues": dict(issues), "sessions": entries}
+    if windowed:
+        result["window"] = {"since": since and since.isoformat(), "until": until and until.isoformat()}
     if summary_only:
         result.update(summary_only=True, by_client=Counter(e["client"] for e in entries),
                       total_messages=0, total_chars=0)
@@ -384,10 +412,15 @@ def main():
     parser.add_argument("--logs", type=Path, action="append", help="explicit JSONL archive (repeatable)")
     parser.add_argument("--summary-only", action="store_true",
                         help="output session counts and metadata only, omitting conversation message text")
+    parser.add_argument("--since", type=boundary, help="inclusive start (ISO 8601 with UTC offset)")
+    parser.add_argument("--until", type=boundary, help="exclusive end (ISO 8601 with UTC offset)")
     args = parser.parse_args()
+    if args.since and args.until and args.since >= args.until:
+        parser.error("--since must precede --until")
     sys.stdout.reconfigure(encoding="utf-8")
     workers = min(6, os.cpu_count() or 1)
-    print(json.dumps(collect(args.project, args.logs or defaults(), workers=workers, summary_only=args.summary_only),
+    print(json.dumps(collect(args.project, args.logs or defaults(), workers=workers, summary_only=args.summary_only,
+                             since=args.since, until=args.until),
                      ensure_ascii=False))
 
 
