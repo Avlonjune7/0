@@ -203,7 +203,7 @@ def collect(transcript, read):
         if not path:
             issues["missing_or_ambiguous_log"] += 1
             continue
-        if path.suffix == ".zst" and not reader.HAS_ZSTD:
+        if path.suffix == ".zst" and not reader.has_zstd():
             issues["compressed_unread"] += 1
             continue
         try:

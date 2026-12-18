@@ -1,8 +1,8 @@
 """Mirror this repository's 0-* and me-* skills and global agent config into local agent directories.
 
 By default, syncs both:
-1. The managed skill folders (cc-switch, Codex, Antigravity, optional Claude Code / Gemini CLI), pruning retired ones.
-2. Global AGENTS.md / CLAUDE.md, subagent definitions, execpolicy rules, and git-guard hooks (via scripts/install.py).
+1. The managed skill folders (cc-switch, Codex, Antigravity, optional Gemini CLI), pruning retired ones.
+2. Global AGENTS.md, subagent definitions, execpolicy rules, and git-guard hooks (via scripts/install.py).
 """
 import argparse
 import importlib.util
@@ -28,8 +28,6 @@ PRIMARY_TARGETS = [
 OPTIONAL_TARGETS = [
     HOME / ".gemini" / "skills",
 ]
-if shutil.which("claude"):
-    OPTIONAL_TARGETS.append(HOME / ".claude" / "skills")
 SKIP = {"__pycache__", ".pytest_cache", ".DS_Store", "Thumbs.db"}
 SUMMARY_LIMIT = 20
 
@@ -147,9 +145,6 @@ def resolve_targets(explicit: list[Path] | None, check: bool = False) -> tuple[l
     for opt in OPTIONAL_TARGETS:
         if os.path.lexists(opt) and opt not in found:
             found.append(opt)
-        elif opt.name == "skills" and (HOME / ".claude") == opt.parent and opt.parent.is_dir():
-            if opt not in found:
-                found.append(opt)
     return found, []
 
 

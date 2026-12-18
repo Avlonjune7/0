@@ -15,6 +15,7 @@ import json
 import os
 import re
 import runpy
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -50,6 +51,28 @@ def parse_frontmatter(text: str) -> dict[str, str]:
     return out
 
 
+def bytecode_only(root: Path) -> bool:
+    """Git can leave ignored Python caches after removing a skill. Never follow links."""
+    pending = [root]
+    found_cache = False
+    try:
+        while pending:
+            path = pending.pop()
+            info = path.lstat()
+            if getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                return False
+            if stat.S_ISDIR(info.st_mode):
+                found_cache |= path.name == "__pycache__"
+                pending.extend(path.iterdir())
+            elif path != root and stat.S_ISREG(info.st_mode) and path.suffix == ".pyc":
+                found_cache = True
+            else:
+                return False
+    except OSError:
+        return False
+    return found_cache
+
+
 def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | None = None) -> list[str]:
     errors: list[str] = []
     repo_root = skills_dir.parent if repository else skills_dir
@@ -61,7 +84,7 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
             if not (repo_root / required).is_file():
                 errors.append(f"missing repository file: {repo_root / required}")
     for retired in RETIRED_SKILLS:
-        if os.path.lexists(skills_dir / retired):
+        if os.path.lexists(skills_dir / retired) and not bytecode_only(skills_dir / retired):
             errors.append(f"{retired}: retired skill directory must be removed")
     for name in EXPECTED_SKILLS:
         sdir = skills_dir / name

@@ -124,27 +124,21 @@ class ProjectSessionsTest(unittest.TestCase):
                 log.write(b" " * 65535 + b"\n")
         self.assertTrue(mod.use_parallel_scan(list(self.root.glob("*.jsonl"))))
         for sid in ("first", "second"):
-            self.log(f"{sid}.jsonl", {"type": "user", "cwd": "/p", "sessionId": sid,
-                                     "uuid": "same", "message": {"content": sid}})
+            self.log(f"{sid}.jsonl", meta(sid, "/p"), message("shared"))
         expected = collect("/p", [self.root])
         output = subprocess.check_output([sys.executable, "-B", mod.__file__, "/p", "--logs", str(self.root)])
         self.assertEqual(json.loads(output), expected)
         messages = {e["id"]: [m["text"] for m in e["messages"]] for e in expected["sessions"]}
-        self.assertEqual(messages["first"], ["first"])
-        self.assertEqual(messages["second"], [])
+        self.assertEqual(messages["first"], ["shared"])
+        self.assertEqual(messages["second"], ["shared"])
         self.assertEqual(messages["thread"], ["0", "repeat", *map(str, range(1, 64)), "repeat"])
         self.assertEqual(expected["issues"], {"invalid_lines": 1, "unattributed_files": 1})
 
-    def test_claude_filters_and_corrupt_line(self):
-        rows = [{"type": "user", "cwd": "/p", "sessionId": "p", "uuid": "prompt",
-                 "message": {"role": "user", "content": "question"}},
-                {"type": "user", "sessionId": "p", "isCompactSummary": True,
-                 "message": {"content": "summary"}},
-                {"type": "assistant", "sessionId": "p", "message": {"content": [
-                    {"type": "thinking", "thinking": "private"}, {"type": "text", "text": "answer"}]}},
-                {"type": "user", "sessionId": "p", "message": {"content": [
-                    {"type": "tool_result", "content": "output"}]}}]
-        path = self.log("p.jsonl", *rows, rows[0])
+    def test_codex_filters_and_corrupt_line(self):
+        path = self.log("p.jsonl", meta("p", "/p"), message("question"),
+                        {"type": "response_item", "payload": {"type": "message", "role": "assistant",
+                         "content": [{"type": "thinking", "text": "private"}, {"type": "output_text", "text": "answer"}]}},
+                        {"type": "response_item", "payload": {"type": "function_call_output", "output": "private"}})
         with path.open("a") as f:
             f.write("\n{incomplete")
         r = collect("/p", [self.root])
@@ -214,15 +208,6 @@ class ProjectSessionsTest(unittest.TestCase):
         self.assertEqual([m["text"] for m in collect("/app", [self.root])["sessions"][0]["messages"]],
                          ["please test", "one more", "passed"])
 
-    def test_claude_history_retains_missing_ids_and_excludes_sibling(self):
-        folder = self.root / "projects"
-        self.log("history.jsonl", {"project": "/app", "sessionId": "a"},
-                 {"project": "/app/sub", "sessionId": "missing"}, {"project": "/app-old", "sessionId": "b"})
-        self.log("projects/p/a.jsonl", {"type": "user", "sessionId": "a", "message": {"content": "hello"}})
-        r = collect("/app", [folder])
-        self.assertEqual((r["found"], r["with_text"]), (2, 1))
-        self.assertEqual([e["id"] for e in r["sessions"]], ["a", "missing"])
-
     def log_zst(self, name, *rows):
         p = self.root / name
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -252,25 +237,6 @@ class ProjectSessionsTest(unittest.TestCase):
         self.assertEqual({e["id"]: [m["text"] for m in e["messages"]] for e in r_no_zst["sessions"]},
                          {"a": ["plain-only"], "c": ["plain"]})
 
-    def test_claude_subagent_split_from_main_session(self):
-        folder = self.root / "projects"
-        self.log("projects/p/main-1.jsonl",
-                 {"type": "user", "cwd": "/app", "sessionId": "main-1", "uuid": "u1",
-                  "message": {"role": "user", "content": "main question"}},
-                 {"type": "assistant", "cwd": "/app", "sessionId": "main-1", "uuid": "a1",
-                  "message": {"role": "assistant", "content": [{"type": "text", "text": "main answer"}]}})
-        self.log("projects/p/main-1/subagents/agent-sub1.jsonl",
-                 {"type": "user", "cwd": "/app", "sessionId": "main-1", "isSidechain": True, "agentId": "sub1",
-                  "uuid": "su1", "message": {"role": "user", "content": "delegated prompt"}})
-
-        r = collect("/app", [folder])
-        self.assertEqual(r["found"], 2)
-        by_id = {e["id"]: e for e in r["sessions"]}
-        self.assertNotIn("parent", by_id["main-1"])
-        self.assertEqual([m["text"] for m in by_id["main-1"]["messages"]], ["main question", "main answer"])
-        self.assertEqual(by_id["sub1"]["parent"], "main-1")
-        self.assertEqual([m["text"] for m in by_id["sub1"]["messages"]], ["delegated prompt"])
-
     def test_summary_only_omits_message_text_and_aggregates_stats(self):
         secret_body = "SYNTHETIC_LARGE_CONVERSATION_BODY_MUST_NOT_APPEAR"
         self.log("codex.jsonl",
@@ -280,9 +246,8 @@ class ProjectSessionsTest(unittest.TestCase):
                  {"type": "response_item", "timestamp": "2026-12-01T10:05:00Z",
                   "payload": {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "done"}]}})
         self.log("empty.jsonl", meta("c2", "/app"))
-        self.log("claude.jsonl",
-                 {"type": "user", "cwd": "/app", "sessionId": "cl1", "uuid": "u1", "timestamp": "invalid-private-time",
-                  "message": {"role": "user", "content": "hi"}})
+        self.log("brain/a/.system_generated/logs/transcript.jsonl",
+                 {"type": "USER_INPUT", "workspacePaths": ["/app"], "timestamp": "invalid-private-time", "content": "hi"})
 
         out = subprocess.check_output(
             [sys.executable, "-B", mod.__file__, "/app", "--logs", str(self.root), "--summary-only"],
@@ -296,7 +261,7 @@ class ProjectSessionsTest(unittest.TestCase):
         data = json.loads(out)
         self.assertTrue(data["summary_only"])
         self.assertEqual((data["found"], data["with_text"]), (3, 2))
-        self.assertEqual(data["by_client"], {"claude": 1, "codex": 2})
+        self.assertEqual(data["by_client"], {"antigravity": 1, "codex": 2})
         self.assertEqual(data["total_messages"], 3)
         self.assertEqual(data["total_chars"], len(secret_body) + len("done") + len("hi"))
         by_id = {e["id"]: e for e in data["sessions"]}

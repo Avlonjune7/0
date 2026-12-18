@@ -49,6 +49,19 @@ class TimelineTest(unittest.TestCase):
         self.assertNotIn(b"private", data)
         return json.loads(data)
 
+    def test_zstd_log_or_missing_decoder(self):
+        path = self.write(self.root, meta(self.root), event("user_message", message="task"))
+        compressed = path.with_suffix(".jsonl.zst")
+        try:
+            from compression import zstd
+        except ImportError:
+            path.rename(compressed)
+            self.assertEqual(self.cli()["issues"], {"compressed_unread": 1})
+        else:
+            compressed.write_bytes(zstd.compress(path.read_bytes()))
+            path.unlink()
+            self.assertEqual(self.cli()["status"], "indexed")
+
     def test_compressed_context_and_repaired_child(self):
         self.write(self.root, meta(self.root), event("user_message", message="纠正"),
                    response("message", role="user", content="纠正"), {"type": "compacted"},

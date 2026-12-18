@@ -1,6 +1,6 @@
 """Install the global rules, Codex agent roles and the Git guard hook on this machine.
 
-Sync global instructions and Git guards to Codex, Antigravity and existing Claude installs.
+Sync global instructions and Git guards to Codex and Antigravity.
 Codex also receives agent roles and command rules. Personal config.toml is never modified.
 """
 import argparse
@@ -14,8 +14,6 @@ REPO = Path(__file__).resolve().parents[1]
 HOME = Path.home()
 CODEX = HOME / ".codex"
 AGY = HOME / ".gemini" / "config"
-CLAUDE = HOME / ".claude"
-DEFAULT_CLAUDE = CLAUDE if shutil.which("claude") else None
 GUARD = "git_guard.py"
 
 
@@ -30,19 +28,21 @@ def backup_once(path: Path) -> None:
             shutil.copyfile(path, bak)
 
 
-def copies(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path | None = DEFAULT_CLAUDE) -> list[tuple[Path, Path]]:
+def copies(codex_dir: Path = CODEX, agy_dir: Path = AGY) -> list[tuple[Path, Path]]:
     global_rules = REPO / "global" / "AGENTS.md"
     pairs = [(global_rules, codex_dir / "AGENTS.md"), (global_rules, agy_dir / "AGENTS.md")]
-    if claude_dir and claude_dir.is_dir():
-        pairs += [(global_rules, claude_dir / "CLAUDE.md"), (REPO / "hooks" / GUARD, claude_dir / "hooks" / GUARD)]
     pairs += [(p, codex_dir / "agents" / p.name) for p in sorted((REPO / "agents").glob("*.toml"))]
     pairs += [(REPO / "hooks" / GUARD, codex_dir / "hooks" / GUARD), (REPO / "hooks" / GUARD, agy_dir / "hooks" / GUARD)]
     pairs += [(REPO / "rules" / "default.rules", codex_dir / "rules" / "default.rules")]
     return pairs
 
 
-def _register_guard(hooks: dict, matcher: str, commands: dict[str, str], **defaults) -> bool:
+def codex_hooks(data: dict, codex_dir: Path = CODEX) -> bool:
     """Update only our command and matcher, preserving custom handler settings."""
+    hooks = data.setdefault("hooks", {})
+    matcher = "Bash|shell|exec_command|local_shell|exec|code_mode_exec"
+    script = codex_dir / "hooks" / GUARD
+    commands = {"command": f"python '{script.as_posix()}'", "commandWindows": f'python "{script}"'}
     groups = hooks.setdefault("PreToolUse", [])
     managed = re.compile(rf"""python\s+['"]?(?:[^'"\r\n]*[\\/])?{re.escape(GUARD)}['"]?""", re.I)
     for group in groups:
@@ -54,17 +54,9 @@ def _register_guard(hooks: dict, matcher: str, commands: dict[str, str], **defau
             handler.update(commands)
             group["matcher"] = matcher
             return True
-    handler = {"type": "command", **commands, "timeout": 5, **defaults}
+    handler = {"type": "command", **commands, "timeout": 5, "statusMessage": "Git guard"}
     groups.append({"matcher": matcher, "hooks": [handler]})
     return True
-
-
-def codex_hooks(data: dict, codex_dir: Path = CODEX) -> bool:
-    hooks = data.setdefault("hooks", {})
-    wanted_matcher = "Bash|shell|exec_command|local_shell|exec|code_mode_exec"
-    script = codex_dir / "hooks" / GUARD
-    commands = {"command": f"python '{script.as_posix()}'", "commandWindows": f'python "{script}"'}
-    return _register_guard(hooks, wanted_matcher, commands, statusMessage="Git guard")
 
 
 def agy_hooks(data: dict, agy_dir: Path = AGY) -> bool:
@@ -110,15 +102,9 @@ def agy_hooks(data: dict, agy_dir: Path = AGY) -> bool:
     return True
 
 
-def claude_hooks(data: dict, claude_dir: Path = CLAUDE) -> bool:
-    hooks = data.setdefault("hooks", {})
-    script = claude_dir.resolve() / "hooks" / GUARD
-    return _register_guard(hooks, "Bash", {"command": f'python "{script.as_posix()}"'})
-
-
-def run_install(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path | None = DEFAULT_CLAUDE, check: bool = False) -> int:
+def run_install(codex_dir: Path = CODEX, agy_dir: Path = AGY, *, check: bool = False) -> int:
     dirty = False
-    for src, dst in copies(codex_dir, agy_dir, claude_dir):
+    for src, dst in copies(codex_dir, agy_dir):
         if norm(src) != norm(dst):
             dirty = True
             print(f"~ {dst}")
@@ -131,8 +117,6 @@ def run_install(codex_dir: Path = CODEX, agy_dir: Path = AGY, claude_dir: Path |
         (codex_dir / "hooks.json", lambda d: codex_hooks(d, codex_dir=codex_dir)),
         (agy_dir / "hooks.json", lambda d: agy_hooks(d, agy_dir=agy_dir)),
     ]
-    if claude_dir and claude_dir.is_dir():
-        hook_targets.append((claude_dir / "settings.json", lambda d: claude_hooks(d, claude_dir=claude_dir)))
     for path, merge in hook_targets:
         data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
         if merge(data):

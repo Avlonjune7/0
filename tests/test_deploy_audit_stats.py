@@ -77,14 +77,14 @@ class DeployAuditStatsTest(unittest.TestCase):
                     policy.write_text(f"policy:\n{fields}\n", encoding="utf-8")
                     self.assertTrue(any("me-docs: openai.yaml" in e for e in audit_mod.audit(skills)))
 
-    def test_inactive_client_directory_does_not_enable_automatic_install(self):
+    def test_unmanaged_directory_does_not_enable_automatic_install(self):
         with TemporaryDirectory() as tmp:
             home = Path(tmp)
-            skills = home / ".claude" / "skills"
+            skills = home / ".unmanaged" / "skills"
             skills.mkdir(parents=True)
-            with patch.object(Path, "home", return_value=home), patch("shutil.which", return_value=None):
-                deploy = load_module("deploy_without_cli", "scripts/deploy.py")
-                install = load_module("install_without_cli", "scripts/install.py")
+            with patch.object(Path, "home", return_value=home):
+                deploy = load_module("deploy_local", "scripts/deploy.py")
+                install = load_module("install_local", "scripts/install.py")
             self.assertNotIn(skills, deploy.resolve_targets(None, check=True)[0])
             self.assertEqual(install.run_install(), 0)
             self.assertEqual(list(skills.parent.iterdir()), [skills])
@@ -194,6 +194,32 @@ class DeployAuditStatsTest(unittest.TestCase):
                     with self.assertRaises(SystemExit) as ctx:
                         deploy_mod.main()
                     self.assertEqual(ctx.exception.code, 2)
+
+    def test_retired_cache_preserved_but_unknown_files_still_fail(self):
+        with TemporaryDirectory() as tmp:
+            skills = Path(tmp)
+            make_audit_skills(skills)
+            retired = skills / "0-retro"
+            cache = retired / "scripts/__pycache__"
+            cache.mkdir(parents=True)
+            bytecode = cache / "project_sessions.cpython-315.pyc"
+            bytecode.write_bytes(b"cache")
+            (skills / "me-style/scripts/__pycache__").mkdir(parents=True)
+            self.assertEqual(audit_mod.audit(skills), [])
+            self.assertEqual(bytecode.read_bytes(), b"cache")
+            for path in (cache / "notes.txt", retired / "scripts/run.py", retired / "SKILL.md"):
+                with self.subTest(path=path):
+                    path.write_text("keep", encoding="utf-8")
+                    self.assertIn("0-retro: retired skill directory must be removed", audit_mod.audit(skills))
+                    self.assertEqual(path.read_text(encoding="utf-8"), "keep")
+                    path.unlink()
+            link = cache / "alias"
+            if os.name == "nt":
+                from _winapi import CreateJunction
+                CreateJunction(str(skills / "me-style"), str(link))
+            else:
+                link.symlink_to(skills / "me-style", target_is_directory=True)
+            self.assertIn("0-retro: retired skill directory must be removed", audit_mod.audit(skills))
 
     def test_deploy_and_audit_handle_retired_skill_directories(self):
         with TemporaryDirectory(prefix="deploy-retired-") as tmp:

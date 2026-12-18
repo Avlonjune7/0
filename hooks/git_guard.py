@@ -1,4 +1,4 @@
-"""Global command & Git guard hook for Codex, Claude Code and Antigravity.
+"""Global command & Git guard hook for Codex and Antigravity.
 
 Reads the PreToolUse payload on stdin and denies whole-repo staging, force pushes,
 hard resets, and destructive disk/system commands.

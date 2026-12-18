@@ -51,7 +51,9 @@ class MeUiSelectionTest(unittest.TestCase):
 
 class MeStyleAndUiSourceTest(unittest.TestCase):
     def test_me_style_retired_and_151_styles_merged_into_me_ui(self):
-        self.assertFalse(ME_STYLE.exists())
+        # The mandatory skill audit checks retired directories, including cache-only remnants.
+        catalog = json.loads((WORKSPACE / "skills/0-learn/scripts/skill_catalog.json").read_text(encoding="utf-8"))
+        self.assertIn(ME_STYLE.name, catalog["retired"])
         styles = sorted(p for p in (ME_UI / "styles").glob("*.md") if p.is_file() and p.stat().st_size > 0)
         covers = sorted(p for p in (ME_UI / "covers").glob("*.svg") if p.is_file() and p.stat().st_size > 0)
         self.assertEqual(len(styles), 151)

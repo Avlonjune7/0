@@ -17,10 +17,8 @@ class InstallTest(unittest.TestCase):
             root = Path(tmp)
             codex = root / ".codex"
             agy = root / ".gemini" / "config"
-            claude = root / ".claude"
             codex.mkdir(parents=True)
             agy.mkdir(parents=True)
-            claude.mkdir(parents=True)
 
             (codex / "AGENTS.md").write_text("old agents", encoding="utf-8")
             initial_hooks = {
@@ -42,24 +40,22 @@ class InstallTest(unittest.TestCase):
                 b'[agents]\r\ndefault_subagent_reasoning_effort = "high"\r\n'
             )
             (codex / "config.toml").write_bytes(config)
-            (claude / "settings.json").write_text(json.dumps({"permissions": {"allow": ["Read"]}}), encoding="utf-8")
 
-            self.assertEqual(install_mod.run_install(codex, agy, claude, check=True), 1)
+            self.assertEqual(install_mod.run_install(codex, agy, check=True), 1)
             self.assertEqual(json.loads((codex / "hooks.json").read_bytes()), initial_hooks)
-            self.assertEqual(install_mod.run_install(codex, agy, claude, check=False), 0)
-            self.assertEqual(install_mod.run_install(codex, agy, claude, check=True), 0)
+            self.assertEqual(install_mod.run_install(codex, agy, check=False), 0)
+            self.assertEqual(install_mod.run_install(codex, agy, check=True), 0)
 
             self.assertTrue((codex / "AGENTS.md.bak").is_file())
             self.assertTrue((codex / "hooks.json.bak").is_file())
             global_rules = (WORKSPACE / "global" / "AGENTS.md").read_bytes()
             self.assertNotEqual(global_rules, (WORKSPACE / "AGENTS.md").read_bytes())
-            for target in (codex / "AGENTS.md", agy / "AGENTS.md", claude / "CLAUDE.md"):
+            for target in (codex / "AGENTS.md", agy / "AGENTS.md"):
                 self.assertEqual(target.read_bytes(), global_rules)
-            self.assertTrue((claude / "hooks" / "git_guard.py").is_file())
+            for client in (codex, agy):
+                self.assertEqual((client / "hooks" / install_mod.GUARD).read_bytes(),
+                                 (WORKSPACE / "hooks" / install_mod.GUARD).read_bytes())
             self.assertTrue((codex / "rules" / "default.rules").is_file())
-            claude_settings = json.loads((claude / "settings.json").read_text(encoding="utf-8"))
-            self.assertEqual(claude_settings["permissions"], {"allow": ["Read"]})
-            self.assertEqual(claude_settings["hooks"]["PreToolUse"][0]["matcher"], "Bash")
 
             installed = json.loads((codex / "hooks.json").read_bytes())["hooks"]
             for event, handlers in initial_hooks["hooks"].items():
@@ -71,7 +67,7 @@ class InstallTest(unittest.TestCase):
     def test_codex_install_repairs_stale_guard_paths(self):
         with TemporaryDirectory(prefix="guard path ") as tmp:
             root = Path(tmp)
-            targets = (root / "codex", root / "agy", root / "claude")
+            targets = (root / "codex", root / "agy")
             install_mod.run_install(*targets)
             path = targets[0] / "hooks.json"
             expected = json.loads(path.read_text(encoding="utf-8"))
@@ -94,8 +90,7 @@ class InstallTest(unittest.TestCase):
             root = Path(tmp)
             codex = root / ".codex"
             agy = root / "Antigravity config"
-            claude = root / ".claude"
-            install_mod.run_install(codex, agy, claude)
+            install_mod.run_install(codex, agy)
 
             hook_path = agy / "hooks.json"
             expected = json.loads(hook_path.read_text(encoding="utf-8"))["git-guard"]
@@ -120,10 +115,10 @@ class InstallTest(unittest.TestCase):
                     stale = {"git-guard": group, "keep-me": unrelated}
                     hook_path.write_text(json.dumps(stale), encoding="utf-8")
 
-                    self.assertEqual(install_mod.run_install(codex, agy, claude, check=True), 1)
+                    self.assertEqual(install_mod.run_install(codex, agy, check=True), 1)
                     self.assertEqual(json.loads(hook_path.read_text(encoding="utf-8")), stale)
-                    self.assertEqual(install_mod.run_install(codex, agy, claude), 0)
-                    self.assertEqual(install_mod.run_install(codex, agy, claude, check=True), 0)
+                    self.assertEqual(install_mod.run_install(codex, agy), 0)
+                    self.assertEqual(install_mod.run_install(codex, agy, check=True), 0)
                     self.assertEqual(
                         json.loads(hook_path.read_text(encoding="utf-8")),
                         {"git-guard": expected, "keep-me": unrelated},
@@ -160,35 +155,6 @@ class InstallTest(unittest.TestCase):
                 self.assertEqual(role["name"], name)
                 self.assertEqual((role["model"], role["model_reasoning_effort"]), model_and_effort)
                 self.assertFalse({"sandbox_mode", "approval_policy", "service_tier"} & role.keys())
-
-    def test_claude_install_detects_and_repairs_guard_drift(self):
-        with TemporaryDirectory(prefix="cga-install-") as tmp:
-            root = Path(tmp)
-            codex = root / ".codex"
-            agy = root / ".gemini" / "config"
-            claude = root / ".claude"
-            # When ~/.claude does not exist, run_install must not create it.
-            install_mod.run_install(codex, agy, claude)
-            self.assertFalse(claude.exists())
-
-            claude.mkdir(parents=True)
-            install_mod.run_install(codex, agy, claude)
-            settings_path = claude / "settings.json"
-            expected = json.loads(settings_path.read_text(encoding="utf-8"))
-            script = (claude / "hooks" / install_mod.GUARD).resolve()
-            self.assertEqual(
-                expected["hooks"]["PreToolUse"][0]["hooks"][0]["command"],
-                f'python "{script.as_posix()}"',
-            )
-
-            stale = json.loads(json.dumps(expected))
-            stale["hooks"]["PreToolUse"][0]["matcher"] = "Edit"
-            stale["hooks"]["PreToolUse"][0]["hooks"][0]["command"] = 'python "old/hooks/git_guard.py"'
-            settings_path.write_text(json.dumps(stale), encoding="utf-8")
-            self.assertEqual(install_mod.run_install(codex, agy, claude, check=True), 1)
-            self.assertEqual(install_mod.run_install(codex, agy, claude), 0)
-            self.assertEqual(install_mod.run_install(codex, agy, claude, check=True), 0)
-            self.assertEqual(json.loads(settings_path.read_text(encoding="utf-8")), expected)
 
 
 if __name__ == "__main__":

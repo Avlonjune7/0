@@ -18,10 +18,13 @@ try:
 except ImportError:
     _zstd = None
 
-HAS_ZSTD = _zstd is not None
 READ_ERRORS = (OSError, UnicodeError, EOFError)
-if HAS_ZSTD:
+if _zstd is not None:
     READ_ERRORS += (_zstd.ZstdError,)
+
+
+def has_zstd():
+    return _zstd is not None
 
 
 def open_jsonl(path: Path):
@@ -103,15 +106,13 @@ def boundary(value):
 
 
 def scan(path, root, sessions, messages, issues, known_paths, guardians):
-    sid = cwd = client = parent = None
+    sid = cwd = client = None
     inherited = False
     guardian = False
     counts = Counter()
     event_turns = []
     recorded_text = Counter()
     bound = False
-    claude_subagent_file = path.parent.name == "subagents" and path.name.startswith("agent-")
-    file_agent_id = path.stem.removesuffix(".jsonl").removeprefix("agent-") if claude_subagent_file else ""
     agy = path.name in ("transcript.jsonl", "transcript_full.jsonl")
     if agy and path.parent.name == "logs" and path.parent.parent.name == ".system_generated":
         sid = path.parents[2].name
@@ -134,7 +135,7 @@ def scan(path, root, sessions, messages, issues, known_paths, guardians):
             p = row.get("payload") or {}
             if not isinstance(p, dict):
                 continue
-            role = text = key = None
+            role = text = None
             if kind == "session_meta":
                 if sid is None:
                     client, sid = "codex", p.get("id")
@@ -165,25 +166,6 @@ def scan(path, root, sessions, messages, issues, known_paths, guardians):
                     if isinstance(sid, str) and in_project(cwd, root) and isinstance(p.get("message"), str):
                         event_role = "user" if p["type"] == "user_message" else "assistant"
                         event_turns.append((row.get("timestamp"), event_role, p["message"]))
-            elif not agy and isinstance(row.get("sessionId"), str):
-                parent_sid = row["sessionId"]
-                is_subagent = claude_subagent_file or row.get("isSidechain") is True
-                if is_subagent:
-                    agent_id = row.get("agentId") if isinstance(row.get("agentId"), str) and row.get("agentId") else file_agent_id
-                    target_sid = agent_id or parent_sid
-                    target_parent = parent_sid
-                else:
-                    target_sid = parent_sid
-                    target_parent = None
-                if (sid, parent) != (target_sid, target_parent):
-                    cwd = known_paths.get(parent_sid)
-                client, sid, parent = "claude", target_sid, target_parent
-                if "cwd" in row:
-                    cwd = row["cwd"]
-                msg = row.get("message")
-                if kind in ("user", "assistant") and isinstance(msg, dict) and not row.get("isMeta") and not row.get("isCompactSummary"):
-                    role, key = kind, row.get("uuid")
-                    text = body(msg.get("content"), {"text"})
             elif agy:
                 client = "antigravity"
                 new_id = row.get("conversationId")
@@ -204,7 +186,7 @@ def scan(path, root, sessions, messages, issues, known_paths, guardians):
             if not isinstance(sid, str) or not sid or not in_project(cwd, root):
                 continue
             bound = True
-            session = (client, sid, parent)
+            session = (client, sid)
             sessions.setdefault(session, [])
             if role not in ("user", "assistant") or not text or not text.strip():
                 continue
@@ -212,7 +194,7 @@ def scan(path, root, sessions, messages, issues, known_paths, guardians):
             signature = (ts, role, text)
             counts[signature] += 1
             recorded_text[role, text] += 1
-            identity = (client, key) if isinstance(key, str) and key else (client, sid, parent, signature, counts[signature])
+            identity = (client, sid, signature, counts[signature])
             messages.setdefault(identity, (session, {"time": ts, "role": role, "text": text}))
     for raw_time, role, text in event_turns:
         if recorded_text[role, text]:
@@ -222,8 +204,8 @@ def scan(path, root, sessions, messages, issues, known_paths, guardians):
             ts = timestamp(raw_time)
             signature = (ts, role, text)
             counts[signature] += 1
-            identity = (client, sid, parent, signature, counts[signature])
-            messages.setdefault(identity, ((client, sid, parent), {"time": ts, "role": role, "text": text}))
+            identity = (client, sid, signature, counts[signature])
+            messages.setdefault(identity, ((client, sid), {"time": ts, "role": role, "text": text}))
     if not bound and not absolute_path(cwd):
         issues["unattributed_files"] += 1
     if inherited:
@@ -234,44 +216,28 @@ def defaults():
     home = Path.home()
     codex = Path(os.environ.get("CODEX_HOME") or home / ".codex")
     return [codex / "sessions", codex / "archived_sessions",
-            Path(os.environ.get("CLAUDE_CONFIG_DIR") or home / ".claude") / "projects",
             *(home / ".gemini" / name / "brain" for name in
               ("antigravity", "antigravity-ide", "antigravity-cli"))]
 
 
 def project_index(folder, root, sessions, issues):
     """Recover known IDs even if a transcript has disappeared."""
+    if folder.name != "brain":
+        return {}
     locations = defaultdict(set)
     try:
-        if folder.name == "brain":
-            client = "antigravity"
-            index = folder.parent / "cache" / "last_conversations.json"
-            if index.is_file():
-                mapping = json.loads(index.read_text(encoding="utf-8"))
-                for cwd, sid in mapping.items():
-                    if isinstance(sid, str) and absolute_path(cwd):
-                        locations[sid].add(cwd)
-        elif folder.name == "projects":
-            client = "claude"
-            index = folder.parent / "history.jsonl"
-            if index.is_file():
-                with index.open(encoding="utf-8") as stream:
-                    for line in stream:
-                        try:
-                            row = json.loads(line)
-                        except ValueError:
-                            issues["invalid_index_lines"] += 1
-                            continue
-                        if isinstance(row, dict) and isinstance(row.get("sessionId"), str) and absolute_path(row.get("project")):
-                            locations[row["sessionId"]].add(row["project"])
-        else:
-            return {}
+        index = folder.parent / "cache" / "last_conversations.json"
+        if index.is_file():
+            mapping = json.loads(index.read_text(encoding="utf-8"))
+            for cwd, sid in mapping.items():
+                if isinstance(sid, str) and absolute_path(cwd):
+                    locations[sid].add(cwd)
     except (OSError, UnicodeError, ValueError, AttributeError):
         issues["unreadable_indexes"] += 1
     known = {}
     for sid, paths in locations.items():
         if any(in_project(p, root) for p in paths):
-            sessions.setdefault((client, sid, None), [])
+            sessions.setdefault(("antigravity", sid), [])
         known[sid] = workspace_scope(paths, root)
     return known
 
@@ -298,7 +264,7 @@ def log_paths(folder, scanned, issues):
             if name.endswith(".jsonl.zst"):
                 if name[:-4] in name_set:
                     continue
-                if not HAS_ZSTD:
+                if not has_zstd():
                     issues["compressed_unread"] += 1
                     continue
             elif not name.endswith(".jsonl"):
@@ -367,13 +333,11 @@ def collect(project, roots, *, workers=1, summary_only=False, since=None, until=
                         sessions[key].append(message)
 
     entries = []
-    for (client, sid, parent), messages in sorted(sessions.items(), key=lambda kv: (kv[0][0], kv[0][1], kv[0][2] or "")):
+    for (client, sid), messages in sorted(sessions.items()):
         if windowed and not messages:
             continue
         messages.sort(key=lambda m: m["time"] or "~")
         entry = {"client": client, "id": sid, "messages": messages}
-        if parent:
-            entry["parent"] = parent
         entries.append(entry)
     result = {"project": str(root), "scanned_roots": available, "scanned_files": len(scanned), "found": len(entries),
             "with_text": sum(bool(e["messages"]) for e in entries),
