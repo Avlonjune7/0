@@ -50,7 +50,7 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。七个 `0-*` 工作流�
 | --- | --- |
 | [0-plan](skills/0-plan/SKILL.md) | 讨论目标，确定规格、边界和验收条件 |
 | [0-build](skills/0-build/SKILL.md) | 实施、验收，按授权推送和发版 |
-| [0-review](skills/0-review/SKILL.md) | 只读评审方案或代码 |
+| [0-review](skills/0-review/SKILL.md) | 单独调用默认[全项目收尾评审](skills/0-review/references/project.md)，指定对象或联动时只审对应范围，默认只读 |
 | [0-optimize](skills/0-optimize/SKILL.md) | 排查开销、简化架构或[只读扫描工作区](skills/0-optimize/references/workspace.md) |
 | [0-handoff](skills/0-handoff/SKILL.md) | 换工具、工作目录或任务分支时交接 |
 | [0-learn](skills/0-learn/SKILL.md) | 从当前会话提炼可复用经验 |

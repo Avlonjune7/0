@@ -19,6 +19,6 @@ disable-model-invocation: true
 
 ## 取舍与复测
 
-先报业务影响和待拍板项，再列适用的四象限结果（Opportunities → Diagnostics → Passed），按收益排批次、目标、AC 和回滚方式。L2 或点名独评按 `0-review` 预审方案和收尾独评。
+先报业务影响和待拍板项，再列适用的四象限结果（Opportunities → Diagnostics → Passed），按收益排批次、目标、AC 和回滚方式。L2 或点名独评按 `0-review` 预审本次优化方案，收尾独评本次改动与受影响链路。
 
 批准后按依赖分批实施，保留公共契约与业务语义，跳过已达标的非热点。每批独立构建、测试和回滚，未达预期回退本批。复用同版同配置同范围有效结果，补测缺失和受影响项。用 `baseline_snapshot.py --compare <before.json>` 与同口径实测交付前后对比，≤10 行。
