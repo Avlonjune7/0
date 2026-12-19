@@ -297,6 +297,23 @@ class ScopedDeployTests(unittest.TestCase):
 
 
 class CommittedSourceTests(unittest.TestCase):
+    def test_joint_preview_detects_missing_git_guide_without_repairing_it(self):
+        with TemporaryDirectory() as tmp, patch("sys.stdout", new_callable=io.StringIO) as out:
+            rev = deploy_mod.resolve_revision()
+            docs = ["deploy", "--revision", rev, "--target", tmp, "--skill", "me-docs"]
+            joint = [*docs, "--skill", "me-tools"]
+            with patch.object(sys, "argv", joint):
+                self.assertEqual(deploy_mod.main(), 0)
+            guide = Path(tmp) / "me-tools/references/git-setup.md"
+            guide.unlink()
+            with patch.object(sys, "argv", [*docs, "--check"]):
+                self.assertEqual(deploy_mod.main(), 0)
+            with patch.object(sys, "argv", [*joint, "--check", "--verbose"]):
+                self.assertEqual(deploy_mod.main(), 1)
+            self.assertIn("CONFLICT:", out.getvalue())
+            self.assertIn("references/git-setup.md", out.getvalue())
+            self.assertFalse(guide.exists())
+
     def test_only_committed_snapshot_is_installed_and_base_cannot_override_edits(self):
         with TemporaryDirectory() as tmp, patch("sys.stdout", new_callable=io.StringIO):
             repo = Path(tmp).resolve()

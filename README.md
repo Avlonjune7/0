@@ -74,7 +74,7 @@ flowchart LR
 | [0-optimize](skills/0-optimize/SKILL.md) | 手动点名 | 排查开销、简化架构或[只读扫描工作区](skills/0-optimize/references/workspace.md) |
 | [0-handoff](skills/0-handoff/SKILL.md) | 手动点名 | 换工具、工作目录或任务分支时交接 |
 | [0-learn](skills/0-learn/SKILL.md) | 手动点名 | 复盘当前会话或按[项目](skills/0-learn/references/project.md)跨会话复盘，提炼可复用经验 |
-| [me-docs](skills/me-docs/SKILL.md) | 自动触发 | 文档建设（轻量接入、深度建档、[根 README](skills/me-docs/assets/root-readme.md)）与文档维护（漂移核对、整理）。完整接入项目时自动联动 [Git 接入](skills/me-tools/references/git-setup.md) |
+| [me-docs](skills/me-docs/SKILL.md) | 自动触发 | 文档建设（轻量接入、深度建档、[根 README](skills/me-docs/assets/root-readme.md)）与文档维护（随改动同步、漂移核对、整理）。完整接入项目时自动联动 [Git 接入](skills/me-tools/references/git-setup.md) |
 | [me-ui](skills/me-ui/SKILL.md) | 自动触发 | 视觉选型、组件与页面验收，按需查品牌和风格参考 |
 | [me-tools](skills/me-tools/SKILL.md) | 自动触发 | Git 接入、工具排障、构建打包与私有服务发版 |
 
@@ -82,7 +82,7 @@ flowchart LR
 
 ## 代码裁判
 
-按 AC 对照规格、实际实现、验证结果和相关文档。未实现、未验证、未发布分别标明。README 只介绍对应版本可用的功能，证据留在原记录。
+按[全局约定](global/AGENTS.md#执行)随改动同步受影响的说明，提交或交付前按最终差异补漏。按 AC 对照规格、实际实现、验证结果和相关文档。未实现、未验证、未发布分别标明。README 只介绍对应版本可用的功能，证据留在原记录。
 
 - **项目验收与排障**：按影响选择[验证范围](skills/0-build/references/verify.md)，复用有效结果。同类错误两轮未解时重新核实原因，换可行路径继续。发版遇到临时故障先核对远端，只重试可安全恢复的步骤。
 - **本仓库总验收**：[总验收](scripts/verify.py)先运行 Ruff，再用独立进程并行执行部署与技能审计测试、会话复盘测试和其余单测。空测试集、全跳过、缺必验项或任何失败均无法通过，推送不会代跑验收。
@@ -119,6 +119,7 @@ flowchart LR
 | cc-switch | 仅同步已有技能目录 |
 
 - **限定范围同步**：Codex 和 Antigravity 也只向已有技能目录分发。仅传 `--skill` 时每个技能名传一次，不改全局配置、不清理退役技能；限定全局项时可传 `--global-item`（类别如 `agents-md`、`roles`、`git-guard`、`rules`，或相对路径如 `agents/worker.toml`）。两者可组合，如 `--skill me-tools --global-item agents-md`。预览通过后只去掉 `--check`，保持提交和范围不变。
+- **跨技能验收**。单个 `--skill` 只检查该技能。跨技能引用变更时，对引用方和直接依赖分别传 `--skill`，用同一提交联合预览。全部在授权范围内时按原范围同步并回读。若依赖仅获准检查，先确认它与该提交一致，只对授权项单独预览和写入，再按联合范围加 `--check` 复核。缺失或不一致的只读依赖保留现场，报告缺口。
 - **本机修改保护**。成功同步后，脚本在每个实体技能目录旁记录 `.<技能名>.sync.sha256`，在每个受管全局文件旁记录 `.<文件名>.sync.sha256`。新安装或内容已一致时可自动建立基线，预览不写入。客户端与来源有差异时，只更新仍匹配上次记录的项。本机新增、修改或删除文件时保留现场，先核实并合并差异。
 - **旧客户端首次迁移**。若缺少基线且本机内容不同，先核实上次安装的提交。预览和同步（含 `--global-only` / `--global-item`）都可附加 `--base <上次安装的完整提交哈希>`，仅在本机内容与该提交一致时采用，不能覆盖已有基线。无法确认时保留现场。
 - **联接与现场保护**：共享联接只能指向本次选中的同名实体目录。遇到错指、断链或受管技能遗留的 `.bak`、`.tmp` 时先保留现场。同步逐目录替换，已成功的目录不会整批回滚。
@@ -132,7 +133,7 @@ flowchart LR
 | --- | --- |
 | 总验收 | `python -B scripts/verify.py` |
 | 只读巡检（状态与同步预览） | `python -B scripts/maintain.py`（可加 `--verify`、`--remote`、`--verbose`） |
-| 只预览文档技能 | `python -B scripts/deploy.py --skill me-docs --check --verbose` |
+| 联合预览文档技能与 Git 接入指引 | `python -B scripts/deploy.py --revision "$revision" --skill me-docs --skill me-tools --check --verbose` |
 | 只预览技能差异和退役目录 | `python -B scripts/deploy.py --skills-only --check` |
 | 只预览全局规则、角色与护栏 | `python -B scripts/deploy.py --global-only --check`（可用 `--global-item` 限定单类或单文件） |
 | 审计技能与字符统计 | `python -B skills/0-learn/scripts/audit_skills.py --repo-root . --stats` |
