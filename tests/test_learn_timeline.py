@@ -177,6 +177,26 @@ class TimelineTest(unittest.TestCase):
         self.assertEqual([r["events"] for r in result["sessions"]], [[[2, "user", "纠正"]]])
         self.assertEqual(self.cli(*missing)["status"], "unavailable")
 
+    def test_wall_time_excludes_idle_gaps_between_turns(self):
+        self.write(self.root, meta(self.root),
+                   dict(event("user_message", message="first"), timestamp="2026-12-19T10:00:00Z"),
+                   dict(event("task_complete", duration_ms=10000), timestamp="2026-12-19T10:00:10Z"),
+                   dict(event("user_message", message="second"), timestamp="2026-12-19T11:00:00Z"),
+                   dict(event("task_complete", duration_ms=10000), timestamp="2026-12-19T11:00:10Z"))
+        stats = self.cli("--stats")["stats"]
+        self.assertEqual(stats["wall_sec"], 20)
+        self.assertEqual(stats["main"]["sec"], 20)
+
+    def test_antigravity_excludes_idle_gaps_between_requests(self):
+        path = self.write(self.root,
+                          {"type": "USER_INPUT", "content": "one", "timestamp": "2026-12-19T10:00:00Z"},
+                          {"type": "PLANNER_RESPONSE", "content": "ok", "timestamp": "2026-12-19T10:00:10Z"},
+                          {"type": "USER_INPUT", "content": "two", "timestamp": "2026-12-19T11:00:00Z"},
+                          {"type": "PLANNER_RESPONSE", "content": "ok", "timestamp": "2026-12-19T11:00:10Z"})
+        stats = self.cli("--transcript", path, "--stats")["stats"]
+        self.assertEqual(stats["wall_sec"], 20)
+        self.assertEqual(stats["main"]["sec"], 20)
+
     def test_chain_stats_separates_main_subagents_and_merges_wall_clock(self):
         child2 = str(uuid4())
 

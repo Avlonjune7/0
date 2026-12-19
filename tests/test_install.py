@@ -15,6 +15,28 @@ spec.loader.exec_module(install_mod)
 
 
 class InstallTest(unittest.TestCase):
+    def test_guard_conflict_skips_hook_merge_for_affected_client(self):
+        for index in (0, 1):
+            with self.subTest(client=index), TemporaryDirectory() as tmp, patch("sys.stdout", new_callable=io.StringIO) as out:
+                clients = (Path(tmp) / "codex", Path(tmp) / "agy")
+                blocked, other = clients[index], clients[1 - index]
+                guard = blocked / "hooks" / install_mod.GUARD
+                guard.parent.mkdir(parents=True)
+                guard.write_bytes(b"# local changes")
+                hooks = blocked / "hooks.json"
+                if index == 1:
+                    hooks.write_bytes(b'{"git-guard":{"enabled":false}}')
+
+                for check in (True, False):
+                    self.assertEqual(install_mod.run_install(*clients, items=["git-guard"], check=check), 1)
+                    self.assertNotIn(f"+ updated {hooks}", out.getvalue())
+                    self.assertEqual(guard.read_bytes(), b"# local changes")
+                    if index == 1:
+                        self.assertEqual(hooks.read_bytes(), b'{"git-guard":{"enabled":false}}')
+                    else:
+                        self.assertFalse(hooks.exists())
+                    self.assertEqual((other / "hooks.json").exists(), not check)
+
     def test_default_install_preserves_existing_hooks_and_creates_backups(self):
         with TemporaryDirectory(prefix="cga-install-") as tmp:
             root = Path(tmp)

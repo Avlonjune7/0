@@ -85,18 +85,8 @@ def scan(path, sid, parent, read, agy=False, *, collect_stats=False):
     skill_hits: dict[str, int] = {}
     agy_totals: dict[str, int] = {}
     agy_paired_inputs = True
-    first_ts: float | None = None
-    last_ts: float | None = None
-
-    def observe_ts(row):
-        nonlocal first_ts, last_ts
-        if not collect_stats:
-            return
-        ts = parse_timestamp(row.get("timestamp"))
-        if ts is None:
-            return
-        first_ts = ts if first_ts is None else min(first_ts, ts)
-        last_ts = ts if last_ts is None else max(last_ts, ts)
+    spans: list[tuple[float, float]] = []
+    agy_start = None
 
     def in_read_range(line_no: int) -> bool:
         return any(start <= line_no <= end for start, end in read_ranges)
@@ -158,7 +148,14 @@ def scan(path, sid, parent, read, agy=False, *, collect_stats=False):
                     issues["mixed_conversations"] += 1
                     break
                 conversation = current or conversation
-                observe_ts(row)
+                if collect_stats:
+                    ts = parse_timestamp(row.get("timestamp"))
+                    if kind == "USER_INPUT":
+                        agy_start = ts
+                    elif (kind in ("PLANNER_RESPONSE", "RUN_COMMAND") and agy_start is not None
+                          and ts is not None and ts >= agy_start):
+                        spans.append((agy_start, ts))
+                        agy_start = ts
                 if kind in ("USER_INPUT", "PLANNER_RESPONSE"):
                     text = reader.body(row.get("content"), {"text"})
                     if kind == "USER_INPUT" and text.startswith("<USER_REQUEST>"):
@@ -216,7 +213,6 @@ def scan(path, sid, parent, read, agy=False, *, collect_stats=False):
                         or (parent and link != parent)):
                     return None
                 bound = True
-                observe_ts(row)
             if not bound:
                 issues["missing_header"] += 1
                 continue
@@ -224,7 +220,6 @@ def scan(path, sid, parent, read, agy=False, *, collect_stats=False):
                 if kind == "event_msg" and typ == "thread_settings_applied" and p.get("thread_id") == sid:
                     inherited = False
                 continue
-            observe_ts(row)
             if kind == "compacted" or (kind == "event_msg" and typ == "context_compacted"):
                 events.append([lines, "compacted"])
             elif kind == "response_item":
@@ -283,6 +278,9 @@ def scan(path, sid, parent, read, agy=False, *, collect_stats=False):
                     duration = p.get("duration_ms")
                     if type(duration) in (int, float) and 0 <= duration < float("inf"):
                         duration_ms += duration
+                        end = parse_timestamp(row.get("timestamp"))
+                        if end is not None:
+                            spans.append((end - duration / 1000, end))
             elif collect_stats and kind == "token_usage_record":
                 usage = p.get("usage") or {}
                 if isinstance(usage, dict) and type(peak := usage.get("input_tokens")) is int:
@@ -328,8 +326,7 @@ def scan(path, sid, parent, read, agy=False, *, collect_stats=False):
                 "cmds": commands,
                 "fail": failed_cmds,
                 "agents": subagent_calls,
-                "sec": round(last_ts - first_ts, 3) if first_ts is not None and last_ts is not None else None,
-                "span": [first_ts, last_ts] if first_ts is not None and last_ts is not None else None,
+                "sec": merged_span_seconds(spans),
                 "skill_hits": skill_hits,
             }
         else:
@@ -352,9 +349,9 @@ def scan(path, sid, parent, read, agy=False, *, collect_stats=False):
                 **diagnostics.counts,
                 "agents": subagent_calls,
                 "sec": duration_ms / 1000,
-                "span": [first_ts, last_ts] if first_ts is not None and last_ts is not None else None,
                 "skill_hits": skill_hits,
             }
+        metrics["spans"] = spans
         record["_metrics"] = metrics
     return record, children
 
@@ -365,7 +362,7 @@ def _summarize_chain_stats(records: list[dict]) -> dict:
     subagents = [m for m in metrics_list if m["parent"] is not None]
     valid_subs = [m for m in subagents if not m.get("incomplete")]
 
-    intervals = [tuple(m["span"]) for m in metrics_list if m.get("span")]
+    intervals = [span for m in metrics_list for span in m.pop("spans")]
     wall_sec = merged_span_seconds(intervals)
     cpu_values = [m["sec"] for m in metrics_list if isinstance(m.get("sec"), (int, float))]
     cpu_sum_sec = round(sum(cpu_values), 3) if cpu_values else None
@@ -394,9 +391,6 @@ def _summarize_chain_stats(records: list[dict]) -> dict:
             "fail": sum(m["fail"] for m in valid_subs),
             "sec": round(sum(m["sec"] for m in valid_subs if isinstance(m.get("sec"), (int, float))), 3),
         }
-
-    for m in metrics_list:
-        m.pop("span", None)
 
     return {
         "main": main_metrics,
@@ -472,7 +466,7 @@ def main():
     parser.add_argument(
         "--stats",
         action="store_true",
-        help="include separated main/subagent stats and merged wall-clock duration from the same scan",
+        help="include separated main/subagent stats and merged task duration excluding gaps between turns",
     )
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")

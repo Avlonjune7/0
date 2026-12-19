@@ -331,6 +331,8 @@ def run_install(
             (agy_dir / "hooks.json", lambda d: agy_hooks(d, agy_dir=agy_dir)),
         ]
         for path, merge in hook_targets:
+            if path.parent / "hooks" / GUARD in conflicts:
+                continue  # Never register or enable an unverified local guard.
             data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
             if merge(data):
                 dirty = True

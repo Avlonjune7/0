@@ -25,7 +25,7 @@ python -B scripts/deploy.py --revision "$revision" --check
 退出码 `0` 表示一致；返回 `1` 时加 `--verbose` 区分待同步项和错误，遇到错误先解决。
 
 > [!WARNING]
-> **技能与全局配置从同一个提交快照分发。** 核对 `$revision` 和目标后，写入时沿用预览的完整提交哈希。省略 `--revision` 时，每次调用各自读取当时的 `HEAD`。出现 `CONFLICT` 时保留冲突项，其他安全项仍可同步，命令返回非零。
+> **技能与全局配置从同一个提交快照分发。** 核对 `$revision` 和目标后，写入时沿用预览的完整提交哈希。省略 `--revision` 时，每次调用各自读取当时的 `HEAD`。出现 `CONFLICT` 时保留冲突项，其他安全项仍可同步，命令返回非零。若 `git_guard.py` 冲突，该客户端的 `hooks.json` 保持原样。
 
 ```powershell
 python -B scripts/deploy.py --revision "$revision"
