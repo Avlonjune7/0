@@ -134,3 +134,98 @@ class TimelineTest(unittest.TestCase):
         self.assertEqual(res["sessions"][0]["events"][-2:], [[3, "result", 2], [4, "result", "ERROR"]])
         self.assertEqual(self.cli("--transcript", path, "--read", "agy", "1", "6")["sessions"][0]["events"],
                          [[1, "user", "问题"], [2, "assistant", "处理"]])
+        agy_stats = self.cli("--transcript", path, "--stats")["stats"]
+        self.assertEqual(agy_stats["main"]["cmds"], 1)
+        self.assertEqual(agy_stats["main"]["fail"], 1)
+
+    def test_batch_multi_range_read_returns_all_ranges_in_one_pass(self):
+        self.write(
+            self.root,
+            meta(self.root),
+            event("user_message", message="首段需求"),
+            response("function_call", name="spawn_agent", call_id="c1"),
+            response("function_call_output", call_id="c1", output=json.dumps({"agent_id": self.child})),
+            event("user_message", message="中途纠正"),
+            event("agent_message", message="最终确认"),
+        )
+        self.write(
+            self.child,
+            meta(self.child, self.root),
+            event("agent_message", message="子代理修复完成"),
+            folder="archived_sessions",
+        )
+        self.write(self.other, meta(self.other), event("user_message", message="private unrelated"))
+
+        batched = self.cli(
+            "--read", self.root, "1", "2",
+            "--read", self.root, "5", "6",
+            "--read", self.child, "1", "2",
+        )
+        self.assertEqual(batched["status"], "indexed")
+        root_events, child_events = (s["events"] for s in batched["sessions"])
+        self.assertEqual(root_events, [[2, "user", "首段需求"], [5, "user", "中途纠正"], [6, "assistant", "最终确认"]])
+        self.assertEqual(child_events, [[2, "assistant", "子代理修复完成"]])
+
+    def test_chain_stats_separates_main_subagents_and_merges_wall_clock(self):
+        child2 = str(uuid4())
+
+        def stamped(ts, rec):
+            return {"timestamp": ts, **rec}
+
+        def usage(inp, cached, out):
+            return {
+                "type": "token_usage_record",
+                "payload": {
+                    "usage": {"input_tokens": inp},
+                    "thread_token_usage": {
+                        "input_tokens": inp,
+                        "cached_input_tokens": cached,
+                        "output_tokens": out,
+                    },
+                },
+            }
+
+        self.write(
+            self.root,
+            stamped("2026-12-19T10:00:00Z", meta(self.root)),
+            stamped("2026-12-19T10:00:01Z", event("user_message", message="主任务")),
+            stamped("2026-12-19T10:00:05Z", response("function_call", name="spawn_agent", call_id="a")),
+            stamped("2026-12-19T10:00:05Z", response("function_call_output", call_id="a", output=json.dumps({"agent_id": self.child}))),
+            stamped("2026-12-19T10:00:10Z", response("function_call", name="spawn_agent", call_id="b")),
+            stamped("2026-12-19T10:00:10Z", response("function_call_output", call_id="b", output=json.dumps({"agent_id": child2}))),
+            stamped("2026-12-19T10:00:20Z", usage(20000, 15000, 500)),
+            stamped("2026-12-19T10:00:30Z", event("task_complete", duration_ms=30000)),
+        )
+        self.write(
+            self.child,
+            stamped("2026-12-19T10:00:05Z", meta(self.child, self.root)),
+            stamped("2026-12-19T10:00:05Z", meta(self.root)),
+            # Inherited parent token record must not be counted in child metrics.
+            stamped("2026-12-19T10:00:05Z", usage(999999, 0, 999999)),
+            stamped("2026-12-19T10:00:05Z", event("thread_settings_applied", thread_id=self.child)),
+            stamped("2026-12-19T10:00:15Z", usage(8000, 4000, 300)),
+            stamped("2026-12-19T10:00:25Z", event("task_complete", duration_ms=20000)),
+            stamped("2026-12-19T10:00:25Z", event("agent_message", message="A完成")),
+        )
+        self.write(
+            child2,
+            stamped("2026-12-19T10:00:10Z", meta(child2, self.root)),
+            stamped("2026-12-19T10:00:20Z", usage(6000, 3000, 200)),
+            stamped("2026-12-19T10:00:40Z", event("task_complete", duration_ms=30000)),
+            stamped("2026-12-19T10:00:40Z", event("agent_message", message="B完成")),
+        )
+
+        result = self.cli("--stats")
+        self.assertEqual(result["status"], "indexed")
+        chain = result["stats"]
+        self.assertEqual(chain["main"]["in_k"], 20.0)
+        self.assertEqual(chain["main"]["uncached_in"], 5000)
+        self.assertEqual(chain["main"]["out_tok"], 500)
+        self.assertEqual(len(chain["subagents"]), 2)
+        self.assertEqual(chain["subagents_total"]["in_k"], 14.0)
+        self.assertEqual(chain["subagents_total"]["uncached_in"], 7000)
+        self.assertEqual(chain["subagents_total"]["out_tok"], 500)
+        self.assertEqual(chain["subagents_total"]["sec"], 50.0)
+        # Merged wall clock: 10:00:00 -> 10:00:40 = 40s, NOT 30+20+30 = 80s.
+        self.assertEqual(chain["wall_sec"], 40.0)
+        self.assertEqual(chain["cpu_sum_sec"], 80.0)

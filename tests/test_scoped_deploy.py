@@ -38,7 +38,8 @@ class ScopedDeployTests(unittest.TestCase):
         self.write(self.first / "me-tools/SKILL.md", "first old")
         self.enterContext(patch.object(deploy_mod, "REPO_SKILLS", self.src))
         self.snapshot = self.enterContext(patch.object(
-            deploy_mod, "snapshot", side_effect=lambda names: {n: deploy_mod.local_tree(self.src / n) for n in names}))
+            deploy_mod, "snapshot",
+            side_effect=lambda names, revision="HEAD": {n: deploy_mod.local_tree(self.src / n) for n in names}))
         self.marker = self.first / ".me-tools.sync.sha256"
         self.write(self.marker, deploy_mod.fingerprint(deploy_mod.local_tree(self.first / "me-tools")))
         self.out = self.enterContext(patch("sys.stdout", new_callable=io.StringIO))
@@ -285,6 +286,37 @@ class CommittedSourceTests(unittest.TestCase):
                 entry.write_bytes(b"personal")
                 self.assertEqual(sync(base=base), 1)
                 self.assertEqual(entry.read_bytes(), b"personal")
+
+    def test_main_uses_single_committed_revision_for_skills_and_global_items(self):
+        with TemporaryDirectory() as tmp, patch("sys.stdout", new_callable=io.StringIO):
+            repo = Path(tmp).resolve()
+            def git(*args):
+                return subprocess.check_output(["git", "-C", str(repo), *args], stderr=subprocess.PIPE).strip().decode()
+            git("init")
+            git("config", "user.name", "Fixture")
+            git("config", "user.email", "fixture@example.invalid")
+            (repo / "skills/me-tools").mkdir(parents=True)
+            (repo / "skills/me-tools/SKILL.md").write_text("---\nname: me-tools\n---\nv1\n", encoding="utf-8")
+            (repo / "agents").mkdir()
+            (repo / "agents/worker.toml").write_text('name = "worker"\n', encoding="utf-8")
+            git("add", ".")
+            git("commit", "-m", "v1")
+            head = git("rev-parse", "HEAD")
+
+            seen_revisions = []
+            with patch.object(deploy_mod, "REPO_ROOT", repo), \
+                 patch.object(deploy_mod, "deploy", side_effect=lambda *a, **kw: (seen_revisions.append(("skills", kw["revision"])), 0)[1]), \
+                 patch.object(deploy_mod, "deploy_global", side_effect=lambda *a, **kw: (seen_revisions.append(("global", kw["revision"], kw.get("items"))), 0)[1]):
+                with patch.object(sys, "argv", ["deploy", "--skill", "me-tools", "--global-item", "agents/worker.toml"]):
+                    self.assertEqual(deploy_mod.main(), 0)
+            self.assertEqual(
+                seen_revisions,
+                [
+                    ("skills", head),
+                    ("global", head, ["agents/worker.toml"]),
+                    ("global", head, ["agents/worker.toml"]),
+                ],
+            )
 
 
 if __name__ == "__main__":

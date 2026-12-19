@@ -1,9 +1,12 @@
 import importlib.util
+import io
 import json
 from pathlib import Path
+import subprocess
 from tempfile import TemporaryDirectory
 import tomllib
 import unittest
+from unittest.mock import patch
 
 WORKSPACE = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("install_mod", WORKSPACE / "scripts" / "install.py")
@@ -21,6 +24,10 @@ class InstallTest(unittest.TestCase):
             agy.mkdir(parents=True)
 
             (codex / "AGENTS.md").write_text("old agents", encoding="utf-8")
+            install_mod.save_baseline(
+                install_mod.baseline_path(codex / "AGENTS.md"),
+                install_mod.digest(b"old agents"),
+            )
             initial_hooks = {
                 "hooks": {
                     "Stop": [{
@@ -48,13 +55,14 @@ class InstallTest(unittest.TestCase):
 
             self.assertTrue((codex / "AGENTS.md.bak").is_file())
             self.assertTrue((codex / "hooks.json.bak").is_file())
-            global_rules = (WORKSPACE / "global" / "AGENTS.md").read_bytes()
+            committed = install_mod.snapshot_global()
+            global_rules = committed["global/AGENTS.md"]
             self.assertNotEqual(global_rules, (WORKSPACE / "AGENTS.md").read_bytes())
             for target in (codex / "AGENTS.md", agy / "AGENTS.md"):
                 self.assertEqual(target.read_bytes(), global_rules)
             for client in (codex, agy):
                 self.assertEqual((client / "hooks" / install_mod.GUARD).read_bytes(),
-                                 (WORKSPACE / "hooks" / install_mod.GUARD).read_bytes())
+                                 committed[f"hooks/{install_mod.GUARD}"])
             self.assertTrue((codex / "rules" / "default.rules").is_file())
 
             installed = json.loads((codex / "hooks.json").read_bytes())["hooks"]
@@ -171,6 +179,83 @@ class InstallTest(unittest.TestCase):
                 self.assertEqual(role["name"], name)
                 self.assertEqual((role["model"], role["model_reasoning_effort"]), model_and_effort)
                 self.assertFalse({"sandbox_mode", "approval_policy", "service_tier"} & role.keys())
+
+    def test_committed_snapshot_scoping_and_local_conflict_protection(self):
+        with TemporaryDirectory(prefix="cga-global-snap-") as tmp, patch("sys.stdout", new_callable=io.StringIO) as out:
+            root = Path(tmp).resolve()
+            repo = root / "repo"
+            codex = root / ".codex"
+            agy = root / ".gemini" / "config"
+            repo.mkdir()
+            codex.mkdir()
+            agy.mkdir(parents=True)
+
+            def git(*args):
+                return subprocess.check_output(
+                    ["git", "-C", str(repo), *args], stderr=subprocess.PIPE
+                ).strip().decode()
+
+            def write_repo(rel, text):
+                path = repo / rel
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text, encoding="utf-8")
+
+            git("init")
+            git("config", "user.name", "Fixture")
+            git("config", "user.email", "fixture@example.invalid")
+            write_repo("global/AGENTS.md", "rules v1\n")
+            write_repo("agents/worker.toml", 'name = "worker"\nversion = 1\n')
+            write_repo("agents/explorer.toml", 'name = "explorer"\nversion = 1\n')
+            write_repo("hooks/git_guard.py", "print('v1')\n")
+            write_repo("rules/default.rules", "rule v1\n")
+            git("add", ".")
+            git("commit", "-m", "v1")
+            rev1 = git("rev-parse", "HEAD")
+
+            personal_hooks = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "echo keep"}]}]}}
+            (codex / "hooks.json").write_text(json.dumps(personal_hooks), encoding="utf-8")
+            self.assertEqual(install_mod.run_install(codex, agy, revision=rev1, repo=repo), 0)
+
+            write_repo("global/AGENTS.md", "rules v2\n")
+            write_repo("agents/worker.toml", 'name = "worker"\nversion = 2\n')
+            git("add", "global/AGENTS.md", "agents/worker.toml")
+            git("commit", "-m", "v2")
+            rev2 = git("rev-parse", "HEAD")
+
+            # Uncommitted drafts in working tree must never be installed.
+            write_repo("agents/worker.toml", 'name = "worker"\nversion = 999\n')
+            write_repo("agents/explorer.toml", 'name = "explorer"\nversion = 999\n')
+            # Local personal edit on codex AGENTS.md must be preserved as CONFLICT.
+            (codex / "AGENTS.md").write_text("personal codex rules\n", encoding="utf-8")
+
+            # Scoped sync of agents/worker.toml only installs committed v2, leaving AGENTS.md & explorer untouched.
+            self.assertEqual(
+                install_mod.run_install(codex, agy, revision=rev2, items=["agents/worker.toml"], repo=repo), 0
+            )
+            self.assertEqual((codex / "agents" / "worker.toml").read_text(encoding="utf-8"), 'name = "worker"\nversion = 2\n')
+            self.assertEqual((codex / "agents" / "explorer.toml").read_text(encoding="utf-8"), 'name = "explorer"\nversion = 1\n')
+            self.assertEqual((codex / "AGENTS.md").read_text(encoding="utf-8"), "personal codex rules\n")
+
+            # Full sync at rev2 preserves local edit in codex/AGENTS.md as CONFLICT while updating agy/AGENTS.md.
+            self.assertEqual(install_mod.run_install(codex, agy, revision=rev2, repo=repo), 1)
+            self.assertIn("CONFLICT", out.getvalue())
+            self.assertEqual((codex / "AGENTS.md").read_text(encoding="utf-8"), "personal codex rules\n")
+            self.assertEqual((agy / "AGENTS.md").read_text(encoding="utf-8"), "rules v2\n")
+            self.assertEqual(
+                json.loads((codex / "hooks.json").read_text(encoding="utf-8"))["hooks"]["Stop"],
+                personal_hooks["hooks"]["Stop"],
+            )
+
+            # First-time migration without baseline: unknown content conflicts, matching --base migrates cleanly.
+            worker_dst = codex / "agents" / "worker.toml"
+            install_mod.baseline_path(worker_dst).unlink()
+            worker_dst.write_text('name = "worker"\nversion = 1\n', encoding="utf-8")
+            self.assertEqual(install_mod.run_install(codex, agy, revision=rev2, items=["agents/worker.toml"], repo=repo), 1)
+            self.assertEqual(worker_dst.read_text(encoding="utf-8"), 'name = "worker"\nversion = 1\n')
+            self.assertEqual(
+                install_mod.run_install(codex, agy, revision=rev2, items=["agents/worker.toml"], base=rev1, repo=repo), 0
+            )
+            self.assertEqual(worker_dst.read_text(encoding="utf-8"), 'name = "worker"\nversion = 2\n')
 
 
 if __name__ == "__main__":

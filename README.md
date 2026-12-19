@@ -24,14 +24,13 @@ python -B scripts/deploy.py --check
 退出码 `0` 表示一致；返回 `1` 时加 `--verbose` 区分待同步项和错误，遇到错误先解决。
 
 > [!WARNING]
-> **技能只从本地 Git 的 HEAD 提交分发。** 先核对提交与目标。全量同步还会更新全局配置。出现 `CONFLICT` 时保留冲突目录，其他安全技能仍可同步，命令返回非零。
+> **技能与全局配置均从本地 Git 的同一个已验收 HEAD 提交快照分发。** 先核对提交与目标。出现 `CONFLICT` 时保留冲突项，其他安全项仍可同步，命令返回非零。
 
 ```powershell
 python -B scripts/deploy.py
-python -B scripts/deploy.py --check
 ```
 
-复查应返回 `0`，并列出与仓库一致的目标。只改一个技能时，用[限定同步](#命令速查)，无需全量写入。
+脚本写入后会自动回读复查，返回 `0` 即与仓库一致；仅遇冲突、部分失败、部署期间发生外部修改或需要独立复查时再执行 `python -B scripts/deploy.py --check`。只改部分技能或全局项时，用[限定同步](#命令速查)，无需全量写入。
 
 ---
 
@@ -97,7 +96,7 @@ flowchart LR
 ## 上下文与效率
 
 - **分工与并行**：简单任务直接处理。优先启动耗时且影响交付的工作，独立任务并行，遇到阻塞继续推进不受影响的部分。
-- **角色协作**：专项调查和实施优先交给 [Explorer](agents/explorer.toml) 和 [Worker](agents/worker.toml)，需要长期独立上下文时使用关联目标项目目录的独立会话。主会话按依赖和资源占用调整并发，负责公共契约、集成和最终验收。
+- **角色协作**：按实际收益决定是否委派给 [Explorer](agents/explorer.toml) 和 [Worker](agents/worker.toml)，需要长期独立上下文时使用关联目标项目目录的独立会话。主会话按依赖和资源占用调整并发，负责公共契约、集成和最终验收。
 - **手动独评边界**：调查只读，委派不扩大授权。仅在用户主动调用 `0-review` 或明确要求独立评审时，才由无历史只读 [Reviewer](agents/reviewer.toml) 执行，其他工作流不自动触发。
 
 ## 持续进化
@@ -118,9 +117,9 @@ flowchart LR
 | Antigravity | 全局规则、Git 护栏和技能 |
 | Gemini CLI、cc-switch | 仅同步已有技能目录 |
 
-- **限定范围同步**：Codex 和 Antigravity 也只向已有技能目录分发。限定技能时每个名称传一次 `--skill`，不改全局配置、不清理退役技能；先预览，再去掉 `--check` 执行，最后按原范围复查。
-- **本机修改保护**。成功同步后，脚本在每个实体技能目录旁记录 `.<技能名>.sync.sha256`。新安装或内容已一致时可自动建立基线，预览不写入。客户端与来源有差异时，只更新仍匹配上次记录的目录。本机新增、修改或删除文件时保留整个技能，先核实并合并差异。
-- **旧客户端首次迁移**。若缺少基线且本机内容不同，先核实上次安装的提交。预览和同步都可附加 `--base <上次安装的完整提交哈希>`，仅在本机内容与该提交一致时采用，不能覆盖已有基线。无法确认时保留现场。
+- **限定范围同步**：Codex 和 Antigravity 也只向已有技能目录分发。限定技能时每个名称传一次 `--skill`，不改全局配置、不清理退役技能；限定全局项时可传 `--global-item`（类别如 `agents-md`、`roles`、`git-guard`、`rules`，或相对路径如 `agents/worker.toml`）。先预览，再去掉 `--check` 执行（脚本内置部署后自动回读；遇冲突、部分失败、外部修改或需独立复查时再按原范围 `--check`）。
+- **本机修改保护**。成功同步后，脚本在每个实体技能目录旁记录 `.<技能名>.sync.sha256`，在每个受管全局文件旁记录 `.<文件名>.sync.sha256`。新安装或内容已一致时可自动建立基线，预览不写入。客户端与来源有差异时，只更新仍匹配上次记录的项。本机新增、修改或删除文件时保留现场，先核实并合并差异。
+- **旧客户端首次迁移**。若缺少基线且本机内容不同，先核实上次安装的提交。预览和同步（含 `--global-only` / `--global-item`）都可附加 `--base <上次安装的完整提交哈希>`，仅在本机内容与该提交一致时采用，不能覆盖已有基线。无法确认时保留现场。
 - **联接与现场保护**：共享联接只能指向本次选中的同名实体目录。遇到错指、断链或受管技能遗留的 `.bak`、`.tmp` 时先保留现场。同步逐目录替换，已成功的目录不会整批回滚。
 - **退役目录审计**：技能审计允许退役目录仅残留 Python 字节码缓存，发现源码、未知文件或联接仍会报错。审计不会删文件。全量技能同步仅移除空的退役目录及空的退役备份、暂存目录，有内容或为联接时保留并报告。
 
@@ -134,7 +133,7 @@ flowchart LR
 | 只读巡检（状态与同步预览） | `python -B scripts/maintain.py`（可加 `--verify`、`--remote`、`--verbose`） |
 | 只预览文档技能 | `python -B scripts/deploy.py --skill me-docs --check --verbose` |
 | 只预览技能差异和退役目录 | `python -B scripts/deploy.py --skills-only --check` |
-| 只预览全局规则、角色与护栏 | `python -B scripts/deploy.py --global-only --check` |
+| 只预览全局规则、角色与护栏 | `python -B scripts/deploy.py --global-only --check`（可用 `--global-item` 限定单类或单文件） |
 | 审计技能与字符统计 | `python -B skills/0-learn/scripts/audit_skills.py --repo-root . --stats` |
 | 校验回放清单 | `python -B evals/run_replay.py --dry-run`（可加 `--scope` / `--case`） |
 

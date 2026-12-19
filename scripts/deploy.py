@@ -50,6 +50,22 @@ def is_reparse_or_link(p: Path) -> bool:
     return bool(getattr(st, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0))
 
 
+def resolve_revision(revision: str = "HEAD") -> str:
+    if revision == "HEAD":
+        proc = subprocess.run(
+            ["git", "-C", str(REPO_ROOT), "rev-parse", "--verify", "HEAD^{commit}"],
+            capture_output=True,
+            text=True,
+        )
+        sha = proc.stdout.strip()
+        if proc.returncode or not re.fullmatch(r"[0-9a-f]{40}", sha):
+            raise DeployError(f"cannot resolve HEAD commit in {REPO_ROOT}")
+        return sha
+    if not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise DeployError("expected a full base commit ID")
+    return revision
+
+
 def snapshot(names, revision="HEAD"):
     """Read only tracked files from one immutable Git tree, never the index or working copy."""
     if revision != "HEAD" and not re.fullmatch(r"[0-9a-f]{40}", revision):
@@ -256,13 +272,14 @@ def deploy(
     drift_code: int = 1,
     recheck: bool = False,
     base: str | None = None,
+    revision: str = "HEAD",
 ) -> int:
     names = tuple(dict.fromkeys(skills)) if skills is not None else SKILLS
     if not names or not set(names) <= set(SKILLS):
         print("ERROR: empty selection or unknown managed skill")
         return 1
     try:
-        sources = snapshot(names)
+        sources = snapshot(names) if revision == "HEAD" else snapshot(names, revision)
         validate_sources(sources)
         previous = snapshot(names, base) if base else {}
         active, missing = resolve_targets(targets, check=check)
@@ -341,11 +358,17 @@ def deploy(
     if recheck and not check:
         # A default client may disappear between the write and the readback.
         print("Rechecking deployed skills...")
-        return deploy(active, check=True, skills=skills, verbose=verbose)
+        return deploy(active, check=True, skills=skills, verbose=verbose, revision=revision)
     return drift_code if check and pending else 0
 
 
-def deploy_global(check: bool = False) -> int:
+def deploy_global(
+    check: bool = False,
+    *,
+    revision: str = "HEAD",
+    items: list[str] | None = None,
+    base: str | None = None,
+) -> int:
     install_script = REPO_ROOT / "scripts" / "install.py"
     if not install_script.is_file():
         print(f"ERROR: missing global installer: {install_script}")
@@ -353,7 +376,7 @@ def deploy_global(check: bool = False) -> int:
     spec = importlib.util.spec_from_file_location("install_mod", install_script)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    return mod.run_install(check=check)
+    return mod.run_install(check=check, revision=revision, items=items, base=base, repo=REPO_ROOT)
 
 
 def main() -> int:
@@ -361,24 +384,48 @@ def main() -> int:
     ap.add_argument("--check", action="store_true", help="report drift only; exit 1 when any target differs")
     ap.add_argument("--target", action="append", type=Path, help="explicit target skill root(s) (implies --skills-only)")
     ap.add_argument("--skill", action="append", choices=SKILLS, help="sync only the selected skill(s); repeatable")
-    ap.add_argument("--base", help="previously verified full commit for clients without a skill baseline")
+    ap.add_argument("--global-item", action="append", help="sync only selected global group(s) or repo-relative path(s); repeatable")
+    ap.add_argument("--base", help="previously verified full commit for clients without a sync baseline")
     ap.add_argument("--verbose", action="store_true", help="list individual skill file differences")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--skills-only", action="store_true", help=f"sync only the {len(SKILLS)} managed skill folders")
     mode.add_argument("--global-only", action="store_true", help="sync only global AGENTS.md, hooks, rules, and subagents")
     args = ap.parse_args()
-    if args.global_only and (args.target or args.skill or args.base):
+    if args.global_only and (args.target or args.skill):
         ap.error("--target and --skill cannot be combined with --global-only")
+    if args.global_item and (args.skills_only or args.target):
+        ap.error("--global-item cannot be combined with --skills-only or --target")
+
+    run_skills = (not args.global_only) and (
+        args.skills_only or bool(args.target) or bool(args.skill) or not args.global_item
+    )
+    run_global = (not args.skills_only) and (not args.target) and (
+        args.global_only or bool(args.global_item) or not args.skill
+    )
+
+    try:
+        rev = resolve_revision("HEAD")
+    except DeployError as exc:
+        print(f"ERROR: {exc}")
+        return 1
 
     rc = 0
-    if not args.global_only:
-        rc |= deploy(args.target, check=args.check, skills=args.skill, verbose=args.verbose, recheck=True, base=args.base)
+    if run_skills:
+        rc |= deploy(
+            args.target,
+            check=args.check,
+            skills=args.skill,
+            verbose=args.verbose,
+            recheck=True,
+            base=args.base,
+            revision=rev,
+        )
         if rc and not args.check:
             return 1
-    if not args.skills_only and not args.target and not args.skill:
-        rc |= deploy_global(check=args.check)
+    if run_global:
+        rc |= deploy_global(check=args.check, revision=rev, items=args.global_item, base=args.base)
         if not args.check and not rc:
-            rc |= deploy_global(check=True)
+            rc |= deploy_global(check=True, revision=rev, items=args.global_item, base=args.base)
     return 1 if rc else 0
 
 

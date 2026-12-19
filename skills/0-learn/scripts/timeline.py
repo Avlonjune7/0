@@ -1,6 +1,7 @@
 """Index one conversation and verifiable descendants. No command text or tool output."""
 import argparse
 from collections import Counter, deque
+from datetime import datetime
 import json
 import os
 from pathlib import Path
@@ -9,7 +10,15 @@ import sys
 from uuid import UUID
 
 import project_sessions as reader
-from stats import CMD_EXIT_RE, SESSIONS_DIR, completed_command, nonzero_status
+from stats import (
+    CMD_EXIT_RE,
+    LARGE_RESULT_CHARS,
+    SESSIONS_DIR,
+    CommandDiagnostics,
+    completed_command,
+    extract_skill_hits,
+    nonzero_status,
+)
 
 
 def thread(value):
@@ -23,13 +32,73 @@ def as_dict(value):
     return value if isinstance(value, dict) else {}
 
 
-def scan(path, sid, parent, read, agy=False):
+def parse_timestamp(value) -> float | None:
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def merged_span_seconds(intervals: list[tuple[float, float]]) -> float | None:
+    valid = sorted((start, end) for start, end in intervals if end >= start)
+    if not valid:
+        return None
+    merged: list[list[float]] = []
+    for start, end in valid:
+        if not merged or start > merged[-1][1]:
+            merged.append([start, end])
+        else:
+            merged[-1][1] = max(merged[-1][1], end)
+    return round(sum(end - start for start, end in merged), 3)
+
+
+def _normalize_reads(reads) -> dict[str, list[tuple[int, int]]]:
+    if not reads:
+        return {}
+    if isinstance(reads, (list, tuple)) and len(reads) == 3 and not isinstance(reads[0], (list, tuple)):
+        reads = [reads]
+    grouped: dict[str, list[tuple[int, int]]] = {}
+    for entry in reads:
+        sid, start, end = entry
+        grouped.setdefault(str(sid), []).append((int(start), int(end)))
+    return grouped
+
+
+def scan(path, sid, parent, read, agy=False, *, collect_stats=False):
     events, children, issues = [], set(), Counter()
     messages, mirrors, pending = Counter(), [], set()
     completed = set()
     bound = inherited = False
     conversation = None
     lines = 0
+    read_ranges = _normalize_reads(read).get(sid, ())
+
+    peak_in = total_in = total_out = 0
+    cached_in = None
+    commands = failed_cmds = subagent_calls = tool_calls = 0
+    result_chars = large_results = large_chars = 0
+    duration_ms = 0
+    diagnostics = CommandDiagnostics()
+    skill_hits: dict[str, int] = {}
+    agy_totals: dict[str, int] = {}
+    agy_paired_inputs = True
+    first_ts: float | None = None
+    last_ts: float | None = None
+
+    def observe_ts(row):
+        nonlocal first_ts, last_ts
+        if not collect_stats:
+            return
+        ts = parse_timestamp(row.get("timestamp"))
+        if ts is None:
+            return
+        first_ts = ts if first_ts is None else min(first_ts, ts)
+        last_ts = ts if last_ts is None else max(last_ts, ts)
+
+    def in_read_range(line_no: int) -> bool:
+        return any(start <= line_no <= end for start, end in read_ranges)
 
     def message(role, text, mirror=False):
         if role == "user":
@@ -38,7 +107,7 @@ def scan(path, sid, parent, read, agy=False):
             return
         key = (role, text)
         item = [lines, role]
-        if read and read[0] == sid and int(read[1]) <= lines <= int(read[2]):
+        if in_read_range(lines):
             item.append(text)
         if mirror:
             mirrors.append((key, item))
@@ -57,10 +126,16 @@ def scan(path, sid, parent, read, agy=False):
                 events.append([lines, "child", child])
 
     def command(item):
+        nonlocal commands, failed_cmds
         code = item.get("exit_code")
+        if collect_stats:
+            commands += 1
         if type(code) is not int:
             events.append([lines, "command", None, "unknown"])
             return
+        if collect_stats:
+            failed_cmds += int(code != 0)
+            diagnostics.observe(item, code)
         status = nonzero_status(item.get("command"), code, item.get("aggregated_output")) if code else "ok"
         events.append([lines, "command", code, status])
 
@@ -82,18 +157,40 @@ def scan(path, sid, parent, read, agy=False):
                     issues["mixed_conversations"] += 1
                     break
                 conversation = current or conversation
+                observe_ts(row)
                 if kind in ("USER_INPUT", "PLANNER_RESPONSE"):
                     text = reader.body(row.get("content"), {"text"})
                     if kind == "USER_INPUT" and text.startswith("<USER_REQUEST>"):
                         text = text[len("<USER_REQUEST>"):].partition("</USER_REQUEST>")[0]
                     message("user" if kind == "USER_INPUT" else "assistant", text)
+                    if collect_stats and kind == "PLANNER_RESPONSE":
+                        step_in = 0
+                        input_fields = 0
+                        for field in ("input_tokens", "cache_read_tokens", "output_tokens"):
+                            value = row.get(field)
+                            if type(value) is int and value >= 0:
+                                agy_totals[field] = agy_totals.get(field, 0) + value
+                                if field in ("input_tokens", "cache_read_tokens"):
+                                    step_in += value
+                                    input_fields += 1
+                        if input_fields == 1:
+                            agy_paired_inputs = False
+                        peak_in = max(peak_in, step_in)
                     calls = row.get("tool_calls", [])
                     if not isinstance(calls, list):
                         issues["invalid_calls"] += 1
                         continue
                     for call in calls:
-                        name = as_dict(call).get("name")
+                        cdict = as_dict(call)
+                        name = cdict.get("name")
                         tool(name)
+                        if collect_stats:
+                            tool_calls += 1
+                            if name == "invoke_subagent":
+                                subagent_calls += 1
+                            elif name == "run_command":
+                                commands += 1
+                            extract_skill_hits(json.dumps(cdict.get("args", ""), ensure_ascii=False), skill_hits)
                         if name == "invoke_subagent":
                             issues["unlinked_subagent"] += 1
                 elif kind in ("RUN_COMMAND", "GENERIC"):
@@ -102,6 +199,8 @@ def scan(path, sid, parent, read, agy=False):
                     status = row.get("status")
                     result = status if status in ("DONE", "ERROR", "CANCELLED") else "unknown"
                     events.append([lines, "result", int(code[1]) if code else result])
+                    if collect_stats and ((code and code[1] != "0") or (kind == "RUN_COMMAND" and status == "ERROR")):
+                        failed_cmds += 1
                 continue
 
             p = as_dict(row.get("payload"))
@@ -116,6 +215,7 @@ def scan(path, sid, parent, read, agy=False):
                         or (parent and link != parent)):
                     return None
                 bound = True
+                observe_ts(row)
             if not bound:
                 issues["missing_header"] += 1
                 continue
@@ -123,6 +223,7 @@ def scan(path, sid, parent, read, agy=False):
                 if kind == "event_msg" and typ == "thread_settings_applied" and p.get("thread_id") == sid:
                     inherited = False
                 continue
+            observe_ts(row)
             if kind == "compacted" or (kind == "event_msg" and typ == "context_compacted"):
                 events.append([lines, "compacted"])
             elif kind == "response_item":
@@ -132,8 +233,33 @@ def scan(path, sid, parent, read, agy=False):
                     tool(p.get("name"))
                     if p.get("name") == "spawn_agent":
                         pending.add(str(p.get("call_id")))
+                        if collect_stats:
+                            subagent_calls += 1
+                    if collect_stats:
+                        tool_calls += 1
+                        args_val = p.get("arguments")
+                        extract_skill_hits(
+                            args_val if isinstance(args_val, str) else json.dumps(p, ensure_ascii=False),
+                            skill_hits,
+                        )
                 elif typ in ("function_call_output", "custom_tool_call_output"):
                     events.append([lines, "result"])
+                    if collect_stats:
+                        output = p.get("output")
+                        if isinstance(output, str):
+                            size = len(output)
+                        elif isinstance(output, list):
+                            size = sum(
+                                len(item["text"]) for item in output
+                                if isinstance(item, dict) and isinstance(item.get("text"), str)
+                            )
+                        else:
+                            size = None
+                        if size is not None:
+                            result_chars += size
+                            if size > LARGE_RESULT_CHARS:
+                                large_results += 1
+                                large_chars += size
                     call_id = str(p.get("call_id"))
                     if call_id in pending:
                         data = p.get("output")
@@ -152,6 +278,22 @@ def scan(path, sid, parent, read, agy=False):
                     command(item)
                 elif typ == "patch_apply_end":
                     events.append([lines, "patch", p.get("success") is True])
+                elif collect_stats and typ == "task_complete":
+                    duration = p.get("duration_ms")
+                    if type(duration) in (int, float) and 0 <= duration < float("inf"):
+                        duration_ms += duration
+            elif collect_stats and kind == "token_usage_record":
+                usage = p.get("usage") or {}
+                if isinstance(usage, dict) and type(peak := usage.get("input_tokens")) is int:
+                    peak_in = max(peak_in, peak)
+                tu = p.get("thread_token_usage") or {}
+                if isinstance(tu, dict):
+                    if isinstance(inputs := tu.get("input_tokens"), int) and inputs >= total_in:
+                        total_in = inputs
+                        cached = tu.get("cached_input_tokens")
+                        cached_in = cached if isinstance(cached, int) and 0 <= cached <= inputs else None
+                    if type(output_tokens := tu.get("output_tokens")) is int:
+                        total_out = max(total_out, output_tokens)
     if not agy and not bound:
         return None
     # Some clients store each utterance twice. Preserve actual repeated corrections.
@@ -166,10 +308,105 @@ def scan(path, sid, parent, read, agy=False):
         issues["unlinked_subagent"] += len(pending)
     if not any(e[1] in ("user", "assistant") for e in events):
         issues["no_dialogue"] += 1
-    return dict(id=sid, parent=parent, lines=lines, events=sorted(events, key=lambda entry: entry[0]), issues=issues), children
+
+    record = dict(id=sid, parent=parent, lines=lines, events=sorted(events, key=lambda entry: entry[0]), issues=issues)
+    if collect_stats:
+        if agy:
+            agy_in = agy_totals.get("input_tokens", 0) + agy_totals.get("cache_read_tokens", 0)
+            agy_cache = (agy_totals["cache_read_tokens"] / agy_in * 100) if agy_in and agy_paired_inputs else None
+            metrics = {
+                "id": sid,
+                "parent": parent,
+                "totals": agy_totals,
+                "peak_k": peak_in / 1000,
+                "in_k": agy_in / 1000,
+                "uncached_in": agy_totals.get("input_tokens") if agy_paired_inputs and agy_totals else None,
+                "cache_pct": agy_cache,
+                "out_tok": agy_totals.get("output_tokens"),
+                "tools": tool_calls,
+                "cmds": commands,
+                "fail": failed_cmds,
+                "agents": subagent_calls,
+                "sec": round(last_ts - first_ts, 3) if first_ts is not None and last_ts is not None else None,
+                "span": [first_ts, last_ts] if first_ts is not None and last_ts is not None else None,
+                "skill_hits": skill_hits,
+            }
+        else:
+            cache_pct = (cached_in / total_in * 100) if total_in and cached_in is not None else None
+            metrics = {
+                "id": sid,
+                "parent": parent,
+                "incomplete": bool(inherited),
+                "peak_k": peak_in / 1000,
+                "in_k": total_in / 1000,
+                "uncached_in": total_in - cached_in if cached_in is not None else None,
+                "cache_pct": cache_pct,
+                "out_tok": total_out,
+                "tools": tool_calls,
+                "result_chars": result_chars,
+                "large_results": large_results,
+                "large_chars": large_chars,
+                "cmds": commands,
+                "fail": failed_cmds,
+                **diagnostics.counts,
+                "agents": subagent_calls,
+                "sec": duration_ms / 1000,
+                "span": [first_ts, last_ts] if first_ts is not None and last_ts is not None else None,
+                "skill_hits": skill_hits,
+            }
+        record["_metrics"] = metrics
+    return record, children
 
 
-def collect(transcript, read):
+def _summarize_chain_stats(records: list[dict]) -> dict:
+    metrics_list = [r.pop("_metrics") for r in records if "_metrics" in r]
+    main_metrics = next((m for m in metrics_list if m["parent"] is None), None)
+    subagents = [m for m in metrics_list if m["parent"] is not None]
+    valid_subs = [m for m in subagents if not m.get("incomplete")]
+
+    intervals = [tuple(m["span"]) for m in metrics_list if m.get("span")]
+    wall_sec = merged_span_seconds(intervals)
+    cpu_values = [m["sec"] for m in metrics_list if isinstance(m.get("sec"), (int, float))]
+    cpu_sum_sec = round(sum(cpu_values), 3) if cpu_values else None
+
+    sub_summary = None
+    if subagents:
+        sub_in_k = round(sum(m["in_k"] for m in valid_subs), 3)
+        sub_uncached = (
+            sum(m["uncached_in"] for m in valid_subs)
+            if valid_subs and all(m["uncached_in"] is not None for m in valid_subs)
+            else None
+        )
+        sub_out = (
+            sum(m["out_tok"] for m in valid_subs)
+            if valid_subs and all(m["out_tok"] is not None for m in valid_subs)
+            else None
+        )
+        sub_summary = {
+            "count": len(subagents),
+            "incomplete": len(subagents) - len(valid_subs),
+            "in_k": sub_in_k,
+            "uncached_in": sub_uncached,
+            "out_tok": sub_out,
+            "tools": sum(m["tools"] for m in valid_subs),
+            "cmds": sum(m["cmds"] for m in valid_subs),
+            "fail": sum(m["fail"] for m in valid_subs),
+            "sec": round(sum(m["sec"] for m in valid_subs if isinstance(m.get("sec"), (int, float))), 3),
+        }
+
+    for m in metrics_list:
+        m.pop("span", None)
+
+    return {
+        "main": main_metrics,
+        "subagents": subagents,
+        "subagents_total": sub_summary,
+        "wall_sec": wall_sec,
+        "cpu_sum_sec": cpu_sum_sec,
+    }
+
+
+def collect(transcript, read, *, include_stats=False):
     root = "agy" if transcript else thread(os.environ.get("CODEX_THREAD_ID"))
     if not root:
         return dict(status="unavailable", issues={"missing_thread_id": 1}, sessions=[])
@@ -179,6 +416,8 @@ def collect(transcript, read):
     files = {}
     if not transcript:
         for folder in (SESSIONS_DIR, SESSIONS_DIR.parent / "archived_sessions"):
+            if not folder.exists():
+                continue
             for path in folder.rglob("rollout-*.jsonl*"):
                 plain = path.with_suffix("") if path.suffix == ".zst" else path
                 if plain.suffix != ".jsonl" or path.is_symlink() or (path != plain and plain.exists()):
@@ -198,7 +437,7 @@ def collect(transcript, read):
             issues["compressed_unread"] += 1
             continue
         try:
-            result = scan(path, sid, parent, read, bool(transcript))
+            result = scan(path, sid, parent, read, bool(transcript), collect_stats=include_stats)
         except reader.READ_ERRORS:
             issues["unreadable_log"] += 1
             continue
@@ -209,22 +448,38 @@ def collect(transcript, read):
         sessions.append(record)
         issues.update(record["issues"])
         queue.extend((child, sid) for child in sorted(children))
-    return dict(status=("partial" if issues else "indexed") if sessions else "unavailable",
-                issues=issues, sessions=sessions)
+    report = dict(
+        status=("partial" if issues else "indexed") if sessions else "unavailable",
+        issues=issues,
+        sessions=sessions,
+    )
+    if include_stats and sessions:
+        report["stats"] = _summarize_chain_stats(sessions)
+    return report
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--transcript", type=Path, help="current Antigravity transcriptPath")
-    parser.add_argument("--read", nargs=3, metavar=("ID", "FIRST", "LAST"),
-                        help="only return dialogue text for this indexed line range")
+    parser.add_argument(
+        "--read",
+        action="append",
+        nargs=3,
+        metavar=("ID", "FIRST", "LAST"),
+        help="only return dialogue text for indexed line range(s); repeatable",
+    )
+    parser.add_argument(
+        "--stats",
+        action="store_true",
+        help="include separated main/subagent stats and merged wall-clock duration from the same scan",
+    )
     args = parser.parse_args()
     sys.stdout.reconfigure(encoding="utf-8")
     if args.read:
-        _, start, end = args.read
-        if not start.isdecimal() or not end.isdecimal() or not 1 <= int(start) <= int(end):
-            parser.error("expected an inclusive positive line range")
-    report = collect(args.transcript, args.read)
+        for _, start, end in args.read:
+            if not start.isdecimal() or not end.isdecimal() or not 1 <= int(start) <= int(end):
+                parser.error("expected an inclusive positive line range")
+    report = collect(args.transcript, args.read, include_stats=args.stats)
     if args.read:
         for record in report["sessions"]:
             record["events"] = [e for e in record["events"] if e[1] in ("user", "assistant") and len(e) == 3]

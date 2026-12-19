@@ -499,6 +499,7 @@ def main() -> int:
         payload = {
             "mode": "codex",
             "status": "incomplete" if unresolved else "ok",
+            "scope": "recent_sessions" if args.limit is not None else "current_thread_only",
             "issues": {"unresolved_fork": unresolved} if unresolved else {},
             "sessions": rows,
             "average": {
@@ -538,6 +539,8 @@ def main() -> int:
     avg_uncached = avg_uncached_val if avg_uncached_val is not None else "n/a"
     avg_cache = f"{avg_cache_val:.1f}%" if avg_cache_val is not None else "n/a"
     print(f"{'AVERAGE':<33} {avg_peak:>8.1f} {avg_in:>8.1f} {avg_uncached:>10} {avg_cache:>7} {avg_out:>6.0f} {avg_tools:>5.1f} {'':>15} {avg_sec:>8.1f}")
+    if args.limit is None and any(r["agents"] for r in rows):
+        print("[Scope] current thread only (excludes subagents); use timeline.py --stats for full chain.")
     if cmd_counts is not None:
         print(f"[Command diagnostics] nonzero={cmd_counts['fail']} (environment={cmd_counts['env_fail']}, "
               f"known status={cmd_counts['known_status']}, unknown={cmd_counts['unknown_fail']}); "

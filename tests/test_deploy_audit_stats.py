@@ -136,7 +136,8 @@ class DeployAuditStatsTest(unittest.TestCase):
             entry = source / deploy_mod.SKILLS[-1] / "SKILL.md"
             entry.unlink()
             with patch.object(deploy_mod, "REPO_SKILLS", source), patch.object(
-                    deploy_mod, "snapshot", side_effect=lambda names: {n: deploy_mod.local_tree(source / n) for n in names}):
+                    deploy_mod, "snapshot",
+                    side_effect=lambda names, revision="HEAD": {n: deploy_mod.local_tree(source / n) for n in names}):
                 for bad in (None, "", "---\nname: wrong\n---\nname: me-ui\n"):
                     if bad is not None:
                         entry.write_text(bad, encoding="utf-8")
