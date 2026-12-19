@@ -50,7 +50,7 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。六个 `0-*` 工作流�
 | --- | --- |
 | [0-plan](skills/0-plan/SKILL.md) | 讨论目标，确定规格、边界和验收条件 |
 | [0-build](skills/0-build/SKILL.md) | 实施、验收，按授权推送和发版 |
-| [0-review](skills/0-review/SKILL.md) | 单独调用默认[全项目收尾评审](skills/0-review/references/project.md)，指定对象或联动时只审对应范围，默认只读 |
+| [0-review](skills/0-review/SKILL.md) | 仅手动调用。未指定范围时默认[全项目收尾评审](skills/0-review/references/project.md)，指定对象时只审对应范围，默认只读 |
 | [0-optimize](skills/0-optimize/SKILL.md) | 排查开销、简化架构或[只读扫描工作区](skills/0-optimize/references/workspace.md) |
 | [0-handoff](skills/0-handoff/SKILL.md) | 换工具、工作目录或任务分支时交接 |
 | [0-learn](skills/0-learn/SKILL.md) | 复盘当前会话或按[项目](skills/0-learn/references/project.md)跨会话复盘，提炼可复用经验 |
@@ -63,7 +63,7 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。六个 `0-*` 工作流�
 按 AC 对照规格、实际实现、验证结果和相关文档。未实现、未验证、未发布分别标明。README 只介绍对应版本可用的功能，证据留在原记录。
 
 - 先找[项目总验收入口](skills/0-build/references/verify.md)。已有等价检查就复用，缺口用反例复测。同类错误自修两轮仍未通过就暂停。
-- 本仓库的[总验收](scripts/verify.py)先运行 Ruff，再用独立进程并行执行回写测试、部署与技能审计测试和其余单测。空测试集、全跳过、缺必验项或任何失败均无法通过。推送不会代跑验收。
+- 本仓库的[总验收](scripts/verify.py)先运行 Ruff，再用独立进程并行执行部署与技能审计测试、会话复盘测试和其余单测。空测试集、全跳过、缺必验项或任何失败均无法通过。推送不会代跑验收。
 - 运行效果单独核实。例如保存设置后重新进入页面，确认值仍在。禁止通过删用例、放宽断言或缩小范围换取通过。
 
 ## 安全与授权
@@ -76,7 +76,7 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。六个 `0-*` 工作流�
 
 简单任务由主会话直接处理。大型任务优先启动影响整体交付的关键工作。能独立验收、写入互不重叠且明显省时的任务优先并行。专项调查和实施优先交给 [Explorer](agents/explorer.toml) 和 [Worker](agents/worker.toml)，需要长期独立上下文时使用关联目标项目目录的独立会话。主会话按依赖和资源占用调整并发，负责公共契约、集成和最终验收。
 
-调查只读，委派不扩大授权。改变公共契约、权限或安全边界、持久化数据或并发语义属于 L2。仅 L2 或点名独评时用无历史只读 [Reviewer](agents/reviewer.toml) 评审方案或实现。
+调查只读，委派不扩大授权。独立评审仅在用户显式调用 `0-review` 时由无历史只读 [Reviewer](agents/reviewer.toml) 执行，其他工作流不自动触发。
 
 ## 持续进化
 
@@ -113,10 +113,7 @@ Codex 和 Antigravity 也只向已有技能目录分发。限定技能时每个�
 | 只预览文档技能 | `python -B scripts/deploy.py --skill me-docs --check --verbose` |
 | 只预览技能差异和退役目录 | `python -B scripts/deploy.py --skills-only --check` |
 | 只预览全局规则、角色与护栏 | `python -B scripts/deploy.py --global-only --check` |
-| 从 cc-switch 预览回写仓库 | `python -B scripts/sync.py --preview` |
-| 审计技能 | `python -B skills/0-learn/scripts/audit_skills.py --repo-root .` |
-| 校验回放清单 | `python -B evals/run_replay.py --dry-run` |
-
-[回写](scripts/sync.py)从干净的 `main` 开始。预览确认后，`python -B scripts/sync.py` 有变化时只在本地提交。若已获准推送，首次回写就加 `--push`，仅推本次新提交。拉取和推送须使用同一唯一远端地址。远端缺少 `main` 或已有未推提交时停止。
+| 审计技能与字符统计 | `python -B skills/0-learn/scripts/audit_skills.py --repo-root . --stats` |
+| 校验回放清单 | `python -B evals/run_replay.py --dry-run`（可加 `--scope` / `--case`） |
 
 [MIT License](LICENSE)

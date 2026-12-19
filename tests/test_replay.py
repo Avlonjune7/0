@@ -46,11 +46,11 @@ class ReplayTest(unittest.TestCase):
             self.assertEqual(set(score().values()), {"missing"})
             report["observations"]["R05"] = {"source": "CLI exited; tests never ran", "values": {"cli_exit_code": 0, "deployment_references_read": 0}}
             self.assertEqual(score()["R05"], "missing")
-            report["observations"]["R01"] = {"source": "fixture", "values": {
-                "tools": 1, "subagents": 0, "commands": 1, "failed_commands": 0}}
-            self.assertEqual(score()["R01"], "pass")
-            report["observations"]["R01"]["values"]["tools"] = True
-            self.assertEqual(score()["R01"], "fail")
+            report["observations"]["R02"] = {"source": "fixture", "values": {
+                "independent_reviews": 0, "field_displayed": True, "required_checks_passed": True}}
+            self.assertEqual(score()["R02"], "pass")
+            report["observations"]["R02"]["values"]["independent_reviews"] = True
+            self.assertEqual(score()["R02"], "fail")
             report["revision"] = "wrong"
             with self.assertRaisesRegex(ValueError, "revision"):
                 score()
@@ -68,3 +68,38 @@ class ReplayTest(unittest.TestCase):
             card = json.loads(output.call_args.args[0])
             self.assertEqual(card["regressions"], ["a"])
             self.assertEqual(card["incomplete"], ["b"])
+
+    def test_subset_selection_by_scope_and_case(self):
+        all_cases, digest = replay.suite()
+        docs = replay.select_cases(all_cases, scopes=["me-docs"])
+        self.assertTrue(docs)
+        self.assertTrue(all("me-docs" in c["scope"].split("/") for c in docs.values()))
+        picked = replay.select_cases(all_cases, case_ids=["R02", "R03"])
+        self.assertEqual(set(picked), {"R02", "R03"})
+        with self.assertRaisesRegex(ValueError, "unknown replay case"):
+            replay.select_cases(all_cases, case_ids=["R999"])
+        with self.assertRaisesRegex(ValueError, "no replay cases matched"):
+            replay.select_cases(all_cases, scopes=["nonexistent-scope"])
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "repo"
+            subprocess.run(["git", "init", "-q", str(repo)], check=True)
+            replay.git(repo, "-c", "user.name=test", "-c", "user.email=test@invalid",
+                       "commit", "--allow-empty", "-qm", "fixture")
+            rev = replay.git(repo, "rev-parse", "HEAD")
+            evidence = root / "obs.json"
+            evidence.write_text(json.dumps({
+                "revision": rev, "suite": digest, "profile": "test",
+                "observations": {
+                    "R02": {"source": "fixture", "values": {
+                        "independent_reviews": 0, "field_displayed": True, "required_checks_passed": True}},
+                },
+            }), encoding="utf-8")
+            with patch("sys.argv", ["replay", "--repo", str(repo), "--evidence", str(evidence), "--case", "R02"]), \
+                 patch("builtins.print") as output:
+                self.assertEqual(replay.main(), 0)
+            card = json.loads(output.call_args.args[0])
+            self.assertEqual(card["cases"], {"R02": "pass"})
+            self.assertEqual(card["passed"], 1)
+            self.assertEqual(card["total"], 1)
+            self.assertEqual(card["suite_total"], len(all_cases))

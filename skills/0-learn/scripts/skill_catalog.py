@@ -1,4 +1,4 @@
-"""Repository-managed skill names shared by audit, deploy, and back-sync."""
+"""Repository-managed skill names shared by audit and deploy."""
 
 import json
 import re

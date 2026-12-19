@@ -149,15 +149,17 @@ class DeployAuditStatsTest(unittest.TestCase):
                     self.assertEqual(deploy_mod.main(), 1)
                     glob.assert_not_called()
 
-    def test_audit_detects_missing_trigger_keyword_and_size_limit(self):
+    def test_audit_detects_missing_description_and_nested_references(self):
         with TemporaryDirectory(prefix="audit-test-") as tmp:
             root = Path(tmp)
             make_audit_skills(root)
             me_ui = root / "me-ui" / "SKILL.md"
-            me_ui.write_text("---\nname: me-ui\ndescription: short desc without keywords\n---\n" + ("x" * 1600), encoding="utf-8")
+            me_ui.write_text("---\nname: me-ui\n---\nbody\n", encoding="utf-8")
+            nested = root / "me-ui" / "references" / "nested"
+            nested.mkdir(parents=True)
             errors = audit_mod.audit(root)
-            self.assertTrue(any("exceeds limit" in e for e in errors))
-            self.assertTrue(any("missing trigger keyword" in e for e in errors))
+            self.assertTrue(any("missing description" in e for e in errors))
+            self.assertTrue(any("nested directory inside references/" in e for e in errors))
 
     def test_deploy_fails_on_missing_explicit_target(self):
         with TemporaryDirectory(prefix="deploy-missing-") as tmp:
@@ -496,27 +498,6 @@ class DeployAuditStatsTest(unittest.TestCase):
                 with self.subTest(state=state):
                     self.assertTrue(any("root-readme.md" in e for e in audit_mod.audit(skills)))
 
-    def test_audit_checks_same_triggers_on_both_targets(self):
-        self.assertEqual(set(audit_mod.TRIGGER_KEYWORDS), set(audit_mod.CATALOG["IMPLICIT_SKILLS"]))
-        with TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            skills = root / "skills"
-            make_audit_skills(skills)
-            for rel in ("AGENTS.md", "global/AGENTS.md", "evals/triggers.md"):
-                (root / rel).parent.mkdir(exist_ok=True)
-                shutil.copyfile(WORKSPACE / rel, root / rel)
-            for name, keyword in (("me-ui", "DESIGN.md"), ("me-ui", "沿用现成模式的小改"),
-                                  ("me-tools", "Git 仓库初始化与远端接入"), ("me-tools", "get.ktkk.net"),
-                                  ("me-docs", "根 README"), ("me-docs", "漂移")):
-                path = skills / name / "SKILL.md"
-                text = path.read_text(encoding="utf-8")
-                path.write_text(text.replace(keyword, ""), encoding="utf-8")
-                with self.subTest(keyword=keyword):
-                    errors = audit_mod.audit(skills, repository=True)
-                    self.assertTrue(any(keyword in e for e in errors))
-                    self.assertEqual(errors, audit_mod.audit(skills))
-                path.write_text(text, encoding="utf-8")
-
     def test_trigger_eval_dry_run(self):
         proc = subprocess.run(
             [sys.executable, "-B", str(WORKSPACE / "evals" / "run_trigger_eval.py"), "--dry-run"],
@@ -530,64 +511,8 @@ class DeployAuditStatsTest(unittest.TestCase):
         self.assertIn("T-08", proc.stdout)
         self.assertIn("T-33 -> expect=me-docs", proc.stdout)
 
-    def test_audit_reference_soft_warn_and_hard_limits(self):
-        with TemporaryDirectory(prefix="audit-ref-limits-") as tmp:
-            skills = Path(tmp) / "skills"
-            make_audit_skills(skills)
-            target_label = "me-ui/references/workflow.md"
-            ref = skills / "me-ui" / "references" / "workflow.md"
-            ref.parent.mkdir()
-
-            def run_cli():
-                return subprocess.run(
-                    [sys.executable, "-B", audit_mod.__file__, "--skills-root", str(skills)],
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    check=False,
-                )
-
-            ref.write_text("x" * 3000, encoding="utf-8")
-            warnings: list[str] = []
-            self.assertEqual(audit_mod.audit(skills, warnings=warnings), [])
-            self.assertEqual([w for w in warnings if target_label in w], [])
-            cli = run_cli()
-            self.assertEqual(cli.returncode, 0, cli.stdout + cli.stderr)
-            self.assertNotIn(f"WARN: {target_label}", cli.stdout)
-
-            ref.write_text("x" * 3001, encoding="utf-8")
-            warnings = []
-            self.assertEqual(audit_mod.audit(skills, warnings=warnings), [])
-            self.assertEqual(len([w for w in warnings if target_label in w]), 1)
-            cli = run_cli()
-            self.assertEqual(cli.returncode, 0, cli.stdout + cli.stderr)
-            self.assertIn(f"WARN: {target_label}", cli.stdout)
-            self.assertIn("OK:", cli.stdout)
-
-            ref.write_text("x" * 5000, encoding="utf-8")
-            warnings = []
-            self.assertEqual(audit_mod.audit(skills, warnings=warnings), [])
-            self.assertEqual(len([w for w in warnings if target_label in w]), 1)
-            cli = run_cli()
-            self.assertEqual(cli.returncode, 0, cli.stdout + cli.stderr)
-            self.assertIn(f"WARN: {target_label}", cli.stdout)
-
-            ref.write_text("x" * 5001, encoding="utf-8")
-            errors = audit_mod.audit(skills)
-            self.assertTrue(any(target_label in e and "exceeds limit" in e for e in errors))
-            cli = run_cli()
-            self.assertEqual(cli.returncode, 1)
-
-            ref.write_text("line\n" * 60, encoding="utf-8")
-            warnings = []
-            self.assertEqual(audit_mod.audit(skills, warnings=warnings), [])
-            self.assertEqual([w for w in warnings if target_label in w], [])
-
-            ref.write_text("line\n" * 61, encoding="utf-8")
-            self.assertEqual(audit_mod.audit(skills), [])
-
-    def test_audit_enforces_document_budgets_and_allows_descriptive_triggers(self):
-        with TemporaryDirectory(prefix="audit-budgets-") as tmp:
+    def test_audit_reports_char_stats_without_enforcing_char_limits(self):
+        with TemporaryDirectory(prefix="audit-stats-") as tmp:
             repo = Path(tmp)
             skills = repo / "skills"
             make_audit_skills(skills)
@@ -597,44 +522,37 @@ class DeployAuditStatsTest(unittest.TestCase):
                 shutil.copyfile(WORKSPACE / rel, repo / rel)
 
             me_ui = skills / "me-ui" / "SKILL.md"
-            original_me = me_ui.read_bytes()
-            kws = " ".join(audit_mod.TRIGGER_KEYWORDS["me-ui"])
-            desc_250 = kws + " " + ("x" * (250 - len(kws) - 1))
-            self.assertEqual(len(desc_250), 250)
-            me_ui.write_text(f"---\nname: me-ui\ndescription: {desc_250}\n---\n", encoding="utf-8")
-            self.assertEqual(audit_mod.audit(skills), [])
-
-            desc_251 = desc_250 + "x"
-            me_ui.write_text(f"---\nname: me-ui\ndescription: {desc_251}\n---\n", encoding="utf-8")
-            warnings = []
-            self.assertEqual(audit_mod.audit(skills, warnings=warnings), [])
-            self.assertEqual(warnings, [])
-            me_ui.write_text(f"---\nname: me-ui\ndescription: {desc_251.replace('换肤', '换装')}\n---\n", encoding="utf-8")
-            self.assertTrue(any("missing trigger keyword" in e for e in audit_mod.audit(skills)))
-
-            base_me = f"---\nname: me-ui\ndescription: {kws}\n---\n"
-            me_ui.write_text(base_me + ("a" * (1500 - len(base_me))), encoding="utf-8")
-            self.assertEqual(audit_mod.audit(skills), [])
-            me_ui.write_text(base_me + ("a" * (1501 - len(base_me))), encoding="utf-8")
-            self.assertTrue(any("1501/1500 chars" in e for e in audit_mod.audit(skills)))
-            me_ui.write_bytes(original_me)
+            me_ui_text = "---\nname: me-ui\ndescription: concise semantic trigger\n---\n" + ("a" * 1600)
+            me_ui.write_text(me_ui_text, encoding="utf-8")
 
             build_md = skills / "0-build" / "SKILL.md"
-            original_build = build_md.read_bytes()
-            base_build = "---\nname: 0-build\ndescription: build\ndisable-model-invocation: true\n---\n"
-            build_md.write_text(base_build + ("b" * (2500 - len(base_build))), encoding="utf-8")
-            self.assertEqual(audit_mod.audit(skills), [])
-            build_md.write_text(base_build + ("b" * (2501 - len(base_build))), encoding="utf-8")
-            self.assertTrue(any("2501/2500 chars" in e for e in audit_mod.audit(skills)))
-            build_md.write_bytes(original_build)
+            build_text = "---\nname: 0-build\ndescription: build\ndisable-model-invocation: true\n---\n" + ("b" * 2600)
+            build_md.write_text(build_text, encoding="utf-8")
 
-            for rel in ("AGENTS.md", "global/AGENTS.md"):
-                agents_md = repo / rel
-                agents_md.write_text("c" * 1400, encoding="utf-8")
-                self.assertEqual(audit_mod.audit(skills, repository=True), [])
-                agents_md.write_text("c" * 1401, encoding="utf-8")
-                self.assertIn(f"{rel} exceeds limit (1401/1400 chars)", audit_mod.audit(skills, repository=True))
-                shutil.copyfile(WORKSPACE / rel, agents_md)
+            ref = skills / "me-ui" / "references" / "workflow.md"
+            ref.parent.mkdir()
+            ref.write_text("x" * 5100, encoding="utf-8")
+
+            (repo / "global" / "AGENTS.md").write_text("c" * 1500, encoding="utf-8")
+
+            stats: dict[str, int] = {}
+            self.assertEqual(audit_mod.audit(skills, repository=True, stats=stats), [])
+            self.assertEqual(stats["me-ui/SKILL.md"], len(me_ui_text))
+            self.assertEqual(stats["0-build/SKILL.md"], len(build_text))
+            self.assertEqual(stats["me-ui/references/workflow.md"], 5100)
+            self.assertEqual(stats["global/AGENTS.md"], 1500)
+
+            cli = subprocess.run(
+                [sys.executable, "-B", audit_mod.__file__, "--repo-root", str(repo), "--stats"],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            self.assertEqual(cli.returncode, 0, cli.stdout + cli.stderr)
+            self.assertIn("STAT: me-ui/references/workflow.md: 5100 chars", cli.stdout)
+            self.assertIn("STAT: global/AGENTS.md: 1500 chars", cli.stdout)
+            self.assertNotIn("WARN:", cli.stdout)
 
 
 if __name__ == "__main__":

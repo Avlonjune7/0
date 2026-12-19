@@ -1,14 +1,12 @@
-"""Static audit and trigger regression check for 0-* and me-* skills.
+"""Static structure, policy, link, and character-count audit for 0-* and me-* skills.
 
 Can audit either the repository skills directory or an installed skills root (--skills-root).
 Verifies:
 1. Frontmatter (name, description) and platform invocation policy (0-* manual, me-* implicit).
-2. 0-learn progressive disclosure limits (character counts include line breaks):
-   - global/AGENTS.md and root AGENTS.md (when auditing repo) <= 1400 chars each
-   - me-* SKILL.md <= 1500 chars; 0-* SKILL.md <= 2500 chars
-   - references/*.md <= 5000 chars (WARN > 3000 chars; split by topic when growing) and flat single-level directory
-3. Repository and installed skills use the same description checks and root README template.
+2. Flat single-level references/ directories and required me-docs root README template.
+3. Retired skill directory cleanup (only Python bytecode caches may remain).
 4. Markdown relative links across all skills (and repo README.md / evals/triggers.md when present).
+5. Reports character counts for AGENTS.md, SKILL.md, and references/*.md without enforcing artificial caps.
 """
 import argparse
 import json
@@ -24,19 +22,6 @@ DEFAULT_SKILLS_DIR = Path(__file__).resolve().parents[2]
 CATALOG = runpy.run_path(str(Path(__file__).with_name("skill_catalog.py")))
 EXPECTED_SKILLS = CATALOG["SKILLS"]
 RETIRED_SKILLS = CATALOG["RETIRED_SKILLS"]
-
-# Both targets ship this file. Trigger examples describe behavior, not audit rules.
-TRIGGER_KEYWORDS = {
-    "me-docs": ["根 README", "统一命名与导航", "深度建档", "文档小改", "随代码同步", "项目接入", "漂移"],
-    "me-tools": [
-        "Git 仓库初始化与远端接入", ".zip", "Windows SQLite", "Debian/宝塔/systemd", "私有服务部署",
-        "get.ktkk.net", "GitHub Releases", "推送代码", "普通项目日常命令不触发",
-    ],
-    "me-ui": [
-        "React/Vue（shadcn/ui / shadcn-vue）", "新建页面", "界面设计与评审", "页面验收", "前端性能测量",
-        "151 套", "新项目", "独立页面", "换肤", "仅改文案", "沿用现成模式的小改", "DESIGN.md",
-    ],
-}
 
 
 def parse_frontmatter(text: str) -> dict[str, str]:
@@ -73,7 +58,14 @@ def bytecode_only(root: Path) -> bool:
     return found_cache
 
 
-def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | None = None) -> list[str]:
+def audit(
+    skills_dir: Path,
+    *,
+    repository: bool = False,
+    warnings: list[str] | None = None,
+    stats: dict[str, int] | None = None,
+) -> list[str]:
+    del warnings  # Retained for caller compatibility; char counts are reported via stats.
     errors: list[str] = []
     repo_root = skills_dir.parent if repository else skills_dir
     if repository:
@@ -93,6 +85,8 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
             errors.append(f"{name}: missing SKILL.md")
             continue
         text = skill_md.read_text(encoding="utf-8")
+        if stats is not None:
+            stats[f"{name}/SKILL.md"] = len(text)
         fm = parse_frontmatter(text)
         if fm.get("name") != name:
             errors.append(f"{name}: frontmatter name mismatch ({fm.get('name')!r})")
@@ -101,10 +95,6 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
             errors.append(f"{name}: missing description")
 
         is_workflow = name not in CATALOG["IMPLICIT_SKILLS"]
-        max_chars = 2500 if is_workflow else 1500
-        if len(text) > max_chars:
-            errors.append(f"{name}/SKILL.md exceeds limit ({len(text)}/{max_chars} chars)")
-
         if "disable-model-invocation" in fm and fm["disable-model-invocation"] != str(is_workflow).lower():
             errors.append(f"{name}: disable-model-invocation conflicts with invocation policy")
 
@@ -119,15 +109,13 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
 
         ref_dir = sdir / "references"
         if ref_dir.is_dir():
-            for p in ref_dir.rglob("*"):
+            for p in sorted(ref_dir.rglob("*")):
                 if p.is_dir():
                     errors.append(f"{name}: nested directory inside references/ is not allowed ({p.relative_to(sdir)})")
                 elif p.suffix == ".md":
                     rtext = p.read_text(encoding="utf-8")
-                    if len(rtext) > 5000:
-                        errors.append(f"{name}/{p.relative_to(sdir).as_posix()} exceeds limit ({len(rtext)}/5000 chars)")
-                    elif len(rtext) > 3000 and warnings is not None:
-                        warnings.append(f"{name}/{p.relative_to(sdir).as_posix()} exceeds soft char budget ({len(rtext)}/3000 chars; consider splitting by topic in references/ and routing from SKILL.md)")
+                    if stats is not None:
+                        stats[f"{name}/{p.relative_to(sdir).as_posix()}"] = len(rtext)
 
         if name == "me-docs":
             template = sdir / "assets/root-readme.md"
@@ -136,18 +124,14 @@ def audit(skills_dir: Path, *, repository: bool = False, warnings: list[str] | N
             if "](assets/root-readme.md)" not in text:
                 errors.append("me-docs: SKILL.md must link to assets/root-readme.md")
 
-        for kw in TRIGGER_KEYWORDS.get(name, ()):
-            if kw not in desc:
-                errors.append(f"{name}: description missing trigger keyword {kw!r}")
-
     md_files = []
     if repository:
         for rel in ("AGENTS.md", "global/AGENTS.md"):
             path = repo_root / rel
             if path.is_file():
                 atext = path.read_text(encoding="utf-8")
-                if len(atext) > 1400:
-                    errors.append(f"{rel} exceeds limit ({len(atext)}/1400 chars)")
+                if stats is not None:
+                    stats[rel] = len(atext)
         for extra in ("README.md", "evals/triggers.md"):
             if (repo_root / extra).is_file():
                 md_files.append(extra)
@@ -178,6 +162,7 @@ def main() -> int:
     roots = ap.add_mutually_exclusive_group()
     roots.add_argument("--skills-root", type=Path, help="audit installed skills only")
     roots.add_argument("--repo-root", type=Path, help="audit a repository and its required entry files")
+    ap.add_argument("--stats", action="store_true", help="print character count for each audited markdown file")
     args = ap.parse_args()
     if args.repo_root is not None:
         skills_dir, repository = args.repo_root.resolve() / "skills", True
@@ -186,15 +171,17 @@ def main() -> int:
     else:
         skills_dir = DEFAULT_SKILLS_DIR
         repository = (skills_dir.parent / "scripts" / "deploy.py").is_file() or (skills_dir.parent / ".git").exists()
-    warnings: list[str] = []
-    errors = audit(skills_dir, repository=repository, warnings=warnings)
-    for w in warnings:
-        print(f"WARN: {w}")
+    stats: dict[str, int] = {}
+    errors = audit(skills_dir, repository=repository, stats=stats)
+    if args.stats:
+        for label, count in sorted(stats.items()):
+            print(f"STAT: {label}: {count} chars")
     if errors:
         for e in errors:
             print(f"FAIL: {e}")
         return 1
-    print(f"OK: audited {len(EXPECTED_SKILLS)} skills in {skills_dir} (limits, policies, trigger keywords, and links all clean)")
+    total_chars = sum(stats.values())
+    print(f"OK: audited {len(EXPECTED_SKILLS)} skills in {skills_dir} ({len(stats)} files, {total_chars} chars; policies, structure, and links all clean)")
     return 0
 
 

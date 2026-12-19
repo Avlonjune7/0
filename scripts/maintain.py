@@ -2,6 +2,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import re
 import subprocess
 import sys
 
@@ -10,26 +11,63 @@ if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
 from evals import run_replay
-from scripts import deploy, install, sync
+from scripts import deploy, install
+
+
+class GitError(RuntimeError):
+    """Raised when a read-only Git query fails or violates remote invariants."""
+
+
+def run_git(repo: Path, git_args: list[str], accepted: tuple[int, ...] = (0,)) -> subprocess.CompletedProcess[bytes]:
+    options = ["--no-optional-locks", "-C", str(repo), "--literal-pathspecs"]
+    proc = subprocess.run(["git", *options, *git_args], capture_output=True, check=False)
+    if proc.returncode not in accepted:
+        detail = (proc.stderr or proc.stdout).decode("utf-8", errors="replace").strip()
+        suffix = f": {detail}" if detail else ""
+        raise GitError(f"git {git_args[0]} failed (exit {proc.returncode}){suffix}")
+    return proc
+
+
+def git_lines(repo: Path, git_args: list[str], accepted: tuple[int, ...] = (0,)) -> tuple[int, list[str]]:
+    proc = run_git(repo, git_args, accepted=accepted)
+    return proc.returncode, proc.stdout.decode("utf-8", errors="replace").splitlines()
+
+
+def checked_origin(repo: Path) -> bytes:
+    fetch = run_git(repo, ["remote", "get-url", "origin"]).stdout.splitlines()
+    push = run_git(repo, ["remote", "get-url", "--push", "--all", "origin"]).stdout.splitlines()
+    if len(push) != 1 or not push[0] or push != fetch:
+        raise GitError("Expected one origin push URL matching the fetch URL.")
+    return push[0]
+
+
+def remote_main(repo: Path) -> str:
+    try:
+        rows = git_lines(repo, ["ls-remote", "--exit-code", "--refs", "origin", "refs/heads/main"])[1]
+    except GitError:
+        raise GitError("Could not confirm origin/main.") from None
+    if len(rows) != 1 or not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\trefs/heads/main", rows[0]):
+        raise GitError("Unexpected origin/main response.")
+    return rows[0].split("\t")[0]
 
 
 def git_status():
-    lines = sync.git_lines(ROOT, ["-c", "core.quotePath=false", "status", "-sb"])[1]
+    lines = git_lines(ROOT, ["-c", "core.quotePath=false", "status", "-sb"])[1]
     print("\n".join(lines[:30]))
     if len(lines) > 30:
         print(f"… 另有 {len(lines) - 30} 行，请查 git status -sb")
 
 
 def remote_status():
-    sync.checked_origin(ROOT)
-    remote = sync.remote_main(ROOT)
-    head = sync.git_lines(ROOT, ["rev-parse", "HEAD"])[1][0]
+    checked_origin(ROOT)
+    remote = remote_main(ROOT)
+    head = git_lines(ROOT, ["rev-parse", "HEAD"])[1][0]
     print(f"origin/main {remote}\nHEAD        {head}")
     if remote == head:
         return
-    if sync.run_git(ROOT, ["merge-base", "--is-ancestor", remote, head], (0, 1)).returncode:
-        raise sync.SyncError("origin/main 含本地 HEAD 未包含的提交。")
-    commits = sync.git_lines(ROOT, ["rev-list", "--reverse", f"{remote}..{head}"])[1]
+    if run_git(ROOT, ["merge-base", "--is-ancestor", remote, head], (0, 1)).returncode:
+        raise GitError("origin/main 含本地 HEAD 未包含的提交。")
+    commits = git_lines(ROOT, ["rev-list", "--reverse", f"{remote}..{head}"])[1]
     print(f"HEAD 相对 origin/main 多出 {len(commits)} 个提交，未推送")
     print("\n".join(commits))
 

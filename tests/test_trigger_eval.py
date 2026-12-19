@@ -62,9 +62,17 @@ class TriggerEvalTest(unittest.TestCase):
         cases = [dict(id=str(i), prompt="test", expected=e) for i, e in enumerate(expected)]
         responses = [io.BytesIO(json.dumps({"choices": [{"message": {"content": r}}]}).encode()) for r in replies]
         with patch.object(router, "load_cases", return_value=cases), \
-             patch.dict(router.os.environ, {"OPENAI_API_KEY": "fixture"}), \
+             patch.dict(router.os.environ, {"OPENAI_API_KEY": "fixture", "EVAL_MODEL": "fixture-model"}), \
              patch.object(router.urllib.request, "urlopen", side_effect=responses), \
              patch("sys.stdout", new_callable=io.StringIO) as output:
             self.assertEqual(router.main([]), 1)
         statuses = [line.split(" ", 1)[0] for line in output.getvalue().splitlines() if line.startswith(("PASS ", "FAIL "))]
         self.assertEqual(statuses, ["PASS"] * 3 + ["FAIL"] * 6 + ["PASS"])
+
+    def test_requires_explicit_eval_model(self):
+        with patch.dict(router.os.environ, {"OPENAI_API_KEY": "fixture"}, clear=True), \
+             patch.object(router, "call_llm") as call, \
+             patch("sys.stderr", new_callable=io.StringIO) as errors:
+            self.assertEqual(router.main([]), 2)
+            self.assertIn("EVAL_MODEL", errors.getvalue())
+            call.assert_not_called()

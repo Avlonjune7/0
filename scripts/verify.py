@@ -19,8 +19,7 @@ REQUIRED = {
     "test_replay.ReplayTest.test_evidence_and_missing_results",
     "test_replay.ReplayTest.test_dry_run_cannot_replace_evidence_grade",
     "test_replay.ReplayTest.test_duplicate_outcomes_cannot_overwrite_failures",
-    "test_sync_upload.SyncUploadTests.test_full_sync_lifecycle_and_guards",
-    "test_sync_upload.SyncUploadTests.test_repository_catalog_survives_back_sync",
+    "test_replay.ReplayTest.test_subset_selection_by_scope_and_case",
     "test_scoped_deploy.ScopedDeployTests.test_preview_reports_summary_and_scoped_cli_preserves_neighbors",
     "test_scoped_deploy.ScopedDeployTests.test_cli_recheck_retains_disappearing_default_target",
     "test_maintain.MaintainTest.test_preview_distinguishes_drift_from_errors_and_never_writes",
@@ -38,8 +37,9 @@ REQUIRED = {
     "test_verification_gate.VerificationGateTest.test_no_success_or_missing_required_coverage_fails_closed",
     "test_deploy_audit_stats.DeployAuditStatsTest.test_audit_passes_on_repository_skills",
     "test_deploy_audit_stats.DeployAuditStatsTest.test_audit_requires_root_readme_even_if_references_disappear",
-    "test_deploy_audit_stats.DeployAuditStatsTest.test_audit_checks_same_triggers_on_both_targets",
+    "test_deploy_audit_stats.DeployAuditStatsTest.test_audit_reports_char_stats_without_enforcing_char_limits",
     "test_trigger_eval.TriggerEvalTest.test_docs_routing",
+    "test_trigger_eval.TriggerEvalTest.test_requires_explicit_eval_model",
 }
 
 
@@ -88,15 +88,12 @@ def summarize(outcomes, required, stream, elapsed):
 
 def split_suite(suite):
     # Only split cases with independent temp directories. Keep custom suites intact.
-    lifecycle, sync, audit, deploy, sessions, rest = (unittest.TestSuite() for _ in range(6))
+    audit, deploy, sessions, rest = (unittest.TestSuite() for _ in range(4))
 
     def assign(test):
         if type(test) is unittest.TestSuite:
             for child in test:
                 assign(child)
-        elif test.__class__.__module__ == "test_sync_upload":
-            target = lifecycle if test.id().endswith(".test_full_sync_lifecycle_and_guards") else sync
-            target.addTest(test)
         elif test.__class__.__module__ == "test_deploy_audit_stats":
             target = audit if ".test_audit_" in test.id() else deploy
             target.addTest(test)
@@ -108,7 +105,7 @@ def split_suite(suite):
             rest.addTest(test)
 
     assign(suite)
-    groups = (lifecycle, sync, audit, deploy)
+    groups = (audit, deploy)
     return (*groups, sessions, rest) if sessions.countTestCases() else (*groups, rest)
 
 

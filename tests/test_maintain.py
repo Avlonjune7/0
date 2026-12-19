@@ -51,7 +51,7 @@ class MaintainTest(unittest.TestCase):
                 self.assertFalse((repo / ".git/FETCH_HEAD").exists())
                 self.assertEqual(git("-C", str(remote), "rev-parse", "main"), base)
                 git("remote", "set-url", "--push", "origin", str(Path(tmp) / "other.git"))
-                with self.assertRaises(maintain.sync.SyncError):
+                with self.assertRaises(maintain.GitError):
                     maintain.remote_status()
 
     def test_error_messages_identify_stage_and_help_explains_usage(self):
@@ -61,7 +61,7 @@ class MaintainTest(unittest.TestCase):
              patch("sys.stderr", new_callable=io.StringIO) as err:
             preview.side_effect = RuntimeError("技能预览失败：请检查目标路径")
             verify.side_effect = subprocess.CalledProcessError(2, ["verify.py"])
-            remote.side_effect = maintain.sync.SyncError("missing origin")
+            remote.side_effect = maintain.GitError("missing origin")
             self.assertEqual(maintain.main(["--target", tmp, "--verify", "--remote"]), 1)
             text = err.getvalue()
             self.assertIn("ERROR [preview]:", text)

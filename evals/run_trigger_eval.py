@@ -126,11 +126,15 @@ def main(argv: list[str] | None = None) -> int:
 
     api_key = os.environ.get("OPENAI_API_KEY", "").strip()
     if not api_key:
-        print("Missing OPENAI_API_KEY. Set OPENAI_API_KEY (and optional OPENAI_BASE_URL / EVAL_MODEL) or use --dry-run.", file=sys.stderr)
+        print("Missing OPENAI_API_KEY. Set OPENAI_API_KEY and EVAL_MODEL (optional OPENAI_BASE_URL) or use --dry-run.", file=sys.stderr)
+        return 2
+
+    model = os.environ.get("EVAL_MODEL", "").strip()
+    if not model:
+        print("Missing EVAL_MODEL. Set EVAL_MODEL to the target router model or use --dry-run.", file=sys.stderr)
         return 2
 
     base_url = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1")
-    model = os.environ.get("EVAL_MODEL", "gpt-4o-mini")
     return evaluate(cases, descs, api_key, base_url, model, args.jobs)
 
 

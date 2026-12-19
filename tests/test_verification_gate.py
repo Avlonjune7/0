@@ -69,8 +69,6 @@ class VerificationGateTest(unittest.TestCase):
         loader = unittest.TestLoader()
         with patch.object(sys, "path", [str(verify.ROOT / "tests"), *sys.path]):
             suite = loader.loadTestsFromNames([
-                "test_sync_upload.SyncUploadTests.test_full_sync_lifecycle_and_guards",
-                "test_sync_upload.SyncUploadTests.test_repository_catalog_survives_back_sync",
                 "test_deploy_audit_stats.DeployAuditStatsTest.test_audit_passes_on_repository_skills",
                 "test_deploy_audit_stats.DeployAuditStatsTest.test_deploy_syncs_and_check_passes_with_backup_cleanup",
                 "test_verification_gate.VerificationGateTest.test_optional_skip_does_not_hide_success",
@@ -79,7 +77,7 @@ class VerificationGateTest(unittest.TestCase):
         self.assertEqual(len(loader.errors), 1)
         original = [case for group in suite for case in group]
         groups = verify.split_suite(suite)
-        self.assertEqual([group.countTestCases() for group in groups], [1, 1, 1, 1, 2])
+        self.assertEqual([group.countTestCases() for group in groups], [1, 1, 2])
         self.assertEqual([case for group in groups for case in group], original)
         self.assertIn("MissingTest", verify.run_suite(groups[-1]).failure)
 
@@ -94,7 +92,7 @@ class VerificationGateTest(unittest.TestCase):
         custom = type("CustomSuite", (unittest.TestSuite,), {"__module__": "test_maintain"})()
         suite.addTest(custom)
         groups = verify.split_suite(suite)
-        self.assertEqual(len(groups), 6)
+        self.assertEqual(len(groups), 4)
         self.assertEqual([case.id() for case in groups[-2]], names)
         self.assertEqual(list(groups[-1]), [custom])
         self.assertEqual(sum(group.countTestCases() for group in groups), len(names))
