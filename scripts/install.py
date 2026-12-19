@@ -37,6 +37,22 @@ def copies(codex_dir: Path = CODEX, agy_dir: Path = AGY) -> list[tuple[Path, Pat
     return pairs
 
 
+def repair_guard(groups: list, group_index: int, hook_index: int, matcher: str, updates: dict) -> None:
+    """Move only the guard when its matcher changes, leaving sibling triggers intact."""
+    entry = groups[group_index]
+    hooks = list(entry["hooks"])
+    updated = {**hooks[hook_index], **updates}
+    if entry.get("matcher") == matcher:
+        hooks[hook_index] = updated
+        groups[group_index] = {**entry, "hooks": hooks}
+    else:
+        hooks.pop(hook_index)
+        repaired = {**entry, "matcher": matcher, "hooks": [updated]}
+        groups[group_index:group_index + 1] = (
+            [{**entry, "hooks": hooks}, repaired] if hooks else [repaired]
+        )
+
+
 def codex_hooks(data: dict, codex_dir: Path = CODEX) -> bool:
     """Update only our command and matcher, preserving custom handler settings."""
     hooks = data.setdefault("hooks", {})
@@ -45,14 +61,13 @@ def codex_hooks(data: dict, codex_dir: Path = CODEX) -> bool:
     commands = {"command": f"python '{script.as_posix()}'", "commandWindows": f'python "{script}"'}
     groups = hooks.setdefault("PreToolUse", [])
     managed = re.compile(rf"""python\s+['"]?(?:[^'"\r\n]*[\\/])?{re.escape(GUARD)}['"]?""", re.I)
-    for group in groups:
-        for handler in group.get("hooks", []):
+    for group_index, group in enumerate(groups):
+        for hook_index, handler in enumerate(group.get("hooks", [])):
             if not any(managed.fullmatch(handler.get(key, "")) for key in commands):
                 continue
             if group.get("matcher") == matcher and commands.items() <= handler.items():
                 return False
-            handler.update(commands)
-            group["matcher"] = matcher
+            repair_guard(groups, group_index, hook_index, matcher, commands)
             return True
     handler = {"type": "command", **commands, "timeout": 5, "statusMessage": "Git guard"}
     groups.append({"matcher": matcher, "hooks": [handler]})
@@ -78,17 +93,7 @@ def agy_hooks(data: dict, agy_dir: Path = AGY) -> bool:
             command = hook.get("command")
             if not isinstance(command, str) or not managed.search(command):
                 continue
-            updated = {**hook, **handler}
-            hooks = list(entry["hooks"])
-            if entry.get("matcher") == matcher:
-                hooks[hook_index] = updated
-                groups[group_index] = {**entry, "hooks": hooks}
-            else:
-                hooks.pop(hook_index)
-                repaired = {**entry, "matcher": matcher, "hooks": [updated]}
-                groups[group_index:group_index + 1] = (
-                    [{**entry, "hooks": hooks}, repaired] if hooks else [repaired]
-                )
+            repair_guard(groups, group_index, hook_index, matcher, handler)
             break
         else:
             continue

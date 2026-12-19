@@ -33,6 +33,42 @@ def write_log(directory, events):
 
 
 class TestStatsDiagnostics(unittest.TestCase):
+    def test_child_project_and_command_mirrors(self):
+        reported = {"type": "event_msg", "payload": {
+            "type": "exec_command_end", "call_id": "shared", "exit_code": 7}}
+        events = [
+            {"type": "session_meta", "payload": {"id": "child"}},
+            {"type": "session_meta", "payload": {"id": "parent"}},
+            {"type": "turn_context", "payload": {"cwd": "/work/A"}},
+            reported,
+            {"type": "event_msg", "payload": {"type": "thread_settings_applied", "thread_id": "child"}},
+            {"type": "turn_context", "payload": {"cwd": "D:/work/B"}},
+            reported,
+        ]
+        with TemporaryDirectory() as directory:
+            for mirror in ([], [command(["test"], 7, "", id="shared")]):
+                log = write_log(directory, events + mirror)
+                row = stats.analyze_file(log, "b")
+                self.assertEqual((row["project"], row["cmds"], row["fail"]), ("B", 1, 1))
+                self.assertIsNone(stats.analyze_file(log, "a"))
+
+    def test_incomplete_fork_excluded_from_trend(self):
+        with TemporaryDirectory() as directory:
+            cli = [sys.executable, "-B", str(SCRIPT), "--sessions-dir", directory, "-n", "2", "--json"]
+            write_log(directory, [
+                {"type": "session_meta", "payload": {"id": "child"}},
+                {"type": "session_meta", "payload": {"id": "parent"}},
+                command(["test"], 1, ""),
+                {"type": "event_msg", "payload": {"type": "task_complete", "duration_ms": 9000}},
+            ])
+            data = json.loads(subprocess.check_output(cli))
+            self.assertEqual((data["status"], data["sessions"]), ("incomplete", []))
+            (Path(directory) / "rollout-valid.jsonl").write_text(json.dumps(command(["ok"], 0, "")))
+            data = json.loads(subprocess.check_output(cli))
+            self.assertEqual(data["issues"], {"unresolved_fork": 1})
+            self.assertEqual((data["status"], data["average"]["sec"]), ("incomplete", 0))
+            self.assertEqual(data["command_diagnostics"]["fail"], 0)
+
     def test_project_filter_uses_first_nonempty_directory_or_placeholder(self):
         activity = command(["test"], 0, "")
         with TemporaryDirectory() as directory:

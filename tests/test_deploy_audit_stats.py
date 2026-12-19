@@ -135,7 +135,8 @@ class DeployAuditStatsTest(unittest.TestCase):
             (existing / "only.txt").write_bytes(b"preserve")
             entry = source / deploy_mod.SKILLS[-1] / "SKILL.md"
             entry.unlink()
-            with patch.object(deploy_mod, "REPO_SKILLS", source):
+            with patch.object(deploy_mod, "REPO_SKILLS", source), patch.object(
+                    deploy_mod, "snapshot", side_effect=lambda names: {n: deploy_mod.local_tree(source / n) for n in names}):
                 for bad in (None, "", "---\nname: wrong\n---\nname: me-ui\n"):
                     if bad is not None:
                         entry.write_text(bad, encoding="utf-8")
@@ -180,8 +181,9 @@ class DeployAuditStatsTest(unittest.TestCase):
             original = entry.read_bytes()
             entry.write_text("corrupted", encoding="utf-8")
             self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 1)
-            self.assertEqual(deploy_mod.deploy(targets=[target], check=False), 0)
-            self.assertEqual(entry.read_bytes(), original)
+            self.assertEqual(deploy_mod.deploy(targets=[target], check=False), 1)
+            self.assertEqual(entry.read_bytes(), b"corrupted")
+            entry.write_bytes(original)
             self.assertFalse((target / ".me-ui.bak").exists())
             self.assertFalse((target / ".me-ui.tmp").exists())
             self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 0)
@@ -229,6 +231,8 @@ class DeployAuditStatsTest(unittest.TestCase):
             source = root / "source"
             make_audit_skills(source)
             self.enterContext(patch.object(deploy_mod, "REPO_SKILLS", source))
+            self.enterContext(patch.object(deploy_mod, "snapshot", side_effect=lambda names: {
+                n: deploy_mod.local_tree(source / n) for n in names}))
             target = root / "target"
             target.mkdir()
             self.assertEqual(deploy_mod.deploy(targets=[target], check=False), 0)
@@ -240,7 +244,13 @@ class DeployAuditStatsTest(unittest.TestCase):
             retired_dir = target / "0-setup"
             (target / "me-docs").rename(retired_dir)
             (retired_dir / "SKILL.md").write_text("---\nname: 0-setup\n---\n", encoding="utf-8")
-            (target / ".0-setup.bak").mkdir()
+            backup = target / ".0-setup.bak"
+            backup.mkdir()
+            (backup / "only.txt").write_bytes(b"only")
+            staging = target / ".0-retro.tmp"
+            staging.mkdir()
+            (staging / "only.txt").write_bytes(b"pending")
+            (target / ".me-docs.sync.sha256").unlink()
             errors = audit_mod.audit(target)
             self.assertTrue(any("0-setup: retired skill directory must be removed" in e for e in errors))
             with patch("sys.stdout", new_callable=io.StringIO) as out:
@@ -251,10 +261,13 @@ class DeployAuditStatsTest(unittest.TestCase):
             self.assertTrue(legacy.is_dir())
             self.assertTrue(retired_dir.exists())
             self.assertFalse((target / "me-docs").exists())
-            self.assertEqual(deploy_mod.deploy(targets=[target], check=False), 0)
-            self.assertFalse(legacy.exists())
-            self.assertFalse(retired_dir.exists())
-            self.assertFalse((target / ".0-setup.bak").exists())
+            self.assertEqual(deploy_mod.deploy(targets=[target], check=False), 1)
+            self.assertTrue(legacy.exists())
+            self.assertTrue(retired_dir.exists())
+            self.assertEqual((backup / "only.txt").read_bytes(), b"only")
+            self.assertEqual((staging / "only.txt").read_bytes(), b"pending")
+            for path in (legacy, retired_dir, backup, staging):
+                path.rename(root / path.name)
             self.assertTrue((target / "me-docs" / "scripts" / "check_links.py").is_file())
             self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 0)
             self.assertEqual(audit_mod.audit(target), [])
@@ -317,12 +330,15 @@ class DeployAuditStatsTest(unittest.TestCase):
             log = Path(tmp) / "rollout-2026-12-03T12-43-00-child.jsonl"
             for events, expected in [
                 ([child, parent, spawn, command(1), parent_done, start, read, command(0), child_done, start], (1, 0, {}, 2, 1, 0)),
-                ([child, parent, spawn, command(1), parent_done, read, command(0), child_done], (2, 1, {"me-ui/SKILL.md": 1}, 11, 2, 1)),
+                ([child, parent, spawn, command(1), parent_done, read, command(0), child_done], None),
                 ([child, spawn, command(1), start, read, command(0), child_done], (2, 1, {"me-ui/SKILL.md": 1}, 2, 2, 1)),
             ]:
                 with self.subTest(events=events):
                     log.write_text("\n".join(map(json.dumps, events)), encoding="utf-8")
                     row = stats_mod.analyze_file(log)
+                    if expected is None:
+                        self.assertEqual(row, {"status": "incomplete", "issue": "unresolved_fork"})
+                        continue
                     self.assertEqual((row["tools"], row["agents"], row["skill_hits"], row["sec"],
                                       row["cmds"], row["fail"]), expected)
 

@@ -1,17 +1,22 @@
 """Mirror this repository's 0-* and me-* skills and global agent config into local agent directories.
 
 By default, syncs both:
-1. The managed skill folders (cc-switch, Codex, Antigravity, optional Gemini CLI), pruning retired ones.
+1. The managed skill folders (cc-switch, Codex, Antigravity, optional Gemini CLI), preserving unknown local content.
 2. Global AGENTS.md, subagent definitions, execpolicy rules, and git-guard hooks (via scripts/install.py).
 """
 import argparse
+import hashlib
+import io
 import importlib.util
 import os
 import re
 import runpy
 import shutil
 import stat
+import subprocess
 import sys
+import tarfile
+import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -28,7 +33,6 @@ PRIMARY_TARGETS = [
 OPTIONAL_TARGETS = [
     HOME / ".gemini" / "skills",
 ]
-SKIP = {"__pycache__", ".pytest_cache", ".DS_Store", "Thumbs.db"}
 SUMMARY_LIMIT = 20
 
 
@@ -46,38 +50,71 @@ def is_reparse_or_link(p: Path) -> bool:
     return bool(getattr(st, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0))
 
 
-def remove_entry(p: Path) -> None:
-    if is_reparse_or_link(p):
-        try:
-            p.unlink()
-        except (PermissionError, IsADirectoryError):
-            os.rmdir(p)
-    elif p.is_dir():
-        shutil.rmtree(p)
-    else:
-        p.unlink(missing_ok=True)
+def snapshot(names, revision="HEAD"):
+    """Read only tracked files from one immutable Git tree, never the index or working copy."""
+    if revision != "HEAD" and not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise DeployError("expected a full base commit ID")
+    proc = subprocess.run(["git", "-C", str(REPO_ROOT), "archive", "--format=tar", revision,
+                           "--", *("skills/" + n for n in names)], capture_output=True)
+    if proc.returncode:
+        raise DeployError(f"cannot read committed skills at {revision}")
+    trees = {n: {} for n in names}
+    with tarfile.open(fileobj=io.BytesIO(proc.stdout), mode="r:") as archive:
+        for item in archive:
+            if item.isdir():
+                continue
+            parts = item.name.split("/")
+            if (not item.isfile() or len(parts) < 3 or parts[0] != "skills" or parts[1] not in trees
+                    or any(x in ("", ".", "..") or "\\" in x or ":" in x for x in parts)):
+                raise DeployError(f"invalid archive entry: {item.name}")
+            trees[parts[1]]["/".join(parts[2:])] = archive.extractfile(item).read()
+    return trees
 
 
-def files(root: Path) -> set[str]:
-    if not root.is_dir():
-        return set()
-    return {
-        p.relative_to(root).as_posix()
-        for p in root.rglob("*")
-        if p.is_file() and not SKIP.intersection(p.relative_to(root).parts) and p.suffix != ".pyc"
-    }
+def local_tree(root):
+    assert_plain_tree(root, optional=True)
+    if not root.exists():
+        return {}
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*")
+            if p.is_file() and not (p.suffix == ".pyc" and p.parent.name == "__pycache__")}
 
 
-def same(a: Path, b: Path) -> bool:
-    return a.read_bytes().replace(b"\r\n", b"\n") == b.read_bytes().replace(b"\r\n", b"\n")
+def normalized(data):
+    return data if b"\0" in data else data.replace(b"\r\n", b"\n")
 
 
-def drift(src: Path, dst: Path) -> list[str]:
-    s, d = files(src), files(dst)
-    out = [f"+ {r}" for r in sorted(s - d)]
-    out += [f"- {r}" for r in sorted(d - s)]
-    out += [f"~ {r}" for r in sorted(s & d) if not same(src / r, dst / r)]
+def fingerprint(tree):
+    h = hashlib.sha256()
+    for name, data in sorted(tree.items()):
+        h.update(name.encode() + b"\0" + hashlib.sha256(normalized(data)).digest())
+    return h.hexdigest()
+
+
+def drift(src, dst):
+    out = [f"+ {r}" for r in sorted(src.keys() - dst.keys())]
+    out += [f"- {r}" for r in sorted(dst.keys() - src.keys())]
+    out += [f"~ {r}" for r in sorted(src.keys() & dst.keys()) if normalized(src[r]) != normalized(dst[r])]
     return out
+
+
+def read_baseline(path):
+    if not os.path.lexists(path):
+        return None
+    if not is_reparse_or_link(path) and path.is_file() and path.stat().st_size == 64:
+        data = path.read_bytes()
+        if re.fullmatch(b"[0-9a-f]{64}", data):
+            return data.decode()
+    raise DeployError(f"invalid sync baseline, preserved: {path}")
+
+
+def save_baseline(path, value):
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+        tmp = Path(f.name)
+        f.write(value.encode())
+    try:
+        tmp.replace(path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def assert_plain_tree(path: Path, *, optional: bool = False) -> None:
@@ -106,7 +143,7 @@ def check_destination(dst: Path) -> None:
             raise DeployError(f"inspect the previous staging or backup before retrying: {leftover}")
 
 
-def safe_replace_dir(src: Path, dst: Path) -> None:
+def safe_replace_dir(src, dst: Path, expected) -> None:
     """Swap a prepared directory and restore the original if the swap fails."""
     check_destination(dst)
     parent = dst.parent
@@ -116,13 +153,21 @@ def safe_replace_dir(src: Path, dst: Path) -> None:
     tmp.mkdir()
     moved_original = False
     try:
-        shutil.copytree(src, tmp, symlinks=True, dirs_exist_ok=True,
-                        ignore=shutil.ignore_patterns(*SKIP, "*.pyc"))
-        assert_plain_tree(tmp)
+        for name, data in src.items():
+            file = tmp / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            with file.open("xb") as f:
+                f.write(data)
+        if local_tree(tmp) != src:
+            raise DeployError(f"staging mismatch: {tmp}")
         if dst.exists():
             assert_plain_tree(dst)
             dst.rename(bak)
             moved_original = True
+            if local_tree(bak) != expected:
+                raise DeployError(f"local edit during sync: {dst}")
+        elif expected:
+            raise DeployError(f"destination disappeared: {dst}")
         tmp.rename(dst)
     except Exception:
         if moved_original and not os.path.lexists(dst):
@@ -148,12 +193,10 @@ def resolve_targets(explicit: list[Path] | None, check: bool = False) -> tuple[l
     return found, []
 
 
-def validate_sources(names: tuple[str, ...]) -> None:
-    for name in names:
-        source = REPO_SKILLS / name
-        assert_plain_tree(source)
-        entry = source / "SKILL.md"
-        text = entry.read_text(encoding="utf-8")
+def validate_sources(trees) -> None:
+    for name, tree in trees.items():
+        entry = REPO_SKILLS / name / "SKILL.md"
+        text = normalized(tree.get("SKILL.md", b"")).decode("utf-8")
         header = re.match(r"\A---[ \t]*\n(.*?)\n---[ \t]*(?:\n|$)", text, re.S)
         if not header or re.findall(r"^name:[ \t]*(.*?)[ \t]*$", header[1], re.M) != [name]:
             raise DeployError(f"invalid source {entry}: expected frontmatter name {name!r}")
@@ -212,32 +255,45 @@ def deploy(
     verbose: bool = False,
     drift_code: int = 1,
     recheck: bool = False,
+    base: str | None = None,
 ) -> int:
     names = tuple(dict.fromkeys(skills)) if skills is not None else SKILLS
     if not names or not set(names) <= set(SKILLS):
         print("ERROR: empty selection or unknown managed skill")
         return 1
     try:
-        validate_sources(names)
+        sources = snapshot(names)
+        validate_sources(sources)
+        previous = snapshot(names, base) if base else {}
         active, missing = resolve_targets(targets, check=check)
         if missing:
             raise DeployError("target directory does not exist: " + ", ".join(map(str, missing)))
         if not active:
             raise DeployError("no active target skill directories found")
         destinations, aliases = plan_destinations(active, names)
-        changes = {dst: drift(REPO_SKILLS / name, dst) for dst, name in destinations.items()}
-        retired: dict[Path, list[str]] = {}
+        changes = {}
+        conflicts = []
+        retired = []
+        for dst, name in destinations.items():
+            local = local_tree(dst)
+            diff = drift(sources[name], local)
+            marker = dst.with_name(f".{name}.sync.sha256")
+            baseline = read_baseline(marker)
+            allowed = baseline
+            if not allowed and name in previous:
+                allowed = fingerprint(previous[name])
+            if diff and (local or baseline) and fingerprint(local) != allowed:
+                conflicts.append(dst)
+            changes[dst] = (diff, local, marker, baseline)
         if skills is None:
-            physical_roots = {p.resolve() for p in active}
-            for root in sorted(physical_roots):
+            for root in sorted({p.resolve() for p in active}):
                 for name in RETIRED_SKILLS:
                     for p in (root / name, root / f".{name}.bak", root / f".{name}.tmp"):
                         if os.path.lexists(p):
-                            if p.is_dir() and not is_reparse_or_link(p):
-                                assert_plain_tree(p)
-                                retired[p] = sorted(files(p))
+                            if is_reparse_or_link(p) or not p.is_dir() or any(p.iterdir()):
+                                conflicts.append(p)
                             else:
-                                retired[p] = []
+                                retired.append(p)
         reports = 0
 
         def report(message: str, details: tuple[str, ...] | list[str] = ()) -> None:
@@ -253,29 +309,40 @@ def deploy(
         else:
             for alias, actual in aliases.items():
                 report(f"{alias}: shares {actual}")
-        for dst, diff in changes.items():
+        for p in conflicts:
+            print(f"CONFLICT: local or unverified content preserved: {p}")
+        for dst, (diff, local, marker, baseline) in changes.items():
             if diff:
                 counts = [sum(line.startswith(marker) for line in diff) for marker in ("+", "~", "-")]
                 report(f"{dst}: {len(diff)} change(s) (+{counts[0]} ~{counts[1]} -{counts[2]})", diff)
-                if not check:
-                    safe_replace_dir(REPO_SKILLS / destinations[dst], dst)
-        for p, removed in retired.items():
-            report(f"{p}: retired ({len(removed) or 1} change(s))", [f"- {r}" for r in (removed or [p.name])])
+            if check or dst in conflicts:
+                continue
+            src = sources[destinations[dst]]
+            if diff:
+                safe_replace_dir(src, dst, local)
+            stamp = fingerprint(src)
+            if stamp != baseline:
+                save_baseline(marker, stamp)
+        for p in retired:
+            report(f"{p}: retired (empty directory)")
             if not check:
-                remove_entry(p)
-    except (OSError, UnicodeError, RuntimeError) as exc:
+                p.rmdir()
+    except (OSError, UnicodeError, RuntimeError, tarfile.TarError) as exc:
         print(f"ERROR: {exc}")
         return 1
     if not verbose and reports > SUMMARY_LIMIT:
         print(f"{reports - SUMMARY_LIMIT} more entries. Use --verbose for all details.")
-    if not any(changes.values()) and not retired:
+    if conflicts:
+        return 1
+    pending = any(row[0] for row in changes.values()) or retired
+    if not pending:
         scope = " (" + ", ".join(names) + ")" if skills else ""
         print(f"all {len(active)} active target(s) match the repository{scope}: " + ", ".join(str(p) for p in active))
     if recheck and not check:
         # A default client may disappear between the write and the readback.
         print("Rechecking deployed skills...")
         return deploy(active, check=True, skills=skills, verbose=verbose)
-    return drift_code if check and (any(changes.values()) or retired) else 0
+    return drift_code if check and pending else 0
 
 
 def deploy_global(check: bool = False) -> int:
@@ -294,17 +361,18 @@ def main() -> int:
     ap.add_argument("--check", action="store_true", help="report drift only; exit 1 when any target differs")
     ap.add_argument("--target", action="append", type=Path, help="explicit target skill root(s) (implies --skills-only)")
     ap.add_argument("--skill", action="append", choices=SKILLS, help="sync only the selected skill(s); repeatable")
+    ap.add_argument("--base", help="previously verified full commit for clients without a skill baseline")
     ap.add_argument("--verbose", action="store_true", help="list individual skill file differences")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--skills-only", action="store_true", help=f"sync only the {len(SKILLS)} managed skill folders")
     mode.add_argument("--global-only", action="store_true", help="sync only global AGENTS.md, hooks, rules, and subagents")
     args = ap.parse_args()
-    if args.global_only and (args.target or args.skill):
+    if args.global_only and (args.target or args.skill or args.base):
         ap.error("--target and --skill cannot be combined with --global-only")
 
     rc = 0
     if not args.global_only:
-        rc |= deploy(args.target, check=args.check, skills=args.skill, verbose=args.verbose, recheck=True)
+        rc |= deploy(args.target, check=args.check, skills=args.skill, verbose=args.verbose, recheck=True, base=args.base)
         if rc and not args.check:
             return 1
     if not args.skills_only and not args.target and not args.skill:

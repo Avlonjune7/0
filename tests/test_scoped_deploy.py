@@ -4,6 +4,7 @@ import importlib.util
 import io
 import os
 from pathlib import Path
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
@@ -36,6 +37,10 @@ class ScopedDeployTests(unittest.TestCase):
         self.write(self.src / "me-tools/references/example.md", "source")
         self.write(self.first / "me-tools/SKILL.md", "first old")
         self.enterContext(patch.object(deploy_mod, "REPO_SKILLS", self.src))
+        self.snapshot = self.enterContext(patch.object(
+            deploy_mod, "snapshot", side_effect=lambda names: {n: deploy_mod.local_tree(self.src / n) for n in names}))
+        self.marker = self.first / ".me-tools.sync.sha256"
+        self.write(self.marker, deploy_mod.fingerprint(deploy_mod.local_tree(self.first / "me-tools")))
         self.out = self.enterContext(patch("sys.stdout", new_callable=io.StringIO))
 
     def write(self, path: Path, data: str) -> None:
@@ -71,7 +76,8 @@ class ScopedDeployTests(unittest.TestCase):
         self.assertEqual((real / "SKILL.md").read_text(encoding="utf-8"), "first old")
         with patch.object(deploy_mod, "safe_replace_dir", wraps=deploy_mod.safe_replace_dir) as swap:
             self.assertEqual(deploy_mod.deploy([self.second, self.first], skills=["me-tools"]), 0)
-            swap.assert_called_once_with(self.src / "me-tools", real)
+            swap.assert_called_once()
+            self.assertEqual(swap.call_args.args[1], real)
         self.assertTrue(deploy_mod.is_reparse_or_link(alias))
         self.assertTrue(alias.samefile(real))
         self.assertIn("shares", self.out.getvalue())
@@ -81,8 +87,8 @@ class ScopedDeployTests(unittest.TestCase):
         entry = self.first / "me-tools/SKILL.md"
         swap = deploy_mod.safe_replace_dir
 
-        def changed_after_swap(src, dst):
-            swap(src, dst)
+        def changed_after_swap(src, dst, expected):
+            swap(src, dst, expected)
             entry.write_text("concurrent edit", encoding="utf-8")
 
         with patch.object(sys, "argv", ["deploy", "--skill", "me-tools", "--target", str(self.first)]), \
@@ -96,8 +102,8 @@ class ScopedDeployTests(unittest.TestCase):
     def test_cli_recheck_retains_disappearing_default_target(self):
         swap = deploy_mod.safe_replace_dir
 
-        def lose_first_client(src, dst):
-            swap(src, dst)
+        def lose_first_client(src, dst, expected):
+            swap(src, dst, expected)
             if dst.parent == self.second:
                 self.first.rename(self.base / "offline")
 
@@ -186,7 +192,7 @@ class ScopedDeployTests(unittest.TestCase):
 
         with patch.object(Path, "rename", fail_swap):
             self.assertEqual(deploy_mod.deploy([self.first], skills=["me-tools"]), 1)
-        self.assertEqual(list(self.first.iterdir()), [dst])
+        self.assertEqual(set(self.first.iterdir()), {dst, self.marker})
         self.assertEqual((dst / "SKILL.md").read_text(encoding="utf-8"), "first old")
 
     def test_catalog_rejects_invalid_scopes(self) -> None:
@@ -204,6 +210,32 @@ class ScopedDeployTests(unittest.TestCase):
             with self.subTest(managed=managed, retired=retired), self.assertRaises(ValueError):
                 validate({"skills": managed, "retired": retired})
 
+    def test_conflict_keeps_local_files_and_updates_independent_skills(self):
+        entry = self.first / "me-tools/SKILL.md"
+        entry.write_bytes(b"local edit")
+        self.write(self.src / "0-learn/SKILL.md", "---\nname: 0-learn\n---\nnew")
+        other = self.first / "0-learn/SKILL.md"
+        for check in (True, False):
+            self.assertEqual(deploy_mod.deploy([self.first], check, skills=["me-tools", "0-learn"]), 1)
+            self.assertEqual(entry.read_bytes(), b"local edit")
+            self.assertEqual(other.exists(), not check)
+        self.assertIn("CONFLICT", self.out.getvalue())
+        self.assertEqual(other.read_bytes(), (self.src / "0-learn/SKILL.md").read_bytes())
+        self.marker.unlink()
+        self.assertEqual(deploy_mod.deploy([self.first], skills=["me-tools"]), 1)
+        self.assertEqual(entry.read_bytes(), b"local edit")
+
+    def test_changed_during_staging_restores_local_version(self):
+        dst = self.first / "me-tools"
+        original = Path.rename
+        def edit_before_swap(path, new):
+            if path == dst:
+                (dst / "local.txt").write_bytes(b"concurrent")
+            return original(path, new)
+        with patch.object(Path, "rename", edit_before_swap):
+            self.assertEqual(deploy_mod.deploy([self.first], skills=["me-tools"]), 1)
+        self.assertEqual((dst / "local.txt").read_bytes(), b"concurrent")
+
     def test_default_output_is_bounded_for_many_targets(self) -> None:
         roots = [self.base / f"client-{i}" for i in range(deploy_mod.SUMMARY_LIMIT + 3)]
         for path in roots:
@@ -213,6 +245,46 @@ class ScopedDeployTests(unittest.TestCase):
         self.assertEqual(len(lines), deploy_mod.SUMMARY_LIMIT + 1)
         self.assertIn("3 more entries", lines[-1])
         self.assertTrue(all(not list(p.iterdir()) for p in roots))
+
+
+class CommittedSourceTests(unittest.TestCase):
+    def test_only_committed_snapshot_is_installed_and_base_cannot_override_edits(self):
+        with TemporaryDirectory() as tmp, patch("sys.stdout", new_callable=io.StringIO):
+            repo = Path(tmp).resolve()
+            def git(*args):
+                return subprocess.check_output(["git", "-C", str(repo), *args], stderr=subprocess.PIPE).strip().decode()
+            git("init")
+            git("config", "user.name", "Fixture")
+            git("config", "user.email", "fixture@example.invalid")
+            src = repo / "skills/me-tools"
+            dst = repo / "client"
+            src.mkdir(parents=True)
+            dst.mkdir()
+            entry = dst / "me-tools/SKILL.md"
+            def commit(text):
+                (src / "SKILL.md").write_bytes(b"---\nname: me-tools\n---\n" + text)
+                git("add", "--", "skills/me-tools/SKILL.md")
+                git("commit", "-m", "fixture")
+                return git("rev-parse", "HEAD")
+            base = commit(b"first")
+            with patch.object(deploy_mod, "REPO_ROOT", repo), patch.object(deploy_mod, "REPO_SKILLS", src.parent):
+                def sync(**kwargs):
+                    return deploy_mod.deploy([dst], skills=["me-tools"], **kwargs)
+                self.assertEqual(sync(), 0)
+                (dst / ".me-tools.sync.sha256").unlink()
+                commit(b"second")
+                (src / "draft.md").write_bytes(b"private")
+                (src / "SKILL.md").write_bytes(b"uncommitted")
+                self.assertEqual(sync(), 1)
+                self.assertEqual(sync(base=base), 0)
+                self.assertTrue(entry.read_bytes().endswith(b"second"))
+                self.assertFalse((entry.parent / "draft.md").exists())
+                commit(b"third")
+                self.assertEqual(sync(), 0)
+                self.assertTrue(entry.read_bytes().endswith(b"third"))
+                entry.write_bytes(b"personal")
+                self.assertEqual(sync(base=base), 1)
+                self.assertEqual(entry.read_bytes(), b"personal")
 
 
 if __name__ == "__main__":

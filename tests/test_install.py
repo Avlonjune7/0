@@ -85,6 +85,22 @@ class InstallTest(unittest.TestCase):
                     self.assertEqual(json.loads(path.read_text(encoding="utf-8")), expected)
                     self.assertEqual(install_mod.run_install(*targets, check=True), 0)
 
+    def test_codex_guard_repair_keeps_personal_matcher_and_custom_settings(self):
+        personal = [{"command": "echo first"}, {"command": "echo second"}]
+        guard = {"commandWindows": "python hooks/git_guard.py", "timeout": 9, "statusMessage": "custom"}
+        group = {"matcher": "Bash", "hooks": [personal[0], guard, personal[1]]}
+        other = {"matcher": "Read", "hooks": [{"command": "echo unrelated"}]}
+        data = {"hooks": {"PreToolUse": [group, other]}}
+        self.assertTrue(install_mod.codex_hooks(data))
+        siblings, repaired, untouched = data["hooks"]["PreToolUse"]
+        self.assertEqual(siblings, {"matcher": "Bash", "hooks": personal})
+        self.assertEqual(untouched, other)
+        self.assertEqual(repaired["matcher"], "Bash|shell|exec_command|local_shell|exec|code_mode_exec")
+        handler, = repaired["hooks"]
+        self.assertEqual(handler["timeout"], 9)
+        self.assertEqual(handler["statusMessage"], "custom")
+        self.assertFalse(install_mod.codex_hooks(data))
+
     def test_antigravity_install_detects_and_repairs_guard_drift(self):
         with TemporaryDirectory(prefix="cga-install-") as tmp:
             root = Path(tmp)

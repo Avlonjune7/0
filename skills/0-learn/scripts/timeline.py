@@ -9,7 +9,7 @@ import sys
 from uuid import UUID
 
 import project_sessions as reader
-from stats import CMD_EXIT_RE, SESSIONS_DIR, nonzero_status
+from stats import CMD_EXIT_RE, SESSIONS_DIR, completed_command, nonzero_status
 
 
 def thread(value):
@@ -57,11 +57,6 @@ def scan(path, sid, parent, read, agy=False):
                 events.append([lines, "child", child])
 
     def command(item):
-        key = item.get("call_id") or item.get("id")
-        if isinstance(key, str):
-            if key in completed:
-                return
-            completed.add(key)
         code = item.get("exit_code")
         if type(code) is not int:
             events.append([lines, "command", None, "unknown"])
@@ -153,14 +148,10 @@ def scan(path, sid, parent, read, agy=False):
                     message("user" if typ == "user_message" else "assistant", p["message"], True)
                 elif typ == "collab_agent_spawn_end":
                     spawn(str(p.get("call_id")), thread(p.get("new_thread_id")))
-                elif typ == "exec_command_end":
-                    command(p)
+                elif item := completed_command(p, completed):
+                    command(item)
                 elif typ == "patch_apply_end":
                     events.append([lines, "patch", p.get("success") is True])
-                elif typ == "item_completed":
-                    item = as_dict(p.get("item"))
-                    if item.get("type") == "CommandExecution":
-                        command(item)
     if not agy and not bound:
         return None
     # Some clients store each utterance twice. Preserve actual repeated corrections.

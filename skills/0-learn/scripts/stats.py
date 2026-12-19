@@ -67,6 +67,24 @@ def nonzero_status(command: object, code: int, output: object) -> str:
     return "unknown_fail"
 
 
+def completed_command(event: dict, seen: set[str]) -> dict | None:
+    """Codex can report the same execution through two event formats."""
+    if event.get("type") == "exec_command_end":
+        item = event
+    elif event.get("type") == "item_completed":
+        item = event.get("item")
+        if not isinstance(item, dict) or item.get("type") != "CommandExecution":
+            return None
+    else:
+        return None
+    key = item.get("call_id") or item.get("id")
+    if isinstance(key, str) and key:
+        if key in seen:
+            return None
+        seen.add(key)
+    return item
+
+
 class CommandDiagnostics:
     def __init__(self) -> None:
         self.counts = dict.fromkeys(("env_fail", "known_status", "unknown_fail", "repeat_fail", "repeat_read"), 0)
@@ -132,7 +150,8 @@ def analyze_file(path: Path, project_filter: str = "") -> dict | None:
     commands = failed_cmds = subagents = tool_calls = 0
     result_chars = large_results = large_chars = 0
     diagnostics = CommandDiagnostics()
-    thread_id = parent_id = None
+    thread_id = None
+    completed = set()
     replaying_parent = False
     duration_ms = 0
     cwd = ""
@@ -155,14 +174,18 @@ def analyze_file(path: Path, project_filter: str = "") -> dict | None:
                 if typ == "session_meta":
                     if thread_id is None:
                         thread_id = pay.get("id")
-                        parent_id = pay.get("forked_from_id")
-                    elif parent_id and pay.get("id") == parent_id:
+                    elif pay.get("id") != thread_id:
                         replaying_parent = True
-                elif typ == "turn_context" and not cwd:
+                    continue
+                if replaying_parent:
+                    if (typ == "event_msg" and pay.get("type") == "thread_settings_applied"
+                            and pay.get("thread_id") == thread_id):
+                        replaying_parent = False
+                    continue
+                if typ == "turn_context" and not cwd:
                     if not isinstance(pay.get("cwd"), str):
                         continue
-                    cwd = Path(pay["cwd"]).name
-                    # The first nonempty directory fixes the project for this report.
+                    cwd = Path(pay["cwd"].replace(chr(92), "/")).name
                     if cwd and project_filter not in cwd.lower():
                         return None
                 elif typ == "response_item":
@@ -188,23 +211,12 @@ def analyze_file(path: Path, project_filter: str = "") -> dict | None:
                             large_chars += size
                 elif typ == "event_msg":
                     et = pay.get("type")
-                    if replaying_parent and et == "thread_settings_applied" and pay.get("thread_id") == thread_id:
-                        commands = failed_cmds = tool_calls = subagents = duration_ms = 0
-                        peak_in = total_in = total_out = 0
-                        cached_in = None
-                        result_chars = large_results = large_chars = 0
-                        diagnostics = CommandDiagnostics()
-                        skill_hits.clear()
-                        replaying_parent = False
-                        parent_id = None
-                    if et == "item_completed":
-                        item = pay.get("item") or {}
-                        if isinstance(item, dict) and item.get("type") == "CommandExecution":
-                            commands += 1
-                            code = item.get("exit_code")
-                            if type(code) is int:
-                                failed_cmds += int(code != 0)
-                                diagnostics.observe(item, code)
+                    if item := completed_command(pay, completed):
+                        commands += 1
+                        code = item.get("exit_code")
+                        if type(code) is int:
+                            failed_cmds += int(code != 0)
+                            diagnostics.observe(item, code)
                     elif et == "task_complete":
                         duration = pay.get("duration_ms")
                         if type(duration) in (int, float) and 0 <= duration < float("inf"):
@@ -226,6 +238,8 @@ def analyze_file(path: Path, project_filter: str = "") -> dict | None:
     except OSError:
         return None
 
+    if replaying_parent:
+        return {"status": "incomplete", "issue": "unresolved_fork"}
     project = cwd or "-"
     if project_filter not in project.lower():
         return None
@@ -431,14 +445,25 @@ def main() -> int:
         if not files:
             return empty("Current Codex conversation log unavailable; skipping statistics.")
     rows = []
+    unresolved = 0
     proj_filter = args.project.lower()
     for f in files:
         if len(rows) >= (args.limit or 1):
             break
         r = analyze_file(f, proj_filter)
-        if r:
+        if r and r.get("issue") == "unresolved_fork":
+            unresolved += 1
+        elif r:
             rows.append(r)
 
+    if unresolved:
+        if not args.as_json:
+            print(f"Incomplete: excluded {unresolved} sessions with unresolved fork boundaries.")
+        if not rows:
+            if args.as_json:
+                print(json.dumps(dict(mode="codex", status="incomplete", sessions=[],
+                                      issues={"unresolved_fork": unresolved})))
+            return 0
     if not rows:
         return empty("No active Codex session metrics found.")
 
@@ -473,7 +498,8 @@ def main() -> int:
         cold_refs = [ref for ref in all_skill_references() if merged_hits.get(ref, 0) == 0] if show_cold else []
         payload = {
             "mode": "codex",
-            "status": "ok",
+            "status": "incomplete" if unresolved else "ok",
+            "issues": {"unresolved_fork": unresolved} if unresolved else {},
             "sessions": rows,
             "average": {
                 "peak_k": avg_peak,
