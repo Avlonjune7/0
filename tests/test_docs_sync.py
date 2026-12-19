@@ -70,3 +70,19 @@ class DocsSyncTest(unittest.TestCase):
         self.assertIn("documentation update", self.run_check())
         self.write("README.md", "启动方式")
         self.run_check("--expect", "README.md", "启动方式", ok=True)
+
+    def test_contract_and_config_changes_require_documentation(self):
+        self.write("package-lock.json", '{"lockfileVersion": 3}')
+        self.run_check(ok=True)
+        for name, content in (
+            ("openapi.yaml", "openapi: 3.1.0\n"),
+            ("schema.json", '{"type": "object"}'),
+            ("Dockerfile", "FROM python:3.12-slim\n"),
+        ):
+            with self.subTest(file=name):
+                self.write(name, content)
+                self.assertIn("documentation update", self.run_check())
+                (self.root / name).unlink()
+        self.write("openapi.yaml", "openapi: 3.1.0\n")
+        self.write("docs/API.md", "OpenAPI 3.1")
+        self.run_check("--expect", "docs/API.md", "OpenAPI 3.1", ok=True)

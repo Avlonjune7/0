@@ -6,7 +6,17 @@ import sys
 
 DOCS = {".md", ".mdx", ".rst", ".adoc", ".txt"}
 CODE = set(".py .js .mjs .cjs .ts .tsx .jsx .vue .svelte .html .css .scss .go .rs .c .h .cpp "
-           ".cc .hpp .cs .java .kt .swift .dart .php .rb .sh .ps1 .psm1 .cmd .bat .sql .rules".split())
+           ".cc .hpp .cs .java .kt .swift .dart .php .rb .sh .ps1 .psm1 .cmd .bat .sql .rules "
+           ".json .yaml .yml .toml .ini .cfg .proto .graphql .gql .tf .tfvars .hcl .dockerfile".split())
+CONFIG_NAMES = {"dockerfile", "makefile", "justfile", "procfile"}
+LOCKFILES = {"package-lock.json", "pnpm-lock.yaml", "npm-shrinkwrap.json"}
+
+
+def is_tracked_source(path: Path) -> bool:
+    name = path.name.casefold()
+    if name in LOCKFILES:
+        return False
+    return path.suffix.lower() in CODE or name in CONFIG_NAMES
 
 
 def check(root, base, staged, expected, forbidden):
@@ -54,7 +64,7 @@ def check(root, base, staged, expected, forbidden):
         return file.read_text(encoding="utf-8-sig")
 
     required = {Path(p) for p, _ in expected + forbidden}
-    if not required and not any(p.suffix.lower() in CODE for p in changed):
+    if not required and not any(is_tracked_source(p) for p in changed):
         return []
     candidates = required or {p for p in edited if p.suffix.lower() in DOCS}
     errors = []

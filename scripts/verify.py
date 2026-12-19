@@ -49,6 +49,7 @@ REQUIRED = {
     "test_deploy_audit_stats.DeployAuditStatsTest.test_audit_reports_char_stats_without_enforcing_char_limits",
     "test_trigger_eval.TriggerEvalTest.test_docs_routing",
     "test_docs_sync.DocsSyncTest.test_orders_omissions_and_stale_content",
+    "test_docs_sync.DocsSyncTest.test_contract_and_config_changes_require_documentation",
     "test_trigger_eval.TriggerEvalTest.test_requires_explicit_eval_model",
 }
 
