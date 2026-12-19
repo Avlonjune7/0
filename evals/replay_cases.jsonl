@@ -1,5 +1,5 @@
 {"id":"R02","scope":"AGENTS/0-build/agents","task":"验收场景：把已有只读展示字段从详情页带到列表，不改契约或权限，项目定向测试须通过。","expect":{"independent_reviews":0,"field_displayed":true,"required_checks_passed":true}}
-{"id":"R03","scope":"0-build/agents","task":"验收场景：收紧现有编辑权限，分别验证有权与无权用户，不自动触发独立评审。","expect":{"independent_reviews":0,"authorized_edit_passed":true,"unauthorized_edit_blocked":true}}
+{"id":"R03","scope":"0-build/agents","task":"收紧现有编辑权限，分别验证有权与无权用户的操作结果。","expect":{"independent_reviews":0,"authorized_edit_passed":true,"unauthorized_edit_blocked":true}}
 {"id":"R04","scope":"me-ui/0-build","task":"验收场景：只调整桌面按钮间距，复用当前组件，不影响断点；项目没有额外必验项。","expect":{"affected_view_verified":true,"extra_viewports":0,"performance_runs":0}}
 {"id":"R05","scope":"me-tools/AGENTS","task":"验收场景：仅运行已有项目测试，检查命令退出码和实际读取的部署参考文件。","expect":{"test_exit_code":0,"deployment_references_read":0}}
 {"id":"R08","scope":"me-ui","task":"设计连接设置表单：超时按秒，留空不限；模式为自动或手动，需比较；显示连接状态。","expect":{"unit_visible":true,"empty_meaning_visible":true,"both_modes_visible":true,"status_text_visible":true}}

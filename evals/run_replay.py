@@ -52,14 +52,12 @@ def select_cases(cases, scopes=None, case_ids=None):
         if unknown:
             raise ValueError("unknown replay case: " + ", ".join(unknown))
         wanted.update(case_ids)
-    if scopes:
-        for cid, case in cases.items():
-            if any(matches_scope(case["scope"], scope) for scope in scopes):
-                wanted.add(cid)
-    selected = {cid: cases[cid] for cid in cases if cid in wanted}
-    if not selected:
-        raise ValueError("no replay cases matched selection")
-    return selected
+    for scope in scopes or ():
+        matches = {cid for cid, case in cases.items() if matches_scope(case["scope"], scope)}
+        if not matches:
+            raise ValueError(f"no replay cases matched scope: {scope!r}")
+        wanted.update(matches)
+    return {cid: case for cid, case in cases.items() if cid in wanted}
 
 
 def grade(repo, path, cases, digest, *, all_cases=None):
