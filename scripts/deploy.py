@@ -1,7 +1,7 @@
 """Mirror this repository's 0-* and me-* skills and global agent config into local agent directories.
 
 By default, syncs both:
-1. The managed skill folders (cc-switch, Codex, Antigravity, optional Gemini CLI), preserving unknown local content.
+1. The managed skill folders (cc-switch, Codex, Antigravity), preserving unknown local content.
 2. Global AGENTS.md, subagent definitions, execpolicy rules, and git-guard hooks (via scripts/install.py).
 """
 import argparse
@@ -29,9 +29,6 @@ PRIMARY_TARGETS = [
     Path(r"D:\DATA\cc switch\skills"),
     HOME / ".codex" / "skills",
     HOME / ".gemini" / "config" / "skills",
-]
-OPTIONAL_TARGETS = [
-    HOME / ".gemini" / "skills",
 ]
 SUMMARY_LIMIT = 20
 
@@ -199,11 +196,7 @@ def resolve_targets(explicit: list[Path] | None, check: bool = False) -> tuple[l
         found = [p for p in explicit if p.is_dir()]
         missing = [p for p in explicit if not p.is_dir()]
         return found, missing
-    found = [p for p in PRIMARY_TARGETS if os.path.lexists(p)]
-    for opt in OPTIONAL_TARGETS:
-        if os.path.lexists(opt) and opt not in found:
-            found.append(opt)
-    return found, []
+    return [p for p in PRIMARY_TARGETS if os.path.lexists(p)], []
 
 
 def validate_sources(trees) -> None:

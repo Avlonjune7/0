@@ -44,7 +44,7 @@ class TriggerEvalTest(unittest.TestCase):
         cases = {c["id"]: c["expected"] for c in router.load_cases(router.TRIGGERS_MD)}
         for case in ("T-22", "T-30"):
             self.assertEqual(cases[case], "me-tools")
-        for case in ("T-20", "T-21", "T-26", "T-29", "T-33", "T-39"):
+        for case in ("T-20", "T-21", "T-26", "T-29", "T-33", "T-39", "T-46", "T-47"):
             self.assertEqual(cases[case], "me-docs")
         for case in ("T-27", "T-28", "T-40", "T-41", "T-42"):
             self.assertEqual(cases[case], "none")

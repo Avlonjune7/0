@@ -74,7 +74,7 @@ flowchart LR
 | [0-optimize](skills/0-optimize/SKILL.md) | 手动点名 | 排查开销、简化架构或[只读扫描工作区](skills/0-optimize/references/workspace.md) |
 | [0-handoff](skills/0-handoff/SKILL.md) | 手动点名 | 换工具、工作目录或任务分支时交接 |
 | [0-learn](skills/0-learn/SKILL.md) | 手动点名 | 复盘当前会话或按[项目](skills/0-learn/references/project.md)跨会话复盘，提炼可复用经验 |
-| [me-docs](skills/me-docs/SKILL.md) | 自动触发 | 轻量接入、漂移核对、深度建档、文档整理。新建或重写首页用[根 README 模板](skills/me-docs/assets/root-readme.md) |
+| [me-docs](skills/me-docs/SKILL.md) | 自动触发 | 文档建设（轻量接入、深度建档、[根 README](skills/me-docs/assets/root-readme.md)）与文档维护（漂移核对、整理）。完整接入项目时自动联动 [Git 接入](skills/me-tools/references/git-setup.md) |
 | [me-ui](skills/me-ui/SKILL.md) | 自动触发 | 视觉选型、组件与页面验收，按需查品牌和风格参考 |
 | [me-tools](skills/me-tools/SKILL.md) | 自动触发 | Git 接入、工具排障、构建打包与私有服务发版 |
 
@@ -116,7 +116,7 @@ flowchart LR
 | --- | --- |
 | Codex | 全局规则、子代理、命令策略、Git 护栏和技能 |
 | Antigravity | 全局规则、Git 护栏和技能 |
-| Gemini CLI、cc-switch | 仅同步已有技能目录 |
+| cc-switch | 仅同步已有技能目录 |
 
 - **限定范围同步**：Codex 和 Antigravity 也只向已有技能目录分发。仅传 `--skill` 时每个技能名传一次，不改全局配置、不清理退役技能；限定全局项时可传 `--global-item`（类别如 `agents-md`、`roles`、`git-guard`、`rules`，或相对路径如 `agents/worker.toml`）。两者可组合，如 `--skill me-tools --global-item agents-md`。预览通过后只去掉 `--check`，保持提交和范围不变。
 - **本机修改保护**。成功同步后，脚本在每个实体技能目录旁记录 `.<技能名>.sync.sha256`，在每个受管全局文件旁记录 `.<文件名>.sync.sha256`。新安装或内容已一致时可自动建立基线，预览不写入。客户端与来源有差异时，只更新仍匹配上次记录的项。本机新增、修改或删除文件时保留现场，先核实并合并差异。

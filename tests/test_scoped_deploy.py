@@ -105,7 +105,6 @@ class ScopedDeployTests(unittest.TestCase):
         argv = ["deploy", "--skill", "me-tools", "--global-item", "agents-md"]
         self.enterContext(patch.object(sys, "argv", argv))
         self.enterContext(patch.object(deploy_mod, "PRIMARY_TARGETS", [self.first]))
-        self.enterContext(patch.object(deploy_mod, "OPTIONAL_TARGETS", []))
         swap = deploy_mod.safe_replace_dir
 
         def early_edit(src, dst, expected):
@@ -137,7 +136,6 @@ class ScopedDeployTests(unittest.TestCase):
 
         with patch.object(sys, "argv", ["deploy", "--skill", "me-tools", "--global-item", "rules"]), \
              patch.object(deploy_mod, "PRIMARY_TARGETS", [self.first, self.second]), \
-             patch.object(deploy_mod, "OPTIONAL_TARGETS", []), \
              patch.object(deploy_mod, "deploy_global", side_effect=lose_client):
             self.assertEqual(deploy_mod.main(), 1)
         self.assertIn("target directory does not exist", self.out.getvalue())
@@ -153,7 +151,6 @@ class ScopedDeployTests(unittest.TestCase):
 
         with patch.object(sys, "argv", ["deploy", "--skill", "me-tools"]), \
              patch.object(deploy_mod, "PRIMARY_TARGETS", [self.first, self.second]), \
-             patch.object(deploy_mod, "OPTIONAL_TARGETS", []), \
              patch.object(deploy_mod, "safe_replace_dir", side_effect=lose_first_client):
             self.assertEqual(deploy_mod.main(), 1)
         self.assertIn("target directory does not exist", self.out.getvalue())
@@ -195,11 +192,19 @@ class ScopedDeployTests(unittest.TestCase):
             self.assertFalse((self.second / "me-tools").exists())
             self.assertEqual((self.first / "me-tools/SKILL.md").read_bytes(), b"first old")
 
+    def test_default_targets_are_limited_to_three_clients(self) -> None:
+        with patch("os.path.lexists", return_value=True):
+            active, _ = deploy_mod.resolve_targets(None)
+        self.assertCountEqual(active, [
+            Path(r"D:\DATA\cc switch\skills"),
+            Path.home() / ".codex" / "skills",
+            Path.home() / ".gemini" / "config" / "skills",
+        ])
+
     def test_invalid_default_root_blocks_other_writes(self) -> None:
         invalid = self.base / "invalid"
         missing = self.base / "missing"
-        with patch.object(deploy_mod, "PRIMARY_TARGETS", [self.first, missing]), \
-             patch.object(deploy_mod, "OPTIONAL_TARGETS", [invalid]):
+        with patch.object(deploy_mod, "PRIMARY_TARGETS", [self.first, missing, invalid]):
             invalid.write_bytes(b"file")
             self.assertEqual(deploy_mod.deploy(skills=["me-tools"]), 1)
             invalid.unlink()
