@@ -2,18 +2,18 @@
 
 把同一套开发规则和技能同步到本机 AI 客户端，用已批准的规格（Spec）定义预期，用验收条件（AC）核对交付。
 
-[快速安装](#快速安装) · [日常工作流](#日常工作流) · [技能导航](#技能导航) · [验收](#代码裁判) · [命令速查](#命令速查)
+[快速安装](#快速安装) · [日常工作流](#日常工作流) · [技能导航](#技能导航) · [代码裁判](#代码裁判) · [安全与授权](#安全与授权) · [持续进化](#持续进化) · [命令速查](#命令速查)
 
-<a id="设计哲学"></a>**把简单留给人，把复杂交给程序和 AI。** 明确的小改直接做。复杂任务由你决定范围和取舍，AI 实施、验证并按授权交付，生产更新由你执行。
+- <a id="设计哲学"></a>**分工哲学**：**把简单留给人，把复杂交给程序和 AI。** 明确的小改直接做；复杂任务由你决定范围和取舍，AI 实施、验证并按授权交付，生产更新由你执行。
+- **本机算力**：大批量工作优先交给本机程序，根据实际负载选择[并行、缓存与硬件加速](skills/me-tools/references/windows-and-cli.md#windows-批处理与硬件加速)，以验收结果一致、整体等待缩短且不影响日常操作为目标。
+- <a id="系统架构"></a>**架构分层**：[全局规则](global/AGENTS.md)随客户端分发，[仓库约定](AGENTS.md)只管这里；技能按需读取，能自动判定的要求交给脚本和测试。
 
-大批量工作优先交给本机程序。根据实际负载选择[并行、缓存与硬件加速](skills/me-tools/references/windows-and-cli.md#windows-批处理与硬件加速)，以验收结果一致、整体等待缩短且不影响日常操作为目标。
-
-<a id="系统架构"></a>[全局规则](global/AGENTS.md)随客户端分发，[仓库约定](AGENTS.md)只管这里。技能按需读取，能自动判定的要求交给脚本和测试。
+---
 
 <a id="首次安装"></a>
 ## 快速安装
 
-准备 Git、Python 3.11+ 和至少一个目标技能目录。首次在 PowerShell 中克隆仓库，预览本机差异。
+准备 Git、Python 3.11+ 和至少一个目标技能目录。首次在 PowerShell 中克隆仓库，先预览本机差异：
 
 ```powershell
 git clone https://github.com/Avlonjune7/0.git
@@ -21,16 +21,32 @@ Set-Location 0
 python -B scripts/deploy.py --check
 ```
 
-退出码 0 表示一致。返回 1 时加 `--verbose` 区分待同步项和错误，遇到错误先解决。**全量同步会覆盖受管技能、更新全局配置并清理退役目录。** 核对目标并保留本机独有内容后再执行。
+退出码 `0` 表示一致；返回 `1` 时加 `--verbose` 区分待同步项和错误，遇到错误先解决。
+
+> [!WARNING]
+> **全量同步会覆盖受管技能、更新全局配置并清理退役目录。** 请先核对目标并保留本机独有内容后再执行。
 
 ```powershell
 python -B scripts/deploy.py
 python -B scripts/deploy.py --check
 ```
 
-复查应返回 0，并列出与仓库一致的目标。只改一个技能时，用[限定同步](#命令速查)，无需全量写入。
+复查应返回 `0`，并列出与仓库一致的目标。只改一个技能时，用[限定同步](#命令速查)，无需全量写入。
+
+---
 
 ## 日常工作流
+
+```mermaid
+flowchart LR
+    A["讨论想法 / 写 Spec · 0-plan"] --> B{"人工批准"}
+    B --> C["实施与验收 · 0-build"]
+    C --> D["默认本地交付"]
+    C -->|"按一次授权"| E["推送 GitHub / 发布正式版"]
+    E --> F["生产更新由你执行"]
+    C -.->|"按需手动"| G["只读评审 · 0-review"]
+    C -.->|"按需复盘"| H["沉淀规则 · 0-learn"]
+```
 
 | 任务 | 操作 | 停止位置 |
 | --- | --- | --- |
@@ -40,55 +56,61 @@ python -B scripts/deploy.py --check
 | 仅推送 | 在开工指令后加「通过后推送 GitHub」 | 核对远端提交，不发版 |
 | 交付正式版 | 改为「通过后推送 GitHub 并发布正式版」 | 验证发行包，给出 Release 链接和适用的更新命令 |
 
-私有服务按[部署规范](skills/me-tools/references/server-deploy.md)在隔离环境验证。生产安装、迁移、更新和回滚由你操作。若推送或发版会自动改动生产，操作前停止。**版本已发布不代表生产已更新。**
+> [!IMPORTANT]
+> 私有服务按[部署规范](skills/me-tools/references/server-deploy.md)在隔离环境验证。生产安装、迁移、更新和回滚由你操作。若推送或发版会自动改动生产，操作前停止。**版本已发布不代表生产已更新。**
+
+---
 
 ## 技能导航
 
-Codex 用 `$技能名`，Antigravity 用 `/技能名`。六个 `0-*` 工作流按需点名，三个 `me-*` 技能可自动触发。
+> [!NOTE]
+> Codex 用 `$技能名`，Antigravity 用 `/技能名`。六个 `0-*` 工作流按需点名，三个 `me-*` 技能可自动触发。
 
-| 入口 | 适用场景 |
-| --- | --- |
-| [0-plan](skills/0-plan/SKILL.md) | 讨论目标，确定规格、边界和验收条件 |
-| [0-build](skills/0-build/SKILL.md) | 实施、验收，按授权推送和发版 |
-| [0-review](skills/0-review/SKILL.md) | 仅手动调用。未指定范围时默认[全项目收尾评审](skills/0-review/references/project.md)，指定对象时只审对应范围，默认只读 |
-| [0-optimize](skills/0-optimize/SKILL.md) | 排查开销、简化架构或[只读扫描工作区](skills/0-optimize/references/workspace.md) |
-| [0-handoff](skills/0-handoff/SKILL.md) | 换工具、工作目录或任务分支时交接 |
-| [0-learn](skills/0-learn/SKILL.md) | 复盘当前会话或按[项目](skills/0-learn/references/project.md)跨会话复盘，提炼可复用经验 |
-| [me-docs](skills/me-docs/SKILL.md) | 轻量接入、漂移核对、深度建档、文档整理。新建或重写首页用[根 README 模板](skills/me-docs/assets/root-readme.md) |
-| [me-ui](skills/me-ui/SKILL.md) | 视觉选型、组件与页面验收，按需查品牌和风格参考 |
-| [me-tools](skills/me-tools/SKILL.md) | Git 接入、工具排障、构建打包与私有服务发版 |
+| 入口 | 触发方式 | 适用场景 |
+| --- | --- | --- |
+| [0-plan](skills/0-plan/SKILL.md) | 手动点名 | 讨论目标，确定规格、边界和验收条件 |
+| [0-build](skills/0-build/SKILL.md) | 手动点名 | 实施、验收，按授权推送和发版 |
+| [0-review](skills/0-review/SKILL.md) | 手动点名 | 仅手动调用。未指定范围时默认[全项目收尾评审](skills/0-review/references/project.md)，指定对象时只审对应范围，默认只读 |
+| [0-optimize](skills/0-optimize/SKILL.md) | 手动点名 | 排查开销、简化架构或[只读扫描工作区](skills/0-optimize/references/workspace.md) |
+| [0-handoff](skills/0-handoff/SKILL.md) | 手动点名 | 换工具、工作目录或任务分支时交接 |
+| [0-learn](skills/0-learn/SKILL.md) | 手动点名 | 复盘当前会话或按[项目](skills/0-learn/references/project.md)跨会话复盘，提炼可复用经验 |
+| [me-docs](skills/me-docs/SKILL.md) | 自动触发 | 轻量接入、漂移核对、深度建档、文档整理。新建或重写首页用[根 README 模板](skills/me-docs/assets/root-readme.md) |
+| [me-ui](skills/me-ui/SKILL.md) | 自动触发 | 视觉选型、组件与页面验收，按需查品牌和风格参考 |
+| [me-tools](skills/me-tools/SKILL.md) | 自动触发 | Git 接入、工具排障、构建打包与私有服务发版 |
+
+---
 
 ## 代码裁判
 
 按 AC 对照规格、实际实现、验证结果和相关文档。未实现、未验证、未发布分别标明。README 只介绍对应版本可用的功能，证据留在原记录。
 
-- 先找[项目总验收入口](skills/0-build/references/verify.md)。已有等价检查就复用，缺口用反例复测。同类错误自修两轮仍未通过就暂停。
-- 本仓库的[总验收](scripts/verify.py)先运行 Ruff，再用独立进程并行执行部署与技能审计测试、会话复盘测试和其余单测。空测试集、全跳过、缺必验项或任何失败均无法通过。推送不会代跑验收。
-- 运行效果单独核实。例如保存设置后重新进入页面，确认值仍在。禁止通过删用例、放宽断言或缩小范围换取通过。
+- **项目验收与熔断**：先找[项目总验收入口](skills/0-build/references/verify.md)。已有等价检查就复用，缺口用反例复测；同类错误自修两轮仍未通过就暂停。
+- **本仓库总验收**：[总验收](scripts/verify.py)先运行 Ruff，再用独立进程并行执行部署与技能审计测试、会话复盘测试和其余单测。空测试集、全跳过、缺必验项或任何失败均无法通过，推送不会代跑验收。
+- **运行态核实**：运行效果单独核实（例如保存设置后重新进入页面，确认值仍在）。禁止通过删用例、放宽断言或缩小范围换取通过。
 
 ## 安全与授权
 
-- 只暂存授权路径。根 `PRIVATE.md` 或已有 `ssh.md` 留在本机，默认不读、不提交、不打包、不发布。
-- [命令策略](rules/default.rules)和 [Git 护栏](hooks/git_guard.py)限制常见高风险操作。Codex Code Mode 仅检查 `exec_command` 的直接 `cmd` 字符串，动态命令可能漏检。
-- 角色只读属于行为约定。需要强制隔离时见 [Windows MXC 示例](skills/0-review/references/git-scope.md#windows-只读隔离)。
+- **私有资料边界**：只暂存授权路径。根 `PRIVATE.md` 或已有 `ssh.md` 留在本机，默认不读、不提交、不打包、不发布。
+- **双层命令护栏**：[命令策略](rules/default.rules)和 [Git 护栏](hooks/git_guard.py)限制常见高风险操作。Codex Code Mode 仅检查 `exec_command` 的直接 `cmd` 字符串，动态命令可能漏检。
+- **只读隔离**：角色只读属于行为约定；需要文件系统级强制隔离时，见 [Windows MXC 示例](skills/0-review/references/git-scope.md#windows-只读隔离)。
 
 ## 上下文与效率
 
-简单任务由主会话直接处理。大型任务优先启动影响整体交付的关键工作。能独立验收、写入互不重叠且明显省时的任务优先并行。专项调查和实施优先交给 [Explorer](agents/explorer.toml) 和 [Worker](agents/worker.toml)，需要长期独立上下文时使用关联目标项目目录的独立会话。主会话按依赖和资源占用调整并发，负责公共契约、集成和最终验收。
-
-调查只读，委派不扩大授权。仅在用户主动调用 `0-review` 或明确要求独立评审时，才由无历史只读 [Reviewer](agents/reviewer.toml) 执行。其他工作流不自动触发。
+- **分工与并行**：简单任务由主会话直接处理；大型任务优先启动影响整体交付的关键工作，能独立验收、写入互不重叠且明显省时的任务优先并行。
+- **角色协作**：专项调查和实施优先交给 [Explorer](agents/explorer.toml) 和 [Worker](agents/worker.toml)，需要长期独立上下文时使用关联目标项目目录的独立会话。主会话按依赖和资源占用调整并发，负责公共契约、集成和最终验收。
+- **手动独评边界**：调查只读，委派不扩大授权。仅在用户主动调用 `0-review` 或明确要求独立评审时，才由无历史只读 [Reviewer](agents/reviewer.toml) 执行，其他工作流不自动触发。
 
 ## 持续进化
 
-`$0-learn` 默认复盘当前会话全程及可归属的子代理。`$0-learn 复盘整个项目` 或 `$0-learn 复盘最近一周` 按项目跨会话查证。先给报告，值得沉淀时再列提案和交付范围。确认提案后，验收通过即提交、推送 `Avlonjune7/0` 的 `main` 并同步本机受影响范围（冲突时停止），不再二次询问。业务仓库默认仅本地修改和验证，推送和发版另需明确授权。
+- **复盘与一次授权闭环**：`$0-learn` 默认复盘当前会话全程及可归属的子代理；`$0-learn 复盘整个项目` 或 `$0-learn 复盘最近一周` 按项目跨会话查证。先给报告，值得沉淀时再列提案和交付范围。确认提案后，验收通过即提交、推送 `Avlonjune7/0` 的 `main` 并同步本机受影响范围（冲突时停止），不再二次询问。业务仓库默认仅本地修改和验证，推送和发版另需明确授权。
+- <a id="新模型发布后"></a>**新模型对照评估**：新模型发布后，固定客户端、模型、起点和任务，只替换待测规则。先比首轮完成、返工和越权，再用[统计脚本](skills/0-learn/scripts/stats.py)比较耗时、非缓存输入和工具次数。
+- **回放与触发校验**：[场景回放](evals/run_replay.py)按实际观察证据判分，支持按范围或用例筛选；[触发评估](evals/triggers.md)只测描述分类，客户端是否加载需另验；`--dry-run` 仅检查清单。
 
-<a id="新模型发布后"></a>新模型发布后，固定客户端、模型、起点和任务，只替换待测规则。先比首轮完成、返工和越权，再用[统计脚本](skills/0-learn/scripts/stats.py)比较耗时、非缓存输入和工具次数。
-
-[场景回放](evals/run_replay.py)按实际观察证据判分。[触发评估](evals/triggers.md)只测描述分类，客户端是否加载需另验。`--dry-run` 仅检查清单。
+---
 
 ## 安装与维护
 
-[分发脚本](scripts/deploy.py)从仓库同步到本机。[安装脚本](scripts/install.py)保留个人 `config.toml` 和无关钩子。支持范围如下。
+[分发脚本](scripts/deploy.py)从仓库同步到本机，[安装脚本](scripts/install.py)保留个人 `config.toml` 和无关钩子。支持范围如下：
 
 | 客户端 | 同步内容 |
 | --- | --- |
@@ -96,11 +118,9 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。六个 `0-*` 工作流�
 | Antigravity | 全局规则、Git 护栏和技能 |
 | Gemini CLI、cc-switch | 仅同步已有技能目录 |
 
-Codex 和 Antigravity 也只向已有技能目录分发。限定技能时每个名称传一次 `--skill`，不改全局配置、不清理退役技能。先预览，再去掉 `--check` 执行，最后按原范围复查。
-
-共享联接只能指向本次选中的同名实体目录。遇到错指、断链或受管技能遗留的 `.bak`、`.tmp` 时先保留现场。同步逐目录替换，已成功的目录不会整批回滚。
-
-技能审计允许退役目录仅残留 Python 字节码缓存。发现源码、未知文件或联接仍会报错。审计不会删文件，全量同步仍会清理客户端的退役目录。
+- **限定范围同步**：Codex 和 Antigravity 也只向已有技能目录分发。限定技能时每个名称传一次 `--skill`，不改全局配置、不清理退役技能；先预览，再去掉 `--check` 执行，最后按原范围复查。
+- **联接与现场保护**：共享联接只能指向本次选中的同名实体目录。遇到错指、断链或受管技能遗留的 `.bak`、`.tmp` 时先保留现场。同步逐目录替换，已成功的目录不会整批回滚。
+- **退役目录审计**：技能审计允许退役目录仅残留 Python 字节码缓存，发现源码、未知文件或联接仍会报错。审计不会删文件，全量同步仍会清理客户端的退役目录。
 
 ### 命令速查
 
@@ -115,5 +135,7 @@ Codex 和 Antigravity 也只向已有技能目录分发。限定技能时每个�
 | 只预览全局规则、角色与护栏 | `python -B scripts/deploy.py --global-only --check` |
 | 审计技能与字符统计 | `python -B skills/0-learn/scripts/audit_skills.py --repo-root . --stats` |
 | 校验回放清单 | `python -B evals/run_replay.py --dry-run`（可加 `--scope` / `--case`） |
+
+---
 
 [MIT License](LICENSE)
