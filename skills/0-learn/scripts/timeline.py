@@ -1,5 +1,6 @@
 """Index one conversation and verifiable descendants. No command text or tool output."""
 import argparse
+from bisect import bisect_left
 from collections import Counter, deque
 from datetime import datetime
 import json
@@ -481,11 +482,21 @@ def main():
                 parser.error("expected an inclusive positive line range")
     report = collect(args.transcript, args.read, include_stats=args.stats)
     if args.read:
+        # Check each request against the final dialogue after inherited and mirrored events are removed.
+        lines = {}
         for record in report["sessions"]:
             record["events"] = [e for e in record["events"] if e[1] in ("user", "assistant") and len(e) == 3]
-        if not any(record["events"] for record in report["sessions"]):
-            report["status"] = "unavailable"
-            report["issues"]["no_matching_messages"] = 1
+            lines[record["id"]] = [e[0] for e in record["events"]]
+        missing = []
+        for i, (sid, start, end) in enumerate(args.read, 1):
+            available = lines.get(sid, ())
+            pos = bisect_left(available, int(start))
+            if pos == len(available) or available[pos] > int(end):
+                missing.append(i)
+        if missing:
+            report["status"] = "partial" if any(lines.values()) else "unavailable"
+            report["issues"]["no_matching_messages"] = len(missing)
+            report["unmatched_reads"] = missing
     print(json.dumps(report, ensure_ascii=False, separators=(",", ":")))
 
 

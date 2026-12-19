@@ -166,6 +166,17 @@ class TimelineTest(unittest.TestCase):
         self.assertEqual(root_events, [[2, "user", "首段需求"], [5, "user", "中途纠正"], [6, "assistant", "最终确认"]])
         self.assertEqual(child_events, [[2, "assistant", "子代理修复完成"]])
 
+    def test_batch_reports_each_unmatched_range_without_expanding_scope(self):
+        self.write(self.root, meta(self.root), event("user_message", message="纠正"), command(0))
+        self.write(self.other, meta(self.other), event("user_message", message="private unrelated"))
+        missing = ["--read", self.root, "3", "3", "--read", self.other, "1", "2"]
+        result = self.cli("--read", self.root, "1", "2", *missing, "--read", self.root, "2", "2")
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(result["issues"]["no_matching_messages"], 2)
+        self.assertEqual(result["unmatched_reads"], [2, 3])
+        self.assertEqual([r["events"] for r in result["sessions"]], [[[2, "user", "纠正"]]])
+        self.assertEqual(self.cli(*missing)["status"], "unavailable")
+
     def test_chain_stats_separates_main_subagents_and_merges_wall_clock(self):
         child2 = str(uuid4())
 

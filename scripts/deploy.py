@@ -51,19 +51,16 @@ def is_reparse_or_link(p: Path) -> bool:
 
 
 def resolve_revision(revision: str = "HEAD") -> str:
-    if revision == "HEAD":
-        proc = subprocess.run(
-            ["git", "-C", str(REPO_ROOT), "rev-parse", "--verify", "HEAD^{commit}"],
-            capture_output=True,
-            text=True,
-        )
-        sha = proc.stdout.strip()
-        if proc.returncode or not re.fullmatch(r"[0-9a-f]{40}", sha):
-            raise DeployError(f"cannot resolve HEAD commit in {REPO_ROOT}")
-        return sha
-    if not re.fullmatch(r"[0-9a-f]{40}", revision):
-        raise DeployError("expected a full base commit ID")
-    return revision
+    if revision != "HEAD" and not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise DeployError("expected HEAD or a full commit ID")
+    proc = subprocess.run(
+        ["git", "-C", str(REPO_ROOT), "rev-parse", "--verify", f"{revision}^{{commit}}"],
+        capture_output=True, text=True,
+    )
+    sha = proc.stdout.strip()
+    if proc.returncode or not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise DeployError(f"cannot resolve commit {revision} in {REPO_ROOT}")
+    return sha
 
 
 def snapshot(names, revision="HEAD"):
@@ -198,7 +195,7 @@ def safe_replace_dir(src, dst: Path, expected) -> None:
 
 
 def resolve_targets(explicit: list[Path] | None, check: bool = False) -> tuple[list[Path], list[Path]]:
-    if explicit:
+    if explicit is not None:
         found = [p for p in explicit if p.is_dir()]
         missing = [p for p in explicit if not p.is_dir()]
         return found, missing
@@ -385,6 +382,7 @@ def main() -> int:
     ap.add_argument("--target", action="append", type=Path, help="explicit target skill root(s) (implies --skills-only)")
     ap.add_argument("--skill", action="append", choices=SKILLS, help="sync only the selected skill(s); repeatable")
     ap.add_argument("--global-item", action="append", help="sync only selected global group(s) or repo-relative path(s); repeatable")
+    ap.add_argument("--revision", default="HEAD", help="use the same approved commit ID for preview and deployment")
     ap.add_argument("--base", help="previously verified full commit for clients without a sync baseline")
     ap.add_argument("--verbose", action="store_true", help="list individual skill file differences")
     mode = ap.add_mutually_exclusive_group()
@@ -404,28 +402,29 @@ def main() -> int:
     )
 
     try:
-        rev = resolve_revision("HEAD")
+        rev = resolve_revision(args.revision)
     except DeployError as exc:
         print(f"ERROR: {exc}")
         return 1
 
     rc = 0
     if run_skills:
-        rc |= deploy(
-            args.target,
-            check=args.check,
-            skills=args.skill,
-            verbose=args.verbose,
-            recheck=True,
-            base=args.base,
-            revision=rev,
-        )
+        targets = args.target
+        if run_global and not args.check:
+            # Keep the original clients even if a directory vanishes during global installation.
+            targets, _ = resolve_targets(None)
+        rc |= deploy(targets, check=args.check, skills=args.skill, verbose=args.verbose,
+                     recheck=True, base=args.base, revision=rev)
         if rc and not args.check:
             return 1
     if run_global:
         rc |= deploy_global(check=args.check, revision=rev, items=args.global_item, base=args.base)
         if not args.check and not rc:
             rc |= deploy_global(check=True, revision=rev, items=args.global_item, base=args.base)
+            if run_skills and not rc:
+                # The first readback gates global writes. Catch later edits without writing again.
+                print("Rechecking skills after global installation...")
+                rc |= deploy(targets, check=True, skills=args.skill, verbose=args.verbose, revision=rev)
     return 1 if rc else 0
 
 
