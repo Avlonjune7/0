@@ -74,7 +74,7 @@ flowchart LR
 | [0-optimize](skills/0-optimize/SKILL.md) | 手动点名 | 排查开销、简化架构或[只读扫描工作区](skills/0-optimize/references/workspace.md) |
 | [0-handoff](skills/0-handoff/SKILL.md) | 手动点名 | 换工具、工作目录或任务分支时交接 |
 | [0-learn](skills/0-learn/SKILL.md) | 手动点名 | 复盘当前会话或按[项目](skills/0-learn/references/project.md)跨会话复盘，提炼可复用经验 |
-| [me-docs](skills/me-docs/SKILL.md) | 自动触发 | 文档建设（轻量接入、深度建档、[根 README](skills/me-docs/assets/root-readme.md)）与文档维护（随改动同步、漂移核对、整理）。完整接入项目时自动联动 [Git 接入](skills/me-tools/references/git-setup.md) |
+| [me-docs](skills/me-docs/SKILL.md) | 自动触发 | 文档建设（轻量接入、深度建档、[根 README](skills/me-docs/assets/root-readme.md)）与文档维护（[源码同步验收](skills/me-docs/references/sync.md)、漂移核对、整理）。完整接入项目时自动联动 [Git 接入](skills/me-tools/references/git-setup.md) |
 | [me-ui](skills/me-ui/SKILL.md) | 自动触发 | 视觉选型、组件与页面验收，按需查品牌和风格参考 |
 | [me-tools](skills/me-tools/SKILL.md) | 自动触发 | Git 接入、工具排障、构建打包与私有服务发版 |
 
@@ -82,10 +82,11 @@ flowchart LR
 
 ## 代码裁判
 
-按[全局约定](global/AGENTS.md#执行)随改动同步受影响的说明，提交或交付前按最终差异补漏。按 AC 对照规格、实际实现、验证结果和相关文档。未实现、未验证、未发布分别标明。README 只介绍对应版本可用的功能，证据留在原记录。
+按[全局 SDD 约定](global/AGENTS.md#执行)，改源码必用 `me-docs` 同步所有受影响文档，纯重构也要更新验收记录。提交或交付前逐项核对已批 Spec（无 Spec 时用明确需求）、实现、测试与文档。未实现、未验证、未发布分别标明。README 只介绍对应版本可用的功能，证据留在原记录。
 
 - **项目验收与排障**：按影响选择[验证范围](skills/0-build/references/verify.md)，复用有效结果。同类错误两轮未解时重新核实原因，换可行路径继续。发版遇到临时故障先核对远端，只重试可安全恢复的步骤。
-- **本仓库总验收**：[总验收](scripts/verify.py)先运行 Ruff，再用独立进程并行执行部署与技能审计测试、会话复盘测试和其余单测。空测试集、全跳过、缺必验项或任何失败均无法通过，推送不会代跑验收。
+- **本仓库总验收**：[总验收](scripts/verify.py)先检查工作区和暂存区的源码变更是否带文档，再运行 Ruff，用独立进程并行执行部署与技能审计测试、会话复盘测试和其余单测。空测试集、全跳过、缺必验项或任何失败均无法通过，推送不会代跑验收。
+- **文档验收**。总入口的差异检查只守住最低要求。按[同步验收](skills/me-docs/references/sync.md)从 AC 确定受影响文件，用 `--expect` 和 `--forbid` 检查新旧事实，再核对语义与引用。其他项目按技能指引调用。检查失败不得交付，脚本不安装 Git 钩子。
 - **运行态核实**：运行效果单独核实（例如保存设置后重新进入页面，确认值仍在）。禁止通过删用例、放宽断言或缩小范围换取通过。
 
 ## 安全与授权

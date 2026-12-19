@@ -48,6 +48,7 @@ REQUIRED = {
     "test_deploy_audit_stats.DeployAuditStatsTest.test_audit_requires_root_readme_even_if_references_disappear",
     "test_deploy_audit_stats.DeployAuditStatsTest.test_audit_reports_char_stats_without_enforcing_char_limits",
     "test_trigger_eval.TriggerEvalTest.test_docs_routing",
+    "test_docs_sync.DocsSyncTest.test_orders_omissions_and_stale_content",
     "test_trigger_eval.TriggerEvalTest.test_requires_explicit_eval_model",
 }
 
@@ -131,6 +132,10 @@ def check_suite(suite, required, stream, *, parallel=False):
 
 
 def main() -> int:
+    sync = ROOT / "skills/me-docs/scripts/check_sync.py"
+    for scope in ([], ["--staged"]):
+        if subprocess.run([sys.executable, "-B", str(sync), *scope], cwd=ROOT).returncode:
+            return 1
     try:
         lint = subprocess.run(
             ["uvx", "ruff@0.17.7", "check", "--no-cache", "--select", "F811,F821", "."],
