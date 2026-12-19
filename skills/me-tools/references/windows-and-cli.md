@@ -1,6 +1,6 @@
 # Windows 安装、PATH 与打包
 
-已知命令直接执行。若本机有 `dev`，项目入口不明先用 `dev plan` 查看当前目录映射，核实等价后可用 `dev verify`。没有映射或工具就用项目原生入口。仅排查环境问题时用 `dev doctor --deep`，需要检查 Debian 测试机连接时才用 `dev doctor --ssh`。诊断不代替项目验收。
+项目验收入口查找与 `dev plan`/`dev verify` 映射见[项目验收](../../0-build/references/verify.md)。仅排查环境问题时用 `dev doctor --deep`，需要检查 Debian 测试机连接时才用 `dev doctor --ssh`；诊断不代替项目验收。
 
 - 额外安装 CLI 与工具链优先 WinGet；支持自选目录时装到 `D:\code\cli\<工具名>`（固定路径遵循工具约定，项目依赖跟随项目）。
 - 命令找不到时，核对当前进程与用户/系统 PATH 差异及已知入口（常用 `D:\code\cli`、WinGet 便携包 `D:\code\Portable\User`）。临时补 PATH 只改当前进程。配置 pnpm 时在各目标终端和项目目录核对 `packageManager`、`pnpm --version` 和 `pnpm store path`，避免只验证客户端内置版本。

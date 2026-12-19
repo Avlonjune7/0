@@ -21,4 +21,4 @@ disable-model-invocation: true
 
 先报业务影响和待拍板项，再列适用的四象限结果（Opportunities → Diagnostics → Passed），按收益排批次、目标、AC 和回滚方式。
 
-批准后按依赖分批实施，保留公共契约与业务语义，跳过已达标的非热点。每批独立构建、测试和回滚，未达预期回退本批。复用同版同配置同范围有效结果，补测缺失和受影响项。用 `baseline_snapshot.py --compare <before.json>` 与同口径实测简明交付前后对比。
+批准后按依赖分批实施，保留公共契约与业务语义，跳过已达标的非热点。每批独立构建、测试和回滚，未达预期回退本批，补测缺失和受影响项。用 `baseline_snapshot.py --compare <before.json>` 与同口径实测简明交付前后对比。
