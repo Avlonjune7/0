@@ -48,10 +48,6 @@ def digest(data: bytes) -> str:
     return hashlib.sha256(normalized(data)).hexdigest()
 
 
-def norm(p: Path) -> bytes:
-    return normalized(p.read_bytes()) if p.exists() else b""
-
-
 def baseline_path(dst: Path) -> Path:
     return dst.with_name(f".{dst.name}.sync.sha256")
 
@@ -67,14 +63,7 @@ def read_baseline(path: Path) -> str | None:
 
 
 def save_baseline(path: Path, value: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
-        tmp = Path(f.name)
-        f.write(value.encode())
-    try:
-        tmp.replace(path)
-    finally:
-        tmp.unlink(missing_ok=True)
+    write_atomic(path, value.encode())
 
 
 def write_atomic(dst: Path, data: bytes) -> None:
@@ -96,19 +85,16 @@ def backup_once(path: Path) -> None:
 
 
 def resolve_revision(revision: str = "HEAD", repo: Path = REPO) -> str:
-    if revision == "HEAD":
-        proc = subprocess.run(
-            ["git", "-C", str(repo), "rev-parse", "--verify", "HEAD^{commit}"],
-            capture_output=True,
-            text=True,
-        )
-        sha = proc.stdout.strip()
-        if proc.returncode or not re.fullmatch(r"[0-9a-f]{40}", sha):
-            raise InstallError(f"cannot resolve HEAD commit in {repo}")
-        return sha
-    if not re.fullmatch(r"[0-9a-f]{40}", revision):
-        raise InstallError("expected a full commit ID")
-    return revision
+    if revision != "HEAD" and not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise InstallError("expected HEAD or a full commit ID")
+    proc = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--verify", f"{revision}^{{commit}}"],
+        capture_output=True, text=True,
+    )
+    sha = proc.stdout.strip()
+    if proc.returncode or not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise InstallError(f"cannot resolve commit {revision} in {repo}")
+    return sha
 
 
 def _managed_group(rel: str) -> str | None:
@@ -149,15 +135,6 @@ def snapshot_global(revision: str = "HEAD", repo: Path = REPO) -> dict[str, byte
                 raise InstallError(f"cannot read archive entry: {item.name}")
             files[item.name] = extracted.read()
     return files
-
-
-def copies(codex_dir: Path = CODEX, agy_dir: Path = AGY) -> list[tuple[Path, Path]]:
-    global_rules = REPO / "global" / "AGENTS.md"
-    pairs = [(global_rules, codex_dir / "AGENTS.md"), (global_rules, agy_dir / "AGENTS.md")]
-    pairs += [(p, codex_dir / "agents" / p.name) for p in sorted((REPO / "agents").glob("*.toml"))]
-    pairs += [(REPO / "hooks" / GUARD, codex_dir / "hooks" / GUARD), (REPO / "hooks" / GUARD, agy_dir / "hooks" / GUARD)]
-    pairs += [(REPO / "rules" / "default.rules", codex_dir / "rules" / "default.rules")]
-    return pairs
 
 
 def _destination_map(rel: str, codex_dir: Path, agy_dir: Path) -> list[Path]:

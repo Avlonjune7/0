@@ -13,6 +13,7 @@ disable-model-invocation: true
 复用项目基线，从完整任务的入口与等待定位高频或秒级开销，单页卡顿只测目标页。
 
 - Agent 项目查常驻指令、技能、参考、工具返回、分工与重复验收。同任务先核质量，再比读取量、工具轮次和耗时。用 [stats.py](../0-learn/scripts/stats.py) 定位长输出、重复读和非零退出，回看原例。字符数或局部计时不能证明整体提速。
+- 资源影响决策时按[测量口径](references/audit-profiles.md#进程与并发)实测 CPU 时间、峰值内存及并发吞吐量。
 - 静态快照用 `python <本技能目录>/scripts/baseline_snapshot.py --out <before.json>`，注明截断。按[场景](references/audit-profiles.md)选动态指标，Web 测生产构建。
 - 对照源码、配置与脚本逐项查直接依赖、隐式加载和 peer 关系。在副本用同工具链仅刷新锁文件，扣除这部分变化。
 - UI 跨页查组件和状态字典，按字段、可选性、类型（含未导出别名）与调用语义比对。列明缺口，查重后再判 `Passed`。

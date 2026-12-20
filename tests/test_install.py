@@ -15,6 +15,25 @@ spec.loader.exec_module(install_mod)
 
 
 class InstallTest(unittest.TestCase):
+    def test_explicit_revision_must_resolve_to_a_commit(self):
+        head = install_mod.resolve_revision()
+        self.assertEqual(install_mod.resolve_revision(head), head)
+        for bad in ("main", head[:7], "0" * 40):
+            with self.subTest(revision=bad), self.assertRaises(install_mod.InstallError):
+                install_mod.resolve_revision(bad)
+
+    def test_invalid_baseline_is_preserved_and_atomic_failure_leaves_no_temp(self):
+        with TemporaryDirectory() as tmp:
+            marker = install_mod.baseline_path(Path(tmp) / "target")
+            marker.write_bytes(b"z" * 64)
+            with self.assertRaises(install_mod.InstallError):
+                install_mod.read_baseline(marker)
+            with patch.object(Path, "replace", side_effect=PermissionError("locked")):
+                with self.assertRaises(PermissionError):
+                    install_mod.save_baseline(marker, "b" * 64)
+            self.assertEqual(marker.read_bytes(), b"z" * 64)
+            self.assertEqual(list(marker.parent.iterdir()), [marker])
+
     def test_guard_conflict_skips_hook_merge_for_affected_client(self):
         for index in (0, 1):
             with self.subTest(client=index), TemporaryDirectory() as tmp, patch("sys.stdout", new_callable=io.StringIO) as out:

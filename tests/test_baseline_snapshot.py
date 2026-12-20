@@ -22,6 +22,40 @@ def load_snapshot_module():
 snapshot_mod = load_snapshot_module()
 
 
+class CommandMeasurementTest(unittest.TestCase):
+    def measure(self, *args):
+        script = WORKSPACE / "skills/0-optimize/scripts/measure.py"
+        return subprocess.run([sys.executable, "-B", str(script), "--", *args],
+                              capture_output=True, text=True, timeout=15)
+
+    def test_real_cpu_and_peak_with_child_output(self):
+        result = self.measure(sys.executable, "-B", "-c", """
+import sys, time
+data = b'x' * (24 * 1024 * 1024)
+start = time.process_time()
+while time.process_time() - start < 0.05:
+    pass
+print(sys.argv[1])
+""", "literal argument & spaces")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "literal argument & spaces\n")
+        metrics = json.loads(result.stderr)
+        self.assertEqual(metrics["scope"], "process" if sys.platform == "win32" else "waited_children")
+        self.assertGreater(metrics["wall_sec"], 0)
+        self.assertGreaterEqual(metrics["cpu_sec"], 0.04)
+        self.assertGreaterEqual(metrics["peak_rss_bytes"], 24 * 1024 * 1024)
+
+    def test_failure_and_launch_error_stay_distinct(self):
+        result = self.measure(sys.executable, "-B", "-c", "import sys; print('detail', file=sys.stderr); sys.exit(7)")
+        self.assertEqual(result.returncode, 7)
+        self.assertEqual(result.stderr.splitlines()[0], "detail")
+        self.assertEqual(json.loads(result.stderr.splitlines()[-1])["exit_code"], 7)
+        with TemporaryDirectory() as tmp:
+            missing = self.measure(str(Path(tmp) / "missing-executable"))
+        self.assertEqual(missing.returncode, 127)
+        self.assertIn("launch_error", json.loads(missing.stderr))
+
+
 class WorkspaceInventoryTest(unittest.TestCase):
     def setUp(self):
         self.root = Path(self.enterContext(TemporaryDirectory(prefix="workspace inventory ")))

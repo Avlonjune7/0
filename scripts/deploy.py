@@ -5,21 +5,31 @@ By default, syncs both:
 2. Global AGENTS.md, subagent definitions, execpolicy rules, and git-guard hooks (via scripts/install.py).
 """
 import argparse
+from functools import cache
 import hashlib
-import io
 import importlib.util
+import io
 import os
 import re
 import runpy
 import shutil
-import stat
 import subprocess
 import sys
 import tarfile
-import tempfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+if __package__:
+    from . import install
+else:
+    # Direct CLI and file-based loaders must use this checkout's installer.
+    spec = importlib.util.spec_from_file_location("install", REPO_ROOT / "scripts/install.py")
+    install = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(install)
+
+is_reparse_or_link = install.is_reparse_or_link
+normalized = install.normalized
+
 REPO_SKILLS = REPO_ROOT / "skills"
 CATALOG = runpy.run_path(str(REPO_SKILLS / "0-learn/scripts/skill_catalog.py"))
 SKILLS = CATALOG["SKILLS"]
@@ -37,27 +47,8 @@ class DeployError(RuntimeError):
     """A deployment precondition failed."""
 
 
-def is_reparse_or_link(p: Path) -> bool:
-    if p.is_symlink():
-        return True
-    try:
-        st = os.lstat(p)
-    except OSError:
-        return False
-    return bool(getattr(st, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0))
-
-
 def resolve_revision(revision: str = "HEAD") -> str:
-    if revision != "HEAD" and not re.fullmatch(r"[0-9a-f]{40}", revision):
-        raise DeployError("expected HEAD or a full commit ID")
-    proc = subprocess.run(
-        ["git", "-C", str(REPO_ROOT), "rev-parse", "--verify", f"{revision}^{{commit}}"],
-        capture_output=True, text=True,
-    )
-    sha = proc.stdout.strip()
-    if proc.returncode or not re.fullmatch(r"[0-9a-f]{40}", sha):
-        raise DeployError(f"cannot resolve commit {revision} in {REPO_ROOT}")
-    return sha
+    return install.resolve_revision(revision, REPO_ROOT)
 
 
 def snapshot(names, revision="HEAD"):
@@ -89,10 +80,6 @@ def local_tree(root):
             if p.is_file() and not (p.suffix == ".pyc" and p.parent.name == "__pycache__")}
 
 
-def normalized(data):
-    return data if b"\0" in data else data.replace(b"\r\n", b"\n")
-
-
 def fingerprint(tree):
     h = hashlib.sha256()
     for name, data in sorted(tree.items()):
@@ -105,26 +92,6 @@ def drift(src, dst):
     out += [f"- {r}" for r in sorted(dst.keys() - src.keys())]
     out += [f"~ {r}" for r in sorted(src.keys() & dst.keys()) if normalized(src[r]) != normalized(dst[r])]
     return out
-
-
-def read_baseline(path):
-    if not os.path.lexists(path):
-        return None
-    if not is_reparse_or_link(path) and path.is_file() and path.stat().st_size == 64:
-        data = path.read_bytes()
-        if re.fullmatch(b"[0-9a-f]{64}", data):
-            return data.decode()
-    raise DeployError(f"invalid sync baseline, preserved: {path}")
-
-
-def save_baseline(path, value):
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
-        tmp = Path(f.name)
-        f.write(value.encode())
-    try:
-        tmp.replace(path)
-    finally:
-        tmp.unlink(missing_ok=True)
 
 
 def assert_plain_tree(path: Path, *, optional: bool = False) -> None:
@@ -263,13 +230,15 @@ def deploy(
     recheck: bool = False,
     base: str | None = None,
     revision: str = "HEAD",
+    _read_source=None,
 ) -> int:
     names = tuple(dict.fromkeys(skills)) if skills is not None else SKILLS
     if not names or not set(names) <= set(SKILLS):
         print("ERROR: empty selection or unknown managed skill")
         return 1
     try:
-        sources = snapshot(names) if revision == "HEAD" else snapshot(names, revision)
+        read_source = _read_source or snapshot
+        sources = snapshot(names) if revision == "HEAD" else read_source(names, revision)
         validate_sources(sources)
         previous = snapshot(names, base) if base else {}
         active, missing = resolve_targets(targets, check=check)
@@ -284,8 +253,8 @@ def deploy(
         for dst, name in destinations.items():
             local = local_tree(dst)
             diff = drift(sources[name], local)
-            marker = dst.with_name(f".{name}.sync.sha256")
-            baseline = read_baseline(marker)
+            marker = install.baseline_path(dst)
+            baseline = install.read_baseline(marker)
             allowed = baseline
             if not allowed and name in previous:
                 allowed = fingerprint(previous[name])
@@ -329,7 +298,7 @@ def deploy(
                 safe_replace_dir(src, dst, local)
             stamp = fingerprint(src)
             if stamp != baseline:
-                save_baseline(marker, stamp)
+                install.save_baseline(marker, stamp)
         for p in retired:
             report(f"{p}: retired (empty directory)")
             if not check:
@@ -348,7 +317,8 @@ def deploy(
     if recheck and not check:
         # A default client may disappear between the write and the readback.
         print("Rechecking deployed skills...")
-        return deploy(active, check=True, skills=skills, verbose=verbose, revision=revision)
+        return deploy(active, check=True, skills=skills, verbose=verbose, revision=revision,
+                      _read_source=_read_source)
     return drift_code if check and pending else 0
 
 
@@ -363,10 +333,7 @@ def deploy_global(
     if not install_script.is_file():
         print(f"ERROR: missing global installer: {install_script}")
         return 1
-    spec = importlib.util.spec_from_file_location("install_mod", install_script)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod.run_install(check=check, revision=revision, items=items, base=base, repo=REPO_ROOT)
+    return install.run_install(check=check, revision=revision, items=items, base=base, repo=REPO_ROOT)
 
 
 def main() -> int:
@@ -396,18 +363,20 @@ def main() -> int:
 
     try:
         rev = resolve_revision(args.revision)
-    except DeployError as exc:
+    except install.InstallError as exc:
         print(f"ERROR: {exc}")
         return 1
 
     rc = 0
     if run_skills:
+        # Reuse the pinned Git tree only within this run. Always reread client files.
+        read_source = cache(snapshot)
         targets = args.target
         if run_global and not args.check:
             # Keep the original clients even if a directory vanishes during global installation.
             targets, _ = resolve_targets(None)
         rc |= deploy(targets, check=args.check, skills=args.skill, verbose=args.verbose,
-                     recheck=True, base=args.base, revision=rev)
+                     recheck=True, base=args.base, revision=rev, _read_source=read_source)
         if rc and not args.check:
             return 1
     if run_global:
@@ -417,7 +386,8 @@ def main() -> int:
             if run_skills and not rc:
                 # The first readback gates global writes. Catch later edits without writing again.
                 print("Rechecking skills after global installation...")
-                rc |= deploy(targets, check=True, skills=args.skill, verbose=args.verbose, revision=rev)
+                rc |= deploy(targets, check=True, skills=args.skill, verbose=args.verbose, revision=rev,
+                             _read_source=read_source)
     return 1 if rc else 0
 
 

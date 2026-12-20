@@ -100,6 +100,18 @@ class ScopedDeployTests(unittest.TestCase):
             write.assert_called_once()
         self.assertEqual(entry.read_text(encoding="utf-8"), "concurrent edit")
 
+    def test_only_source_is_reused_and_only_within_one_deployment(self):
+        argv = ["deploy", "--skill", "me-tools", "--global-item", "agents-md"]
+        with patch.object(sys, "argv", argv), patch.object(deploy_mod, "PRIMARY_TARGETS", [self.first]), \
+             patch.object(deploy_mod, "deploy_global", return_value=0), \
+             patch.object(deploy_mod, "local_tree", wraps=deploy_mod.local_tree) as reads:
+            for count in (1, 2):
+                reads.reset_mock()
+                self.assertEqual(deploy_mod.main(), 0)
+                self.assertEqual(self.snapshot.call_count, count)
+                target_reads = sum(call.args[0] == self.first / "me-tools" for call in reads.call_args_list)
+                self.assertGreaterEqual(target_reads, 3)  # preflight, pre-global and final readback
+
     def test_combined_deploy_stops_on_early_drift_and_detects_late_drift(self):
         entry = self.first / "me-tools/SKILL.md"
         argv = ["deploy", "--skill", "me-tools", "--global-item", "agents-md"]

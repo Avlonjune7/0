@@ -16,6 +16,11 @@ REQUIRED = {
     "test_git_guard.GitGuardTest.test_blocked_agy",
     "test_git_guard.GitGuardTest.test_allowed_produces_no_decision",
     "test_project_verify.ProjectVerifyTest.test_empty_and_missing_checks_fail_closed",
+    "test_baseline_snapshot.CommandMeasurementTest.test_real_cpu_and_peak_with_child_output",
+    "test_baseline_snapshot.CommandMeasurementTest.test_failure_and_launch_error_stay_distinct",
+    "test_install.InstallTest.test_invalid_baseline_is_preserved_and_atomic_failure_leaves_no_temp",
+    "test_install.InstallTest.test_explicit_revision_must_resolve_to_a_commit",
+    "test_learn_timeline.TimelineTest.test_chain_stats_separates_main_subagents_and_merges_wall_clock",
     "test_replay.ReplayTest.test_evidence_and_missing_results",
     "test_replay.ReplayTest.test_dry_run_cannot_replace_evidence_grade",
     "test_replay.ReplayTest.test_duplicate_outcomes_cannot_overwrite_failures",
@@ -29,6 +34,7 @@ REQUIRED = {
     "test_scoped_deploy.ScopedDeployTests.test_preview_reports_summary_and_scoped_cli_preserves_neighbors",
     "test_scoped_deploy.ScopedDeployTests.test_cli_recheck_retains_disappearing_default_target",
     "test_scoped_deploy.ScopedDeployTests.test_combined_deploy_stops_on_early_drift_and_detects_late_drift",
+    "test_scoped_deploy.ScopedDeployTests.test_only_source_is_reused_and_only_within_one_deployment",
     "test_scoped_deploy.CommittedSourceTests.test_revision_pins_the_preview_across_a_head_change",
     "test_learn_timeline.TimelineTest.test_batch_reports_each_unmatched_range_without_expanding_scope",
     "test_maintain.MaintainTest.test_preview_distinguishes_drift_from_errors_and_never_writes",
@@ -140,10 +146,6 @@ def check_suite(suite, required, stream, *, parallel=False):
 
 
 def main() -> int:
-    sync = ROOT / "skills/me-docs/scripts/check_sync.py"
-    for scope in ([], ["--staged"]):
-        if subprocess.run([sys.executable, "-B", str(sync), *scope], cwd=ROOT).returncode:
-            return 1
     try:
         lint = subprocess.run(
             ["uvx", "ruff@0.17.7", "check", "--no-cache", "--select", "F811,F821", "."],

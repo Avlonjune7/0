@@ -185,6 +185,8 @@ class TimelineTest(unittest.TestCase):
                    dict(event("task_complete", duration_ms=10000), timestamp="2026-12-19T11:00:10Z"))
         stats = self.cli("--stats")["stats"]
         self.assertEqual(stats["wall_sec"], 20)
+        self.assertEqual(stats["agent_sum_sec"], 20)
+        self.assertEqual(stats["cpu_sum_sec"], stats["agent_sum_sec"])
         self.assertEqual(stats["main"]["sec"], 20)
 
     def test_antigravity_excludes_idle_gaps_between_requests(self):
@@ -195,6 +197,8 @@ class TimelineTest(unittest.TestCase):
                           {"type": "PLANNER_RESPONSE", "content": "ok", "timestamp": "2026-12-19T11:00:10Z"})
         stats = self.cli("--transcript", path, "--stats")["stats"]
         self.assertEqual(stats["wall_sec"], 20)
+        self.assertEqual(stats["agent_sum_sec"], 20)
+        self.assertEqual(stats["cpu_sum_sec"], stats["agent_sum_sec"])
         self.assertEqual(stats["main"]["sec"], 20)
 
     def test_chain_stats_separates_main_subagents_and_merges_wall_clock(self):
@@ -259,4 +263,5 @@ class TimelineTest(unittest.TestCase):
         self.assertEqual(chain["subagents_total"]["sec"], 50.0)
         # Merged wall clock: 10:00:00 -> 10:00:40 = 40s, NOT 30+20+30 = 80s.
         self.assertEqual(chain["wall_sec"], 40.0)
+        self.assertEqual(chain["agent_sum_sec"], 80.0)
         self.assertEqual(chain["cpu_sum_sec"], 80.0)

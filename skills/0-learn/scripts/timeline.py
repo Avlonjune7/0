@@ -364,8 +364,8 @@ def _summarize_chain_stats(records: list[dict]) -> dict:
 
     intervals = [span for m in metrics_list for span in m.pop("spans")]
     wall_sec = merged_span_seconds(intervals)
-    cpu_values = [m["sec"] for m in metrics_list if isinstance(m.get("sec"), (int, float))]
-    cpu_sum_sec = round(sum(cpu_values), 3) if cpu_values else None
+    agent_times = [m["sec"] for m in metrics_list if isinstance(m.get("sec"), (int, float))]
+    agent_sum_sec = round(sum(agent_times), 3) if agent_times else None
 
     sub_summary = None
     if subagents:
@@ -397,7 +397,8 @@ def _summarize_chain_stats(records: list[dict]) -> dict:
         "subagents": subagents,
         "subagents_total": sub_summary,
         "wall_sec": wall_sec,
-        "cpu_sum_sec": cpu_sum_sec,
+        "agent_sum_sec": agent_sum_sec,
+        "cpu_sum_sec": agent_sum_sec,  # Legacy key, never a measure of CPU consumption.
     }
 
 
