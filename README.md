@@ -70,7 +70,7 @@ flowchart LR
 | --- | --- | --- |
 | [0-plan](skills/0-plan/SKILL.md) | 手动点名 | 讨论目标，确定规格、边界和验收条件 |
 | [0-build](skills/0-build/SKILL.md) | 手动点名 | 实施、验收，按授权推送和发版 |
-| [0-review](skills/0-review/SKILL.md) | 手动点名 | 仅手动调用。未指定范围时默认[全项目收尾评审](skills/0-review/references/project.md)，指定对象时只审对应范围，默认只读 |
+| [0-review](skills/0-review/SKILL.md) | 手动点名 | 默认只读，未指定对象时做[全项目收尾评审](skills/0-review/references/project.md)，指定对象时只审对应范围。按 [P0–P2 分级](skills/0-review/SKILL.md#分级与汇报)，「只看 P0」仅筛选报告，不缩小评审范围 |
 | [0-optimize](skills/0-optimize/SKILL.md) | 手动点名 | 排查开销、简化架构或[只读扫描工作区](skills/0-optimize/references/workspace.md) |
 | [0-handoff](skills/0-handoff/SKILL.md) | 手动点名 | 换工具、工作目录或任务分支时交接 |
 | [0-learn](skills/0-learn/SKILL.md) | 手动点名 | 复盘当前会话或按[项目](skills/0-learn/references/project.md)跨会话复盘，提炼可复用经验 |
