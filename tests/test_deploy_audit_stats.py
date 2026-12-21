@@ -191,22 +191,23 @@ class DeployAuditStatsTest(unittest.TestCase):
     def test_deploy_syncs_and_check_passes_with_backup_cleanup(self):
         with TemporaryDirectory(prefix="deploy-sync-") as tmp:
             target = Path(tmp).resolve()
-            self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 1)
-            self.assertEqual(deploy_mod.deploy(targets=[target], check=False), 0)
+            scope = ["me-docs", "me-tools"]
+            self.assertEqual(deploy_mod.deploy(targets=[target], skills=scope, check=True), 1)
+            self.assertEqual(deploy_mod.deploy(targets=[target], skills=scope, check=False), 0)
             with patch("sys.stdout", new_callable=io.StringIO) as out:
-                self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 0)
+                self.assertEqual(deploy_mod.deploy(targets=[target], skills=scope, check=True), 0)
             self.assertIn(str(target), out.getvalue())
 
-            entry = target / "me-ui" / "SKILL.md"
+            entry = target / "me-docs" / "SKILL.md"
             original = entry.read_bytes()
             entry.write_text("corrupted", encoding="utf-8")
-            self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 1)
-            self.assertEqual(deploy_mod.deploy(targets=[target], check=False), 1)
+            self.assertEqual(deploy_mod.deploy(targets=[target], skills=scope, check=True), 1)
+            self.assertEqual(deploy_mod.deploy(targets=[target], skills=scope, check=False), 1)
             self.assertEqual(entry.read_bytes(), b"corrupted")
             entry.write_bytes(original)
-            self.assertFalse((target / ".me-ui.bak").exists())
-            self.assertFalse((target / ".me-ui.tmp").exists())
-            self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 0)
+            self.assertFalse((target / ".me-docs.bak").exists())
+            self.assertFalse((target / ".me-docs.tmp").exists())
+            self.assertEqual(deploy_mod.deploy(targets=[target], skills=scope, check=True), 0)
 
     def test_deploy_rejects_conflicting_mode_flags(self):
         with TemporaryDirectory(prefix="deploy-flags-") as tmp:

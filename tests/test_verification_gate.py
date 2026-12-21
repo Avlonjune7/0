@@ -66,21 +66,42 @@ class VerificationGateTest(unittest.TestCase):
                     self.assertIn("Ran 3 tests", output)
                     self.assertIn("OK (skipped=1)", output)
 
-    def test_partition_groups_by_class_and_preserves_custom_suites_and_loader_errors(self):
+    def test_partition_balances_independent_cases_and_preserves_class_fixtures_and_errors(self):
+        class WithFixture(unittest.TestCase):
+            @classmethod
+            def setUpClass(cls):
+                pass
+
+            def test_a(self):
+                pass
+
+            def test_b(self):
+                pass
+
+        class Independent(unittest.TestCase):
+            def test_1(self):
+                pass
+
+            def test_2(self):
+                pass
+
         loader = unittest.TestLoader()
         with patch.object(sys, "path", [str(verify.ROOT / "tests"), *sys.path]):
-            suite = loader.loadTestsFromNames([
-                "test_deploy_audit_stats.DeployAuditStatsTest.test_audit_passes_on_repository_skills",
-                "test_deploy_audit_stats.DeployAuditStatsTest.test_deploy_syncs_and_check_passes_with_backup_cleanup",
-                "test_verification_gate.VerificationGateTest.test_optional_skip_does_not_hide_success",
-                "test_verification_gate.MissingTest",
-            ])
+            err_suite = loader.loadTestsFromNames(["test_verification_gate.MissingTest"])
         self.assertEqual(len(loader.errors), 1)
-        custom = type("CustomSuite", (unittest.TestSuite,), {})()
-        suite.addTest(custom)
+        suite = unittest.TestSuite([
+            WithFixture("test_a"),
+            WithFixture("test_b"),
+            Independent("test_1"),
+            Independent("test_2"),
+            err_suite,
+            type("CustomSuite", (unittest.TestSuite,), {})(),
+        ])
         groups = verify.split_suite(suite, max_buckets=3)
         self.assertEqual(len(groups), 3)
-        self.assertEqual(sum(g.countTestCases() for g in groups), 4)
+        self.assertEqual(sum(g.countTestCases() for g in groups), 5)
+        fixture_buckets = [g for g in groups if any(isinstance(t, WithFixture) for t in g)]
+        self.assertEqual(len(fixture_buckets), 1)
         failures = [verify.run_suite(g).failure for g in groups]
         self.assertTrue(any("MissingTest" in f for f in failures))
 

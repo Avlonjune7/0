@@ -76,9 +76,19 @@ def summarize(outcomes, required, stream, elapsed):
     return 0
 
 
+def _has_class_fixture(cls: type) -> bool:
+    for attr in ("setUpClass", "tearDownClass"):
+        method = getattr(cls, attr, None)
+        base = getattr(unittest.TestCase, attr, None)
+        if getattr(method, "__func__", method) is not getattr(base, "__func__", base):
+            return True
+    return False
+
+
 def split_suite(suite, max_buckets: int | None = None):
-    """Group standard TestCases by class and keep custom TestSuites intact, balancing across workers."""
-    by_class: dict[tuple[str, str], list[unittest.TestCase]] = {}
+    """Split independent TestCases across workers while keeping class-fixture groups and custom suites intact."""
+    by_class_fixture: dict[tuple[str, str], list[unittest.TestCase]] = {}
+    independent: list[unittest.TestCase] = []
     custom: list[unittest.TestSuite] = []
     loader_errors: list[unittest.TestCase] = []
 
@@ -90,17 +100,22 @@ def split_suite(suite, max_buckets: int | None = None):
             custom.append(node)
         elif node.__class__.__module__ == "unittest.loader":
             loader_errors.append(node)
-        else:
+        elif _has_class_fixture(node.__class__):
             key = (node.__class__.__module__, node.__class__.__qualname__)
-            by_class.setdefault(key, []).append(node)
+            by_class_fixture.setdefault(key, []).append(node)
+        else:
+            independent.append(node)
 
     collect(suite)
-    units: list[list] = [cases for _, cases in sorted(by_class.items(), key=lambda kv: (-len(kv[1]), kv[0]))]
+    units: list[list] = [
+        *(cases for _, cases in sorted(by_class_fixture.items(), key=lambda kv: (-len(kv[1]), kv[0]))),
+        *([case] for case in independent),
+    ]
     if custom or loader_errors:
         units.append([*loader_errors, *custom])
     if not units:
         return (unittest.TestSuite(),)
-    limit = max_buckets or min(8, os.process_cpu_count() or 1, len(units))
+    limit = max_buckets or min(12, os.process_cpu_count() or 1, len(units))
     limit = max(1, min(limit, len(units)))
     buckets: list[tuple[int, unittest.TestSuite]] = [(0, unittest.TestSuite()) for _ in range(limit)]
     for items in units:

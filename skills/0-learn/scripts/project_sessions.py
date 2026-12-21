@@ -5,16 +5,24 @@ from compression import zstd
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from contextlib import nullcontext
 from datetime import datetime, timezone
-from functools import lru_cache, partial
+from functools import lru_cache
 import json
 from math import ceil
 import ntpath
 import os
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import posixpath
+import re
 import sys
 
 READ_ERRORS = (OSError, UnicodeError, EOFError, zstd.ZstdError)
+_CODEX_SKIP_RE = re.compile(
+    r'"type"\s*:\s*"(?:'
+    r'token_usage_record|compacted|world_state'
+    r'|response_item"\s*,\s*"payload"\s*:\s*\{\s*"type"\s*:\s*"(?:reasoning|function_call|function_call_output|custom_tool_call|custom_tool_call_output|additional_tools)"'
+    r'|event_msg"\s*,\s*"payload"\s*:\s*\{\s*"type"\s*:\s*"(?:exec_command_|item_|agent_reasoning|task_|patch_apply_|mcp_tool_call_|BackgroundEvent|token_count)'
+    r')'
+)
 
 
 def open_jsonl(path: Path):
@@ -111,10 +119,13 @@ def scan(path, root, sessions, messages, issues, known_paths, guardians):
 
     with open_jsonl(path) as stream:
         for line in stream:
-            if not line.strip():
+            s = line.strip()
+            if not s:
+                continue
+            if client == "codex" and s[0] == "{" and s[-1] == "}" and _CODEX_SKIP_RE.search(s[:256]):
                 continue
             try:
-                row = json.loads(line)
+                row = json.loads(s)
             except ValueError:
                 issues["invalid_lines"] += 1
                 continue
@@ -232,7 +243,11 @@ def project_index(folder, root, sessions, issues):
     return known
 
 
-def scan_file(path, *, root, known_paths):
+def scan_file(task, root=None, known_paths=None):
+    if known_paths is None and isinstance(task, tuple):
+        path, root, known_paths = task
+    else:
+        path = task
     sessions, messages, issues, guardians = {}, {}, Counter(), set()
     try:
         scan(path, root, sessions, messages, issues, known_paths, guardians)
@@ -254,8 +269,10 @@ def log_candidates(folder, issues, workers=1):
         issues["unreadable_directories"] += 1
 
     for directory, subdirs, names in os.walk(folder, onerror=failed):
-        subdirs.sort()
         name_set = set(names)
+        if "chunks" in subdirs and ("transcript.jsonl" in name_set or "transcript_full.jsonl" in name_set):
+            subdirs.remove("chunks")
+        subdirs.sort()
         for name in sorted(names):
             if name == "transcript.jsonl" and "transcript_full.jsonl" in name_set:
                 continue
@@ -307,37 +324,37 @@ def collect(project, roots, *, workers=1, summary_only=False, since=None, until=
     root = absolute_path(project) or absolute_path(str(Path(project).resolve()))
     sessions, seen, issues = {}, set(), Counter()
     scanned, guardians, available = set(), set(), []
-    with ProcessPoolExecutor(max_workers=workers) if workers > 1 else nullcontext() as pool:
-        for folder in roots:
-            known_paths = project_index(folder, root, sessions, issues)
-            if not folder.is_dir():
-                continue
-            available.append(str(folder))
-            paths = list(log_paths(folder, scanned, issues, workers))
-            read = partial(scan_file, root=root, known_paths=known_paths)
-            # Ordered results preserve first-seen UUIDs and equal-timestamp messages.
-            if pool and use_parallel_scan(paths):
-                # Each batch carries the directory index. Bound copies for large archives.
-                chunk = max(8, ceil(len(paths) / (4 * workers))) if known_paths else 8
-                results = pool.map(read, paths, chunksize=chunk)
-            else:
-                results = map(read, paths)
-            for found, messages, problems, excluded in results:
-                issues.update(problems)
-                guardians.update(excluded)
-                for key in found:
-                    sessions.setdefault(key, [])
-                for identity, (key, message) in messages.items():
-                    if identity not in seen:
-                        seen.add(identity)
-                        if windowed:
-                            dt = instant(message["time"])
-                            if dt is None:
-                                issues["undated_messages"] += 1
-                                continue
-                            if (since and dt < since) or (until and dt >= until):
-                                continue
-                        sessions[key].append(message)
+    tasks = []
+    for folder in roots:
+        known_paths = project_index(folder, root, sessions, issues)
+        if not folder.is_dir():
+            continue
+        available.append(str(folder))
+        for path in log_paths(folder, scanned, issues, workers):
+            tasks.append((path, root, known_paths))
+    all_paths = [t[0] for t in tasks]
+    with ProcessPoolExecutor(max_workers=workers) if (workers > 1 and use_parallel_scan(all_paths)) else nullcontext() as pool:
+        if pool:
+            chunk = max(8, ceil(len(tasks) / (6 * workers)))
+            results = pool.map(scan_file, tasks, chunksize=chunk)
+        else:
+            results = map(scan_file, tasks)
+        for found, messages, problems, excluded in results:
+            issues.update(problems)
+            guardians.update(excluded)
+            for key in found:
+                sessions.setdefault(key, [])
+            for identity, (key, message) in messages.items():
+                if identity not in seen:
+                    seen.add(identity)
+                    if windowed:
+                        dt = instant(message["time"])
+                        if dt is None:
+                            issues["undated_messages"] += 1
+                            continue
+                        if (since and dt < since) or (until and dt >= until):
+                            continue
+                    sessions[key].append(message)
 
     entries = []
     for (client, sid), messages in sorted(sessions.items()):

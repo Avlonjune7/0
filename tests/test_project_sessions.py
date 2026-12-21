@@ -178,6 +178,7 @@ class ProjectSessionsTest(unittest.TestCase):
         self.log(name + "transcript_full.jsonl", dict(row, workspacePaths=["/p"]),
                  {"type": "PLANNER_RESPONSE", "content": "answer"})
         self.log(name + "transcript.jsonl", dict(row, workspacePaths=["/p"], content="truncated"))
+        self.log(name + "chunks/transcript_full/00000000.jsonl", dict(row, content="duplicate chunk"))
         self.log("brain/unknown/.system_generated/logs/transcript.jsonl", row)
         self.log("brain/mixed/.system_generated/logs/transcript.jsonl",
                  dict(row, workspacePaths=["/p", "/other"]))
