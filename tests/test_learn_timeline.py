@@ -25,6 +25,11 @@ def response(kind, **fields):
     return {"type": "response_item", "payload": {"type": kind, **fields}}
 
 
+def activity(owner, call_id, child, kind="started"):
+    return event("item_completed", thread_id=owner, item=dict(
+        type="SubAgentActivity", kind=kind, id=call_id, agent_thread_id=child, agent_path="/root/private"))
+
+
 def command(code, args=None, output="private output"):
     return event("item_completed", item=dict(type="CommandExecution", command=args or ["pytest", "private"],
                                              exit_code=code, aggregated_output=output))
@@ -85,6 +90,53 @@ class TimelineTest(unittest.TestCase):
         self.assertEqual(self.cli("--read", self.root, "1", "4")["sessions"][0]["events"], [[3, "user", "纠正"]])
         self.assertEqual(self.cli("--read", self.child, "6", "8")["sessions"][1]["events"], [[8, "assistant", "修好"]])
         self.assertEqual(self.cli("--read", self.other, "1", "9")["status"], "unavailable")
+
+    def test_activity_links_task_only_output_and_counts_each_child_once(self):
+        started = activity(self.root, "s", self.child)
+        self.write(self.root, meta(self.root), event("user_message", message="task"),
+                   response("function_call", name="spawn_agent", call_id="s"),
+                   started, response("function_call_output", call_id="s", output='{"task_name":"/root/private"}'),
+                   started, activity(self.root, "done", self.child, "completed"))
+        self.write(self.child, meta(self.child, self.root), command(1), command(0),
+                   event("agent_message", message="fixed"))
+        result = self.cli("--stats")
+        self.assertEqual(result["status"], "indexed")
+        root, child = result["sessions"]
+        self.assertEqual([e for e in root["events"] if e[1] == "child"], [[4, "child", self.child]])
+        self.assertEqual(child["parent"], self.root)
+        stats = result["stats"]
+        self.assertEqual(stats["main"]["agents"], 1)
+        self.assertEqual(stats["subagents_total"]["count"], 1)
+        self.assertEqual(stats["subagents_total"]["cmds"], 2)
+        self.assertEqual(stats["subagents_total"]["fail"], 1)
+        self.assertEqual(self.cli("--read", self.child, "4", "4")["sessions"][1]["events"],
+                         [[4, "assistant", "fixed"]])
+
+    def test_activity_requires_matching_spawn_and_verified_parent(self):
+        prefix = (meta(self.root), event("user_message", message="task"),
+                  response("function_call", name="spawn_agent", call_id="s"))
+        self.write(self.child, meta(self.child, self.root), event("agent_message", message="private"))
+        self.write(self.root, *prefix, activity(self.other, "s", self.child),
+                   activity(self.root, "other", self.child), activity(self.root, "s", self.child, "completed"),
+                   activity(self.root, "s", "bad-id"), activity(self.root, "s", self.root))
+        result = self.cli()
+        self.assertEqual(result["issues"], {"unlinked_subagent": 1})
+        self.assertEqual(len(result["sessions"]), 1)
+        self.write(self.root, *prefix, activity(self.root, "s", self.child))
+        self.write(self.child, meta(self.child, self.other), event("agent_message", message="private"))
+        self.assertEqual(self.cli()["issues"], {"unverified_identity": 1})
+
+    def test_activity_and_legacy_events_share_one_link(self):
+        self.write(self.root, meta(self.root), event("user_message", message="task"),
+                   response("function_call", name="spawn_agent", call_id="s"),
+                   activity(self.root, "s", self.child),
+                   response("function_call_output", call_id="s", output=json.dumps({"agent_id": self.child})),
+                   event("collab_agent_spawn_end", call_id="s", new_thread_id=self.child))
+        self.write(self.child, meta(self.child, self.root), event("agent_message", message="ok"))
+        result = self.cli()
+        self.assertEqual(result["status"], "indexed")
+        links = [e for e in result["sessions"][0]["events"] if e[1] == "child"]
+        self.assertEqual(links, [[4, "child", self.child]])
 
     def test_only_verified_descendants_and_no_replay(self):
         self.write(self.root, meta(self.root), event("user_message", message="task"),

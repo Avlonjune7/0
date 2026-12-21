@@ -272,6 +272,15 @@ def scan(path, sid, parent, read, agy=False, *, collect_stats=False):
                     spawn(str(p.get("call_id")), thread(p.get("new_thread_id")))
                 elif item := completed_command(p, completed):
                     command(item)
+                elif typ == "item_completed" and p.get("thread_id") == sid:
+                    # Newer Codex returns only a task name. The start item carries the child UUID.
+                    item = as_dict(p.get("item"))
+                    call_id = item.get("id")
+                    if (item.get("type") == "SubAgentActivity" and item.get("kind") == "started"
+                            and isinstance(call_id, str) and call_id and call_id in pending):
+                        child = thread(item.get("agent_thread_id"))
+                        if child and child != sid:
+                            spawn(call_id, child)
                 elif typ == "patch_apply_end":
                     events.append([lines, "patch", p.get("success") is True])
                 elif collect_stats and typ == "task_complete":
