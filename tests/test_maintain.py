@@ -1,4 +1,3 @@
-from functools import partial
 import io
 from pathlib import Path
 import subprocess
@@ -86,18 +85,3 @@ class MaintainTest(unittest.TestCase):
             self.assertEqual(ctx.exception.code, 0)
             self.assertIn("退出码", help_out.getvalue())
             self.assertIn("scripts/maintain.py --verify --remote", help_out.getvalue())
-
-    def test_malformed_hooks_are_reported_without_writing(self):
-        with TemporaryDirectory() as tmp, patch.object(maintain.deploy, "deploy", return_value=0), \
-             patch.object(maintain, "git_status"), patch("sys.stdout"), \
-             patch("sys.stderr", new_callable=io.StringIO) as err:
-            root = Path(tmp)
-            hooks = root / "hooks.json"
-            hooks.write_text('{"hooks": null}', encoding="utf-8")
-            preview = partial(maintain.install.run_install, root, root / "agy", None)
-            with patch.object(maintain.install, "run_install", preview):
-                self.assertEqual(maintain.main([]), 1)
-            self.assertIn("ERROR [preview]", err.getvalue())
-            self.assertIn("钩子", err.getvalue())
-            self.assertEqual(hooks.read_text(encoding="utf-8"), '{"hooks": null}')
-            self.assertEqual(list(root.iterdir()), [hooks])

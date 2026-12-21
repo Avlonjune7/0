@@ -1,11 +1,10 @@
 """Shared snapshot and global configuration operations for scripts/deploy.py.
 
-Sync global instructions and Git guards to Codex and Antigravity from one immutable Git commit.
+Sync global instructions to Codex and Antigravity from one immutable Git commit.
 Codex also receives agent roles and command rules. Personal config.toml is never modified.
 """
 import hashlib
 import io
-import json
 import os
 from pathlib import Path
 import re
@@ -19,9 +18,8 @@ REPO = Path(__file__).resolve().parents[1]
 HOME = Path.home()
 CODEX = HOME / ".codex"
 AGY = HOME / ".gemini" / "config"
-GUARD = "git_guard.py"
-GLOBAL_PATHS = ("global/AGENTS.md", "agents", f"hooks/{GUARD}", "rules/default.rules")
-GLOBAL_GROUPS = ("agents-md", "antigravity-agents-md", "roles", "git-guard", "rules")
+GLOBAL_PATHS = ("global/AGENTS.md", "agents", "rules/default.rules")
+GLOBAL_GROUPS = ("agents-md", "antigravity-agents-md", "roles", "rules")
 
 
 class InstallError(RuntimeError):
@@ -100,8 +98,6 @@ def _managed_group(rel: str) -> str | None:
         return "agents-md"
     if rel.startswith("agents/") and rel.endswith(".toml") and "/" not in rel[len("agents/"):]:
         return "roles"
-    if rel == f"hooks/{GUARD}":
-        return "git-guard"
     if rel == "rules/default.rules":
         return "rules"
     return None
@@ -141,8 +137,6 @@ def _destination_map(rel: str, codex_dir: Path, agy_dir: Path) -> list[Path]:
         return [codex_dir / "AGENTS.md", agy_dir / "AGENTS.md"]
     if rel.startswith("agents/"):
         return [codex_dir / "agents" / Path(rel).name]
-    if rel == f"hooks/{GUARD}":
-        return [codex_dir / "hooks" / GUARD, agy_dir / "hooks" / GUARD]
     if rel == "rules/default.rules":
         return [codex_dir / "rules" / "default.rules"]
     return []
@@ -153,11 +147,10 @@ def select_entries(
     items: list[str] | None,
     codex_dir: Path,
     agy_dir: Path,
-) -> tuple[list[tuple[str, Path]], bool]:
+) -> list[tuple[str, Path]]:
     selected_set = set()
     if items is None:
         selected_rels = sorted(files)
-        include_hooks = True
     else:
         normalized_items = [item.replace("\\", "/") for item in dict.fromkeys(items)]
         if not normalized_items:
@@ -171,7 +164,6 @@ def select_entries(
             rel for rel in sorted(files)
             if rel in selected_set or _managed_group(rel) in selected_set
         ]
-        include_hooks = "git-guard" in selected_set or f"hooks/{GUARD}" in selected_set
     entries: list[tuple[str, Path]] = []
     for rel in selected_rels:
         for dst in _destination_map(rel, codex_dir, agy_dir):
@@ -181,77 +173,7 @@ def select_entries(
             raise InstallError("missing global/AGENTS.md in selected revision")
         if "global/AGENTS.md" not in selected_rels:
             entries.append(("global/AGENTS.md", agy_dir / "AGENTS.md"))
-    return entries, include_hooks
-
-
-def repair_guard(groups: list, group_index: int, hook_index: int, matcher: str, updates: dict) -> None:
-    """Move only the guard when its matcher changes, leaving sibling triggers intact."""
-    entry = groups[group_index]
-    hooks = list(entry["hooks"])
-    updated = {**hooks[hook_index], **updates}
-    if entry.get("matcher") == matcher:
-        hooks[hook_index] = updated
-        groups[group_index] = {**entry, "hooks": hooks}
-    else:
-        hooks.pop(hook_index)
-        repaired = {**entry, "matcher": matcher, "hooks": [updated]}
-        groups[group_index:group_index + 1] = (
-            [{**entry, "hooks": hooks}, repaired] if hooks else [repaired]
-        )
-
-
-def codex_hooks(data: dict, codex_dir: Path = CODEX) -> bool:
-    """Update only our command and matcher, preserving custom handler settings."""
-    hooks = data.setdefault("hooks", {})
-    matcher = "Bash|shell|exec_command|local_shell|exec|code_mode_exec"
-    script = codex_dir / "hooks" / GUARD
-    commands = {"command": f"python '{script.as_posix()}'", "commandWindows": f'python "{script}"'}
-    groups = hooks.setdefault("PreToolUse", [])
-    managed = re.compile(rf"""python\s+['"]?(?:[^'"\r\n]*[\\/])?{re.escape(GUARD)}['"]?""", re.I)
-    for group_index, group in enumerate(groups):
-        for hook_index, handler in enumerate(group.get("hooks", [])):
-            if not any(managed.fullmatch(handler.get(key, "")) for key in commands):
-                continue
-            if group.get("matcher") == matcher and commands.items() <= handler.items():
-                return False
-            repair_guard(groups, group_index, hook_index, matcher, commands)
-            return True
-    handler = {"type": "command", **commands, "timeout": 5, "statusMessage": "Git guard"}
-    groups.append({"matcher": matcher, "hooks": [handler]})
-    return True
-
-
-def agy_hooks(data: dict, agy_dir: Path = AGY) -> bool:
-    script = agy_dir.resolve() / "hooks" / GUARD
-    matcher = "run_command"
-    handler = {
-        "type": "command",
-        "command": f'python "{script.as_posix()}" --agy',
-        "timeout": 5,
-    }
-    group = data.get("git-guard")
-    if not isinstance(group, dict):
-        group = {}
-    groups = group.get("PreToolUse")
-    groups = list(groups) if isinstance(groups, list) else []
-    managed = re.compile(rf"""(?:^|[\s"'\\/]){re.escape(GUARD)}(?=$|[\s"'])""", re.I)
-    for group_index, entry in enumerate(groups):
-        for hook_index, hook in enumerate(entry.get("hooks", [])):
-            command = hook.get("command")
-            if not isinstance(command, str) or not managed.search(command):
-                continue
-            repair_guard(groups, group_index, hook_index, matcher, handler)
-            break
-        else:
-            continue
-        break
-    else:
-        groups.append({"matcher": matcher, "hooks": [handler]})
-
-    if group.get("enabled", True) is True and group.get("PreToolUse") == groups:
-        return False
-    data["git-guard"] = {**group, "enabled": True, "PreToolUse": groups}
-    return True
+    return entries
 
 
 def run_install(
@@ -267,13 +189,13 @@ def run_install(
     try:
         files = snapshot_global(revision=revision, repo=repo)
         previous = snapshot_global(revision=base, repo=repo) if base else {}
-        entries, include_hooks = select_entries(files, items, codex_dir, agy_dir)
+        entries = select_entries(files, items, codex_dir, agy_dir)
     except (OSError, RuntimeError, tarfile.TarError) as exc:
         print(f"ERROR: {exc}")
         return 1
 
     dirty = False
-    conflicts: list[Path] = []
+    conflict = False
     for rel, dst in entries:
         src_bytes = files[rel]
         src_stamp = digest(src_bytes)
@@ -294,7 +216,7 @@ def run_install(
 
         if local_stamp != src_stamp:
             if (exists or baseline) and local_stamp != allowed:
-                conflicts.append(dst)
+                conflict = True
                 print(f"CONFLICT: local or unverified content preserved: {dst}")
                 continue
             dirty = True
@@ -307,24 +229,7 @@ def run_install(
         elif not check and baseline != src_stamp:
             save_baseline(marker, src_stamp)
 
-    if include_hooks:
-        hook_targets = [
-            (codex_dir / "hooks.json", lambda d: codex_hooks(d, codex_dir=codex_dir)),
-            (agy_dir / "hooks.json", lambda d: agy_hooks(d, agy_dir=agy_dir)),
-        ]
-        for path, merge in hook_targets:
-            if path.parent / "hooks" / GUARD in conflicts:
-                continue  # Never register or enable an unverified local guard.
-            data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
-            if merge(data):
-                dirty = True
-                print(f"+ updated {path}")
-                if not check:
-                    path.parent.mkdir(parents=True, exist_ok=True)
-                    backup_once(path)
-                    write_atomic(path, (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
-
-    if conflicts:
+    if conflict:
         return 1
     if not dirty:
         print("local install matches the repository")

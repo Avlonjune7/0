@@ -27,7 +27,7 @@ python -B scripts/deploy.py --revision "$revision" --check --verbose
 python -B scripts/deploy.py --revision "$revision" --verbose
 ```
 
-同步自动回读。联合分发先回读技能，再写入并回读全局项，最后复查原客户端技能。发生冲突时保留本机内容，其他安全项可能已写入。若 Git 护栏冲突，保留该端 `hooks.json`。异常时按原提交和范围加 `--check` 复核，详见[安装与维护](#安装与维护)。
+同步自动回读。联合分发先回读技能，再写入并回读全局项，最后复查原客户端技能。发生冲突时保留本机内容，其他安全项可能已写入。异常时按原提交和范围加 `--check` 复核，详见[安装与维护](#安装与维护)。
 
 ---
 
@@ -74,7 +74,7 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。手动点名 `0-*`，`me
 ## 安全与授权
 
 - **私有资料边界**：只暂存授权路径。根 `PRIVATE.md` 或已有 `ssh.md` 留在本机，默认不读、不提交、不打包、不发布。
-- **双层命令护栏**：[命令策略](rules/default.rules)和 [Git 护栏](hooks/git_guard.py)限制常见高风险操作。脚本能明确拒绝解析错误，无法保证钩子未受信、未启动或超时时仍拦截。动态命令和文件编辑等路径需另验。
+- **原生命令限制**。Codex 使用[前缀规则](rules/default.rules)，Antigravity 桌面端与 CLI 使用各自的本机 Deny 设置。保留常见强推、硬重置、强制清理、整库丢弃和磁盘破坏命令的限制。只暂存授权路径由工作约定控制。原生匹配无法覆盖全部参数组合、动态命令或其他工具。
 - **只读隔离**：角色只读属于行为约定；需要文件系统级强制隔离时，见 [Windows MXC 示例](skills/0-review/references/git-scope.md#windows-只读隔离)。
 
 ## 上下文与效率
@@ -92,17 +92,17 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。手动点名 `0-*`，`me
 
 ## 安装与维护
 
-本机同步只用 [deploy.py](scripts/deploy.py)。[install.py](scripts/install.py) 是内部模块。保留个人 `config.toml` 和无关钩子。
+本机同步只用 [deploy.py](scripts/deploy.py)。[install.py](scripts/install.py) 是内部模块。不接管个人客户端设置和 `hooks.json`。旧安装升级时只移除原先的 Git Guard 注册和脚本，保留其他钩子。
 
 | 客户端 | 同步内容 |
 | --- | --- |
-| Codex | 全局规则、子代理、命令策略、Git 护栏和技能 |
-| Antigravity | 全局规则、Git 护栏和技能 |
+| Codex | 全局规则、子代理、命令策略和技能 |
+| Antigravity | 全局规则和技能 |
 | cc-switch | 仅同步已有技能目录 |
 
 - 只向已有客户端技能根目录分发。按[快速安装](#快速安装)预览，写入时只去掉 `--check`，保持提交和范围一致。
 - Codex 全局指令有意留空时，用 `--global-item antigravity-agents-md` 仅更新 Antigravity 的全局指令。不要同时选 `agents-md` 或 `global/AGENTS.md`，它们会选中两端。
-- `--skill` 可重复，单用只同步所选技能，不清理退役目录。`--global-item` 选择 `agents-md`、`roles`、`git-guard`、`rules` 或具体路径，可与技能组合。跨技能引用联合预览引用方和直接依赖。只读依赖须先确认一致，写入限授权项，完成后联合复查。
+- `--skill` 可重复，单用只同步所选技能，不清理退役目录。`--global-item` 选择 `agents-md`、`roles`、`rules` 或具体路径，可与技能组合。跨技能引用联合预览引用方和直接依赖。只读依赖须先确认一致，写入限授权项，完成后联合复查。
 - 同步后在实体技能目录或全局文件旁保存 `.<名称>.sync.sha256`。预览不写。已有本机差异且缺少基线时，核实上次安装提交后，两步均可加 `--base <完整哈希>`。只接受与该提交相符的内容，不覆盖已有基线。
 - 共享联接必须指向选中的同名实体目录。错指、断链、残留备份或暂存目录均保留现场。按目录替换，成功项不整批回滚。审计允许退役技能仅残留 Python 字节码，全量同步仅清理空的退役目录及其空备份和空暂存目录。
 
@@ -116,7 +116,7 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。手动点名 `0-*`，`me
 | 只读巡检（状态与同步预览） | `python -B scripts/maintain.py`（可加 `--verify`、`--remote`、`--verbose`） |
 | 联合预览文档技能与 Git 接入指引 | `python -B scripts/deploy.py --revision "$revision" --skill me-docs --skill me-tools --check --verbose` |
 | 只预览技能差异和退役目录 | `python -B scripts/deploy.py --skills-only --check` |
-| 只预览全局规则、角色与护栏 | `python -B scripts/deploy.py --global-only --check`（可用 `--global-item` 限定单类或单文件） |
+| 只预览全局规则、角色与命令策略 | `python -B scripts/deploy.py --global-only --check`（可用 `--global-item` 限定单类或单文件） |
 | 审计技能与字符统计 | `python -B skills/0-learn/scripts/audit_skills.py --repo-root . --stats` |
 | 校验回放清单 | `python -B evals/run_replay.py --dry-run`（可加 `--scope` / `--case`） |
 

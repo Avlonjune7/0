@@ -1,24 +1,9 @@
-# Global Codex execpolicy guardrails (~/.codex/rules/default.rules)
-# Native prefix checks complement PreToolUse. Verify coverage on the active client.
-
-prefix_rule(
-    # Options such as -A and -u can be followed by an explicit path.
-    # The PreToolUse hook checks the complete argument list for these forms.
-    pattern = ["git", "add", [".", ":/", "*"]],
-    decision = "forbidden",
-    justification = "全局 Git 护栏：禁止整库路径暂存；请按明确文件路径暂存。",
-    match = ["git add .", "git add :/"],
-    not_match = ["git add -A -- src/app.py", "git add -u -- src/app.py"],
-)
-
-prefix_rule(
-    pattern = ["git", "commit", ["-a", "--all", "-am"]],
-    decision = "forbidden",
-    justification = "全局 Git 护栏：禁止 git commit -a 暂存全部已跟踪改动；请按明确路径暂存后再提交。",
-)
+# Codex native prefix rules. Stage only authorized paths by convention.
 
 prefix_rule(
     pattern = ["git", "push", ["--force", "-f", "--force-with-lease"]],
+    match = ["git push --force origin main"],
+    not_match = ["git push origin main"],
     decision = "forbidden",
     justification = "全局 Git 护栏：禁止 git push 强推（含 --force / --force-with-lease）；如确需强推请由用户亲自执行。",
 )
@@ -31,12 +16,14 @@ prefix_rule(
 
 prefix_rule(
     pattern = ["git", "reset", "--hard"],
+    match = ["git reset --hard HEAD"],
+    not_match = ["git reset --soft HEAD"],
     decision = "forbidden",
     justification = "全局 Git 护栏：禁止 git reset --hard；请改用安全方式或由用户亲自执行。",
 )
 
 prefix_rule(
-    pattern = ["git", "clean", ["-f", "-fd", "-fx", "-fxd", "--force"]],
+    pattern = ["git", "clean", ["-f", "-fd", "-fx", "-fxd", "-fdx", "-df", "-dfx", "--force"]],
     decision = "forbidden",
     justification = "全局 Git 护栏：禁止 git clean -f；请按明确路径清理或由用户亲自执行。",
 )
@@ -48,9 +35,9 @@ prefix_rule(
 )
 
 prefix_rule(
-    pattern = ["git", "checkout", "--", "."],
+    pattern = ["git", ["checkout", "restore"], "--", "."],
     decision = "forbidden",
-    justification = "全局 Git 护栏：禁止整库丢弃工作区改动（git checkout -- .）。",
+    justification = "全局 Git 护栏：禁止整库丢弃工作区改动（git checkout/restore -- .）。",
 )
 
 prefix_rule(

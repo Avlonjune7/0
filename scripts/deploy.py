@@ -2,7 +2,7 @@
 
 By default, syncs both:
 1. The managed skill folders (cc-switch, Codex, Antigravity), preserving unknown local content.
-2. Global AGENTS.md, subagent definitions, execpolicy rules, and git-guard hooks (via scripts/install.py).
+2. Global AGENTS.md, subagent definitions and execpolicy rules (via scripts/install.py).
 """
 import argparse
 from functools import cache
@@ -335,7 +335,7 @@ def main() -> int:
     ap.add_argument("--verbose", action="store_true", help="list individual skill file differences")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--skills-only", action="store_true", help=f"sync only the {len(SKILLS)} managed skill folders")
-    mode.add_argument("--global-only", action="store_true", help="sync only global AGENTS.md, hooks, rules, and subagents")
+    mode.add_argument("--global-only", action="store_true", help="sync only global AGENTS.md, rules, and subagents")
     args = ap.parse_args()
     if args.global_only and (args.target or args.skill):
         ap.error("--target and --skill cannot be combined with --global-only")

@@ -93,8 +93,6 @@ def verify():
 def _format_error(stage: str, exc: Exception) -> str:
     if stage == "verify" and isinstance(exc, subprocess.CalledProcessError):
         return f"ERROR [verify]: 总验收未通过（退出码 {exc.returncode}）。请单独运行 python -B scripts/verify.py 查看详情。"
-    if stage == "preview" and isinstance(exc, (AttributeError, TypeError, KeyError)):
-        return f"ERROR [preview]: 请核对本机钩子配置结构（{type(exc).__name__}）。"
     if stage == "remote":
         return f"ERROR [remote]: {exc}（请确认 origin 远端配置及 main 分支状态）"
     return f"ERROR [{stage}]: {exc}"
