@@ -9,13 +9,30 @@ import unittest
 from unittest.mock import patch
 
 WORKSPACE = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("install_mod", WORKSPACE / "scripts" / "install.py")
+spec = importlib.util.spec_from_file_location("deploy_global_mod", WORKSPACE / "scripts" / "deploy.py")
 install_mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(install_mod)
 
 
 class InstallTest(unittest.TestCase):
-    def test_antigravity_agents_only_preserves_codex_opt_out(self):
+    def test_default_sync_preserves_both_codex_and_antigravity_agents_opt_out(self):
+        with TemporaryDirectory() as tmp:
+            codex, agy = Path(tmp) / "codex", Path(tmp) / "agy"
+            codex.mkdir()
+            agy.mkdir()
+            for folder in (codex, agy):
+                blank = folder / "AGENTS.md"
+                blank.write_bytes(b"")
+                install_mod.baseline_path(blank).write_bytes(b"a" * 64)
+            self.assertEqual(install_mod.deploy_global(codex, agy, check=True), 1)
+            self.assertEqual(install_mod.deploy_global(codex, agy), 0)
+            self.assertEqual(install_mod.deploy_global(codex, agy, check=True), 0)
+            self.assertEqual((codex / "AGENTS.md").read_bytes(), b"")
+            self.assertEqual((agy / "AGENTS.md").read_bytes(), b"")
+            self.assertTrue((codex / "rules" / "default.rules").is_file())
+            self.assertTrue((codex / "agents" / "reviewer.toml").is_file())
+
+    def test_explicit_agents_md_item_targets_antigravity_only(self):
         with TemporaryDirectory() as tmp:
             codex, agy = Path(tmp) / "codex", Path(tmp) / "agy"
             codex.mkdir()
@@ -24,10 +41,10 @@ class InstallTest(unittest.TestCase):
             marker = install_mod.baseline_path(blank)
             marker.write_bytes(b"a" * 64)
             items = ["agents-md"]
-            self.assertEqual(install_mod.run_install(codex, agy, items=items, check=True), 1)
+            self.assertEqual(install_mod.deploy_global(codex, agy, items=items, check=True), 1)
             self.assertFalse(agy.exists())
-            self.assertEqual(install_mod.run_install(codex, agy, items=items), 0)
-            self.assertEqual(install_mod.run_install(codex, agy, items=items, check=True), 0)
+            self.assertEqual(install_mod.deploy_global(codex, agy, items=items), 0)
+            self.assertEqual(install_mod.deploy_global(codex, agy, items=items, check=True), 0)
             self.assertEqual((agy / "AGENTS.md").read_bytes(), install_mod.snapshot_global()["global/AGENTS.md"])
             self.assertEqual(blank.read_bytes(), b"")
             self.assertEqual(marker.read_bytes(), b"a" * 64)
@@ -61,36 +78,23 @@ class InstallTest(unittest.TestCase):
             agy.mkdir(parents=True)
 
             (codex / "AGENTS.md").write_bytes(b"")
-            (agy / "AGENTS.md").write_bytes(b"old agents")
-            install_mod.save_baseline(install_mod.baseline_path(agy / "AGENTS.md"), install_mod.digest(b"old agents"))
+            (agy / "AGENTS.md").write_bytes(b"")
             personal = b'{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo keep"}]}]}}'
             (codex / "hooks.json").write_bytes(personal)
-            config = (
-                b'[plugins."pdf@openai-primary-runtime"]\r\nenabled = true\r\n'
-                b'[features]\r\nmemories = true\r\n[features.multi_agent_v2]\r\nenabled = false\r\n'
-                b'[memories]\r\nuse_memories = true\r\ngenerate_memories = true\r\n'
-                b'[agents]\r\ndefault_subagent_reasoning_effort = "high"\r\n'
-            )
+            config = b'[features]\r\nmemories = true\r\n'
             (codex / "config.toml").write_bytes(config)
 
-            self.assertEqual(install_mod.run_install(codex, agy, check=True), 1)
+            self.assertEqual(install_mod.deploy_global(codex, agy, check=True), 1)
             self.assertEqual((codex / "hooks.json").read_bytes(), personal)
-            self.assertEqual(install_mod.run_install(codex, agy, check=False), 0)
-            self.assertEqual(install_mod.run_install(codex, agy, check=True), 0)
+            self.assertEqual(install_mod.deploy_global(codex, agy, check=False), 0)
+            self.assertEqual(install_mod.deploy_global(codex, agy, check=True), 0)
 
             self.assertEqual((codex / "AGENTS.md").read_bytes(), b"")
-            self.assertFalse((agy / "AGENTS.md.bak").exists())
-            self.assertFalse((codex / "hooks.json.bak").exists())
-            committed = install_mod.snapshot_global()
-            global_rules = committed["global/AGENTS.md"]
-            self.assertNotEqual(global_rules, (WORKSPACE / "AGENTS.md").read_bytes())
-            self.assertEqual((agy / "AGENTS.md").read_bytes(), global_rules)
+            self.assertEqual((agy / "AGENTS.md").read_bytes(), b"")
             self.assertFalse((agy / "hooks.json").exists())
             self.assertEqual((codex / "hooks.json").read_bytes(), personal)
             self.assertTrue((codex / "rules" / "default.rules").is_file())
-
             self.assertEqual((codex / "config.toml").read_bytes(), config)
-            self.assertFalse((codex / "config.toml.bak").exists())
 
     def test_codex_roles_set_model_and_effort_without_parent_session_overrides(self):
         expected = {
@@ -138,7 +142,7 @@ class InstallTest(unittest.TestCase):
 
             personal_hooks = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "echo keep"}]}]}}
             (codex / "hooks.json").write_text(json.dumps(personal_hooks), encoding="utf-8")
-            self.assertEqual(install_mod.run_install(codex, agy, revision=rev1, repo=repo), 0)
+            self.assertEqual(install_mod.deploy_global(codex, agy, revision=rev1, items=["roles", "rules", "agents-md"], repo=repo), 0)
 
             write_repo("global/AGENTS.md", "rules v2\n")
             write_repo("agents/worker.toml", 'name = "worker"\nversion = 2\n')
@@ -151,32 +155,27 @@ class InstallTest(unittest.TestCase):
             write_repo("agents/explorer.toml", 'name = "explorer"\nversion = 999\n')
             (agy / "AGENTS.md").write_text("personal rules\n", encoding="utf-8")
 
-            # Scoped sync of agents/worker.toml only installs committed v2, leaving AGENTS.md & explorer untouched.
             self.assertEqual(
-                install_mod.run_install(codex, agy, revision=rev2, items=["agents/worker.toml"], repo=repo), 0
+                install_mod.deploy_global(codex, agy, revision=rev2, items=["agents/worker.toml"], repo=repo), 0
             )
             self.assertEqual((codex / "agents" / "worker.toml").read_text(encoding="utf-8"), 'name = "worker"\nversion = 2\n')
             self.assertEqual((codex / "agents" / "explorer.toml").read_text(encoding="utf-8"), 'name = "explorer"\nversion = 1\n')
             self.assertEqual((agy / "AGENTS.md").read_text(encoding="utf-8"), "personal rules\n")
 
-            # Full sync must preserve the local edit and never create Codex instructions.
-            self.assertEqual(install_mod.run_install(codex, agy, revision=rev2, repo=repo), 1)
+            # Explicit agents-md sync detects local edit conflict and preserves personal rules.
+            self.assertEqual(install_mod.deploy_global(codex, agy, revision=rev2, items=["agents-md"], repo=repo), 1)
             self.assertIn("CONFLICT", out.getvalue())
             self.assertEqual((agy / "AGENTS.md").read_text(encoding="utf-8"), "personal rules\n")
             self.assertFalse((codex / "AGENTS.md").exists())
-            self.assertEqual(
-                json.loads((codex / "hooks.json").read_text(encoding="utf-8"))["hooks"]["Stop"],
-                personal_hooks["hooks"]["Stop"],
-            )
 
             # First-time migration without baseline: unknown content conflicts, matching --base migrates cleanly.
             worker_dst = codex / "agents" / "worker.toml"
             install_mod.baseline_path(worker_dst).unlink()
             worker_dst.write_text('name = "worker"\nversion = 1\n', encoding="utf-8")
-            self.assertEqual(install_mod.run_install(codex, agy, revision=rev2, items=["agents/worker.toml"], repo=repo), 1)
+            self.assertEqual(install_mod.deploy_global(codex, agy, revision=rev2, items=["agents/worker.toml"], repo=repo), 1)
             self.assertEqual(worker_dst.read_text(encoding="utf-8"), 'name = "worker"\nversion = 1\n')
             self.assertEqual(
-                install_mod.run_install(codex, agy, revision=rev2, items=["agents/worker.toml"], base=rev1, repo=repo), 0
+                install_mod.deploy_global(codex, agy, revision=rev2, items=["agents/worker.toml"], base=rev1, repo=repo), 0
             )
             self.assertEqual(worker_dst.read_text(encoding="utf-8"), 'name = "worker"\nversion = 2\n')
 

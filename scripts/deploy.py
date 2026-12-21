@@ -1,57 +1,239 @@
-"""Mirror this repository's 0-* and me-* skills and global agent config into local agent directories.
+"""Sync committed 0-* / me-* skills and global agent config into local client directories.
 
-By default, syncs both:
-1. The managed skill folders (cc-switch, Codex, Antigravity), preserving unknown local content.
-2. Global AGENTS.md, subagent definitions and execpolicy rules (via scripts/install.py).
+By default, syncs:
+1. Managed skill folders (cc-switch physical root + Codex/Antigravity junctions), preserving unmanaged skills.
+2. Codex subagent roles (agents/*.toml) and execpolicy rules (rules/default.rules).
+Global AGENTS.md is opt-in only (--global-item agents-md) so user-level blank opt-outs in Codex/Antigravity stay untouched.
 """
 import argparse
 from functools import cache
 import hashlib
-import importlib.util
+import io
 import os
+from pathlib import Path
 import re
 import runpy
 import shutil
+import stat
+import subprocess
 import sys
 import tarfile
-from pathlib import Path
+import tempfile
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-if __package__:
-    from . import install
-else:
-    # Direct CLI and file-based loaders must use this checkout's installer.
-    spec = importlib.util.spec_from_file_location("install", REPO_ROOT / "scripts/install.py")
-    install = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(install)
-
-is_reparse_or_link = install.is_reparse_or_link
-normalized = install.normalized
-
 REPO_SKILLS = REPO_ROOT / "skills"
 CATALOG = runpy.run_path(str(REPO_SKILLS / "0-learn/scripts/skill_catalog.py"))
 SKILLS = CATALOG["SKILLS"]
 HOME = Path.home()
+CODEX = HOME / ".codex"
+AGY = HOME / ".gemini" / "config"
 PRIMARY_TARGETS = [
     Path(r"D:\DATA\cc switch\skills"),
-    HOME / ".codex" / "skills",
-    HOME / ".gemini" / "config" / "skills",
+    CODEX / "skills",
+    AGY / "skills",
 ]
+GLOBAL_PATHS = ("global/AGENTS.md", "agents", "rules/default.rules")
+GLOBAL_GROUPS = ("agents-md", "roles", "rules")
+DEFAULT_GLOBAL_GROUPS = ("roles", "rules")
 SUMMARY_LIMIT = 20
 
 
 class DeployError(RuntimeError):
-    """A deployment precondition failed."""
+    """A deployment or global installation precondition failed."""
 
 
-def resolve_revision(revision: str = "HEAD") -> str:
-    return install.resolve_revision(revision, REPO_ROOT)
+InstallError = DeployError
+
+
+def is_reparse_or_link(p: Path) -> bool:
+    if p.is_symlink():
+        return True
+    try:
+        st = os.lstat(p)
+    except OSError:
+        return False
+    return bool(st.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def normalized(data: bytes) -> bytes:
+    return data if b"\0" in data else data.replace(b"\r\n", b"\n")
+
+
+def digest(data: bytes) -> str:
+    return hashlib.sha256(normalized(data)).hexdigest()
+
+
+def baseline_path(dst: Path) -> Path:
+    return dst.with_name(f".{dst.name}.sync.sha256")
+
+
+def read_baseline(path: Path) -> str | None:
+    if not os.path.lexists(path):
+        return None
+    if not is_reparse_or_link(path) and path.is_file() and path.stat().st_size == 64:
+        data = path.read_bytes()
+        if re.fullmatch(b"[0-9a-f]{64}", data):
+            return data.decode()
+    raise DeployError(f"invalid sync baseline, preserved: {path}")
+
+
+def write_atomic(dst: Path, data: bytes) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=dst.parent, delete=False) as f:
+        tmp = Path(f.name)
+        f.write(data)
+    try:
+        tmp.replace(dst)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def save_baseline(path: Path, value: str) -> None:
+    write_atomic(path, value.encode())
+
+
+def resolve_revision(revision: str = "HEAD", repo: Path | None = None) -> str:
+    repo = REPO_ROOT if repo is None else repo
+    if revision != "HEAD" and not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise DeployError("expected HEAD or a full commit ID")
+    proc = subprocess.run(
+        ["git", "-C", str(repo), "rev-parse", "--verify", f"{revision}^{{commit}}"],
+        capture_output=True, text=True,
+    )
+    sha = proc.stdout.strip()
+    if proc.returncode or not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise DeployError(f"cannot resolve commit {revision} in {repo}")
+    return sha
+
+
+def committed_files(repo: Path, revision: str, paths):
+    """Yield validated ordinary files from one Git tree, never the index or worktree."""
+    if revision != "HEAD" and not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise DeployError("expected a full commit ID")
+    proc = subprocess.run(
+        ["git", "-C", str(repo), "archive", "--format=tar", revision, "--", *paths],
+        capture_output=True,
+    )
+    if proc.returncode:
+        raise DeployError(f"cannot read committed files at {revision}")
+    with tarfile.open(fileobj=io.BytesIO(proc.stdout), mode="r:") as archive:
+        for item in archive:
+            if item.isdir():
+                continue
+            parts = item.name.split("/")
+            if (not item.isfile()
+                    or any(x in ("", ".", "..") or "\\" in x or ":" in x for x in parts)):
+                raise DeployError(f"invalid archive entry: {item.name}")
+            extracted = archive.extractfile(item)
+            if extracted is None:
+                raise DeployError(f"cannot read archive entry: {item.name}")
+            yield item.name, extracted.read()
+
+
+def _managed_group(rel: str) -> str | None:
+    if rel == "global/AGENTS.md":
+        return "agents-md"
+    if rel.startswith("agents/") and rel.endswith(".toml") and "/" not in rel[len("agents/"):]:
+        return "roles"
+    if rel == "rules/default.rules":
+        return "rules"
+    return None
+
+
+def snapshot_global(revision: str = "HEAD", repo: Path | None = None) -> dict[str, bytes]:
+    repo = REPO_ROOT if repo is None else repo
+    return {name: data for name, data in committed_files(repo, revision, GLOBAL_PATHS)
+            if _managed_group(name) is not None}
+
+
+def select_entries(
+    files: dict[str, bytes],
+    items: list[str] | None,
+    codex_dir: Path,
+    agy_dir: Path,
+) -> list[tuple[str, Path]]:
+    if items is None:
+        selected_rels = [rel for rel in sorted(files) if _managed_group(rel) in DEFAULT_GLOBAL_GROUPS]
+    else:
+        normalized_items = [item.replace("\\", "/") for item in dict.fromkeys(items)]
+        if not normalized_items:
+            raise DeployError("empty global item selection")
+        valid_groups = set(GLOBAL_GROUPS)
+        unknown = [item for item in normalized_items if item not in valid_groups and item not in files]
+        if unknown:
+            raise DeployError("unknown global item(s): " + ", ".join(unknown))
+        selected_set = set(normalized_items)
+        selected_rels = [
+            rel for rel in sorted(files)
+            if rel in selected_set or _managed_group(rel) in selected_set
+        ]
+    return [(rel, agy_dir / "AGENTS.md" if rel == "global/AGENTS.md" else codex_dir / rel)
+            for rel in selected_rels]
+
+
+def deploy_global(
+    codex_dir: Path = CODEX,
+    agy_dir: Path = AGY,
+    *,
+    check: bool = False,
+    revision: str = "HEAD",
+    items: list[str] | None = None,
+    base: str | None = None,
+    repo: Path | None = None,
+) -> int:
+    repo = REPO_ROOT if repo is None else repo
+    try:
+        files = snapshot_global(revision=revision, repo=repo)
+        previous = snapshot_global(revision=base, repo=repo) if base else {}
+        entries = select_entries(files, items, codex_dir, agy_dir)
+    except (OSError, RuntimeError, tarfile.TarError) as exc:
+        print(f"ERROR: {exc}")
+        return 1
+
+    dirty = False
+    conflict = False
+    for rel, dst in entries:
+        src_bytes = files[rel]
+        src_stamp = digest(src_bytes)
+        marker = baseline_path(dst)
+        try:
+            if os.path.lexists(dst) and (is_reparse_or_link(dst) or not dst.is_file()):
+                raise DeployError(f"expected an ordinary file: {dst}")
+            baseline = read_baseline(marker)
+        except (OSError, RuntimeError) as exc:
+            print(f"ERROR: {exc}")
+            return 1
+
+        exists = dst.is_file()
+        local_stamp = digest(dst.read_bytes()) if exists else None
+        allowed = baseline
+        if not allowed and rel in previous:
+            allowed = digest(previous[rel])
+
+        if local_stamp != src_stamp:
+            if (exists or baseline) and local_stamp != allowed:
+                conflict = True
+                print(f"CONFLICT: local or unverified content preserved: {dst}")
+                continue
+            dirty = True
+            print(f"~ {dst}")
+            if not check:
+                write_atomic(dst, src_bytes)
+                save_baseline(marker, src_stamp)
+        elif not check and baseline != src_stamp:
+            save_baseline(marker, src_stamp)
+
+    if conflict:
+        return 1
+    if not dirty:
+        print("local install matches the repository")
+    return 1 if (dirty and check) else 0
 
 
 def snapshot(names, revision="HEAD"):
     trees = {n: {} for n in names}
     paths = [f"skills/{name}" for name in trees]
-    for path, data in install.committed_files(REPO_ROOT, revision, paths):
+    for path, data in committed_files(REPO_ROOT, revision, paths):
         parts = path.split("/", 2)
         if len(parts) != 3 or parts[0] != "skills" or parts[1] not in trees:
             raise DeployError(f"invalid skill entry: {path}")
@@ -100,15 +282,14 @@ def assert_plain_tree(path: Path, *, optional: bool = False) -> None:
 
 def check_destination(dst: Path) -> None:
     assert_plain_tree(dst, optional=True)
-    tmp = dst.with_name(f".{dst.name}.tmp")
-    bak = dst.with_name(f".{dst.name}.bak")
-    for leftover in (tmp, bak):
+    for suffix in ("tmp", "bak"):
+        leftover = dst.with_name(f".{dst.name}.{suffix}")
         if os.path.lexists(leftover):
             raise DeployError(f"inspect the previous staging or backup before retrying: {leftover}")
 
 
 def safe_replace_dir(src, dst: Path, expected) -> None:
-    """Swap a prepared directory and restore the original if the swap fails."""
+    """Atomically swap a prepared directory and restore the original if the swap fails."""
     check_destination(dst)
     parent = dst.parent
     tmp = parent / f".{dst.name}.tmp"
@@ -147,9 +328,7 @@ def safe_replace_dir(src, dst: Path, expected) -> None:
 
 def resolve_targets(explicit: list[Path] | None) -> tuple[list[Path], list[Path]]:
     if explicit is not None:
-        found = [p for p in explicit if p.is_dir()]
-        missing = [p for p in explicit if not p.is_dir()]
-        return found, missing
+        return [p for p in explicit if p.is_dir()], [p for p in explicit if not p.is_dir()]
     return [p for p in PRIMARY_TARGETS if os.path.lexists(p)], []
 
 
@@ -172,15 +351,12 @@ def plan_destinations(
         if present and not root.is_dir():
             raise DeployError(f"expected a skill root directory: {root}")
         roots[Path(os.path.abspath(root))] = root.resolve(strict=present)
-    # A link in a parent directory redirects writes just like a linked root.
     physical_roots = {path for full, path in roots.items() if full == path and not is_reparse_or_link(full)}
     if not set(roots.values()) <= physical_roots:
         raise DeployError("a skill root links to a directory outside the selected physical roots")
     source_root = REPO_SKILLS.resolve()
     ordinary: dict[Path, str] = {}
-    aliases: dict[Path, Path] = {
-        full: real for full, real in roots.items() if full != real
-    }
+    aliases: dict[Path, Path] = {full: real for full, real in roots.items() if full != real}
     skill_links: dict[Path, str] = {}
     for root in sorted(physical_roots):
         for other in physical_roots - {root}:
@@ -214,7 +390,6 @@ def deploy(
     skills: list[str] | None = None,
     verbose: bool = False,
     drift_code: int = 1,
-    recheck: bool = False,
     base: str | None = None,
     revision: str = "HEAD",
     _read_source=None,
@@ -239,8 +414,8 @@ def deploy(
         for dst, name in destinations.items():
             local = local_tree(dst)
             diff = drift(sources[name], local)
-            marker = install.baseline_path(dst)
-            baseline = install.read_baseline(marker)
+            marker = baseline_path(dst)
+            baseline = read_baseline(marker)
             allowed = baseline
             if not allowed and name in previous:
                 allowed = fingerprint(previous[name])
@@ -266,7 +441,7 @@ def deploy(
             print(f"CONFLICT: local or unverified content preserved: {p}")
         for dst, (diff, local, marker, baseline) in changes.items():
             if diff:
-                counts = [sum(line.startswith(marker) for line in diff) for marker in ("+", "~", "-")]
+                counts = [sum(line.startswith(m) for line in diff) for m in ("+", "~", "-")]
                 report(f"{dst}: {len(diff)} change(s) (+{counts[0]} ~{counts[1]} -{counts[2]})", diff)
             if check or dst in conflicts:
                 continue
@@ -275,7 +450,7 @@ def deploy(
                 safe_replace_dir(src, dst, local)
             stamp = fingerprint(src)
             if stamp != baseline:
-                install.save_baseline(marker, stamp)
+                save_baseline(marker, stamp)
     except (OSError, UnicodeError, RuntimeError, tarfile.TarError) as exc:
         print(f"ERROR: {exc}")
         return 1
@@ -287,26 +462,7 @@ def deploy(
     if not pending:
         scope = " (" + ", ".join(names) + ")" if skills else ""
         print(f"all {len(active)} active target(s) match the repository{scope}: " + ", ".join(str(p) for p in active))
-    if recheck and not check:
-        # A default client may disappear between the write and the readback.
-        print("Rechecking deployed skills...")
-        return deploy(active, check=True, skills=skills, verbose=verbose, revision=revision,
-                      _read_source=_read_source)
     return drift_code if check and pending else 0
-
-
-def deploy_global(
-    check: bool = False,
-    *,
-    revision: str = "HEAD",
-    items: list[str] | None = None,
-    base: str | None = None,
-) -> int:
-    install_script = REPO_ROOT / "scripts" / "install.py"
-    if not install_script.is_file():
-        print(f"ERROR: missing global installer: {install_script}")
-        return 1
-    return install.run_install(check=check, revision=revision, items=items, base=base, repo=REPO_ROOT)
 
 
 def main() -> int:
@@ -320,7 +476,7 @@ def main() -> int:
     ap.add_argument("--verbose", action="store_true", help="list individual skill file differences")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--skills-only", action="store_true", help=f"sync only the {len(SKILLS)} managed skill folders")
-    mode.add_argument("--global-only", action="store_true", help="sync only global AGENTS.md, rules, and subagents")
+    mode.add_argument("--global-only", action="store_true", help="sync only global roles, rules, or opt-in agents-md")
     args = ap.parse_args()
     if args.global_only and (args.target or args.skill):
         ap.error("--target and --skill cannot be combined with --global-only")
@@ -336,31 +492,18 @@ def main() -> int:
 
     try:
         rev = resolve_revision(args.revision)
-    except install.InstallError as exc:
+    except DeployError as exc:
         print(f"ERROR: {exc}")
         return 1
 
     rc = 0
     if run_skills:
-        # Reuse the pinned Git tree only within this run. Always reread client files.
-        read_source = cache(snapshot)
-        targets = args.target
-        if run_global and not args.check:
-            # Keep the original clients even if a directory vanishes during global installation.
-            targets, _ = resolve_targets(None)
-        rc |= deploy(targets, check=args.check, skills=args.skill, verbose=args.verbose,
-                     recheck=True, base=args.base, revision=rev, _read_source=read_source)
+        rc |= deploy(args.target, check=args.check, skills=args.skill, verbose=args.verbose,
+                     base=args.base, revision=rev, _read_source=cache(snapshot))
         if rc and not args.check:
             return 1
     if run_global:
         rc |= deploy_global(check=args.check, revision=rev, items=args.global_item, base=args.base)
-        if not args.check and not rc:
-            rc |= deploy_global(check=True, revision=rev, items=args.global_item, base=args.base)
-            if run_skills and not rc:
-                # The first readback gates global writes. Catch later edits without writing again.
-                print("Rechecking skills after global installation...")
-                rc |= deploy(targets, check=True, skills=args.skill, verbose=args.verbose, revision=rev,
-                             _read_source=read_source)
     return 1 if rc else 0
 
 

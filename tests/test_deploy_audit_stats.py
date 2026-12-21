@@ -104,9 +104,8 @@ class DeployAuditStatsTest(unittest.TestCase):
             skills.mkdir(parents=True)
             with patch.object(Path, "home", return_value=home):
                 deploy = load_module("deploy_local", "scripts/deploy.py")
-                install = load_module("install_local", "scripts/install.py")
             self.assertNotIn(skills, deploy.resolve_targets(None)[0])
-            self.assertEqual(install.run_install(), 0)
+            self.assertEqual(deploy.deploy_global(home / ".codex", home / ".gemini" / "config"), 0)
             self.assertEqual(list(skills.parent.iterdir()), [skills])
 
     def test_audit_passes_on_repository_skills(self):

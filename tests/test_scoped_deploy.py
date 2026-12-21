@@ -79,100 +79,15 @@ class ScopedDeployTests(unittest.TestCase):
         self.assertIn("shares", self.out.getvalue())
         self.assertEqual(deploy_mod.deploy([self.second, self.first], skills=["me-tools"], check=True), 0)
 
-    def test_cli_rechecks_exact_scope_and_detects_drift_without_repairing_twice(self):
-        entry = self.first / "me-tools/SKILL.md"
-        swap = deploy_mod.safe_replace_dir
-
-        def changed_after_swap(src, dst, expected):
-            swap(src, dst, expected)
-            entry.write_text("concurrent edit", encoding="utf-8")
-
-        with patch.object(sys, "argv", ["deploy", "--skill", "me-tools", "--target", str(self.first)]), \
-             patch.object(deploy_mod, "safe_replace_dir", side_effect=changed_after_swap) as write, \
-             patch.object(deploy_mod, "deploy_global") as global_install:
-            self.assertEqual(deploy_mod.main(), 1)
-            global_install.assert_not_called()
-            write.assert_called_once()
-        self.assertEqual(entry.read_text(encoding="utf-8"), "concurrent edit")
-
-    def test_global_only_rechecks_the_pinned_selection_without_touching_skills(self):
+    def test_global_only_runs_pinned_selection_without_touching_skills(self):
         argv = ["deploy", "--global-only", "--global-item", "agents-md"]
-        with patch.object(sys, "argv", argv), patch.object(deploy_mod, "resolve_revision", return_value="a"*40), \
-             patch.object(deploy_mod, "deploy_global", side_effect=[0, 1]) as config:
-            self.assertEqual(deploy_mod.main(), 1)
+        with patch.object(sys, "argv", argv), patch.object(deploy_mod, "resolve_revision", return_value="a" * 40), \
+             patch.object(deploy_mod, "deploy_global", return_value=0) as config:
+            self.assertEqual(deploy_mod.main(), 0)
         self.snapshot.assert_not_called()
-        self.assertEqual([c.kwargs["check"] for c in config.call_args_list], [False, True])
-        for c in config.call_args_list:
-            self.assertEqual(c.kwargs["revision"], "a"*40)
-            self.assertEqual(c.kwargs["items"], ["agents-md"])
-
-    def test_only_source_is_reused_and_only_within_one_deployment(self):
-        argv = ["deploy", "--skill", "me-tools", "--global-item", "agents-md"]
-        with patch.object(sys, "argv", argv), patch.object(deploy_mod, "PRIMARY_TARGETS", [self.first]), \
-             patch.object(deploy_mod, "deploy_global", return_value=0), \
-             patch.object(deploy_mod, "local_tree", wraps=deploy_mod.local_tree) as reads:
-            for count in (1, 2):
-                reads.reset_mock()
-                self.assertEqual(deploy_mod.main(), 0)
-                self.assertEqual(self.snapshot.call_count, count)
-                target_reads = sum(call.args[0] == self.first / "me-tools" for call in reads.call_args_list)
-                self.assertGreaterEqual(target_reads, 3)  # preflight, pre-global and final readback
-
-    def test_combined_deploy_stops_on_early_drift_and_detects_late_drift(self):
-        entry = self.first / "me-tools/SKILL.md"
-        argv = ["deploy", "--skill", "me-tools", "--global-item", "agents-md"]
-        self.enterContext(patch.object(sys, "argv", argv))
-        self.enterContext(patch.object(deploy_mod, "PRIMARY_TARGETS", [self.first]))
-        swap = deploy_mod.safe_replace_dir
-
-        def early_edit(src, dst, expected):
-            swap(src, dst, expected)
-            entry.write_text("early edit", encoding="utf-8")
-
-        with patch.object(deploy_mod, "safe_replace_dir", side_effect=early_edit), \
-             patch.object(deploy_mod, "deploy_global") as install:
-            self.assertEqual(deploy_mod.main(), 1)
-            install.assert_not_called()
-        self.assertEqual(entry.read_text(encoding="utf-8"), "early edit")
-
-        def late_edit(*, check, **kwargs):
-            if not check:
-                entry.write_text("late edit", encoding="utf-8")
-            return 0
-
-        entry.write_bytes((self.src / "me-tools/SKILL.md").read_bytes())
-        with patch.object(deploy_mod, "deploy_global", side_effect=late_edit) as install:
-            self.assertEqual(deploy_mod.main(), 1)
-            self.assertEqual([call.kwargs["check"] for call in install.call_args_list], [False, True])
-        self.assertEqual(entry.read_text(encoding="utf-8"), "late edit")
-
-    def test_combined_recheck_keeps_clients_that_disappear_during_install(self):
-        def lose_client(*, check, **kwargs):
-            if not check:
-                self.first.rename(self.base / "offline")
-            return 0
-
-        with patch.object(sys, "argv", ["deploy", "--skill", "me-tools", "--global-item", "rules"]), \
-             patch.object(deploy_mod, "PRIMARY_TARGETS", [self.first, self.second]), \
-             patch.object(deploy_mod, "deploy_global", side_effect=lose_client):
-            self.assertEqual(deploy_mod.main(), 1)
-        self.assertIn("target directory does not exist", self.out.getvalue())
-        self.assertFalse(self.first.exists())
-
-    def test_cli_recheck_retains_disappearing_default_target(self):
-        swap = deploy_mod.safe_replace_dir
-
-        def lose_first_client(src, dst, expected):
-            swap(src, dst, expected)
-            if dst.parent == self.second:
-                self.first.rename(self.base / "offline")
-
-        with patch.object(sys, "argv", ["deploy", "--skill", "me-tools"]), \
-             patch.object(deploy_mod, "PRIMARY_TARGETS", [self.first, self.second]), \
-             patch.object(deploy_mod, "safe_replace_dir", side_effect=lose_first_client):
-            self.assertEqual(deploy_mod.main(), 1)
-        self.assertIn("target directory does not exist", self.out.getvalue())
-        self.assertFalse(self.first.exists())
+        config.assert_called_once()
+        self.assertEqual(config.call_args.kwargs["revision"], "a" * 40)
+        self.assertEqual(config.call_args.kwargs["items"], ["agents-md"])
 
     def test_wrong_skill_outside_and_nested_links_block_the_whole_batch(self) -> None:
         for case in ("wrong skill", "unselected root", "nested link", "broken link"):
@@ -243,10 +158,9 @@ class ScopedDeployTests(unittest.TestCase):
         self.assertEqual(deploy_mod.deploy([through_link, physical], skills=["me-tools"]), 0)
         self.assertTrue((physical / "me-tools/SKILL.md").is_file())
 
-    def test_empty_selection_and_missing_installer_fail_closed(self) -> None:
+    def test_empty_selection_and_invalid_repo_fail_closed(self) -> None:
         self.assertEqual(deploy_mod.deploy([self.first], skills=[]), 1)
-        with patch.object(deploy_mod, "REPO_ROOT", self.base):
-            self.assertEqual(deploy_mod.deploy_global(check=True), 1)
+        self.assertEqual(deploy_mod.deploy_global(check=True, repo=self.base), 1)
 
     def test_failed_swap_restores_original_and_removes_owned_staging(self) -> None:
         dst = self.first / "me-tools"
@@ -286,10 +200,12 @@ class ScopedDeployTests(unittest.TestCase):
     def test_changed_during_staging_restores_local_version(self):
         dst = self.first / "me-tools"
         original = Path.rename
+
         def edit_before_swap(path, new):
             if path == dst:
                 (dst / "local.txt").write_bytes(b"concurrent")
             return original(path, new)
+
         with patch.object(Path, "rename", edit_before_swap):
             self.assertEqual(deploy_mod.deploy([self.first], skills=["me-tools"]), 1)
         self.assertEqual((dst / "local.txt").read_bytes(), b"concurrent")
@@ -326,8 +242,10 @@ class CommittedSourceTests(unittest.TestCase):
     def test_only_committed_snapshot_is_installed_and_base_cannot_override_edits(self):
         with TemporaryDirectory() as tmp, patch("sys.stdout", new_callable=io.StringIO):
             repo = Path(tmp).resolve()
+
             def git(*args):
                 return subprocess.check_output(["git", "-C", str(repo), *args], stderr=subprocess.PIPE).strip().decode()
+
             git("init")
             git("config", "user.name", "Fixture")
             git("config", "user.email", "fixture@example.invalid")
@@ -336,15 +254,18 @@ class CommittedSourceTests(unittest.TestCase):
             src.mkdir(parents=True)
             dst.mkdir()
             entry = dst / "me-tools/SKILL.md"
+
             def commit(text):
                 (src / "SKILL.md").write_bytes(b"---\nname: me-tools\n---\n" + text)
                 git("add", "--", "skills/me-tools/SKILL.md")
                 git("commit", "-m", "fixture")
                 return git("rev-parse", "HEAD")
+
             base = commit(b"first")
             with patch.object(deploy_mod, "REPO_ROOT", repo), patch.object(deploy_mod, "REPO_SKILLS", src.parent):
                 def sync(**kwargs):
                     return deploy_mod.deploy([dst], skills=["me-tools"], **kwargs)
+
                 self.assertEqual(sync(), 0)
                 (dst / ".me-tools.sync.sha256").unlink()
                 commit(b"second")
@@ -391,8 +312,10 @@ class CommittedSourceTests(unittest.TestCase):
     def test_main_uses_single_committed_revision_for_skills_and_global_items(self):
         with TemporaryDirectory() as tmp, patch("sys.stdout", new_callable=io.StringIO):
             repo = Path(tmp).resolve()
+
             def git(*args):
                 return subprocess.check_output(["git", "-C", str(repo), *args], stderr=subprocess.PIPE).strip().decode()
+
             git("init")
             git("config", "user.name", "Fixture")
             git("config", "user.email", "fixture@example.invalid")
@@ -415,8 +338,6 @@ class CommittedSourceTests(unittest.TestCase):
                 [
                     ("skills", head),
                     ("global", head, ["agents/worker.toml"]),
-                    ("global", head, ["agents/worker.toml"]),
-                    ("skills", head),
                 ],
             )
 

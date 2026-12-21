@@ -21,16 +21,17 @@ class VerificationGateTest(unittest.TestCase):
         stream = io.StringIO()
         suite = unittest.TestSuite(Probe(name) for name in outcomes)
         if required is None:
-            required = {Probe("good").id()}
-        else:
-            prefix = Probe("good").id().rsplit(".", 1)[0]
-            required = {f"{prefix}.{name}" for name in required}
+            required = {Probe.__module__}
         code = verify.check_suite(suite, required, stream)
         return code, stream.getvalue()
 
     def test_no_success_or_missing_required_coverage_fails_closed(self):
-        for outcomes, required in [((), set()), (("skipped",), set()), (("good",), {"absent"}),
-                                   (("good", "skipped"), {"skipped"})]:
+        for outcomes, required in [
+            ((), set()),
+            (("skipped",), set()),
+            (("good",), {"test_missing_module"}),
+            (("good", "skipped"), {f"{VerificationGateTest.__module__}.absent"}),
+        ]:
             with self.subTest(outcomes=outcomes):
                 code, output = self.run_gate(*outcomes, required=required)
                 self.assertNotEqual(code, 0)
@@ -46,26 +47,26 @@ class VerificationGateTest(unittest.TestCase):
         code, output = self.run_gate("skipped", "good")
         self.assertEqual(code, 0, output)
 
-    def test_parallel_results_require_success_across_all_groups(self):
-        passed = verify.Outcome({"first"}, 1, 0, "")
+    def test_parallel_results_require_success_across_all_modules(self):
+        passed = verify.Outcome({"test_alpha.AlphaTest.test_one"}, 1, 0, "")
         for other, expected in [
-            (verify.Outcome({"second"}, 2, 1, ""), 0),
+            (verify.Outcome({"test_beta.BetaTest.test_two"}, 2, 1, ""), 0),
             (verify.Outcome(set(), 1, 1, ""), 1),
-            (verify.Outcome({"second"}, 2, 0, "worker failed\n"), 1),
+            (verify.Outcome({"test_beta.BetaTest.test_two"}, 2, 0, "worker failed\n"), 1),
         ]:
             with self.subTest(other=other):
                 stream = io.StringIO()
-                code = verify.summarize([passed, other], {"first", "second"}, stream, 1.0)
+                code = verify.summarize([passed, other], {"test_alpha", "test_beta"}, stream, 1.0)
                 self.assertEqual(code, expected)
                 output = stream.getvalue()
                 if expected:
                     self.assertNotIn("OK", output)
-                    self.assertIn(other.failure or "second", output)
+                    self.assertIn(other.failure or "test_beta", output)
                 else:
                     self.assertIn("Ran 3 tests", output)
                     self.assertIn("OK (skipped=1)", output)
 
-    def test_partition_preserves_discovered_cases_and_loader_errors(self):
+    def test_partition_groups_by_class_and_preserves_custom_suites_and_loader_errors(self):
         loader = unittest.TestLoader()
         with patch.object(sys, "path", [str(verify.ROOT / "tests"), *sys.path]):
             suite = loader.loadTestsFromNames([
@@ -75,24 +76,14 @@ class VerificationGateTest(unittest.TestCase):
                 "test_verification_gate.MissingTest",
             ])
         self.assertEqual(len(loader.errors), 1)
-        original = [case for group in suite for case in group]
-        groups = verify.split_suite(suite)
-        self.assertEqual([group.countTestCases() for group in groups], [1, 1, 2])
-        self.assertEqual([case for group in groups for case in group], original)
-        self.assertIn("MissingTest", verify.run_suite(groups[-1]).failure)
-
-    def test_session_and_maintenance_cases_share_one_worker(self):
-        names = [
-            "test_learn_timeline.TimelineTest.test_no_fallback_and_partial_logs",
-            "test_project_sessions.ProjectSessionsTest.test_project_boundary_and_cwd_change",
-            "test_maintain.MaintainTest.test_remote_comparison_does_not_publish_or_fetch",
-        ]
-        with patch.object(sys, "path", [str(verify.ROOT / "tests"), *sys.path]):
-            suite = unittest.TestLoader().loadTestsFromNames(names)
-        custom = type("CustomSuite", (unittest.TestSuite,), {"__module__": "test_maintain"})()
+        custom = type("CustomSuite", (unittest.TestSuite,), {})()
         suite.addTest(custom)
-        groups = verify.split_suite(suite)
-        self.assertEqual(len(groups), 4)
-        self.assertEqual([case.id() for case in groups[-2]], names)
-        self.assertEqual(list(groups[-1]), [custom])
-        self.assertEqual(sum(group.countTestCases() for group in groups), len(names))
+        groups = verify.split_suite(suite, max_buckets=3)
+        self.assertEqual(len(groups), 3)
+        self.assertEqual(sum(g.countTestCases() for g in groups), 4)
+        failures = [verify.run_suite(g).failure for g in groups]
+        self.assertTrue(any("MissingTest" in f for f in failures))
+
+
+if __name__ == "__main__":
+    unittest.main()

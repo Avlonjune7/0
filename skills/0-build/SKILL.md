@@ -8,9 +8,7 @@ disable-model-invocation: true
 
 ## 实施
 
-以已批 Spec 或明确需求为准。草案待批准，冲突先查决策依据。核对受影响入口、验收条件与回滚边界。接口、配置、权限、操作或交付变化按 [me-docs](../me-docs/SKILL.md) 同步说明和示例。内部调整且说明仍准确时复用测试证据，遵守项目留档要求。
-
-现有 UI 沿用根 `DESIGN.md` 和同级组件，验证实际效果。新页面、组件或视觉定调按 `me-ui`。
+以已批 Spec 或明确需求为准（草案待批准，冲突先查决策依据），核对受影响入口、验收条件与回滚边界。文档同步、UI 实现与发布部署分别遵循 [me-docs](../me-docs/SKILL.md)、[me-ui](../me-ui/SKILL.md) 与 [me-tools](../me-tools/SKILL.md) 唯一定义。项目要求留档时照办。
 
 ## 多会话并行
 
