@@ -146,7 +146,7 @@ def check_suite(suite, required, stream, *, parallel=False):
 def main() -> int:
     try:
         lint = subprocess.run(
-            ["uvx", "ruff@0.17.7", "check", "--select", "E9,F", "."],
+            ["uvx", "ruff@0.17.7", "check", "--no-cache", "--select", "E9,F", "."],
             cwd=ROOT, check=False,
         )
     except FileNotFoundError:
@@ -155,6 +155,7 @@ def main() -> int:
         return lint.returncode
     os.chdir(ROOT)
     os.environ["PYTHONUTF8"] = "1"
+    os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
     sys.path.insert(0, str(ROOT))
     mods = expected_modules()
     if not mods:
