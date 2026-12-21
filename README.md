@@ -49,7 +49,7 @@ python -B scripts/deploy.py --revision "$revision" --verbose
 
 ## 技能导航
 
-Codex 用 `$技能名`，Antigravity 用 `/技能名`。手动点名 `0-*`，按任务自动触发 `me-*`。
+Codex 用 `$技能名`，Antigravity 用 `/技能名`。手动点名 `0-*`，`me-*` 允许按需加载。Codex 的初始技能列表可能只有名称与路径，重要工作流可直接点名。
 
 | 入口 | 适用场景 |
 | --- | --- |
@@ -67,12 +67,14 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。手动点名 `0-*`，按
 
 ## 代码裁判
 
-业务项目按[全局 SDD 规则](global/AGENTS.md#执行)与[项目验收](skills/0-build/references/verify.md)执行。本仓库用 [verify.py](scripts/verify.py) 运行 Ruff、技能审计与测试。空测试集、全跳过、缺必验项或任何失败均不通过。推送不会代跑验收。
+业务项目按[全局 SDD 规则](global/AGENTS.md#执行)与[项目验收](skills/0-build/references/verify.md)执行。公开行为变化同步受影响说明和示例。内部改动验证行为不变，按项目或用户要求留档。
+
+本仓库用 [verify.py](scripts/verify.py) 运行 Ruff、技能审计与测试。空测试集、全跳过、缺必验项或任何失败均不通过。推送不会代跑验收。
 
 ## 安全与授权
 
 - **私有资料边界**：只暂存授权路径。根 `PRIVATE.md` 或已有 `ssh.md` 留在本机，默认不读、不提交、不打包、不发布。
-- **双层命令护栏**：[命令策略](rules/default.rules)和 [Git 护栏](hooks/git_guard.py)限制常见高风险操作。Codex Code Mode 仅检查 `exec_command` 的直接 `cmd` 字符串，动态命令可能漏检。
+- **双层命令护栏**：[命令策略](rules/default.rules)和 [Git 护栏](hooks/git_guard.py)限制常见高风险操作。脚本能明确拒绝解析错误，无法保证钩子未受信、未启动或超时时仍拦截。动态命令和文件编辑等路径需另验。
 - **只读隔离**：角色只读属于行为约定；需要文件系统级强制隔离时，见 [Windows MXC 示例](skills/0-review/references/git-scope.md#windows-只读隔离)。
 
 ## 上下文与效率
@@ -83,8 +85,8 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。手动点名 `0-*`，按
 
 - [复盘提案与交付](skills/0-learn/SKILL.md#提案与交付)按确认范围执行。0 的推送授权不扩展到业务仓库。
 
-- <a id="新模型发布后"></a>**新模型对照评估**：新模型发布后，固定客户端、模型、起点和任务，只替换待测规则。先比首轮完成、返工和越权，再用[统计脚本](skills/0-learn/scripts/stats.py)比较耗时、非缓存输入和工具次数。
-- **回放与触发校验**：[场景回放](evals/run_replay.py)按实际观察证据判分，支持按范围或用例筛选；[触发评估](evals/triggers.md)只测描述分类，客户端是否加载需另验；`--dry-run` 仅检查清单。
+- <a id="新模型发布后"></a>**新模型对照评估**：新模型发布后，固定客户端、模型、权限、项目起点和任务，在隔离副本中只替换待测项。先查产物、返工、漏验、越权和人工介入，再用[统计脚本](skills/0-learn/scripts/stats.py)比较完整耗时、非缓存输入与输出 Token，考虑维护成本。
+- **回放与触发校验**：[场景回放](evals/run_replay.py)按外部观察证据判分，`--scope global` 选择跨项目规则，`--scope repo` 选择本仓维护。每项 `values` 中的 `expect` 字段决定通过与否，`observe` 字段仅进诊断，缺失为 `null`。保留可追溯的产物、命令和客户端记录，评分器不执行任务或核实证据来源。按[触发清单](evals/triggers.md)在目标客户端实测，`--dry-run` 仅检查清单。
 
 ---
 
@@ -99,6 +101,7 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。手动点名 `0-*`，按
 | cc-switch | 仅同步已有技能目录 |
 
 - 只向已有客户端技能根目录分发。按[快速安装](#快速安装)预览，写入时只去掉 `--check`，保持提交和范围一致。
+- Codex 全局指令有意留空时，用 `--global-item antigravity-agents-md` 仅更新 Antigravity 的全局指令。不要同时选 `agents-md` 或 `global/AGENTS.md`，它们会选中两端。
 - `--skill` 可重复，单用只同步所选技能，不清理退役目录。`--global-item` 选择 `agents-md`、`roles`、`git-guard`、`rules` 或具体路径，可与技能组合。跨技能引用联合预览引用方和直接依赖。只读依赖须先确认一致，写入限授权项，完成后联合复查。
 - 同步后在实体技能目录或全局文件旁保存 `.<名称>.sync.sha256`。预览不写。已有本机差异且缺少基线时，核实上次安装提交后，两步均可加 `--base <完整哈希>`。只接受与该提交相符的内容，不覆盖已有基线。
 - 共享联接必须指向选中的同名实体目录。错指、断链、残留备份或暂存目录均保留现场。按目录替换，成功项不整批回滚。审计允许退役技能仅残留 Python 字节码，全量同步仅清理空的退役目录及其空备份和空暂存目录。

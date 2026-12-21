@@ -144,9 +144,56 @@ def all_skill_references() -> list[str]:
     return refs
 
 
+class TokenUsage:
+    """Codex uses cumulative counters, Antigravity per-response deltas."""
+    FIELDS = ("input_tokens", "cache_read_tokens", "output_tokens")
+
+    def __init__(self, *, agy=False):
+        self.inputs = self.peak = 0
+        self.outputs = None if agy else 0
+        self.cached = None
+        self.totals = {} if agy else None
+        self.paired = True
+
+    def codex(self, payload):
+        step = payload.get("usage")
+        if isinstance(step, dict) and type(peak := step.get("input_tokens")) is int:
+            self.peak = max(self.peak, peak)
+        total = payload.get("thread_token_usage")
+        if not isinstance(total, dict):
+            return
+        # Never subtract a cached count from a different cumulative record.
+        if type(n := total.get("input_tokens")) is int and n >= self.inputs:
+            self.inputs = n
+            cached = total.get("cached_input_tokens")
+            self.cached = cached if type(cached) is int and 0 <= cached <= n else None
+        if type(n := total.get("output_tokens")) is int:
+            self.outputs = max(self.outputs, n)
+
+    def antigravity(self, row):
+        values = {k: v for k in self.FIELDS if type(v := row.get(k)) is int and v >= 0}
+        for key, value in values.items():
+            self.totals[key] = self.totals.get(key, 0) + value
+        self.paired &= ("input_tokens" in values) == ("cache_read_tokens" in values)
+        step = values.get("input_tokens", 0) + values.get("cache_read_tokens", 0)
+        self.peak = max(self.peak, step)
+        self.inputs += step
+        self.cached = self.totals.get("cache_read_tokens") if self.paired else None
+        self.outputs = self.totals.get("output_tokens")
+
+    def metrics(self):
+        return {
+            **({"totals": self.totals} if self.totals is not None else {}),
+            "peak_k": self.peak / 1000,
+            "in_k": self.inputs / 1000,
+            "uncached_in": self.inputs - self.cached if self.cached is not None else None,
+            "cache_pct": self.cached / self.inputs * 100 if self.inputs and self.cached is not None else None,
+            "out_tok": self.outputs,
+        }
+
+
 def analyze_file(path: Path, project_filter: str = "") -> dict | None:
-    peak_in = total_in = total_out = 0
-    cached_in = None
+    usage = TokenUsage()
     commands = failed_cmds = subagents = tool_calls = 0
     result_chars = large_results = large_chars = 0
     diagnostics = CommandDiagnostics()
@@ -222,19 +269,7 @@ def analyze_file(path: Path, project_filter: str = "") -> dict | None:
                         if type(duration) in (int, float) and 0 <= duration < float("inf"):
                             duration_ms += duration
                 elif typ == "token_usage_record":
-                    usage = pay.get("usage") or {}
-                    if isinstance(usage, dict) and type(peak := usage.get("input_tokens")) is int:
-                        peak_in = max(peak_in, peak)
-                    tu = pay.get("thread_token_usage") or {}
-                    if not isinstance(tu, dict):
-                        continue
-                    # Both counters must come from the same cumulative record.
-                    if isinstance(inputs := tu.get("input_tokens"), int) and inputs >= total_in:
-                        total_in = inputs
-                        cached = tu.get("cached_input_tokens")
-                        cached_in = cached if isinstance(cached, int) and 0 <= cached <= inputs else None
-                    if type(output_tokens := tu.get("output_tokens")) is int:
-                        total_out = max(total_out, output_tokens)
+                    usage.codex(pay)
     except OSError:
         return None
 
@@ -243,17 +278,12 @@ def analyze_file(path: Path, project_filter: str = "") -> dict | None:
     project = cwd or "-"
     if project_filter not in project.lower():
         return None
-    if total_in == 0 and tool_calls == 0 and commands == 0:
+    if usage.inputs == 0 and tool_calls == 0 and commands == 0:
         return None
-    cache_pct = (cached_in / total_in * 100) if total_in and cached_in is not None else None
     return {
         "time": path.stem[8:24].replace("T", " "),
         "project": project,
-        "peak_k": peak_in / 1000,
-        "in_k": total_in / 1000,
-        "uncached_in": total_in - cached_in if cached_in is not None else None,
-        "cache_pct": cache_pct,
-        "out_tok": total_out,
+        **usage.metrics(),
         "tools": tool_calls,
         "result_chars": result_chars,
         "large_results": large_results,
@@ -276,10 +306,8 @@ def current_rollouts(root: Path) -> list[Path]:
 
 
 def analyze_antigravity_transcript(path: Path) -> dict | None:
-    fields = ("input_tokens", "cache_read_tokens", "output_tokens")
-    totals: dict[str, int] = {}
-    peak_in = tools = cmds = fail = subagents = 0
-    paired_inputs = True
+    usage = TokenUsage(agy=True)
+    tools = cmds = fail = subagents = 0
     skill_hits: dict[str, int] = {}
     with path.open(encoding="utf-8", errors="replace") as log:
         for line in log:
@@ -291,18 +319,7 @@ def analyze_antigravity_transcript(path: Path) -> dict | None:
                 continue
             rtype = record.get("type")
             if rtype == "PLANNER_RESPONSE":
-                step_in = 0
-                input_fields = 0
-                for field in fields:
-                    value = record.get(field)
-                    if type(value) is int and value >= 0:
-                        totals[field] = totals.get(field, 0) + value
-                        if field in ("input_tokens", "cache_read_tokens"):
-                            step_in += value
-                            input_fields += 1
-                if input_fields == 1:
-                    paired_inputs = False
-                peak_in = max(peak_in, step_in)
+                usage.antigravity(record)
                 calls = record.get("tool_calls")
                 if isinstance(calls, list):
                     tools += len(calls)
@@ -321,18 +338,10 @@ def analyze_antigravity_transcript(path: Path) -> dict | None:
                 match = CMD_EXIT_RE.search(header)
                 if (match and match.group(1) != "0") or (rtype == "RUN_COMMAND" and record.get("status") == "ERROR"):
                     fail += 1
-    if not totals:
+    if not usage.totals:
         return None
-    total_in = totals.get("input_tokens", 0) + totals.get("cache_read_tokens", 0)
-    cache_pct = None
-    if total_in and paired_inputs:
-        cache_pct = totals["cache_read_tokens"] / total_in * 100
     return {
-        "totals": totals,
-        "peak_k": peak_in / 1000,
-        "in_k": total_in / 1000,
-        "cache_pct": cache_pct,
-        "out_tok": totals.get("output_tokens"),
+        **usage.metrics(),
         "tools": tools,
         "cmds": cmds,
         "fail": fail,
@@ -357,7 +366,7 @@ def print_skill_hits(
 
 
 def print_antigravity_metrics(path: Path, *, as_json: bool = False) -> None:
-    fields = ("input_tokens", "cache_read_tokens", "output_tokens")
+    fields = TokenUsage.FIELDS
     try:
         data = analyze_antigravity_transcript(path)
     except OSError as error:

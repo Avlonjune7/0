@@ -15,6 +15,24 @@ spec.loader.exec_module(install_mod)
 
 
 class InstallTest(unittest.TestCase):
+    def test_antigravity_agents_only_preserves_codex_opt_out(self):
+        with TemporaryDirectory() as tmp:
+            codex, agy = Path(tmp) / "codex", Path(tmp) / "agy"
+            codex.mkdir()
+            blank = codex / "AGENTS.md"
+            blank.write_bytes(b"")
+            marker = install_mod.baseline_path(blank)
+            marker.write_bytes(b"a" * 64)
+            items = ["antigravity-agents-md"]
+            self.assertEqual(install_mod.run_install(codex, agy, items=items, check=True), 1)
+            self.assertFalse(agy.exists())
+            self.assertEqual(install_mod.run_install(codex, agy, items=items), 0)
+            self.assertEqual(install_mod.run_install(codex, agy, items=items, check=True), 0)
+            self.assertEqual((agy / "AGENTS.md").read_bytes(), install_mod.snapshot_global()["global/AGENTS.md"])
+            self.assertEqual(blank.read_bytes(), b"")
+            self.assertEqual(marker.read_bytes(), b"a" * 64)
+            self.assertEqual(set(codex.iterdir()), {blank, marker})
+
     def test_explicit_revision_must_resolve_to_a_commit(self):
         head = install_mod.resolve_revision()
         self.assertEqual(install_mod.resolve_revision(head), head)

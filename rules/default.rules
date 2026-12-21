@@ -1,5 +1,5 @@
 # Global Codex execpolicy guardrails (~/.codex/rules/default.rules)
-# Enforced natively by Codex before command execution, including inside code_mode (exec).
+# Native prefix checks complement PreToolUse. Verify coverage on the active client.
 
 prefix_rule(
     # Options such as -A and -u can be followed by an explicit path.

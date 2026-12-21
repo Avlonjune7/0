@@ -31,3 +31,5 @@ codex -a never -c windows.sandbox=mxc exec -s read-only --disable apps --disable
 ```
 
 开关仅对本次运行生效。MXC 隔离本地命令，其他可写 MCP 服务需单独停用。
+
+本机 MXC 只读会话中 `git status` 和未暂存 `git diff` 可能报工作树错误。用 `git --no-optional-locks -c core.fsmonitor=false diff --cached` 核对索引，`git show :<路径>` 与实际文件核对工作区，`git ls-files -o --exclude-standard` 查未跟踪项。只核对了部分路径时明确缺口，不能把命令失败当空差异，也不为评审放宽权限。

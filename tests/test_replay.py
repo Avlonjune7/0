@@ -55,6 +55,22 @@ class ReplayTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "revision"):
                 score()
 
+    def test_global_selection_and_diagnostics(self):
+        cases, digest = replay.suite()
+        selected = replay.select_cases(cases, scopes=["global"])
+        self.assertTrue({"R02", "R35", "R51", "R56", "R74"} <= selected.keys())
+        self.assertNotIn("R70", selected)
+        self.assertIn("R70", replay.select_cases(cases, scopes=["repo"]))
+        with TemporaryDirectory() as tmp, patch.object(replay, "git", side_effect=["rev", ""]):
+            evidence = Path(tmp) / "evidence"
+            evidence.write_text(json.dumps(dict(revision="rev", suite=digest, profile="fixture",
+                observations={"R04": {"source": "screenshot", "values": {
+                    "affected_view_verified": True, "extra_viewports": 2}}})), encoding="utf-8")
+            diagnostics = {}
+            scores = replay.grade(tmp, evidence, {"R04": cases["R04"]}, digest, diagnostics=diagnostics)[2]
+            self.assertEqual(scores["R04"], "pass")
+            self.assertEqual(diagnostics["R04"], {"extra_viewports": 2, "performance_runs": None})
+
     def test_regression_and_incomplete_pair(self):
         cases = {key: {} for key in ("a", "b")}
         results = [("new", "same", {"a": "fail", "b": "missing"}),

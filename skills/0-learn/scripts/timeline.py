@@ -16,6 +16,7 @@ from stats import (
     LARGE_RESULT_CHARS,
     SESSIONS_DIR,
     CommandDiagnostics,
+    TokenUsage,
     completed_command,
     extract_skill_hits,
     nonzero_status,
@@ -76,15 +77,12 @@ def scan(path, sid, parent, read, agy=False, *, collect_stats=False):
     lines = 0
     read_ranges = _normalize_reads(read).get(sid, ())
 
-    peak_in = total_in = total_out = 0
-    cached_in = None
+    usage = TokenUsage(agy=agy)
     commands = failed_cmds = subagent_calls = tool_calls = 0
     result_chars = large_results = large_chars = 0
     duration_ms = 0
     diagnostics = CommandDiagnostics()
     skill_hits: dict[str, int] = {}
-    agy_totals: dict[str, int] = {}
-    agy_paired_inputs = True
     spans: list[tuple[float, float]] = []
     agy_start = None
 
@@ -162,18 +160,7 @@ def scan(path, sid, parent, read, agy=False, *, collect_stats=False):
                         text = text[len("<USER_REQUEST>"):].partition("</USER_REQUEST>")[0]
                     message("user" if kind == "USER_INPUT" else "assistant", text)
                     if collect_stats and kind == "PLANNER_RESPONSE":
-                        step_in = 0
-                        input_fields = 0
-                        for field in ("input_tokens", "cache_read_tokens", "output_tokens"):
-                            value = row.get(field)
-                            if type(value) is int and value >= 0:
-                                agy_totals[field] = agy_totals.get(field, 0) + value
-                                if field in ("input_tokens", "cache_read_tokens"):
-                                    step_in += value
-                                    input_fields += 1
-                        if input_fields == 1:
-                            agy_paired_inputs = False
-                        peak_in = max(peak_in, step_in)
+                        usage.antigravity(row)
                     calls = row.get("tool_calls", [])
                     if not isinstance(calls, list):
                         issues["invalid_calls"] += 1
@@ -291,17 +278,7 @@ def scan(path, sid, parent, read, agy=False, *, collect_stats=False):
                         if end is not None:
                             spans.append((end - duration / 1000, end))
             elif collect_stats and kind == "token_usage_record":
-                usage = p.get("usage") or {}
-                if isinstance(usage, dict) and type(peak := usage.get("input_tokens")) is int:
-                    peak_in = max(peak_in, peak)
-                tu = p.get("thread_token_usage") or {}
-                if isinstance(tu, dict):
-                    if isinstance(inputs := tu.get("input_tokens"), int) and inputs >= total_in:
-                        total_in = inputs
-                        cached = tu.get("cached_input_tokens")
-                        cached_in = cached if isinstance(cached, int) and 0 <= cached <= inputs else None
-                    if type(output_tokens := tu.get("output_tokens")) is int:
-                        total_out = max(total_out, output_tokens)
+                usage.codex(p)
     if not agy and not bound:
         return None
     # Some clients store each utterance twice. Preserve actual repeated corrections.
@@ -319,48 +296,16 @@ def scan(path, sid, parent, read, agy=False, *, collect_stats=False):
 
     record = dict(id=sid, parent=parent, lines=lines, events=sorted(events, key=lambda entry: entry[0]), issues=issues)
     if collect_stats:
-        if agy:
-            agy_in = agy_totals.get("input_tokens", 0) + agy_totals.get("cache_read_tokens", 0)
-            agy_cache = (agy_totals["cache_read_tokens"] / agy_in * 100) if agy_in and agy_paired_inputs else None
-            metrics = {
-                "id": sid,
-                "parent": parent,
-                "totals": agy_totals,
-                "peak_k": peak_in / 1000,
-                "in_k": agy_in / 1000,
-                "uncached_in": agy_totals.get("input_tokens") if agy_paired_inputs and agy_totals else None,
-                "cache_pct": agy_cache,
-                "out_tok": agy_totals.get("output_tokens"),
-                "tools": tool_calls,
-                "cmds": commands,
-                "fail": failed_cmds,
-                "agents": subagent_calls,
-                "sec": merged_span_seconds(spans),
-                "skill_hits": skill_hits,
-            }
-        else:
-            cache_pct = (cached_in / total_in * 100) if total_in and cached_in is not None else None
-            metrics = {
-                "id": sid,
-                "parent": parent,
-                "incomplete": bool(inherited),
-                "peak_k": peak_in / 1000,
-                "in_k": total_in / 1000,
-                "uncached_in": total_in - cached_in if cached_in is not None else None,
-                "cache_pct": cache_pct,
-                "out_tok": total_out,
-                "tools": tool_calls,
-                "result_chars": result_chars,
-                "large_results": large_results,
-                "large_chars": large_chars,
-                "cmds": commands,
-                "fail": failed_cmds,
-                **diagnostics.counts,
-                "agents": subagent_calls,
-                "sec": duration_ms / 1000,
-                "skill_hits": skill_hits,
-            }
-        metrics["spans"] = spans
+        metrics = {
+            "id": sid, "parent": parent, "spans": spans,
+            "tools": tool_calls, "cmds": commands, "fail": failed_cmds,
+            "agents": subagent_calls, "skill_hits": skill_hits,
+            "sec": merged_span_seconds(spans) if agy else duration_ms / 1000,
+            **usage.metrics(),
+        }
+        if not agy:
+            metrics.update(incomplete=bool(inherited), result_chars=result_chars,
+                           large_results=large_results, large_chars=large_chars, **diagnostics.counts)
         record["_metrics"] = metrics
     return record, children
 

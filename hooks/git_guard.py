@@ -245,9 +245,10 @@ def main() -> int:
     agy = "--agy" in sys.argv
     try:
         payload = json.loads(sys.stdin.buffer.read())
-    except ValueError:
-        payload = {}
-    reason = check_payload(payload if isinstance(payload, dict) else {})
+        reason = check_payload(payload if isinstance(payload, dict) else {})
+    except Exception:
+        # User hooks may fail open on nonzero exit. Never echo the command or payload.
+        reason = "无法安全解析待执行命令"
     if not reason:
         return 0
     msg = f"全局安全护栏已拦截：{reason}。请按明确路径操作，或请用户亲自执行。"

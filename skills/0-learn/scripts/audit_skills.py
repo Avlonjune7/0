@@ -93,7 +93,7 @@ def audit(
             errors.append(f"{name}: missing description")
 
         is_workflow = name not in CATALOG["IMPLICIT_SKILLS"]
-        if "disable-model-invocation" in fm and fm["disable-model-invocation"] != str(is_workflow).lower():
+        if fm.get("disable-model-invocation", "false") != str(is_workflow).lower():
             errors.append(f"{name}: disable-model-invocation conflicts with invocation policy")
 
         yaml_path = sdir / "agents" / "openai.yaml"

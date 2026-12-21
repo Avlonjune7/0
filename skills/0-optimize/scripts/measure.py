@@ -46,7 +46,8 @@ def main(argv):
             report.update(cpu_sec=round(cpu, 7), peak_rss_bytes=peak, scope="process")
         except (OSError, AttributeError) as exc:
             report["measurement_error"] = str(exc)
-    print(json.dumps(report), file=sys.stderr)
+    # Child stderr is inherited. Frame the report even after unterminated output.
+    print("\n" + json.dumps(report), file=sys.stderr)
     return code
 
 

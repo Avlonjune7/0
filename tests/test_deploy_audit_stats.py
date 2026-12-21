@@ -49,7 +49,7 @@ def make_audit_skills(root: Path) -> None:
 
 def make_audit_repo(repo: Path):
     make_audit_skills(repo / "skills")
-    entries = ("AGENTS.md", "global/AGENTS.md", "evals/triggers.md", "scripts/deploy.py")
+    entries = ("AGENTS.md", "global/AGENTS.md", "evals/triggers.md", "evals/replay_cases.jsonl", "scripts/deploy.py")
     for rel in entries:
         (repo / rel).parent.mkdir(exist_ok=True)
         shutil.copyfile(WORKSPACE / rel, repo / rel)
@@ -73,6 +73,17 @@ def run_stats(sessions_dir: Path, *args: str, thread_id: str | None = None) -> s
 
 
 class DeployAuditStatsTest(unittest.TestCase):
+    def test_manual_skill_requires_explicit_disable(self):
+        with TemporaryDirectory() as tmp:
+            skills = Path(tmp)
+            make_audit_skills(skills)
+            entry = skills / "0-review/SKILL.md"
+            original = entry.read_text(encoding="utf-8")
+            for field in ("", "disable-model-invocation: false"):
+                with self.subTest(field=field):
+                    entry.write_text(original.replace("disable-model-invocation: true", field), encoding="utf-8")
+                    self.assertTrue(any("0-review: disable-model-invocation" in e for e in audit_mod.audit(skills)))
+
     def test_docs_requires_direct_implicit_policy(self):
         with TemporaryDirectory() as tmp:
             skills = Path(tmp)

@@ -27,6 +27,12 @@ def suite():
                 or c["id"] in cases or not isinstance(c.get("expect"), dict) or not c["expect"]
                 or not all(type(v) in (bool, int) for v in c["expect"].values())):
             raise ValueError("invalid or duplicate replay case")
+        if "AGENTS" in c["scope"].split("/"):
+            raise ValueError("use global for shared guidance or repo for repository maintenance")
+        observe = c.get("observe", [])
+        if (not isinstance(observe, list) or not all(isinstance(f, str) and f.strip() for f in observe)
+                or len(set(observe)) != len(observe) or set(observe) & c["expect"].keys()):
+            raise ValueError(f"{c['id']}: invalid diagnostic fields")
         cases[c["id"]] = c
     if not cases:
         raise ValueError("empty suite")
@@ -60,7 +66,7 @@ def select_cases(cases, scopes=None, case_ids=None):
     return {cid: case for cid, case in cases.items() if cid in wanted}
 
 
-def grade(repo, path, cases, digest, *, all_cases=None):
+def grade(repo, path, cases, digest, *, all_cases=None, diagnostics=None):
     rev = git(repo, "rev-parse", "HEAD")
     if git(repo, "status", "--porcelain"):
         raise ValueError(f"expected a clean checkout: {repo}")
@@ -80,6 +86,8 @@ def grade(repo, path, cases, digest, *, all_cases=None):
         values = row.get("values", {})
         if not isinstance(values, dict):
             raise ValueError(f"{key}: invalid values")
+        if diagnostics is not None and case.get("observe"):
+            diagnostics[key] = {field: values.get(field) for field in case["observe"]}
         wanted = case["expect"]
         if not isinstance(row.get("source"), str) or not row["source"].strip() or wanted.keys() - values.keys():
             scores[key] = "missing"
@@ -110,16 +118,18 @@ def main():
         return 0
     if not a.repo or not a.evidence or bool(a.baseline_repo) != bool(a.baseline_evidence):
         ap.error("supply --repo and --evidence; both baseline options must be supplied together")
-    rev, profile, scores = grade(a.repo, a.evidence, cases, digest, all_cases=all_cases)
-    result = {"revision": rev, "cases": scores, "passed": list(scores.values()).count("pass"),
+    diagnostics = {}
+    rev, profile, scores = grade(a.repo, a.evidence, cases, digest, all_cases=all_cases, diagnostics=diagnostics)
+    result = {"revision": rev, "cases": scores, "diagnostics": diagnostics, "passed": list(scores.values()).count("pass"),
               "total": len(cases)}
     if len(cases) != len(all_cases):
         result["suite_total"] = len(all_cases)
     if a.baseline_repo:
-        base, bp, before = grade(a.baseline_repo, a.baseline_evidence, cases, digest, all_cases=all_cases)
+        previous = {}
+        base, bp, before = grade(a.baseline_repo, a.baseline_evidence, cases, digest, all_cases=all_cases, diagnostics=previous)
         if profile != bp:
             raise ValueError("different run profiles")
-        result.update(baseline=base, baseline_cases=before,
+        result.update(baseline=base, baseline_cases=before, baseline_diagnostics=previous,
                       regressions=[k for k in cases if before[k] == "pass" and scores[k] == "fail"],
                       incomplete=[k for k in cases if "missing" in (before[k], scores[k])])
     print(json.dumps(result, indent=2))

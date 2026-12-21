@@ -179,6 +179,15 @@ class GitGuardTest(unittest.TestCase):
                 self.assertEqual(run(cmd), "")
                 self.assertEqual(run(cmd, agy=True), "")
 
+    def test_parser_failure_returns_explicit_deny_without_payload(self):
+        with patch.object(guard, "check_payload", side_effect=RuntimeError("private-value")):
+            for agy in (False, True):
+                reply = run("git status", agy)
+                self.assertNotIn("private-value", reply)
+                data = json.loads(reply)
+                decision = data["decision"] if agy else data["hookSpecificOutput"]["permissionDecision"]
+                self.assertEqual(decision, "deny")
+
     def test_invalid_payload_is_denied_on_both_clients(self):
         for payload in ("{", "[]", "{}", '{"tool_input": {"command": 7}}', '{"tool_input": {"command": ["  ", "arg"]}}'):
             with self.subTest(payload=payload):

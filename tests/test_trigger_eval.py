@@ -42,12 +42,13 @@ class TriggerEvalTest(unittest.TestCase):
         prompt = router.build_router_prompt(descs, "整理整个项目的文档")
         self.assertIn("me-docs", prompt.splitlines()[-1])
         cases = {c["id"]: c["expected"] for c in router.load_cases(router.TRIGGERS_MD)}
-        self.assertIn("源码改动必用", descs["me-docs"])
+        self.assertIn("接口", descs["me-docs"])
+        self.assertNotIn("源码改动必用", descs["me-docs"])
         for case in ("T-22", "T-30"):
             self.assertEqual(cases[case], "me-tools")
-        for case in ("T-20", "T-21", "T-26", "T-28", "T-29", "T-33", "T-39", "T-41", "T-46", "T-47", "T-48", "T-49"):
+        for case in ("T-20", "T-21", "T-26", "T-28", "T-29", "T-33", "T-39", "T-41", "T-46", "T-47", "T-48"):
             self.assertEqual(cases[case], "me-docs")
-        for case in ("T-27", "T-40", "T-42"):
+        for case in ("T-27", "T-40", "T-42", "T-49"):
             self.assertEqual(cases[case], "none")
 
     def test_new_component_and_reuse_routing(self):
@@ -55,7 +56,7 @@ class TriggerEvalTest(unittest.TestCase):
         for case in ("T-19", "T-43"):
             self.assertEqual(cases[case], "me-ui")
         for case in ("T-08", "T-16", "T-44", "T-45"):
-            self.assertEqual(cases[case], "me-docs")
+            self.assertEqual(cases[case], "none")
 
     def test_grades_only_complete_labels_and_continues_after_invalid_responses(self):
         replies = [" ME-TOOLS\n", "me-ui", " NONE ", "not me-tools", "me-ui or me-tools", "", None, [], {}, "me-ui"]

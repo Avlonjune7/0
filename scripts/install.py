@@ -21,7 +21,7 @@ CODEX = HOME / ".codex"
 AGY = HOME / ".gemini" / "config"
 GUARD = "git_guard.py"
 GLOBAL_PATHS = ("global/AGENTS.md", "agents", f"hooks/{GUARD}", "rules/default.rules")
-GLOBAL_GROUPS = ("agents-md", "roles", "git-guard", "rules")
+GLOBAL_GROUPS = ("agents-md", "antigravity-agents-md", "roles", "git-guard", "rules")
 
 
 class InstallError(RuntimeError):
@@ -154,6 +154,7 @@ def select_entries(
     codex_dir: Path,
     agy_dir: Path,
 ) -> tuple[list[tuple[str, Path]], bool]:
+    selected_set = set()
     if items is None:
         selected_rels = sorted(files)
         include_hooks = True
@@ -175,6 +176,11 @@ def select_entries(
     for rel in selected_rels:
         for dst in _destination_map(rel, codex_dir, agy_dir):
             entries.append((rel, dst))
+    if "antigravity-agents-md" in selected_set:
+        if "global/AGENTS.md" not in files:
+            raise InstallError("missing global/AGENTS.md in selected revision")
+        if "global/AGENTS.md" not in selected_rels:
+            entries.append(("global/AGENTS.md", agy_dir / "AGENTS.md"))
     return entries, include_hooks
 
 
