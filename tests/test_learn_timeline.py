@@ -55,6 +55,15 @@ class TimelineTest(unittest.TestCase):
         self.assertNotIn(b"private", data)
         return json.loads(data)
 
+    def test_missing_child_metrics_are_unknown(self):
+        self.write(self.root, meta(self.root), event("user_message", message="request"),
+                   event("task_complete", duration_ms=500), event("collab_agent_spawn_end", new_thread_id=self.child))
+        self.write(self.child, meta(self.child, self.root), event("agent_message", message="reply"))
+        summary = self.cli("--stats")["stats"]
+        self.assertIsNone(summary["agent_sum_sec"])
+        for key in ("in_k", "out_tok", "sec"):
+            self.assertIsNone(summary["subagents_total"][key])
+
     def test_zstd_log_and_corruption(self):
         path = self.write(self.root, meta(self.root), event("user_message", message="task"))
         compressed = path.with_suffix(".jsonl.zst")

@@ -14,7 +14,7 @@ import project_sessions as reader
 from stats import (
     CMD_EXIT_RE,
     LARGE_RESULT_CHARS,
-    SESSIONS_DIR,
+    complete_sum,
     CommandDiagnostics,
     TokenUsage,
     completed_command,
@@ -80,7 +80,7 @@ def scan(path, sid, parent, read, agy=False, *, collect_stats=False):
     usage = TokenUsage(agy=agy)
     commands = failed_cmds = subagent_calls = tool_calls = 0
     result_chars = large_results = large_chars = 0
-    duration_ms = 0
+    duration_ms = None
     diagnostics = CommandDiagnostics()
     skill_hits: dict[str, int] = {}
     spans: list[tuple[float, float]] = []
@@ -194,7 +194,7 @@ def scan(path, sid, parent, read, agy=False, *, collect_stats=False):
                 if bound:
                     inherited |= p.get("id") != sid
                     continue
-                agent = as_dict(as_dict(p.get("source")).get("subagent"))
+                agent = reader.subagent(p)
                 link = as_dict(agent.get("thread_spawn")).get("parent_thread_id")
                 if (p.get("id") != sid or agent.get("other") == "guardian"
                         or (parent and link != parent)):
@@ -273,7 +273,7 @@ def scan(path, sid, parent, read, agy=False, *, collect_stats=False):
                 elif collect_stats and typ == "task_complete":
                     duration = p.get("duration_ms")
                     if type(duration) in (int, float) and 0 <= duration < float("inf"):
-                        duration_ms += duration
+                        duration_ms = (duration_ms or 0) + duration
                         end = parse_timestamp(row.get("timestamp"))
                         if end is not None:
                             spans.append((end - duration / 1000, end))
@@ -300,7 +300,7 @@ def scan(path, sid, parent, read, agy=False, *, collect_stats=False):
             "id": sid, "parent": parent, "spans": spans,
             "tools": tool_calls, "cmds": commands, "fail": failed_cmds,
             "agents": subagent_calls, "skill_hits": skill_hits,
-            "sec": merged_span_seconds(spans) if agy else duration_ms / 1000,
+            "sec": merged_span_seconds(spans) if agy else (duration_ms / 1000 if duration_ms is not None else None),
             **usage.metrics(),
         }
         if not agy:
@@ -318,32 +318,17 @@ def _summarize_chain_stats(records: list[dict]) -> dict:
 
     intervals = [span for m in metrics_list for span in m.pop("spans")]
     wall_sec = merged_span_seconds(intervals)
-    agent_times = [m["sec"] for m in metrics_list if isinstance(m.get("sec"), (int, float))]
-    agent_sum_sec = round(sum(agent_times), 3) if agent_times else None
+    agent_sum_sec = complete_sum(metrics_list, "sec")
 
     sub_summary = None
     if subagents:
-        sub_in_k = round(sum(m["in_k"] for m in valid_subs), 3)
-        sub_uncached = (
-            sum(m["uncached_in"] for m in valid_subs)
-            if valid_subs and all(m["uncached_in"] is not None for m in valid_subs)
-            else None
-        )
-        sub_out = (
-            sum(m["out_tok"] for m in valid_subs)
-            if valid_subs and all(m["out_tok"] is not None for m in valid_subs)
-            else None
-        )
         sub_summary = {
             "count": len(subagents),
             "incomplete": len(subagents) - len(valid_subs),
-            "in_k": sub_in_k,
-            "uncached_in": sub_uncached,
-            "out_tok": sub_out,
+            **{k: complete_sum(valid_subs, k) for k in ("in_k", "uncached_in", "out_tok", "sec")},
             "tools": sum(m["tools"] for m in valid_subs),
             "cmds": sum(m["cmds"] for m in valid_subs),
             "fail": sum(m["fail"] for m in valid_subs),
-            "sec": round(sum(m["sec"] for m in valid_subs if isinstance(m.get("sec"), (int, float))), 3),
         }
 
     return {
@@ -362,17 +347,7 @@ def collect(transcript, read, *, include_stats=False):
     sessions, issues, seen = [], Counter(), set()
     queue = deque([(root, None)])
     # Index names once. Never search unrelated conversation bodies by project or keyword.
-    files = {}
-    if not transcript:
-        for folder in (SESSIONS_DIR, SESSIONS_DIR.parent / "archived_sessions"):
-            if not folder.exists():
-                continue
-            for path in folder.rglob("rollout-*.jsonl*"):
-                plain = path.with_suffix("") if path.suffix == ".zst" else path
-                if plain.suffix != ".jsonl" or path.is_symlink() or (path != plain and plain.exists()):
-                    continue
-                key = plain.stem[-36:]
-                files[key] = None if key in files else path
+    files = {} if transcript else reader.rollouts()
     while queue:
         sid, parent = queue.popleft()
         if sid in seen:

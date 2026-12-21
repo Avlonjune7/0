@@ -28,7 +28,7 @@ description: 接口、配置、权限、操作或交付变化时同步说明和�
 按最终差异补漏，检查改动文档和受影响的引用方。报告同步范围、冲突、未读与未验证项。
 
 ```text
-python -B <技能目录>/scripts/check_links.py --summary-only --root <项目根> <文档相对路径...>
+python -B <技能目录>/scripts/check_links.py --root <项目根> <文档相对路径...>
 ```
 
-存在 `broken_count`、`unverified_count` 或 `input_error_count` 时去掉 `--summary-only` 定位明细。
+退出码 `1` 表示死链或本地目标无法核验，`2` 表示输入错误。按返回的文件、行号与原因定位。

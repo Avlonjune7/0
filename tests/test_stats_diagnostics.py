@@ -1,4 +1,7 @@
+from compression import zstd
 import importlib.util
+import os
+from unittest.mock import patch
 import json
 import subprocess
 import sys
@@ -9,7 +12,8 @@ from tempfile import TemporaryDirectory
 SCRIPT = Path(__file__).resolve().parents[1] / "skills" / "0-learn" / "scripts" / "stats.py"
 SPEC = importlib.util.spec_from_file_location("stats_diagnostics", SCRIPT)
 stats = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(stats)
+with patch.object(sys, "path", [str(SCRIPT.parent), *sys.path]):
+    SPEC.loader.exec_module(stats)
 
 
 def command(args, code, output, cwd="D:/sample", **fields):
@@ -66,20 +70,68 @@ class TestStatsDiagnostics(unittest.TestCase):
             (Path(directory) / "rollout-valid.jsonl").write_text(json.dumps(command(["ok"], 0, "")))
             data = json.loads(subprocess.check_output(cli))
             self.assertEqual(data["issues"], {"unresolved_fork": 1})
-            self.assertEqual((data["status"], data["average"]["sec"]), ("incomplete", 0))
+            self.assertEqual((data["status"], data["average"]["sec"]), ("incomplete", None))
             self.assertEqual(data["command_diagnostics"]["fail"], 0)
 
-    def test_project_filter_uses_first_nonempty_directory_or_placeholder(self):
-        activity = command(["test"], 0, "")
+    def test_project_filter_uses_exact_name_or_absolute_root_and_excludes_guardian(self):
         with TemporaryDirectory() as directory:
-            log = write_log(directory, [activity])
-            self.assertIsNone(stats.analyze_file(log, "app"))
-            self.assertEqual(stats.analyze_file(log, "-")["project"], "-")
+            def log(cwd, source=None):
+                return write_log(directory, [
+                    {"type": "session_meta", "payload": {"id": "s", "cwd": cwd, "source": source}},
+                    command(["test"], 0, ""),
+                ])
+
+            for cwd in ("D:/project/10", "D:/project/0-export", None):
+                self.assertIsNone(stats.analyze_file(log(cwd), "0"))
+            self.assertEqual(stats.analyze_file(log("D:/project/MyApp"), "myapp")["project"], "MyApp")
+            self.assertIsNone(stats.analyze_file(log("D:/project/MyApp"), "app"))
+            self.assertIsNone(stats.analyze_file(log("D:/other/0"), "D:/project/0"))
+            self.assertIsNone(stats.analyze_file(log("D:/project/0/../10"), "D:/project/0"))
+            self.assertIsNotNone(stats.analyze_file(log("D:/project/0/sub"), r"d:\project\0"))
+            self.assertIsNone(stats.analyze_file(log("D:/project/0", {"subagent": {"other": "guardian"}})))
             contexts = [{"type": "turn_context", "payload": {"cwd": cwd}}
                         for cwd in ("", "/work/MyApp", "/work/other")]
-            log = write_log(directory, [activity, *contexts, activity])
-            self.assertIsNone(stats.analyze_file(log, "other"))
-            self.assertEqual(stats.analyze_file(log, "app"), stats.analyze_file(log))
+            mixed = write_log(directory, [*contexts, command(["test"], 0, "")])
+            self.assertIsNone(stats.analyze_file(mixed, "other"))
+            self.assertIsNone(stats.analyze_file(mixed, "MyApp"))
+
+    def test_default_roots_compression_and_missing_vs_measured_zero(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = root / "archived_sessions"
+            archive.mkdir()
+            sid = "11111111-1111-4111-8111-111111111111"
+            env = dict(os.environ, CODEX_HOME=directory, CODEX_THREAD_ID=sid)
+            cli = [sys.executable, "-B", str(SCRIPT), "--json"]
+
+            def metrics(*args):
+                return json.loads(subprocess.check_output([*cli, *args], env=env))
+
+            path = archive / f"rollout-2026-12-21T00-00-00-{sid}.jsonl"
+            events = [{"type": "session_meta", "payload": {"id": sid, "cwd": "D:/project/0"}},
+                      command(["test"], 0, "")]
+            compressed = path.with_suffix(".jsonl.zst")
+            compressed.write_bytes(zstd.compress("\n".join(map(json.dumps, events)).encode()))
+            data = metrics()
+            self.assertEqual(data["sessions"][0]["cmds"], 1)
+            for key in ("in_k", "peak_k", "out_tok", "uncached_in", "sec"):
+                self.assertIsNone(data["average"][key])
+            self.assertNotIn("efficiency_hints", data)
+            events += [{"type": "event_msg", "payload": {"type": "task_complete", "duration_ms": 0}},
+                       {"type": "token_usage_record", "payload": {"usage": {"input_tokens": 0},
+                        "thread_token_usage": {"input_tokens": 0, "cached_input_tokens": 0, "output_tokens": 0}}}]
+            path.write_text("\n".join(map(json.dumps, events)))
+            data = metrics("-n", "3", "--project", "0")
+            self.assertEqual(len(data["sessions"]), 1)
+            for key in ("in_k", "peak_k", "out_tok", "uncached_in", "sec"):
+                self.assertEqual(data["average"][key], 0)
+            self.assertEqual(metrics("-n", "2", "--sessions-dir", str(root / "sessions"))["status"], "empty")
+            with path.open("a") as stream:
+                stream.write('\n{"type":"turn_context",')
+            self.assertEqual(metrics()["issues"], {"invalid_json": 1})
+            path.unlink()
+            compressed.write_bytes(b"bad archive")
+            self.assertEqual(metrics()["issues"], {"unreadable_log": 1})
 
     def test_nonzero_classes_and_repeat_scope(self):
         missing = ["pwsh.exe", "-NoProfile", "-Command", "missing-sample-cli --version"]
@@ -243,15 +295,32 @@ class TestStatsDiagnostics(unittest.TestCase):
                 transcript.write_text(json.dumps({"type": "PLANNER_RESPONSE", field: 25000}), encoding="utf-8")
                 partial = json.loads(subprocess.check_output(
                     [sys.executable, "-B", str(SCRIPT), "--transcript", str(transcript), "--json"]))
-                self.assertIsNone(partial["metrics"]["cache_pct"])
-                self.assertIsNone(partial["metrics"]["out_tok"])
-                self.assertEqual(partial["efficiency_hints"], [])
+                for key in ("cache_pct", "out_tok", "peak_k", "in_k", "uncached_in"):
+                    self.assertIsNone(partial["metrics"][key])
+                self.assertNotIn("efficiency_hints", partial)
 
             transcript.write_text(json.dumps({"type": "PLANNER_RESPONSE", "input_tokens": 25000,
                                               "cache_read_tokens": 0, "output_tokens": 0}), encoding="utf-8")
             zero = stats.analyze_antigravity_transcript(transcript)
             self.assertEqual((zero["cache_pct"], zero["out_tok"]), (0, 0))
-            self.assertTrue(stats.diagnose_rows([zero]))
+            self.assertEqual(zero["uncached_in"], 25000)
+            with transcript.open("a") as stream:
+                stream.write('\n{"type":"PLANNER_RESPONSE",')
+            broken = json.loads(subprocess.check_output(
+                [sys.executable, "-B", str(SCRIPT), "--transcript", str(transcript), "--json"]))
+            self.assertEqual(broken["status"], "error")
+
+    def test_references_are_limited_to_the_managed_catalog(self):
+        hits = {}
+        stats.extract_skill_hits("skills/me-personal/SKILL.md skills/ME-UI/SKILL.md", hits)
+        self.assertEqual(hits, {"me-ui/SKILL.md": 1})
+        with TemporaryDirectory() as folder:
+            for name in ("me-ui", "me-personal"):
+                refs = Path(folder, name, "references")
+                refs.mkdir(parents=True)
+                (refs / "sample.md").touch()
+            with patch.object(stats, "__file__", str(Path(folder, "0-learn/scripts/stats.py"))):
+                self.assertEqual(stats.all_skill_references(), ["me-ui/references/sample.md"])
 
 
 if __name__ == "__main__":

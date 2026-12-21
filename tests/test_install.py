@@ -54,14 +54,14 @@ class InstallTest(unittest.TestCase):
         head = install_mod.resolve_revision()
         self.assertEqual(install_mod.resolve_revision(head), head)
         for bad in ("main", head[:7], "0" * 40):
-            with self.subTest(revision=bad), self.assertRaises(install_mod.InstallError):
+            with self.subTest(revision=bad), self.assertRaises(install_mod.DeployError):
                 install_mod.resolve_revision(bad)
 
     def test_invalid_baseline_is_preserved_and_atomic_failure_leaves_no_temp(self):
         with TemporaryDirectory() as tmp:
             marker = install_mod.baseline_path(Path(tmp) / "target")
             marker.write_bytes(b"z" * 64)
-            with self.assertRaises(install_mod.InstallError):
+            with self.assertRaises(install_mod.DeployError):
                 install_mod.read_baseline(marker)
             with patch.object(Path, "replace", side_effect=PermissionError("locked")):
                 with self.assertRaises(PermissionError):

@@ -115,8 +115,8 @@ def audit(
                     data = json.loads(res.stdout or "{}")
                 except ValueError:
                     data = {}
-                detail = data.get("broken") or data.get("input_errors") or res.stderr.strip() or res.stdout.strip()
-                errors.append(f"broken links: {detail}")
+                details = {key: data[key] for key in ("broken", "unverified", "input_errors") if data.get(key)}
+                errors.append(f"broken links or incomplete checks: {details or res.stderr.strip() or res.stdout.strip()}")
 
     return errors
 

@@ -31,6 +31,12 @@ def open_jsonl(path: Path):
     return path.open(encoding="utf-8-sig")
 
 
+def subagent(meta):
+    source = meta.get("source")
+    agent = source.get("subagent") if isinstance(source, dict) else None
+    return agent if isinstance(agent, dict) else {}
+
+
 def absolute_path(raw):
     if not isinstance(raw, str) or not raw:
         return None
@@ -141,9 +147,7 @@ def scan(path, root, sessions, messages, issues, known_paths, guardians):
                 if sid is None:
                     client, sid = "codex", p.get("id")
                     cwd = p.get("cwd")
-                    source = p.get("source")
-                    agent = source.get("subagent") if isinstance(source, dict) else None
-                    guardian = isinstance(agent, dict) and agent.get("other") == "guardian"
+                    guardian = subagent(p).get("other") == "guardian"
                 elif p.get("id") != sid:
                     inherited = True
             if client == "codex":
@@ -213,10 +217,27 @@ def scan(path, root, sessions, messages, issues, known_paths, guardians):
         issues["unresolved_fork_boundaries"] += 1
 
 
+def codex_roots():
+    home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
+    return home / "sessions", home / "archived_sessions"
+
+
+def rollouts(root=None):
+    """Index filenames only. Ambiguous thread IDs must never select an arbitrary copy."""
+    files = {}
+    for folder in codex_roots() if root is None else (root,):
+        for path in folder.rglob("rollout-*.jsonl*"):
+            plain = path.with_suffix("") if path.suffix == ".zst" else path
+            if plain.suffix != ".jsonl" or path.is_symlink() or (path != plain and plain.exists()):
+                continue
+            key = plain.stem[-36:]
+            files[key] = None if key in files else path
+    return files
+
+
 def defaults():
     home = Path.home()
-    codex = Path(os.environ.get("CODEX_HOME") or home / ".codex")
-    return [codex / "sessions", codex / "archived_sessions",
+    return [*codex_roots(),
             *(home / ".gemini" / name / "brain" for name in
               ("antigravity", "antigravity-ide", "antigravity-cli"))]
 

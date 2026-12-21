@@ -74,6 +74,13 @@ class CheckLinksTest(unittest.TestCase):
         self.assertEqual([item["line"] for item in report["broken"]], [9])
         self.assertEqual(report["unverified"], [])
 
+    def test_only_unverified_is_not_success(self):
+        self.write("README.md", "[outside](../outside.md)")
+        for args in ((), ("--summary-only",)):
+            code, report = self.run_checker(*args, "README.md")
+            self.assertEqual(code, 1, report)
+            self.assertEqual(report["error_summary"]["unverified"], {"target outside the project root": 1})
+
     def test_broken_and_unverified_targets(self):
         self.write("target.md", "# Existing")
         self.write("outside.md", "# Outside")

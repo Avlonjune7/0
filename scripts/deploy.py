@@ -1,12 +1,11 @@
 """Sync committed 0-* / me-* skills and global agent config into local client directories.
 
 By default, syncs:
-1. Managed skill folders (cc-switch physical root + Codex/Antigravity junctions), preserving unmanaged skills.
+1. Managed skill folders (existing skill roots and shared junctions), preserving unmanaged skills.
 2. Codex subagent roles (agents/*.toml) and execpolicy rules (rules/default.rules).
 Global AGENTS.md is opt-in only (--global-item agents-md) so user-level blank opt-outs in Codex/Antigravity stay untouched.
 """
 import argparse
-from functools import cache
 import hashlib
 import io
 import os
@@ -40,9 +39,6 @@ SUMMARY_LIMIT = 20
 
 class DeployError(RuntimeError):
     """A deployment or global installation precondition failed."""
-
-
-InstallError = DeployError
 
 
 def is_reparse_or_link(p: Path) -> bool:
@@ -389,18 +385,15 @@ def deploy(
     *,
     skills: list[str] | None = None,
     verbose: bool = False,
-    drift_code: int = 1,
     base: str | None = None,
     revision: str = "HEAD",
-    _read_source=None,
 ) -> int:
     names = tuple(dict.fromkeys(skills)) if skills is not None else SKILLS
     if not names or not set(names) <= set(SKILLS):
         print("ERROR: empty selection or unknown managed skill")
         return 1
     try:
-        read_source = _read_source or snapshot
-        sources = snapshot(names) if revision == "HEAD" else read_source(names, revision)
+        sources = snapshot(names, revision)
         validate_sources(sources)
         previous = snapshot(names, base) if base else {}
         active, missing = resolve_targets(targets)
@@ -462,7 +455,7 @@ def deploy(
     if not pending:
         scope = " (" + ", ".join(names) + ")" if skills else ""
         print(f"all {len(active)} active target(s) match the repository{scope}: " + ", ".join(str(p) for p in active))
-    return drift_code if check and pending else 0
+    return int(check and pending)
 
 
 def main() -> int:
@@ -499,7 +492,7 @@ def main() -> int:
     rc = 0
     if run_skills:
         rc |= deploy(args.target, check=args.check, skills=args.skill, verbose=args.verbose,
-                     base=args.base, revision=rev, _read_source=cache(snapshot))
+                     base=args.base, revision=rev)
         if rc and not args.check:
             return 1
     if run_global:

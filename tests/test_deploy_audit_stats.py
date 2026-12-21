@@ -23,7 +23,8 @@ def load_module(name: str, rel_path: str):
 
 deploy_mod = load_module("deploy_mod", "scripts/deploy.py")
 audit_mod = load_module("audit_mod", "skills/0-learn/scripts/audit_skills.py")
-stats_mod = load_module("stats_mod", "skills/0-learn/scripts/stats.py")
+with patch.object(sys, "path", [str(WORKSPACE / "skills/0-learn/scripts"), *sys.path]):
+    stats_mod = load_module("stats_mod", "skills/0-learn/scripts/stats.py")
 
 
 def make_audit_skills(root: Path) -> None:
@@ -226,7 +227,7 @@ class DeployAuditStatsTest(unittest.TestCase):
             source, target = root / "source", root / "target"
             make_audit_skills(source)
             self.enterContext(patch.object(deploy_mod, "REPO_SKILLS", source))
-            self.enterContext(patch.object(deploy_mod, "snapshot", side_effect=lambda names: {
+            self.enterContext(patch.object(deploy_mod, "snapshot", side_effect=lambda names, revision: {
                 n: deploy_mod.local_tree(source / n) for n in names}))
             other = target / "personal" / "SKILL.md"
             other.parent.mkdir(parents=True)
@@ -380,18 +381,14 @@ class DeployAuditStatsTest(unittest.TestCase):
             self.assertIn("output_tokens=14", output)
             self.assertIn("cache_pct=73.1%", output)
 
-    def test_stats_diagnose_rows_flags_efficiency_bottlenecks(self):
-        healthy = [{"in_k": 80.0, "cache_pct": 88.0, "out_tok": 1200, "tools": 8}]
-        self.assertEqual(stats_mod.diagnose_rows(healthy), [])
-
-        noisy = [{"in_k": 100.0, "cache_pct": 60.0, "out_tok": 9500, "tools": 30}]
-        hints = stats_mod.diagnose_rows(noisy)
-        self.assertEqual(len(hints), 3)
-        self.assertTrue(any("low cache hit" in h for h in hints))
-        self.assertTrue(any("high output/reasoning" in h for h in hints))
-        self.assertTrue(any("high tool count" in h for h in hints))
-        self.assertNotIn("reasoning_effort", " ".join(hints))
-        self.assertNotIn("offload", " ".join(hints))
+    def test_audit_rejects_unverified_only(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / "skills"
+            make_audit_skills(root)
+            with (root / "0-plan/SKILL.md").open("a", encoding="utf-8") as entry:
+                entry.write("[outside](../../outside.md)\n")
+            errors = audit_mod.audit(root)
+            self.assertTrue(any("outside the project root" in e and "0-plan" in e for e in errors))
 
     def test_stats_counts_tool_text_without_replayed_outputs_or_images(self):
         cutoff = stats_mod.LARGE_RESULT_CHARS
@@ -458,7 +455,7 @@ class DeployAuditStatsTest(unittest.TestCase):
             self.assertIn("tools=4", output)
             self.assertIn("cmds_fail=2/2", output)
             self.assertIn("subagents=1", output)
-            self.assertIn("[Efficiency Hints]", output)
+            self.assertNotIn("[Efficiency Hints]", output)
             self.assertIn("[Skill/Reference Hits] (Antigravity tool-arg refs only; excludes slash-injected prompts)", output)
             self.assertIn("0-learn/SKILL.md: 1", output)
             codex_out = run_stats(root, "-n", "1")

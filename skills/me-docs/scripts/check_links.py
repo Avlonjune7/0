@@ -203,7 +203,7 @@ def inspect_target(source, target, root, anchor_cache, documents):
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
-        epilog="Exit 0: no broken links found. Exit 1: broken links. Exit 2: input error. "
+        epilog="Exit 0: local checks passed. Exit 1: broken or unverified local links. Exit 2: input error. "
         "Check the JSON unverified entries, error_summary, and limits for coverage gaps.",
     )
     parser.add_argument(
@@ -261,7 +261,7 @@ def main():
         "unverified": Counter(item["reason"] for item in report["unverified"]),
         "input_errors": input_error_types,
     }
-    exit_code = 2 if report["input_errors"] else int(bool(report["broken"]))
+    exit_code = 2 if report["input_errors"] else int(bool(report["broken"] or report["unverified"]))
     if args.summary_only:
         for key, count in (("files", "file_count"), ("broken", "broken_count"),
                            ("unverified", "unverified_count"), ("input_errors", "input_error_count")):
