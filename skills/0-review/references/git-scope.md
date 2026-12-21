@@ -27,7 +27,7 @@ Windows MXC 只读沙箱中，若已确认在工作树内却报 `must be run in 
 在支持 [MXC](https://learn.chatgpt.com/docs/windows/windows-sandbox) 的 Windows 上，可在项目根目录单独启动以下会话。示例只查暂存区，使用时补充原始需求和验收条件。
 
 ```powershell
-codex -a never -c windows.sandbox=mxc exec -s read-only --disable apps --disable plugins -c mcp_servers.node_repl.enabled=false "用一名无历史 reviewer 独评 git diff --cached 相对 HEAD 的改动。"
+codex -a never -c windows.sandbox=mxc exec -s read-only --disable apps --disable plugins -c mcp_servers.node_repl.enabled=false "用无历史 reviewer 独评 git diff --cached 相对 HEAD 的改动。"
 ```
 
 开关仅对本次运行生效。MXC 隔离本地命令，其他可写 MCP 服务需单独停用。

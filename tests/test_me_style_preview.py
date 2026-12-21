@@ -1,5 +1,4 @@
 import json
-import shutil
 import subprocess
 import unittest
 from pathlib import Path
@@ -9,13 +8,21 @@ ME_STYLE = WORKSPACE / "skills" / "me-style"
 ME_UI = WORKSPACE / "skills" / "me-ui"
 
 
-@unittest.skipUnless(shutil.which("node"), "me-ui selection CLI requires Node.js")
 class MeUiSelectionTest(unittest.TestCase):
-    def select(self, brief):
+    def select(self, *args):
         output = subprocess.check_output(
-            ["node", str(ME_UI / "scripts" / "select.mjs"), brief], encoding="utf-8"
+            ["node", str(ME_UI / "scripts" / "select.mjs"), *args], encoding="utf-8"
         )
         return json.loads(output)
+
+    def test_complete_ranking_with_optional_details(self):
+        requested = {"Airbnb", "Apple", "Claude", "Linear", "Stripe"}
+        brief = "，".join(sorted(requested))
+        summary = self.select(brief)["candidates"]
+        details = self.select("--details", brief)["candidates"]
+        self.assertCountEqual([c["name"] for c in summary], requested)
+        self.assertEqual(summary, [dict(name=c["name"], path=c["path"]) for c in details])
+        self.assertTrue(all(c["reasons"] and c["caution"] and c["effort"] for c in details))
 
     def test_negative_and_positive_clauses(self):
         for brief in ("不能用渐变", "不能使用渐变", "不要渐变且要深色", "不要渐变 要深色", "禁止 使用渐变且要深色"):
