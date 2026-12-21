@@ -27,10 +27,10 @@ REQUIRED = {
     "test_replay.ReplayTest.test_duplicate_outcomes_cannot_overwrite_failures",
     "test_replay.ReplayTest.test_subset_selection_by_scope_and_case",
     "test_replay.ReplayTest.test_global_selection_and_diagnostics",
-    "test_install.InstallTest.test_default_install_preserves_existing_hooks_and_creates_backups",
+    "test_install.InstallTest.test_default_install_preserves_personal_files",
     "test_scoped_deploy.CommittedSourceTests.test_only_committed_snapshot_is_installed_and_base_cannot_override_edits",
     "test_scoped_deploy.ScopedDeployTests.test_conflict_keeps_local_files_and_updates_independent_skills",
-    "test_deploy_audit_stats.DeployAuditStatsTest.test_deploy_and_audit_handle_retired_skill_directories",
+    "test_deploy_audit_stats.DeployAuditStatsTest.test_deploy_and_audit_preserve_unmanaged_skills",
     "test_stats_diagnostics.TestStatsDiagnostics.test_child_project_and_command_mirrors",
     "test_stats_diagnostics.TestStatsDiagnostics.test_incomplete_fork_excluded_from_trend",
     "test_scoped_deploy.ScopedDeployTests.test_preview_reports_summary_and_scoped_cli_preserves_neighbors",
@@ -49,8 +49,8 @@ REQUIRED = {
     "test_scoped_deploy.ScopedDeployTests.test_failed_swap_restores_original_and_removes_owned_staging",
     "test_scoped_deploy.ScopedDeployTests.test_catalog_rejects_invalid_scopes",
     "test_stats_diagnostics.TestStatsDiagnostics.test_nonzero_classes_and_repeat_scope",
-    "test_trigger_eval.TriggerEvalTest.test_grades_only_complete_labels_and_continues_after_invalid_responses",
-    "test_trigger_eval.TriggerEvalTest.test_parallel_requests_keep_order_and_bound_failures",
+    "test_trigger_eval.TriggerEvalTest.test_manual_invocations",
+    "test_trigger_eval.TriggerEvalTest.test_new_component_and_reuse_routing",
     "test_verification_gate.VerificationGateTest.test_no_success_or_missing_required_coverage_fails_closed",
     "test_deploy_audit_stats.DeployAuditStatsTest.test_manual_skill_requires_explicit_disable",
     "test_deploy_audit_stats.DeployAuditStatsTest.test_audit_passes_on_repository_skills",
@@ -59,7 +59,7 @@ REQUIRED = {
     "test_trigger_eval.TriggerEvalTest.test_docs_routing",
     "test_docs_sync.DocsSyncTest.test_orders_omissions_and_stale_content",
     "test_docs_sync.DocsSyncTest.test_contract_and_config_changes_require_documentation",
-    "test_trigger_eval.TriggerEvalTest.test_requires_explicit_eval_model",
+    "test_install.InstallTest.test_antigravity_agents_only_preserves_codex_opt_out",
 }
 
 

@@ -1,19 +1,11 @@
 """Static structure, policy, link, and character-count audit for 0-* and me-* skills.
 
 Can audit either the repository skills directory or an installed skills root (--skills-root).
-Verifies:
-1. Frontmatter (name, description) and platform invocation policy (0-* manual, me-* implicit).
-2. Flat single-level references/ directories and required me-docs root README template.
-3. Retired skill directory cleanup (only Python bytecode caches may remain).
-4. Markdown relative links across all skills (and repo README.md / evals/triggers.md when present).
-5. Reports character counts for AGENTS.md, SKILL.md, and references/*.md without enforcing artificial caps.
 """
 import argparse
 import json
-import os
 import re
 import runpy
-import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -21,7 +13,6 @@ from pathlib import Path
 DEFAULT_SKILLS_DIR = Path(__file__).resolve().parents[2]
 CATALOG = runpy.run_path(str(Path(__file__).with_name("skill_catalog.py")))
 EXPECTED_SKILLS = CATALOG["SKILLS"]
-RETIRED_SKILLS = CATALOG["RETIRED_SKILLS"]
 
 
 def parse_frontmatter(text: str) -> dict[str, str]:
@@ -34,28 +25,6 @@ def parse_frontmatter(text: str) -> dict[str, str]:
             k, v = line.split(":", 1)
             out[k.strip()] = v.strip()
     return out
-
-
-def bytecode_only(root: Path) -> bool:
-    """Git can leave ignored Python caches after removing a skill. Never follow links."""
-    pending = [root]
-    found_cache = False
-    try:
-        while pending:
-            path = pending.pop()
-            info = path.lstat()
-            if info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
-                return False
-            if stat.S_ISDIR(info.st_mode):
-                found_cache |= path.name == "__pycache__"
-                pending.extend(path.iterdir())
-            elif path != root and stat.S_ISREG(info.st_mode) and path.suffix == ".pyc":
-                found_cache = True
-            else:
-                return False
-    except OSError:
-        return False
-    return found_cache
 
 
 def audit(
@@ -73,9 +42,6 @@ def audit(
         for required in ("AGENTS.md", "global/AGENTS.md", "evals/triggers.md"):
             if not (repo_root / required).is_file():
                 errors.append(f"missing repository file: {repo_root / required}")
-    for retired in RETIRED_SKILLS:
-        if os.path.lexists(skills_dir / retired) and not bytecode_only(skills_dir / retired):
-            errors.append(f"{retired}: retired skill directory must be removed")
     for name in EXPECTED_SKILLS:
         sdir = skills_dir / name
         skill_md = sdir / "SKILL.md"

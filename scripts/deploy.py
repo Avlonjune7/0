@@ -31,7 +31,6 @@ normalized = install.normalized
 REPO_SKILLS = REPO_ROOT / "skills"
 CATALOG = runpy.run_path(str(REPO_SKILLS / "0-learn/scripts/skill_catalog.py"))
 SKILLS = CATALOG["SKILLS"]
-RETIRED_SKILLS = CATALOG["RETIRED_SKILLS"]
 HOME = Path.home()
 PRIMARY_TARGETS = [
     Path(r"D:\DATA\cc switch\skills"),
@@ -146,7 +145,7 @@ def safe_replace_dir(src, dst: Path, expected) -> None:
             shutil.rmtree(tmp)
 
 
-def resolve_targets(explicit: list[Path] | None, check: bool = False) -> tuple[list[Path], list[Path]]:
+def resolve_targets(explicit: list[Path] | None) -> tuple[list[Path], list[Path]]:
     if explicit is not None:
         found = [p for p in explicit if p.is_dir()]
         missing = [p for p in explicit if not p.is_dir()]
@@ -185,7 +184,7 @@ def plan_destinations(
     skill_links: dict[Path, str] = {}
     for root in sorted(physical_roots):
         for other in physical_roots - {root}:
-            if any(other.is_relative_to(root / label) for name in (*SKILLS, *RETIRED_SKILLS)
+            if any(other.is_relative_to(root / label) for name in SKILLS
                    for label in (name, f".{name}.tmp", f".{name}.bak")):
                 raise DeployError(f"selected root is inside another root's managed path: {other}")
         for name in names:
@@ -229,7 +228,7 @@ def deploy(
         sources = snapshot(names) if revision == "HEAD" else read_source(names, revision)
         validate_sources(sources)
         previous = snapshot(names, base) if base else {}
-        active, missing = resolve_targets(targets, check=check)
+        active, missing = resolve_targets(targets)
         if missing:
             raise DeployError("target directory does not exist: " + ", ".join(map(str, missing)))
         if not active:
@@ -237,7 +236,6 @@ def deploy(
         destinations, aliases = plan_destinations(active, names)
         changes = {}
         conflicts = []
-        retired = []
         for dst, name in destinations.items():
             local = local_tree(dst)
             diff = drift(sources[name], local)
@@ -249,15 +247,6 @@ def deploy(
             if diff and (local or baseline) and fingerprint(local) != allowed:
                 conflicts.append(dst)
             changes[dst] = (diff, local, marker, baseline)
-        if skills is None:
-            for root in sorted({p.resolve() for p in active}):
-                for name in RETIRED_SKILLS:
-                    for p in (root / name, root / f".{name}.bak", root / f".{name}.tmp"):
-                        if os.path.lexists(p):
-                            if is_reparse_or_link(p) or not p.is_dir() or any(p.iterdir()):
-                                conflicts.append(p)
-                            else:
-                                retired.append(p)
         reports = 0
 
         def report(message: str, details: tuple[str, ...] | list[str] = ()) -> None:
@@ -287,10 +276,6 @@ def deploy(
             stamp = fingerprint(src)
             if stamp != baseline:
                 install.save_baseline(marker, stamp)
-        for p in retired:
-            report(f"{p}: retired (empty directory)")
-            if not check:
-                p.rmdir()
     except (OSError, UnicodeError, RuntimeError, tarfile.TarError) as exc:
         print(f"ERROR: {exc}")
         return 1
@@ -298,7 +283,7 @@ def deploy(
         print(f"{reports - SUMMARY_LIMIT} more entries. Use --verbose for all details.")
     if conflicts:
         return 1
-    pending = any(row[0] for row in changes.values()) or retired
+    pending = any(row[0] for row in changes.values())
     if not pending:
         scope = " (" + ", ".join(names) + ")" if skills else ""
         print(f"all {len(active)} active target(s) match the repository{scope}: " + ", ".join(str(p) for p in active))

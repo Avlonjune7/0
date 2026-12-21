@@ -1,14 +1,12 @@
 """Shared snapshot and global configuration operations for scripts/deploy.py.
 
-Sync global instructions to Codex and Antigravity from one immutable Git commit.
-Codex also receives agent roles and command rules. Personal config.toml is never modified.
+Sync Antigravity instructions and Codex roles and rules from an immutable Git commit.
 """
 import hashlib
 import io
 import os
 from pathlib import Path
 import re
-import shutil
 import stat
 import subprocess
 import tarfile
@@ -19,7 +17,7 @@ HOME = Path.home()
 CODEX = HOME / ".codex"
 AGY = HOME / ".gemini" / "config"
 GLOBAL_PATHS = ("global/AGENTS.md", "agents", "rules/default.rules")
-GLOBAL_GROUPS = ("agents-md", "antigravity-agents-md", "roles", "rules")
+GLOBAL_GROUPS = ("agents-md", "roles", "rules")
 
 
 class InstallError(RuntimeError):
@@ -71,13 +69,6 @@ def write_atomic(dst: Path, data: bytes) -> None:
         tmp.replace(dst)
     finally:
         tmp.unlink(missing_ok=True)
-
-
-def backup_once(path: Path) -> None:
-    if path.is_file():
-        bak = path.parent / (path.name + ".bak")
-        if not bak.exists():
-            shutil.copyfile(path, bak)
 
 
 def resolve_revision(revision: str = "HEAD", repo: Path = REPO) -> str:
@@ -132,23 +123,12 @@ def snapshot_global(revision: str = "HEAD", repo: Path = REPO) -> dict[str, byte
             if _managed_group(name) is not None}
 
 
-def _destination_map(rel: str, codex_dir: Path, agy_dir: Path) -> list[Path]:
-    if rel == "global/AGENTS.md":
-        return [codex_dir / "AGENTS.md", agy_dir / "AGENTS.md"]
-    if rel.startswith("agents/"):
-        return [codex_dir / "agents" / Path(rel).name]
-    if rel == "rules/default.rules":
-        return [codex_dir / "rules" / "default.rules"]
-    return []
-
-
 def select_entries(
     files: dict[str, bytes],
     items: list[str] | None,
     codex_dir: Path,
     agy_dir: Path,
 ) -> list[tuple[str, Path]]:
-    selected_set = set()
     if items is None:
         selected_rels = sorted(files)
     else:
@@ -164,16 +144,8 @@ def select_entries(
             rel for rel in sorted(files)
             if rel in selected_set or _managed_group(rel) in selected_set
         ]
-    entries: list[tuple[str, Path]] = []
-    for rel in selected_rels:
-        for dst in _destination_map(rel, codex_dir, agy_dir):
-            entries.append((rel, dst))
-    if "antigravity-agents-md" in selected_set:
-        if "global/AGENTS.md" not in files:
-            raise InstallError("missing global/AGENTS.md in selected revision")
-        if "global/AGENTS.md" not in selected_rels:
-            entries.append(("global/AGENTS.md", agy_dir / "AGENTS.md"))
-    return entries
+    return [(rel, agy_dir / "AGENTS.md" if rel == "global/AGENTS.md" else codex_dir / rel)
+            for rel in selected_rels]
 
 
 def run_install(
@@ -223,7 +195,6 @@ def run_install(
             print(f"~ {dst}")
             if not check:
                 dst.parent.mkdir(parents=True, exist_ok=True)
-                backup_once(dst)
                 write_atomic(dst, src_bytes)
                 save_baseline(marker, src_stamp)
         elif not check and baseline != src_stamp:

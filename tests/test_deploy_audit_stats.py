@@ -1,4 +1,3 @@
-from _winapi import CreateJunction
 import io
 import importlib.util
 import json
@@ -106,7 +105,7 @@ class DeployAuditStatsTest(unittest.TestCase):
             with patch.object(Path, "home", return_value=home):
                 deploy = load_module("deploy_local", "scripts/deploy.py")
                 install = load_module("install_local", "scripts/install.py")
-            self.assertNotIn(skills, deploy.resolve_targets(None, check=True)[0])
+            self.assertNotIn(skills, deploy.resolve_targets(None)[0])
             self.assertEqual(install.run_install(), 0)
             self.assertEqual(list(skills.parent.iterdir()), [skills])
 
@@ -221,74 +220,21 @@ class DeployAuditStatsTest(unittest.TestCase):
                         deploy_mod.main()
                     self.assertEqual(ctx.exception.code, 2)
 
-    def test_retired_cache_preserved_but_unknown_files_still_fail(self):
+    def test_deploy_and_audit_preserve_unmanaged_skills(self):
         with TemporaryDirectory() as tmp:
-            skills = Path(tmp)
-            make_audit_skills(skills)
-            retired = skills / "0-retro"
-            cache = retired / "scripts/__pycache__"
-            cache.mkdir(parents=True)
-            bytecode = cache / "project_sessions.cpython-315.pyc"
-            bytecode.write_bytes(b"cache")
-            (skills / "me-style/scripts/__pycache__").mkdir(parents=True)
-            self.assertEqual(audit_mod.audit(skills), [])
-            self.assertEqual(bytecode.read_bytes(), b"cache")
-            for path in (cache / "notes.txt", retired / "scripts/run.py", retired / "SKILL.md"):
-                with self.subTest(path=path):
-                    path.write_text("keep", encoding="utf-8")
-                    self.assertIn("0-retro: retired skill directory must be removed", audit_mod.audit(skills))
-                    self.assertEqual(path.read_text(encoding="utf-8"), "keep")
-                    path.unlink()
-            link = cache / "alias"
-            CreateJunction(str(skills / "me-style"), str(link))
-            self.assertIn("0-retro: retired skill directory must be removed", audit_mod.audit(skills))
-
-    def test_deploy_and_audit_handle_retired_skill_directories(self):
-        with TemporaryDirectory(prefix="deploy-retired-") as tmp:
             root = Path(tmp).resolve()
-            source = root / "source"
+            source, target = root / "source", root / "target"
             make_audit_skills(source)
             self.enterContext(patch.object(deploy_mod, "REPO_SKILLS", source))
             self.enterContext(patch.object(deploy_mod, "snapshot", side_effect=lambda names: {
                 n: deploy_mod.local_tree(source / n) for n in names}))
-            target = root / "target"
-            target.mkdir()
-            self.assertEqual(deploy_mod.deploy(targets=[target], check=False), 0)
-            legacy = target / "0-docs"
-            legacy.mkdir()
-            (legacy / "SKILL.md").write_text("---\nname: 0-docs\n---\n", encoding="utf-8")
-            self.assertEqual(deploy_mod.deploy(targets=[target], check=False, skills=["me-docs"]), 0)
-            self.assertTrue(legacy.is_dir())
-            retired_dir = target / "0-setup"
-            (target / "me-docs").rename(retired_dir)
-            (retired_dir / "SKILL.md").write_text("---\nname: 0-setup\n---\n", encoding="utf-8")
-            backup = target / ".0-setup.bak"
-            backup.mkdir()
-            (backup / "only.txt").write_bytes(b"only")
-            staging = target / ".0-retro.tmp"
-            staging.mkdir()
-            (staging / "only.txt").write_bytes(b"pending")
-            (target / ".me-docs.sync.sha256").unlink()
-            errors = audit_mod.audit(target)
-            self.assertTrue(any("0-setup: retired skill directory must be removed" in e for e in errors))
-            with patch("sys.stdout", new_callable=io.StringIO) as out:
-                self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 1)
-            self.assertIn(str(retired_dir), out.getvalue())
-            self.assertIn(str(target / ".0-setup.bak"), out.getvalue())
-            self.assertIn(str(legacy), out.getvalue())
-            self.assertTrue(legacy.is_dir())
-            self.assertTrue(retired_dir.exists())
-            self.assertFalse((target / "me-docs").exists())
-            self.assertEqual(deploy_mod.deploy(targets=[target], check=False), 1)
-            self.assertTrue(legacy.exists())
-            self.assertTrue(retired_dir.exists())
-            self.assertEqual((backup / "only.txt").read_bytes(), b"only")
-            self.assertEqual((staging / "only.txt").read_bytes(), b"pending")
-            for path in (legacy, retired_dir, backup, staging):
-                path.rename(root / path.name)
-            self.assertTrue((target / "me-docs" / "scripts" / "check_links.py").is_file())
-            self.assertEqual(deploy_mod.deploy(targets=[target], check=True), 0)
+            other = target / "personal" / "SKILL.md"
+            other.parent.mkdir(parents=True)
+            other.write_bytes(b"private")
+            self.assertEqual(deploy_mod.deploy([target]), 0)
+            self.assertEqual(deploy_mod.deploy([target], check=True), 0)
             self.assertEqual(audit_mod.audit(target), [])
+            self.assertEqual(other.read_bytes(), b"private")
 
             # Verify broken link detection in --skills-root mode and missing checker reporting
             with (target / "0-build" / "SKILL.md").open("a", encoding="utf-8") as entry:
@@ -531,19 +477,6 @@ class DeployAuditStatsTest(unittest.TestCase):
                     template.unlink()
                 with self.subTest(state=state):
                     self.assertTrue(any("root-readme.md" in e for e in audit_mod.audit(skills)))
-
-    def test_trigger_eval_dry_run(self):
-        proc = subprocess.run(
-            [sys.executable, "-B", str(WORKSPACE / "evals" / "run_trigger_eval.py"), "--dry-run"],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            check=False,
-        )
-        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-        self.assertIn("T-01", proc.stdout)
-        self.assertIn("T-08", proc.stdout)
-        self.assertIn("T-33 -> expect=me-docs", proc.stdout)
 
     def test_audit_reports_char_stats_without_enforcing_char_limits(self):
         with TemporaryDirectory(prefix="audit-stats-") as tmp:

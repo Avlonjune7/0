@@ -44,9 +44,9 @@ class ScopedDeployTests(unittest.TestCase):
         path.write_text(data, encoding="utf-8")
 
     def test_preview_reports_summary_and_scoped_cli_preserves_neighbors(self) -> None:
-        retired = self.first / "0-setup/SKILL.md"
+        other = self.first / "personal/SKILL.md"
         untouched = self.first / "me-ui/SKILL.md"
-        self.write(retired, "legacy")
+        self.write(other, "local")
         self.write(untouched, "local")
         self.assertEqual(deploy_mod.deploy([self.first], check=True, skills=["me-tools"]), 1)
         self.assertIn("2 change(s) (+1 ~1 -0)", self.out.getvalue())
@@ -61,7 +61,7 @@ class ScopedDeployTests(unittest.TestCase):
             self.assertEqual(deploy_mod.main(), 0)
             global_install.assert_not_called()
         self.assertEqual(untouched.read_text(encoding="utf-8"), "local")
-        self.assertEqual(retired.read_text(encoding="utf-8"), "legacy")
+        self.assertEqual(other.read_text(encoding="utf-8"), "local")
         self.assertEqual(deploy_mod.deploy([self.first], check=True, skills=["me-tools", "0-learn"]), 0)
 
     def test_same_skill_junction_is_kept_and_written_once(self) -> None:
@@ -263,19 +263,10 @@ class ScopedDeployTests(unittest.TestCase):
         self.assertEqual((dst / "SKILL.md").read_text(encoding="utf-8"), "first old")
 
     def test_catalog_rejects_invalid_scopes(self) -> None:
-        validate = deploy_mod.CATALOG["validate_catalog"]
-        for managed, retired in (
-            ("me-tools", []),
-            ([], []),
-            (["me-tools"], "0-setup"),
-            (["../me-tools"], []),
-            (["me-tools"], ["0-setup/.."]),
-            (["me-tools", "me-tools"], []),
-            (["me-tools"], ["me-tools"]),
-            (["me-tools"], [None]),
-        ):
-            with self.subTest(managed=managed, retired=retired), self.assertRaises(ValueError):
-                validate({"skills": managed, "retired": retired})
+        for skills in ([], ["../me-tools"], ["me-tools", "unknown"], ["me-tools/.."], [""]):
+            with self.subTest(skills=skills), patch.object(deploy_mod, "snapshot") as read:
+                self.assertEqual(deploy_mod.deploy([self.first], skills=skills), 1)
+                read.assert_not_called()
 
     def test_conflict_keeps_local_files_and_updates_independent_skills(self):
         entry = self.first / "me-tools/SKILL.md"

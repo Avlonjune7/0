@@ -23,7 +23,7 @@ class InstallTest(unittest.TestCase):
             blank.write_bytes(b"")
             marker = install_mod.baseline_path(blank)
             marker.write_bytes(b"a" * 64)
-            items = ["antigravity-agents-md"]
+            items = ["agents-md"]
             self.assertEqual(install_mod.run_install(codex, agy, items=items, check=True), 1)
             self.assertFalse(agy.exists())
             self.assertEqual(install_mod.run_install(codex, agy, items=items), 0)
@@ -52,7 +52,7 @@ class InstallTest(unittest.TestCase):
             self.assertEqual(marker.read_bytes(), b"z" * 64)
             self.assertEqual(list(marker.parent.iterdir()), [marker])
 
-    def test_default_install_preserves_existing_hooks_and_creates_backups(self):
+    def test_default_install_preserves_personal_files(self):
         with TemporaryDirectory(prefix="cga-install-") as tmp:
             root = Path(tmp)
             codex = root / ".codex"
@@ -60,11 +60,9 @@ class InstallTest(unittest.TestCase):
             codex.mkdir(parents=True)
             agy.mkdir(parents=True)
 
-            (codex / "AGENTS.md").write_text("old agents", encoding="utf-8")
-            install_mod.save_baseline(
-                install_mod.baseline_path(codex / "AGENTS.md"),
-                install_mod.digest(b"old agents"),
-            )
+            (codex / "AGENTS.md").write_bytes(b"")
+            (agy / "AGENTS.md").write_bytes(b"old agents")
+            install_mod.save_baseline(install_mod.baseline_path(agy / "AGENTS.md"), install_mod.digest(b"old agents"))
             personal = b'{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"echo keep"}]}]}}'
             (codex / "hooks.json").write_bytes(personal)
             config = (
@@ -80,13 +78,13 @@ class InstallTest(unittest.TestCase):
             self.assertEqual(install_mod.run_install(codex, agy, check=False), 0)
             self.assertEqual(install_mod.run_install(codex, agy, check=True), 0)
 
-            self.assertTrue((codex / "AGENTS.md.bak").is_file())
+            self.assertEqual((codex / "AGENTS.md").read_bytes(), b"")
+            self.assertFalse((agy / "AGENTS.md.bak").exists())
             self.assertFalse((codex / "hooks.json.bak").exists())
             committed = install_mod.snapshot_global()
             global_rules = committed["global/AGENTS.md"]
             self.assertNotEqual(global_rules, (WORKSPACE / "AGENTS.md").read_bytes())
-            for target in (codex / "AGENTS.md", agy / "AGENTS.md"):
-                self.assertEqual(target.read_bytes(), global_rules)
+            self.assertEqual((agy / "AGENTS.md").read_bytes(), global_rules)
             self.assertFalse((agy / "hooks.json").exists())
             self.assertEqual((codex / "hooks.json").read_bytes(), personal)
             self.assertTrue((codex / "rules" / "default.rules").is_file())
@@ -151,8 +149,7 @@ class InstallTest(unittest.TestCase):
             # Uncommitted drafts in working tree must never be installed.
             write_repo("agents/worker.toml", 'name = "worker"\nversion = 999\n')
             write_repo("agents/explorer.toml", 'name = "explorer"\nversion = 999\n')
-            # Local personal edit on codex AGENTS.md must be preserved as CONFLICT.
-            (codex / "AGENTS.md").write_text("personal codex rules\n", encoding="utf-8")
+            (agy / "AGENTS.md").write_text("personal rules\n", encoding="utf-8")
 
             # Scoped sync of agents/worker.toml only installs committed v2, leaving AGENTS.md & explorer untouched.
             self.assertEqual(
@@ -160,13 +157,13 @@ class InstallTest(unittest.TestCase):
             )
             self.assertEqual((codex / "agents" / "worker.toml").read_text(encoding="utf-8"), 'name = "worker"\nversion = 2\n')
             self.assertEqual((codex / "agents" / "explorer.toml").read_text(encoding="utf-8"), 'name = "explorer"\nversion = 1\n')
-            self.assertEqual((codex / "AGENTS.md").read_text(encoding="utf-8"), "personal codex rules\n")
+            self.assertEqual((agy / "AGENTS.md").read_text(encoding="utf-8"), "personal rules\n")
 
-            # Full sync at rev2 preserves local edit in codex/AGENTS.md as CONFLICT while updating agy/AGENTS.md.
+            # Full sync must preserve the local edit and never create Codex instructions.
             self.assertEqual(install_mod.run_install(codex, agy, revision=rev2, repo=repo), 1)
             self.assertIn("CONFLICT", out.getvalue())
-            self.assertEqual((codex / "AGENTS.md").read_text(encoding="utf-8"), "personal codex rules\n")
-            self.assertEqual((agy / "AGENTS.md").read_text(encoding="utf-8"), "rules v2\n")
+            self.assertEqual((agy / "AGENTS.md").read_text(encoding="utf-8"), "personal rules\n")
+            self.assertFalse((codex / "AGENTS.md").exists())
             self.assertEqual(
                 json.loads((codex / "hooks.json").read_text(encoding="utf-8"))["hooks"]["Stop"],
                 personal_hooks["hooks"]["Stop"],

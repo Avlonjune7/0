@@ -5,7 +5,7 @@
 [快速安装](#快速安装) · [日常工作流](#日常工作流) · [技能导航](#技能导航) · [代码裁判](#代码裁判) · [安全与授权](#安全与授权) · [持续进化](#持续进化) · [命令速查](#命令速查)
 
 <a id="设计哲学"></a><a id="系统架构"></a>
-[全局规则](global/AGENTS.md)管跨项目决策，[仓库约定](AGENTS.md)管 0 的维护，操作细节按需读[对应技能](#技能导航)。[技能清单](skills/0-learn/scripts/skill_catalog.json)统一决定审计和分发范围。
+[全局规则](global/AGENTS.md)管跨项目决策，[仓库约定](AGENTS.md)管 0 的维护，操作细节按需读[对应技能](#技能导航)。[技能清单](skills/0-learn/scripts/skill_catalog.py)统一决定审计和分发范围。
 
 ---
 
@@ -92,19 +92,19 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。手动点名 `0-*`，`me
 
 ## 安装与维护
 
-本机同步只用 [deploy.py](scripts/deploy.py)。[install.py](scripts/install.py) 是内部模块。不接管个人客户端设置和 `hooks.json`。旧安装升级时只移除原先的 Git Guard 注册和脚本，保留其他钩子。
+本机同步只用 [deploy.py](scripts/deploy.py)。[install.py](scripts/install.py) 是内部模块。不接管个人客户端设置、钩子或 Codex 全局指令。
 
 | 客户端 | 同步内容 |
 | --- | --- |
-| Codex | 全局规则、子代理、命令策略和技能 |
+| Codex | 子代理、命令策略和技能 |
 | Antigravity | 全局规则和技能 |
 | cc-switch | 仅同步已有技能目录 |
 
 - 只向已有客户端技能根目录分发。按[快速安装](#快速安装)预览，写入时只去掉 `--check`，保持提交和范围一致。
-- Codex 全局指令有意留空时，用 `--global-item antigravity-agents-md` 仅更新 Antigravity 的全局指令。不要同时选 `agents-md` 或 `global/AGENTS.md`，它们会选中两端。
-- `--skill` 可重复，单用只同步所选技能，不清理退役目录。`--global-item` 选择 `agents-md`、`roles`、`rules` 或具体路径，可与技能组合。跨技能引用联合预览引用方和直接依赖。只读依赖须先确认一致，写入限授权项，完成后联合复查。
+- `agents-md` 和 `global/AGENTS.md` 只选中 Antigravity。同步前核对本机差异，旧版本可从 Git 恢复。
+- `--skill` 可重复，单用只同步所选技能。`--global-item` 选择 `agents-md`、`roles`、`rules` 或具体路径，可与技能组合。跨技能引用联合预览引用方和直接依赖。只读依赖须先确认一致，写入限授权项，完成后联合复查。
 - 同步后在实体技能目录或全局文件旁保存 `.<名称>.sync.sha256`。预览不写。已有本机差异且缺少基线时，核实上次安装提交后，两步均可加 `--base <完整哈希>`。只接受与该提交相符的内容，不覆盖已有基线。
-- 共享联接必须指向选中的同名实体目录。错指、断链、残留备份或暂存目录均保留现场。按目录替换，成功项不整批回滚。审计允许退役技能仅残留 Python 字节码，全量同步仅清理空的退役目录及其空备份和空暂存目录。
+- 共享联接必须指向选中的同名实体目录。错指、断链、残留备份或暂存目录均保留现场。按目录替换，成功项不整批回滚。清单外的技能不接管。
 
 ### 命令速查
 
@@ -115,7 +115,7 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。手动点名 `0-*`，`me
 | 总验收 | `python -B scripts/verify.py` |
 | 只读巡检（状态与同步预览） | `python -B scripts/maintain.py`（可加 `--verify`、`--remote`、`--verbose`） |
 | 联合预览文档技能与 Git 接入指引 | `python -B scripts/deploy.py --revision "$revision" --skill me-docs --skill me-tools --check --verbose` |
-| 只预览技能差异和退役目录 | `python -B scripts/deploy.py --skills-only --check` |
+| 只预览技能差异 | `python -B scripts/deploy.py --skills-only --check` |
 | 只预览全局规则、角色与命令策略 | `python -B scripts/deploy.py --global-only --check`（可用 `--global-item` 限定单类或单文件） |
 | 审计技能与字符统计 | `python -B skills/0-learn/scripts/audit_skills.py --repo-root . --stats` |
 | 校验回放清单 | `python -B evals/run_replay.py --dry-run`（可加 `--scope` / `--case`） |

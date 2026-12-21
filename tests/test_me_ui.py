@@ -4,7 +4,6 @@ import unittest
 from pathlib import Path
 
 WORKSPACE = Path(__file__).resolve().parents[1]
-ME_STYLE = WORKSPACE / "skills" / "me-style"
 ME_UI = WORKSPACE / "skills" / "me-ui"
 
 
@@ -56,11 +55,8 @@ class MeUiSelectionTest(unittest.TestCase):
         self.assertEqual(self.select("Linear 风格，排除 brands:linear")["candidates"][0]["name"], "Linear 风格")
 
 
-class MeStyleAndUiSourceTest(unittest.TestCase):
-    def test_me_style_retired_and_151_styles_merged_into_me_ui(self):
-        # The mandatory skill audit checks retired directories, including cache-only remnants.
-        catalog = json.loads((WORKSPACE / "skills/0-learn/scripts/skill_catalog.json").read_text(encoding="utf-8"))
-        self.assertIn(ME_STYLE.name, catalog["retired"])
+class MeUiSourceTest(unittest.TestCase):
+    def test_styles_match_covers(self):
         styles = sorted(p for p in (ME_UI / "styles").glob("*.md") if p.is_file() and p.stat().st_size > 0)
         covers = sorted(p for p in (ME_UI / "covers").glob("*.svg") if p.is_file() and p.stat().st_size > 0)
         self.assertEqual(len(styles), 151)
@@ -76,15 +72,7 @@ class MeStyleAndUiSourceTest(unittest.TestCase):
             doc = d / "DESIGN.md"
             self.assertTrue(doc.is_file() and doc.stat().st_size > 0, f"missing brand DESIGN.md: {d.name}")
 
-    def test_retired_previews_removed_and_skills_pointed_to_design_preview(self):
-        for retired in (
-            WORKSPACE / "preview.html",
-            WORKSPACE / "showcase",
-            ME_STYLE / "preview.html",
-            ME_UI / "preview.html",
-        ):
-            self.assertFalse(retired.exists(), f"retired preview artifact still exists: {retired}")
-
+    def test_skills_point_to_design_preview(self):
         text = (ME_UI / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("design-preview", text)
         self.assertNotIn("preview.html", text)
