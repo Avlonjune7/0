@@ -3,3 +3,4 @@
 *.py text eol=lf
 *.yaml text eol=lf
 *.ps1 text eol=crlf
+skills/me-tools/assets/installer/bootstrap.sh text eol=lf

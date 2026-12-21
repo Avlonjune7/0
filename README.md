@@ -76,7 +76,7 @@ flowchart LR
 | [0-learn](skills/0-learn/SKILL.md) | 手动点名 | 复盘当前会话或按[项目](skills/0-learn/references/project.md)跨会话复盘，提炼可复用经验 |
 | [me-docs](skills/me-docs/SKILL.md) | 自动触发 | 文档建设（轻量接入、深度建档、[根 README](skills/me-docs/assets/root-readme.md)）与文档维护（[源码同步验收](skills/me-docs/references/sync.md)、漂移核对、整理）。完整接入项目时自动联动 [Git 接入](skills/me-tools/references/git-setup.md) |
 | [me-ui](skills/me-ui/SKILL.md) | 自动触发 | 视觉选型、组件与页面验收，按需查品牌和风格参考 |
-| [me-tools](skills/me-tools/SKILL.md) | 自动触发 | Git 接入、工具排障、构建打包与私有服务发版 |
+| [me-tools](skills/me-tools/SKILL.md) | 自动触发 | Git 接入、工具排障、构建打包、[Debian 一键安装与管理](skills/me-tools/references/installer.md)、私有服务发版 |
 
 ---
 
