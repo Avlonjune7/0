@@ -8,12 +8,10 @@ import argparse
 from functools import cache
 import hashlib
 import importlib.util
-import io
 import os
 import re
 import runpy
 import shutil
-import subprocess
 import sys
 import tarfile
 from pathlib import Path
@@ -52,23 +50,13 @@ def resolve_revision(revision: str = "HEAD") -> str:
 
 
 def snapshot(names, revision="HEAD"):
-    """Read only tracked files from one immutable Git tree, never the index or working copy."""
-    if revision != "HEAD" and not re.fullmatch(r"[0-9a-f]{40}", revision):
-        raise DeployError("expected a full base commit ID")
-    proc = subprocess.run(["git", "-C", str(REPO_ROOT), "archive", "--format=tar", revision,
-                           "--", *("skills/" + n for n in names)], capture_output=True)
-    if proc.returncode:
-        raise DeployError(f"cannot read committed skills at {revision}")
     trees = {n: {} for n in names}
-    with tarfile.open(fileobj=io.BytesIO(proc.stdout), mode="r:") as archive:
-        for item in archive:
-            if item.isdir():
-                continue
-            parts = item.name.split("/")
-            if (not item.isfile() or len(parts) < 3 or parts[0] != "skills" or parts[1] not in trees
-                    or any(x in ("", ".", "..") or "\\" in x or ":" in x for x in parts)):
-                raise DeployError(f"invalid archive entry: {item.name}")
-            trees[parts[1]]["/".join(parts[2:])] = archive.extractfile(item).read()
+    paths = [f"skills/{name}" for name in trees]
+    for path, data in install.committed_files(REPO_ROOT, revision, paths):
+        parts = path.split("/", 2)
+        if len(parts) != 3 or parts[0] != "skills" or parts[1] not in trees:
+            raise DeployError(f"invalid skill entry: {path}")
+        trees[parts[1]][parts[2]] = data
     return trees
 
 

@@ -33,8 +33,9 @@ class InstallerTest(unittest.TestCase):
         self.data = json.loads(self.config.read_bytes())
 
     def run_tool(self, *args):
+        self.stderr = io.StringIO()
         with (patch("sys.argv", [str(TOOL), "--config", str(self.config), *map(str, args)]),
-              redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO())):
+              redirect_stdout(io.StringIO()), redirect_stderr(self.stderr)):
             self.tool["main"]()
 
     def build(self):
@@ -50,6 +51,9 @@ class InstallerTest(unittest.TestCase):
                 self.tool["validate"]({**self.data, field: value})
         with self.assertRaises(SystemExit):
             self.run_tool("build", "--out", self.public, "--key", self.project / "inside")
+        with self.assertRaises(SystemExit):
+            self.run_tool("build", "--out", self.base / "missing/out", "--key", self.key)
+        self.assertIn("输出父目录", self.stderr.getvalue())
         self.assertFalse(self.public.exists())
         self.build()
         with self.assertRaises(SystemExit):
@@ -92,7 +96,7 @@ class InstallerTest(unittest.TestCase):
                          {"demo-linux-amd64", "manifest.json", "manifest.sig"})
         m["PIN"] = self.pin
         run = subprocess.run
-        exe = self.tool["openssl_exe"]()
+        exe = self.tool["OPENSSL"]
         with patch("subprocess.run", side_effect=lambda cmd, **kw: run([exe, *cmd[1:]], **kw)):
             self.assertEqual(m["verify_release"](out, "v2.0.1")["commit"], "a"*40)
             (out / "demo-linux-amd64").write_bytes(b"other")

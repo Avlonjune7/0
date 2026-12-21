@@ -25,16 +25,7 @@ def windows_usage(process):
     counters.cb = ct.sizeof(counters)
     if not kernel.K32GetProcessMemoryInfo(handle, ct.byref(counters), counters.cb):
         raise ct.WinError(ct.get_last_error())
-    return (system.value + user.value) / 10_000_000, counters.peak, "process"
-
-
-def unix_usage():
-    import resource
-
-    # This CLI runs exactly one child. Its waited descendants may contribute to usage.
-    usage = resource.getrusage(resource.RUSAGE_CHILDREN)
-    unit = 1 if sys.platform == "darwin" else 1024
-    return usage.ru_utime + usage.ru_stime, usage.ru_maxrss * unit, "waited_children"
+    return (system.value + user.value) / 10_000_000, counters.peak
 
 
 def main(argv):
@@ -51,17 +42,12 @@ def main(argv):
         code = process.wait()
         report = {"exit_code": code, "wall_sec": round(time.perf_counter() - start, 6)}
         try:
-            if sys.platform == "win32":
-                cpu, peak, scope = windows_usage(process)
-            elif sys.platform in ("linux", "darwin"):
-                cpu, peak, scope = unix_usage()
-            else:
-                raise OSError("unsupported resource counters")
-            report.update(cpu_sec=round(cpu, 7), peak_rss_bytes=peak, scope=scope)
-        except (OSError, AttributeError, ImportError) as exc:
+            cpu, peak = windows_usage(process)
+            report.update(cpu_sec=round(cpu, 7), peak_rss_bytes=peak, scope="process")
+        except (OSError, AttributeError) as exc:
             report["measurement_error"] = str(exc)
     print(json.dumps(report), file=sys.stderr)
-    return code if code >= 0 else 128 - code
+    return code
 
 
 if __name__ == "__main__":

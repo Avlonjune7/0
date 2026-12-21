@@ -2,7 +2,7 @@
 
 import importlib.util
 import io
-import os
+from _winapi import CreateJunction
 from pathlib import Path
 import subprocess
 import sys
@@ -17,12 +17,7 @@ spec.loader.exec_module(deploy_mod)
 
 
 def make_link(link: Path, target: Path) -> None:
-    if os.name == "nt":
-        from _winapi import CreateJunction
-
-        CreateJunction(str(target), str(link))
-    else:
-        link.symlink_to(target, target_is_directory=True)
+    CreateJunction(str(target), str(link))
 
 
 class ScopedDeployTests(unittest.TestCase):
@@ -99,6 +94,17 @@ class ScopedDeployTests(unittest.TestCase):
             global_install.assert_not_called()
             write.assert_called_once()
         self.assertEqual(entry.read_text(encoding="utf-8"), "concurrent edit")
+
+    def test_global_only_rechecks_the_pinned_selection_without_touching_skills(self):
+        argv = ["deploy", "--global-only", "--global-item", "agents-md"]
+        with patch.object(sys, "argv", argv), patch.object(deploy_mod, "resolve_revision", return_value="a"*40), \
+             patch.object(deploy_mod, "deploy_global", side_effect=[0, 1]) as config:
+            self.assertEqual(deploy_mod.main(), 1)
+        self.snapshot.assert_not_called()
+        self.assertEqual([c.kwargs["check"] for c in config.call_args_list], [False, True])
+        for c in config.call_args_list:
+            self.assertEqual(c.kwargs["revision"], "a"*40)
+            self.assertEqual(c.kwargs["items"], ["agents-md"])
 
     def test_only_source_is_reused_and_only_within_one_deployment(self):
         argv = ["deploy", "--skill", "me-tools", "--global-item", "agents-md"]

@@ -407,7 +407,6 @@ def _summarize_chain_stats(records: list[dict]) -> dict:
         "subagents_total": sub_summary,
         "wall_sec": wall_sec,
         "agent_sum_sec": agent_sum_sec,
-        "cpu_sum_sec": agent_sum_sec,  # Legacy key, never a measure of CPU consumption.
     }
 
 
@@ -437,9 +436,6 @@ def collect(transcript, read, *, include_stats=False):
         path = transcript or files.get(sid)
         if not path:
             issues["missing_or_ambiguous_log"] += 1
-            continue
-        if path.suffix == ".zst" and not reader.has_zstd():
-            issues["compressed_unread"] += 1
             continue
         try:
             result = scan(path, sid, parent, read, bool(transcript), collect_stats=include_stats)

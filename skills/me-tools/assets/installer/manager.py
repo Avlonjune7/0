@@ -328,10 +328,16 @@ def start_service(action):
     healthy(doc, 20)
 
 
+def rollback():
+    if not os.path.lexists(PREVIOUS):
+        raise InstallerError("没有可回滚的上个版本。")
+    activate(PREVIOUS.resolve(), installed(PREVIOUS))
+
+
 ACTIONS = {
     "install": install, "status": lambda: healthy(installed()), "doctor": doctor,
     "version": lambda: print(installed()["version"]), "update": deploy,
-    "rollback": lambda: activate(PREVIOUS.resolve(), installed(PREVIOUS)),
+    "rollback": rollback,
     "start": lambda: start_service("start"), "restart": lambda: start_service("restart"),
     "stop": lambda: ctl("stop"), "uninstall": uninstall,
     "logs": lambda: subprocess.run(["journalctl", "-u", UNIT.name, "-n", "80", "--no-pager"], check=True),

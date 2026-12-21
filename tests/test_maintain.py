@@ -10,6 +10,17 @@ from scripts import maintain
 
 
 class MaintainTest(unittest.TestCase):
+    def test_preview_pins_the_same_revision_for_skills_and_global_config(self):
+        with patch.object(maintain.deploy, "resolve_revision", return_value="a" * 40) as resolve, \
+             patch.object(maintain.deploy, "deploy", return_value=0) as skills, \
+             patch.object(maintain.install, "run_install", return_value=0) as config, \
+             patch.object(maintain, "git_status"):
+            self.assertEqual(maintain.main([]), 0)
+            resolve.assert_called_once_with()
+            self.assertTrue(skills.call_args.kwargs["check"])
+            self.assertEqual(skills.call_args.kwargs["revision"], "a" * 40)
+            config.assert_called_once_with(check=True, revision="a" * 40)
+
     def test_preview_distinguishes_drift_from_errors_and_never_writes(self):
         with TemporaryDirectory() as tmp, patch.object(maintain.install, "run_install") as install, \
              patch.object(maintain, "remote_status") as remote, patch.object(maintain, "verify") as verify, \

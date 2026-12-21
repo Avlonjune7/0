@@ -4,49 +4,36 @@
 
 [快速安装](#快速安装) · [日常工作流](#日常工作流) · [技能导航](#技能导航) · [代码裁判](#代码裁判) · [安全与授权](#安全与授权) · [持续进化](#持续进化) · [命令速查](#命令速查)
 
-- <a id="设计哲学"></a>**分工哲学**：**把简单留给人，把复杂交给程序和 AI。** 明确的小改直接做；复杂任务由你决定范围和取舍，AI 实施、验证并按授权交付，生产更新由你执行。
-- **本机算力**：大批量工作优先交给本机程序，根据实际负载选择[并行、缓存与硬件加速](skills/me-tools/references/windows-and-cli.md#windows-批处理与硬件加速)，以验收结果一致、整体等待缩短且不影响日常操作为目标。
-- <a id="系统架构"></a>**架构分层**：[全局规则](global/AGENTS.md)随客户端分发，[仓库约定](AGENTS.md)只管这里；技能按需读取，能自动判定的要求交给脚本和测试。
+<a id="设计哲学"></a><a id="系统架构"></a>
+[全局规则](global/AGENTS.md)管跨项目决策，[仓库约定](AGENTS.md)管 0 的维护，操作细节按需读[对应技能](#技能导航)。[技能清单](skills/0-learn/scripts/skill_catalog.json)统一决定审计和分发范围。
 
 ---
 
 <a id="首次安装"></a>
 ## 快速安装
 
-准备 Git、Python 3.11+ 和至少一个目标技能目录。首次在 PowerShell 中克隆仓库，先预览本机差异：
+使用本机 Windows、PowerShell 7、Git 和 Python 3.15。首次克隆仓库后，先预览已有客户端技能目录的差异。
 
 ```powershell
 git clone https://github.com/Avlonjune7/0.git
 Set-Location 0
 $revision = git rev-parse --verify HEAD
-python -B scripts/deploy.py --revision "$revision" --check
+python -B scripts/deploy.py --revision "$revision" --check --verbose
 ```
 
-退出码 `0` 表示一致；返回 `1` 时加 `--verbose` 区分待同步项和错误，遇到错误先解决。
-
-> [!WARNING]
-> **技能与全局配置从同一个提交快照分发。** 核对 `$revision` 和目标后，写入时沿用预览的完整提交哈希。省略 `--revision` 时，每次调用各自读取当时的 `HEAD`。出现 `CONFLICT` 时保留冲突项，其他安全项仍可同步，命令返回非零。若 `git_guard.py` 冲突，该客户端的 `hooks.json` 保持原样。
+退出码 `0` 表示一致，`1` 可能是待同步、冲突或错误。先查明细，遇到 `CONFLICT` 或错误先处理。确认目标后，沿用预览的完整提交哈希与范围写入。省略 `--revision` 时每次调用会重新解析 `HEAD`。
 
 ```powershell
-python -B scripts/deploy.py --revision "$revision"
+python -B scripts/deploy.py --revision "$revision" --verbose
 ```
 
-仅同步技能时，脚本写入后回读一次。技能和全局项一起同步时，先确认技能回读通过再写全局项，全局项回读通过后再检查原客户端的技能，防止漏掉期间的修改。成功后无需另跑命令。遇到冲突、部分失败、外部修改或需要独立复查时，按原提交和范围加 `--check` 复查。
+同步自动回读。联合分发先回读技能，再写入并回读全局项，最后复查原客户端技能。发生冲突时保留本机内容，其他安全项可能已写入。若 Git 护栏冲突，保留该端 `hooks.json`。异常时按原提交和范围加 `--check` 复核，详见[安装与维护](#安装与维护)。
 
 ---
 
 ## 日常工作流
 
-```mermaid
-flowchart LR
-    A["讨论想法 / 写 Spec · 0-plan"] --> B{"人工批准"}
-    B --> C["实施与验收 · 0-build"]
-    C --> D["默认本地交付"]
-    C -->|"按一次授权"| E["推送 GitHub / 发布正式版"]
-    E --> F["生产更新由你执行"]
-    C -.->|"按需手动"| G["只读评审 · 0-review"]
-    C -.->|"按需复盘"| H["沉淀规则 · 0-learn"]
-```
+以下为业务项目示例。本仓库日常发布按[仓库约定](AGENTS.md)推送 `main` 并同步本机。
 
 | 任务 | 操作 | 停止位置 |
 | --- | --- | --- |
@@ -56,37 +43,31 @@ flowchart LR
 | 仅推送 | 在开工指令后加「通过后推送 GitHub」 | 核对远端提交，不发版 |
 | 交付正式版 | 改为「通过后推送 GitHub 并发布正式版」 | 验证发行包与安装入口，给出 Release 链接、首装和更新命令 |
 
-> [!IMPORTANT]
-> 私有服务按[部署规范](skills/me-tools/references/server-deploy.md)在隔离环境验证。正式发版沿用已有授权，首次接入一并补齐一键安装，后续复核入口。生产安装、迁移、更新和回滚默认由你操作。**版本已发布不代表生产已更新。**
+私有服务按[发布与部署规范](skills/me-tools/references/server-deploy.md)交付。**发版和更新生产分开授权、分开验证。**
 
 ---
 
 ## 技能导航
 
-> [!NOTE]
-> Codex 用 `$技能名`，Antigravity 用 `/技能名`。六个 `0-*` 工作流按需点名，三个 `me-*` 技能可自动触发。
+Codex 用 `$技能名`，Antigravity 用 `/技能名`。手动点名 `0-*`，按任务自动触发 `me-*`。
 
-| 入口 | 触发方式 | 适用场景 |
-| --- | --- | --- |
-| [0-plan](skills/0-plan/SKILL.md) | 手动点名 | 讨论目标，确定规格、边界和验收条件 |
-| [0-build](skills/0-build/SKILL.md) | 手动点名 | 实施、验收，按授权推送和发版 |
-| [0-review](skills/0-review/SKILL.md) | 手动点名 | 默认只读，未指定对象时做[全项目收尾评审](skills/0-review/references/project.md)，指定对象时只审对应范围。按 [P0–P2 分级](skills/0-review/SKILL.md#分级与汇报)，「只看 P0」仅筛选报告，不缩小评审范围 |
-| [0-optimize](skills/0-optimize/SKILL.md) | 手动点名 | 排查开销、简化架构或[只读扫描工作区](skills/0-optimize/references/workspace.md) |
-| [0-handoff](skills/0-handoff/SKILL.md) | 手动点名 | 换工具、工作目录或任务分支时交接 |
-| [0-learn](skills/0-learn/SKILL.md) | 手动点名 | 复盘当前会话或按[项目](skills/0-learn/references/project.md)跨会话复盘，提炼可复用经验 |
-| [me-docs](skills/me-docs/SKILL.md) | 自动触发 | 文档建设（轻量接入、深度建档、[根 README](skills/me-docs/assets/root-readme.md)）与文档维护（[源码同步验收](skills/me-docs/references/sync.md)、漂移核对、整理）。完整接入项目时自动联动 [Git 接入](skills/me-tools/references/git-setup.md) |
-| [me-ui](skills/me-ui/SKILL.md) | 自动触发 | 视觉选型、组件与页面验收，按需查品牌和风格参考 |
-| [me-tools](skills/me-tools/SKILL.md) | 自动触发 | Git 接入、工具排障、构建打包、[Debian 一键安装与管理](skills/me-tools/references/installer.md)、私有服务发版 |
+| 入口 | 适用场景 |
+| --- | --- |
+| [0-plan](skills/0-plan/SKILL.md) | 讨论目标，制定规格和验收条件 |
+| [0-build](skills/0-build/SKILL.md) | 实施、[多会话并行](skills/0-build/SKILL.md#多会话并行)、验收与交付 |
+| [0-review](skills/0-review/SKILL.md) | 只读评审，未指定对象时默认全项目。[汇报等级](skills/0-review/SKILL.md#分级与汇报)只筛选输出 |
+| [0-optimize](skills/0-optimize/SKILL.md) | 排查性能、精简结构或[扫描工作区](skills/0-optimize/references/workspace.md) |
+| [0-handoff](skills/0-handoff/SKILL.md) | 跨工具、工作目录或分支交接 |
+| [0-learn](skills/0-learn/SKILL.md) | 复盘当前会话或[整个项目](skills/0-learn/references/project.md)，提出可复用改进 |
+| [me-docs](skills/me-docs/SKILL.md) | 项目接入、建档、整理和[源码同步验收](skills/me-docs/references/sync.md) |
+| [me-ui](skills/me-ui/SKILL.md) | 视觉选型、组件与页面验收 |
+| [me-tools](skills/me-tools/SKILL.md) | [Git 接入](skills/me-tools/references/git-setup.md)、工具排障、构建、[安装工具](skills/me-tools/references/installer.md)与发版 |
 
 ---
 
 ## 代码裁判
 
-业务项目按[全局 SDD 约定](global/AGENTS.md#执行)核对需求、实现、测试与文档。本仓库按[维护约定](AGENTS.md)验收，不强制使用 `me-docs` 或另建验收记录。
-
-- **项目验收与排障**：按 [0-build](skills/0-build/SKILL.md#验收) 选择[验证范围](skills/0-build/references/verify.md)和排障方式。文档检查见[同步验收](skills/me-docs/references/sync.md)。
-- **本仓库总验收**：[总验收](scripts/verify.py)运行 Ruff，并行执行技能审计、文档工具、分发安装、会话复盘等测试。空测试集、全跳过、缺必验项或任何失败均无法通过，推送不会代跑验收。
-- **运行态核实**：运行效果单独核实（例如保存设置后重新进入页面，确认值仍在）。禁止通过删用例、放宽断言或缩小范围换取通过。
+业务项目按[全局 SDD 规则](global/AGENTS.md#执行)与[项目验收](skills/0-build/references/verify.md)执行。本仓库用 [verify.py](scripts/verify.py) 运行 Ruff、技能审计与测试。空测试集、全跳过、缺必验项或任何失败均不通过。推送不会代跑验收。
 
 ## 安全与授权
 
@@ -96,14 +77,12 @@ flowchart LR
 
 ## 上下文与效率
 
-- **Windows 可选入口**。已安装本机 `dev` 时，入口不明先用 `dev plan` 只读查看。已知的高输出非交互检查可用 `dev run -- <命令>` 提取诊断。执行探测项前核实信任和范围，按项目要求确认实际覆盖。仓库不分发该工具，未安装时直接使用项目命令。
-- **分工与并行**：简单任务直接处理。优先启动耗时且影响交付的工作，独立任务并行，遇到阻塞继续推进不受影响的部分。
-- **角色协作**：按实际收益决定是否委派给 [Explorer](agents/explorer.toml) 和 [Worker](agents/worker.toml)，需要长期独立上下文时使用关联目标项目目录的独立会话。主会话按依赖和资源占用调整并发，负责公共契约、集成和最终验收。
-- **手动独评边界**：调查只读，委派不扩大授权。仅在用户主动调用 `0-review` 或明确要求独立评审时，才由无历史只读 [Reviewer](agents/reviewer.toml) 执行，其他工作流不自动触发。
+本机用 `dev plan` 探测验收入口，`dev run -- <命令>` 提取诊断。批量工作见[并行与硬件加速](skills/me-tools/references/windows-and-cli.md#windows-批处理与硬件加速)。[Explorer](agents/explorer.toml) 只读调查，[Worker](agents/worker.toml) 实施验证。仅用户调用 `0-review` 或明确要求独立评审时启动无历史的 [Reviewer](agents/reviewer.toml)。
 
 ## 持续进化
 
-- **复盘与一次授权闭环**：`$0-learn` 默认复盘当前会话全程及可归属的子代理；`$0-learn 复盘整个项目` 或 `$0-learn 复盘最近一周` 按项目跨会话查证。先给报告，值得沉淀时再列提案和交付范围。确认提案后，验收通过即提交、推送 `Avlonjune7/0` 的 `main` 并同步本机受影响范围（冲突项保留并报告），不再二次询问。业务仓库默认仅本地修改和验证，推送和发版另需明确授权。
+- [复盘提案与交付](skills/0-learn/SKILL.md#提案与交付)按确认范围执行。0 的推送授权不扩展到业务仓库。
+
 - <a id="新模型发布后"></a>**新模型对照评估**：新模型发布后，固定客户端、模型、起点和任务，只替换待测规则。先比首轮完成、返工和越权，再用[统计脚本](skills/0-learn/scripts/stats.py)比较耗时、非缓存输入和工具次数。
 - **回放与触发校验**：[场景回放](evals/run_replay.py)按实际观察证据判分，支持按范围或用例筛选；[触发评估](evals/triggers.md)只测描述分类，客户端是否加载需另验；`--dry-run` 仅检查清单。
 
@@ -111,7 +90,7 @@ flowchart LR
 
 ## 安装与维护
 
-[分发脚本](scripts/deploy.py)从仓库同步到本机，[安装脚本](scripts/install.py)保留个人 `config.toml` 和无关钩子。支持范围如下：
+本机同步只用 [deploy.py](scripts/deploy.py)。[install.py](scripts/install.py) 是内部模块。保留个人 `config.toml` 和无关钩子。
 
 | 客户端 | 同步内容 |
 | --- | --- |
@@ -119,16 +98,14 @@ flowchart LR
 | Antigravity | 全局规则、Git 护栏和技能 |
 | cc-switch | 仅同步已有技能目录 |
 
-- **限定范围同步**：Codex 和 Antigravity 也只向已有技能目录分发。仅传 `--skill` 时每个技能名传一次，不改全局配置、不清理退役技能；限定全局项时可传 `--global-item`（类别如 `agents-md`、`roles`、`git-guard`、`rules`，或相对路径如 `agents/worker.toml`）。两者可组合，如 `--skill me-tools --global-item agents-md`。预览通过后只去掉 `--check`，保持提交和范围不变。
-- **跨技能验收**。单个 `--skill` 只检查该技能。跨技能引用变更时，对引用方和直接依赖分别传 `--skill`，用同一提交联合预览。全部在授权范围内时按原范围同步并回读。若依赖仅获准检查，先确认它与该提交一致，只对授权项单独预览和写入，再按联合范围加 `--check` 复核。缺失或不一致的只读依赖保留现场，报告缺口。
-- **本机修改保护**。成功同步后，脚本在每个实体技能目录旁记录 `.<技能名>.sync.sha256`，在每个受管全局文件旁记录 `.<文件名>.sync.sha256`。新安装或内容已一致时可自动建立基线，预览不写入。客户端与来源有差异时，只更新仍匹配上次记录的项。本机新增、修改或删除文件时保留现场，先核实并合并差异。
-- **旧客户端首次迁移**。若缺少基线且本机内容不同，先核实上次安装的提交。预览和同步（含 `--global-only` / `--global-item`）都可附加 `--base <上次安装的完整提交哈希>`，仅在本机内容与该提交一致时采用，不能覆盖已有基线。无法确认时保留现场。
-- **联接与现场保护**：共享联接只能指向本次选中的同名实体目录。遇到错指、断链或受管技能遗留的 `.bak`、`.tmp` 时先保留现场。同步逐目录替换，已成功的目录不会整批回滚。
-- **退役目录审计**：技能审计允许退役目录仅残留 Python 字节码缓存，发现源码、未知文件或联接仍会报错。审计不会删文件。全量技能同步仅移除空的退役目录及空的退役备份、暂存目录，有内容或为联接时保留并报告。
+- 只向已有客户端技能根目录分发。按[快速安装](#快速安装)预览，写入时只去掉 `--check`，保持提交和范围一致。
+- `--skill` 可重复，单用只同步所选技能，不清理退役目录。`--global-item` 选择 `agents-md`、`roles`、`git-guard`、`rules` 或具体路径，可与技能组合。跨技能引用联合预览引用方和直接依赖。只读依赖须先确认一致，写入限授权项，完成后联合复查。
+- 同步后在实体技能目录或全局文件旁保存 `.<名称>.sync.sha256`。预览不写。已有本机差异且缺少基线时，核实上次安装提交后，两步均可加 `--base <完整哈希>`。只接受与该提交相符的内容，不覆盖已有基线。
+- 共享联接必须指向选中的同名实体目录。错指、断链、残留备份或暂存目录均保留现场。按目录替换，成功项不整批回滚。审计允许退役技能仅残留 Python 字节码，全量同步仅清理空的退役目录及其空备份和空暂存目录。
 
 ### 命令速查
 
-在仓库根目录执行。总验收需要 [uv](https://docs.astral.sh/uv/)，首次运行会下载 Ruff。
+在仓库根目录执行。总验收使用本机 [uv](https://docs.astral.sh/uv/)、Git Bash 和 Git 自带的 OpenSSL 3，首次运行会下载 Ruff。安装引导验签、私有包校验、重定向凭据保护和验活失败回切均为必验项。
 
 | 目的 | 命令 |
 | --- | --- |

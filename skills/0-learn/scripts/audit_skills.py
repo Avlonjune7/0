@@ -44,7 +44,7 @@ def bytecode_only(root: Path) -> bool:
         while pending:
             path = pending.pop()
             info = path.lstat()
-            if getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            if info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
                 return False
             if stat.S_ISDIR(info.st_mode):
                 found_cache |= path.name == "__pycache__"
@@ -62,10 +62,8 @@ def audit(
     skills_dir: Path,
     *,
     repository: bool = False,
-    warnings: list[str] | None = None,
     stats: dict[str, int] | None = None,
 ) -> list[str]:
-    del warnings  # Retained for caller compatibility; char counts are reported via stats.
     errors: list[str] = []
     repo_root = skills_dir.parent if repository else skills_dir
     if repository:
@@ -129,9 +127,9 @@ def audit(
         for rel in ("AGENTS.md", "global/AGENTS.md"):
             path = repo_root / rel
             if path.is_file():
-                atext = path.read_text(encoding="utf-8")
+                md_files.append(rel)
                 if stats is not None:
-                    stats[rel] = len(atext)
+                    stats[rel] = len(path.read_text(encoding="utf-8"))
         for extra in ("README.md", "evals/triggers.md"):
             if (repo_root / extra).is_file():
                 md_files.append(extra)

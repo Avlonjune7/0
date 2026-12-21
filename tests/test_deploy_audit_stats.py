@@ -1,3 +1,4 @@
+from _winapi import CreateJunction
 import io
 import importlib.util
 import json
@@ -44,6 +45,15 @@ def make_audit_skills(root: Path) -> None:
     for script in ("me-docs/scripts/check_links.py", "0-learn/scripts/audit_skills.py"):
         (root / script).parent.mkdir()
         shutil.copyfile(source / script, root / script)
+
+
+def make_audit_repo(repo: Path):
+    make_audit_skills(repo / "skills")
+    entries = ("AGENTS.md", "global/AGENTS.md", "evals/triggers.md", "scripts/deploy.py")
+    for rel in entries:
+        (repo / rel).parent.mkdir(exist_ok=True)
+        shutil.copyfile(WORKSPACE / rel, repo / rel)
+    (repo / "README.md").write_text("# 安装与维护\n", encoding="utf-8")
 
 
 def run_stats(sessions_dir: Path, *args: str, thread_id: str | None = None) -> str:
@@ -96,12 +106,9 @@ class DeployAuditStatsTest(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             repo = Path(tmp).resolve()
             skills = repo / "skills"
-            make_audit_skills(skills)
-            (repo / "evals").mkdir()
-            (repo / "global").mkdir()
+            make_audit_repo(repo)
             entries = ("AGENTS.md", "global/AGENTS.md", "evals/triggers.md")
-            for rel in entries:
-                shutil.copyfile(WORKSPACE / rel, repo / rel)
+            self.assertEqual(audit_mod.audit(skills, repository=True), [])
             extra = skills / "other" / "SKILL.md"
             extra.parent.mkdir()
             extra.write_text("external", encoding="utf-8")
@@ -118,6 +125,9 @@ class DeployAuditStatsTest(unittest.TestCase):
                     self.assertEqual(result.returncode, 1)
                     self.assertIn(str(repo / rel), result.stdout)
                     shutil.copyfile(WORKSPACE / rel, repo / rel)
+            (repo / "scripts/deploy.py").unlink()
+            errors = audit_mod.audit(skills, repository=True)
+            self.assertTrue(any("AGENTS.md" in e and "scripts/deploy.py" in e for e in errors))
             for rel in entries:
                 (repo / rel).unlink()
             (repo / "README.md").write_text("unrelated parent README", encoding="utf-8")
@@ -219,11 +229,7 @@ class DeployAuditStatsTest(unittest.TestCase):
                     self.assertEqual(path.read_text(encoding="utf-8"), "keep")
                     path.unlink()
             link = cache / "alias"
-            if os.name == "nt":
-                from _winapi import CreateJunction
-                CreateJunction(str(skills / "me-style"), str(link))
-            else:
-                link.symlink_to(skills / "me-style", target_is_directory=True)
+            CreateJunction(str(skills / "me-style"), str(link))
             self.assertIn("0-retro: retired skill directory must be removed", audit_mod.audit(skills))
 
     def test_deploy_and_audit_handle_retired_skill_directories(self):
@@ -532,11 +538,7 @@ class DeployAuditStatsTest(unittest.TestCase):
         with TemporaryDirectory(prefix="audit-stats-") as tmp:
             repo = Path(tmp)
             skills = repo / "skills"
-            make_audit_skills(skills)
-            (repo / "evals").mkdir()
-            (repo / "global").mkdir()
-            for rel in ("AGENTS.md", "global/AGENTS.md", "evals/triggers.md"):
-                shutil.copyfile(WORKSPACE / rel, repo / rel)
+            make_audit_repo(repo)
 
             me_ui = skills / "me-ui" / "SKILL.md"
             me_ui_text = "---\nname: me-ui\ndescription: concise semantic trigger\n---\n" + ("a" * 1600)

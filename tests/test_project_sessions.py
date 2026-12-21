@@ -1,3 +1,4 @@
+from compression import zstd
 import importlib.util
 import json
 from pathlib import Path
@@ -96,18 +97,15 @@ class ProjectSessionsTest(unittest.TestCase):
     def test_windows_scan_avoids_spawn_for_small_plain_batches(self):
         self.log("small.jsonl", meta("test", "/p"), message("text"))
         small = self.root / "small.jsonl"
-        with patch.object(mod.sys, "platform", "win32"):
-            self.assertFalse(mod.use_parallel_scan([small] * 512))
-            self.assertTrue(mod.use_parallel_scan([small] * 513))
-            self.assertTrue(mod.use_parallel_scan([small] * 63 + [self.root / "missing.jsonl"]))
-            self.assertTrue(mod.use_parallel_scan([small] * 63 + [self.log_zst("archive.jsonl.zst")]))
-            with patch.object(Path, "stat") as stat:
-                stat.return_value.st_size = 128 * 1024 - 1
-                self.assertFalse(mod.use_parallel_scan([small] * 64))
-                stat.return_value.st_size += 1
-                self.assertTrue(mod.use_parallel_scan([small] * 64))
-        with patch.object(mod.sys, "platform", "linux"):
-            self.assertFalse(mod.use_parallel_scan([small] * 63))
+        self.assertFalse(mod.use_parallel_scan([small] * 63))
+        self.assertFalse(mod.use_parallel_scan([small] * 512))
+        self.assertTrue(mod.use_parallel_scan([small] * 513))
+        self.assertTrue(mod.use_parallel_scan([small] * 63 + [self.root / "missing.jsonl"]))
+        self.assertTrue(mod.use_parallel_scan([small] * 63 + [self.log_zst("archive.jsonl.zst")]))
+        with patch.object(Path, "stat") as stat:
+            stat.return_value.st_size = 128 * 1024 - 1
+            self.assertFalse(mod.use_parallel_scan([small] * 64))
+            stat.return_value.st_size += 1
             self.assertTrue(mod.use_parallel_scan([small] * 64))
 
     def test_wide_directory_preserves_root_order_dedup_and_errors(self):
@@ -120,19 +118,17 @@ class ProjectSessionsTest(unittest.TestCase):
 
         self.log("63/transcript.jsonl")
         self.log("63/transcript_full.jsonl")
-        self.log("63/extra.jsonl.zst")
+        self.log_zst("63/extra.jsonl.zst")
         self.log("00/first.jsonl")
         expected = [self.root / "root.jsonl", self.root / "00/first.jsonl",
                     *(self.root / f"{n:02}/nested/log.jsonl" for n in range(63)),
-                    self.root / "63/transcript_full.jsonl"]
-        with patch.object(mod, "_zstd", None), patch.object(
-            mod, "ThreadPoolExecutor", wraps=mod.ThreadPoolExecutor
-        ) as pool:
+                    self.root / "63/extra.jsonl.zst", self.root / "63/transcript_full.jsonl"]
+        with patch.object(mod, "ThreadPoolExecutor", wraps=mod.ThreadPoolExecutor) as pool:
             for workers in (1, 8):
                 seen, issues = set(), mod.Counter()
                 self.assertEqual(list(mod.log_paths(self.root, seen, issues, workers)), expected)
                 self.assertEqual(list(mod.log_paths(self.root / "00", seen, issues, workers)), [])
-                self.assertEqual(issues, {"compressed_unread": 1})
+                self.assertEqual(issues, {})
             pool.assert_called_once_with(max_workers=8)
 
     def test_subtree_skips_directory_symlink_and_reports_walk_error(self):
@@ -243,29 +239,24 @@ class ProjectSessionsTest(unittest.TestCase):
         p = self.root / name
         p.parent.mkdir(parents=True, exist_ok=True)
         payload = "\n".join(json.dumps(r) for r in rows).encode("utf-8")
-        if mod._zstd is not None:
-            with mod._zstd.open(p, "wb") as fh:
-                fh.write(payload)
-        else:
-            p.write_bytes(payload)
+        p.write_bytes(zstd.compress(payload))
         return p
 
-    def test_codex_zstd_plain_priority_and_missing_decoder(self):
+    def test_codex_zstd_plain_priority_and_corruption(self):
         self.log("a.jsonl", meta("a", "/app"), message("plain-only"))
         self.log_zst("b.jsonl.zst", meta("b", "/app"), message("zst-only"))
         self.log("c.jsonl", meta("c", "/app"), message("plain"))
         self.log_zst("c.jsonl.zst", meta("c", "/app"), message("stale"))
 
-        if mod._zstd is not None:
-            r = collect("/app", [self.root])
-            self.assertEqual(r["issues"], {})
-            self.assertEqual({e["id"]: [m["text"] for m in e["messages"]] for e in r["sessions"]},
-                             {"a": ["plain-only"], "b": ["zst-only"], "c": ["plain"]})
+        r = collect("/app", [self.root])
+        self.assertEqual(r["issues"], {})
+        self.assertEqual({e["id"]: [m["text"] for m in e["messages"]] for e in r["sessions"]},
+                         {"a": ["plain-only"], "b": ["zst-only"], "c": ["plain"]})
 
-        with patch.object(mod, "_zstd", None):
-            r_no_zst = collect("/app", [self.root])
-        self.assertEqual(r_no_zst["issues"], {"compressed_unread": 1})
-        self.assertEqual({e["id"]: [m["text"] for m in e["messages"]] for e in r_no_zst["sessions"]},
+        (self.root / "b.jsonl.zst").write_bytes(b"corrupt")
+        r = collect("/app", [self.root])
+        self.assertEqual(r["issues"], {"unreadable_files": 1})
+        self.assertEqual({e["id"]: [m["text"] for m in e["messages"]] for e in r["sessions"]},
                          {"a": ["plain-only"], "c": ["plain"]})
 
     def test_summary_only_omits_message_text_and_aggregates_stats(self):

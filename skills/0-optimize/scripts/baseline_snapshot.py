@@ -40,7 +40,7 @@ def entry_stat(path: Path):
         return None
     if stat.S_ISLNK(info.st_mode):
         return None
-    if getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+    if info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
         return None
     return info
 

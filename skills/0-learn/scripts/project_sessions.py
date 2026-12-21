@@ -1,6 +1,7 @@
 """Collect project-scoped conversation text from local JSONL logs (read-only)."""
 import argparse
 from collections import Counter, defaultdict
+from compression import zstd
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from contextlib import nullcontext
 from datetime import datetime, timezone
@@ -13,23 +14,12 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 import posixpath
 import sys
 
-try:
-    from compression import zstd as _zstd
-except ImportError:
-    _zstd = None
-
-READ_ERRORS = (OSError, UnicodeError, EOFError)
-if _zstd is not None:
-    READ_ERRORS += (_zstd.ZstdError,)
-
-
-def has_zstd():
-    return _zstd is not None
+READ_ERRORS = (OSError, UnicodeError, EOFError, zstd.ZstdError)
 
 
 def open_jsonl(path: Path):
     if path.name.endswith(".jsonl.zst"):
-        return _zstd.open(path, "rt", encoding="utf-8-sig")
+        return zstd.open(path, "rt", encoding="utf-8-sig")
     return path.open(encoding="utf-8-sig")
 
 
@@ -272,9 +262,6 @@ def log_candidates(folder, issues, workers=1):
             if name.endswith(".jsonl.zst"):
                 if name[:-4] in name_set:
                     continue
-                if not has_zstd():
-                    issues["compressed_unread"] += 1
-                    continue
             elif not name.endswith(".jsonl"):
                 continue
             yield Path(directory, name).absolute()
@@ -300,7 +287,7 @@ def use_parallel_scan(paths):
         return False
     # Windows spawn dominates small batches. Bound the extra metadata reads;
     # compressed size is not a reliable estimate of parsing work.
-    if sys.platform != "win32" or len(paths) > 512:
+    if len(paths) > 512:
         return True
     size = 0
     try:
@@ -402,7 +389,7 @@ def main():
     if args.since and args.until and args.since >= args.until:
         parser.error("--since must precede --until")
     sys.stdout.reconfigure(encoding="utf-8")
-    workers = min(8, getattr(os, "process_cpu_count", os.cpu_count)() or 1)
+    workers = min(8, os.process_cpu_count() or 1)
     print(json.dumps(collect(args.project, args.logs or defaults(), workers=workers, summary_only=args.summary_only,
                              since=args.since, until=args.until),
                      ensure_ascii=False))

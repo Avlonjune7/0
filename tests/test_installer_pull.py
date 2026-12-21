@@ -2,7 +2,7 @@ import hashlib
 import io
 import json
 from pathlib import Path
-import shutil
+import runpy
 import subprocess
 import tempfile
 import types
@@ -16,7 +16,8 @@ class InstallerPullTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        src = Path(__file__).resolve().parents[1] / "skills/me-tools/assets/installer/manager.py"
+        self.skill = Path(__file__).resolve().parents[1] / "skills/me-tools"
+        src = self.skill / "assets/installer/manager.py"
         self.m = types.ModuleType("pull")
         self.m.__file__ = str(src)
         exec(compile(src.read_bytes().replace(b"@PORT@", b"8080"), str(src), "exec"), vars(self.m))
@@ -55,13 +56,18 @@ class InstallerPullTest(unittest.TestCase):
             client.open.assert_called_once()
             self.assertEqual(list(self.root.iterdir()), [])
 
+    def test_rollback_distinguishes_missing_and_invalid_previous(self):
+        self.m.PREVIOUS = self.root / "previous"
+        self.m.activate = Mock()
+        with self.assertRaisesRegex(RuntimeError, "没有可回滚"):
+            self.m.ACTIONS["rollback"]()
+        self.m.PREVIOUS.touch()
+        with self.assertRaisesRegex(RuntimeError, "版本链接异常"):
+            self.m.ACTIONS["rollback"]()
+        self.m.activate.assert_not_called()
+
     def test_signed_release(self):
-        exe = shutil.which("openssl")
-        if not exe and shutil.which("git"):
-            git = Path(shutil.which("git")).resolve().parents[1]
-            exe = next((p for p in git.glob("*/bin/openssl.exe") if p.is_file()), None)
-        if not exe:
-            self.skipTest("OpenSSL unavailable")
+        exe = runpy.run_path(str(self.skill / "scripts/installer.py"))["OPENSSL"]
 
         def run_ssl(*args):
             subprocess.run([exe, *args], check=True, cwd=self.root, capture_output=True)

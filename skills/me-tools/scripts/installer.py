@@ -12,6 +12,7 @@ import tempfile
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets/installer"
 SITE = "https://get.ktkk.net/"
+OPENSSL = Path(r"D:\code\cli\git\ucrt64\bin\openssl.exe")
 
 
 def require(condition, message):
@@ -19,17 +20,10 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def openssl_exe():
-    exe = shutil.which("openssl")
-    if not exe and os.name == "nt" and shutil.which("git"):
-        exe = Path(shutil.which("git")).resolve().parents[1] / "ucrt64/bin/openssl.exe"
-    return exe or "openssl"
-
-
 def openssl(*args):
     # Keep passphrase prompts visible for encrypted signing keys.
     stderr = subprocess.PIPE if "-verify" in args else None
-    return subprocess.check_output([openssl_exe(), *args], timeout=30, stderr=stderr)
+    return subprocess.check_output([OPENSSL, *args], timeout=30, stderr=stderr)
 
 
 def validate(config):
@@ -152,13 +146,14 @@ def main():
         config = validate(json.loads(args.config.read_bytes()))
         if args.mode == "verify":
             return verify_entry(config, args.directory, args.online, args.existing)
+        require(args.out.parent.is_dir(), f"请先创建有效的输出父目录：{args.out.parent}")
+        require(not os.path.lexists(args.out), "输出目录已存在，拒绝覆盖")
         root = args.config.resolve().parent
         repo = next((p for p in (root, *root.parents) if (p / ".git").exists()), root)
         require(not args.key.resolve().is_relative_to(repo), "签名私钥必须放在项目外")
         public = openssl("pkey", "-in", args.key, "-pubout").decode("ascii").replace("\r\n", "\n")
         require(public.strip() == config["public_key"],
                 "私钥与项目公钥不匹配")
-        require(not os.path.lexists(args.out), "输出目录已存在，拒绝覆盖")
         with tempfile.TemporaryDirectory(dir=args.out.parent) as tmp:
             out = Path(tmp) / args.mode
             out.mkdir()

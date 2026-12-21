@@ -1,6 +1,5 @@
 """Exercise the rendered entry without contacting a host or invoking a package manager."""
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
 import unittest
@@ -9,13 +8,12 @@ import unittest
 ENTRY = Path(__file__).resolve().parents[1] / "skills/me-tools/assets/installer/bootstrap.sh"
 
 
-@unittest.skipUnless(shutil.which("bash"), "需要 Bash 和 OpenSSL 3")
 class BootstrapTest(unittest.TestCase):
     def test_entry(self):
         script = ENTRY.read_text(encoding="utf-8").replace("@APP@", "demo")
         script = (script.replace("/etc/os-release", "./os-release")
                   .replace("/run/systemd/system", ".")
-                  .replace("/etc/ssl/certs/ca-certificates.crt", "./os-release")
+                  .replace("/etc/ssl/certs/ca-certificates.crt", "./ca.crt")
                   .replace("/tmp/demo.", "$PWD/demo."))
         fixture = r"""
 set -eu
@@ -23,8 +21,15 @@ echo ID=debian >os-release
 echo VERSION_ID=13 >>os-release
 id() { echo 0; }
 uname() { echo x86_64; }
-apt-get() { exit 44; }
+unset DEBIAN_FRONTEND
+apt-get() {
+    [[ ! -e ca.crt ]] || exit 44
+    if [[ $1 == update ]]; then return; fi
+    [[ ${DEBIAN_FRONTEND:-} == noninteractive && "$*" == "install -y --no-install-recommends ca-certificates" ]] || exit 44
+    echo installed >ca.crt
+}
 python3() {
+    [[ -s "$base/ca.crt" && -z ${DEBIAN_FRONTEND:-} ]] || exit 44
     [[ "$*" == "-I demo-manager.py install" && -s release.pub ]] || exit 45
     read -r answer
     printf 'ran %s\n' "$answer"

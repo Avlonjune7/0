@@ -12,6 +12,10 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 # A green result from unrelated tests cannot stand in for any of these gates.
 REQUIRED = {
+    "test_bootstrap.BootstrapTest.test_entry",
+    "test_installer.InstallerTest.test_revert_and_recheck_on_health_failure",
+    "test_installer_pull.InstallerPullTest.test_redirect_never_forwards_token",
+    "test_installer_pull.InstallerPullTest.test_signed_release",
     "test_git_guard.GitGuardTest.test_blocked_codex",
     "test_git_guard.GitGuardTest.test_blocked_agy",
     "test_git_guard.GitGuardTest.test_allowed_produces_no_decision",

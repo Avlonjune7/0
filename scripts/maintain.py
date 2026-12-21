@@ -73,11 +73,13 @@ def remote_status():
 
 
 def preview(args):
-    code = deploy.deploy(args.target, check=True, skills=args.skill, verbose=args.verbose, drift_code=2)
+    revision = deploy.resolve_revision()
+    code = deploy.deploy(args.target, check=True, skills=args.skill, verbose=args.verbose,
+                         drift_code=2, revision=revision)
     if code == 1:
         raise RuntimeError("技能预览失败，请核对目标目录及上方 ERROR 提示。")
     if not args.target and not args.skill:
-        code |= install.run_install(check=True)
+        code |= install.run_install(check=True, revision=revision)
     if code:
         print("存在本机差异，未同步。写入前请加 --verbose 核对明细。" if not args.verbose else "存在本机差异，未同步。")
 

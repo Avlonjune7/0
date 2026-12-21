@@ -1,18 +1,16 @@
 # Debian 一键安装与管理
 
-先读[交付范围与凭据边界](server-deploy.md)。只处理 Debian 12/13 amd64、systemd。首次接入或管理器变更才构建公开文件。普通发版复用已验证的兼容入口。
+交付与授权遵循[私有服务部署](server-deploy.md)。模板适用于 Debian 12/13 amd64、systemd。
 
 ## 给服务器用户
 
-README 顶部放实际项目的首装命令。以下用 demo 示意，交付前替换项目名并从实际域名验证。要求 root 在交互式 Bash 中执行，已有 curl 和 CA 证书。先完整下载，成功才执行，保留终端输入。
+将 demo 换成项目名。要求 root 在交互式 Bash 中执行，已有 curl 和 CA 证书。
 
 ```bash
 installer=$(curl -qfsS https://get.ktkk.net/demo) && bash -c "$installer"
 ```
 
-首次缺授权时在本机隐藏输入 GitHub 只读令牌，同机同信任边界复用。成功显示本机地址、版本和管理命令。仅列实际支持的操作。用户无需执行 Python、解包或手工写 systemd 单元。
-
-新骨架中，`demo` 在终端打开中文菜单，重定向时查询状态。脚本直接用子命令，失败时返回非零。
+首次缺授权时按提示隐藏输入 GitHub 只读令牌。新骨架中，`demo` 在终端打开中文菜单，重定向时查询状态。脚本直接用子命令，失败时返回非零。
 
 | 用途 | 命令 |
 |---|---|
@@ -39,7 +37,7 @@ installer=$(curl -qfsS https://get.ktkk.net/demo) && bash -c "$installer"
 
 ## 开发机接入
 
-在可信项目根目录用 Python 3.11+、OpenSSL 3 和 curl。以下 PowerShell 示例中 `$tool` 指向本技能的 `scripts/installer.py`，`$pin` 为独立确认的 Ed25519 公钥 PEM，`$key` 为仓库外私钥路径。采用项目已有构建和签名入口时跳过重复步骤。
+在可信项目根目录使用本机 Python、Git 自带的 OpenSSL 3 和 curl。签名与验签共用[生成工具](../scripts/installer.py)中的 `OPENSSL` 路径。以下 PowerShell 示例中 `$tool` 指向该脚本，`$pin` 为独立确认的 Ed25519 公钥 PEM，`$key` 为仓库外私钥路径。采用项目已有构建和签名入口时跳过重复步骤。
 
 ```powershell
 python -B $tool init --app demo --repo owner/demo --port 8080 --public-key $pin
@@ -47,7 +45,7 @@ python -B $tool build --key $key --out public-candidate
 python -B $tool verify --directory public-candidate
 ```
 
-默认配置 `installer.json` 只有项目名、仓库、端口和公钥。可在子命令前用 `--config 路径` 指定。输出目录必须不存在，构建产物放在忽略目录或仓库外。只从候选目录选取审查通过的引导、管理器和签名，按[安装交付流程](server-deploy.md#一键安装交付)发布。首条命令信任域名返回的引导，引导内公钥验签后续管理器。不能用刚下载的内容给自己建立信任基准。
+默认配置 `installer.json` 只有项目名、仓库、端口和公钥。可在子命令前用 `--config 路径` 指定。在已有父目录下指定新输出目录，构建产物放在忽略目录或仓库外。只从候选目录选取审查通过的引导、管理器和签名，按[安装交付流程](server-deploy.md#一键安装交付)发布。首条命令信任域名返回的引导，引导内公钥验签后续管理器。不能用刚下载的内容给自己建立信任基准。
 
 需要生成上述私有包时，先按项目流程核实干净提交、标签和二进制实际版本。以下命令只打包签名，不替代业务验收、正式发布和下载回验。私有产物不得放入站点发布目录。
 
@@ -57,9 +55,7 @@ python -B $tool package --binary $binary --version $tag --commit $commit --key $
 
 ## 交付前验证
 
-- 站点生效后运行下列检查。默认按当前骨架重建预期字节。已有 Kite 式三文件入口可追加 `--existing`，以已审查、可信的本地文件为基准，检查公钥、资产名、管理器签名和顶层 REPO 绑定。其他格式用项目等价检查。公网文件逐个用 curl 核对 HTTP 200 和完整字节，禁止用首页、授权提示或本地文件替代实际首装结果。
-- 首次接入在隔离 Debian 演练首装、无授权与已授权、重复安装、并发冲突、升级、同版跳过、篡改拒绝、验活失败回切、离线回滚、卸载重装。持久化项目另验备份恢复与迁移中断。用合成数据和测试密钥，保留原环境。
-- 分开报告私有发行包、公开入口、完整安装和生产状态。升级兼容时不重发入口。仓库改名后重新检查授权和签名绑定。
+`--online` 用 curl 逐个核对公网三文件的 HTTP 状态与完整字节，不执行安装。默认按当前模板生成预期内容。已有 Kite 式入口可追加 `--existing`，以已审查的本地文件为基准，检查公钥、资产名、管理器签名和顶层 REPO 绑定。其他格式用项目等价检查。
 
 ```powershell
 python -B $tool verify --directory public-candidate --online

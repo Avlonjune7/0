@@ -1,9 +1,8 @@
-"""Install the global rules, Codex agent roles and the Git guard hook on this machine.
+"""Shared snapshot and global configuration operations for scripts/deploy.py.
 
 Sync global instructions and Git guards to Codex and Antigravity from one immutable Git commit.
 Codex also receives agent roles and command rules. Personal config.toml is never modified.
 """
-import argparse
 import hashlib
 import io
 import json
@@ -13,7 +12,6 @@ import re
 import shutil
 import stat
 import subprocess
-import sys
 import tarfile
 import tempfile
 
@@ -37,7 +35,7 @@ def is_reparse_or_link(p: Path) -> bool:
         st = os.lstat(p)
     except OSError:
         return False
-    return bool(getattr(st, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0))
+    return bool(st.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
 
 
 def normalized(data: bytes) -> bytes:
@@ -109,17 +107,16 @@ def _managed_group(rel: str) -> str | None:
     return None
 
 
-def snapshot_global(revision: str = "HEAD", repo: Path = REPO) -> dict[str, bytes]:
-    """Read only tracked global config files from one immutable Git tree."""
+def committed_files(repo: Path, revision: str, paths):
+    """Yield validated ordinary files from one Git tree, never the index or worktree."""
     if revision != "HEAD" and not re.fullmatch(r"[0-9a-f]{40}", revision):
         raise InstallError("expected a full commit ID")
     proc = subprocess.run(
-        ["git", "-C", str(repo), "archive", "--format=tar", revision, "--", *GLOBAL_PATHS],
+        ["git", "-C", str(repo), "archive", "--format=tar", revision, "--", *paths],
         capture_output=True,
     )
     if proc.returncode:
-        raise InstallError(f"cannot read committed global config at {revision}")
-    files: dict[str, bytes] = {}
+        raise InstallError(f"cannot read committed files at {revision}")
     with tarfile.open(fileobj=io.BytesIO(proc.stdout), mode="r:") as archive:
         for item in archive:
             if item.isdir():
@@ -128,13 +125,15 @@ def snapshot_global(revision: str = "HEAD", repo: Path = REPO) -> dict[str, byte
             if (not item.isfile()
                     or any(x in ("", ".", "..") or "\\" in x or ":" in x for x in parts)):
                 raise InstallError(f"invalid archive entry: {item.name}")
-            if _managed_group(item.name) is None:
-                continue
             extracted = archive.extractfile(item)
             if extracted is None:
                 raise InstallError(f"cannot read archive entry: {item.name}")
-            files[item.name] = extracted.read()
-    return files
+            yield item.name, extracted.read()
+
+
+def snapshot_global(revision: str = "HEAD", repo: Path = REPO) -> dict[str, bytes]:
+    return {name: data for name, data in committed_files(repo, revision, GLOBAL_PATHS)
+            if _managed_group(name) is not None}
 
 
 def _destination_map(rel: str, codex_dir: Path, agy_dir: Path) -> list[Path]:
@@ -326,20 +325,5 @@ def run_install(
     return 1 if (dirty and check) else 0
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    ap.add_argument("--check", action="store_true", help="report drift only; exit 1 when anything differs")
-    ap.add_argument("--revision", default="HEAD", help="full commit ID to install from (defaults to HEAD)")
-    ap.add_argument("--base", help="previously verified full commit for clients without a global file baseline")
-    ap.add_argument("--item", action="append", help="sync only selected global group(s) or repo-relative file path(s)")
-    args = ap.parse_args()
-    try:
-        rev = resolve_revision(args.revision)
-    except InstallError as exc:
-        print(f"ERROR: {exc}")
-        return 1
-    return run_install(check=args.check, revision=rev, items=args.item, base=args.base)
-
-
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit("请使用 python -B scripts/deploy.py --global-only，预览加 --check --verbose")

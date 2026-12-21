@@ -23,7 +23,7 @@ done
 [[ -s /etc/ssl/certs/ca-certificates.crt ]] || missing+=(ca-certificates)
 if (( ${#missing[@]} )); then
     apt-get update || fail '更新软件源失败，请检查网络和 APT 配置。'
-    apt-get install -y --no-install-recommends "${missing[@]}" || fail '安装基础依赖失败。'
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "${missing[@]}" || fail '安装基础依赖失败。'
 fi
 
 umask 077

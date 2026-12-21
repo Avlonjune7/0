@@ -1,4 +1,5 @@
 """Exercise the real read-only CLI against isolated, synthetic client logs."""
+from compression import zstd
 import json
 import os
 from pathlib import Path
@@ -54,18 +55,14 @@ class TimelineTest(unittest.TestCase):
         self.assertNotIn(b"private", data)
         return json.loads(data)
 
-    def test_zstd_log_or_missing_decoder(self):
+    def test_zstd_log_and_corruption(self):
         path = self.write(self.root, meta(self.root), event("user_message", message="task"))
         compressed = path.with_suffix(".jsonl.zst")
-        try:
-            from compression import zstd
-        except ImportError:
-            path.rename(compressed)
-            self.assertEqual(self.cli()["issues"], {"compressed_unread": 1})
-        else:
-            compressed.write_bytes(zstd.compress(path.read_bytes()))
-            path.unlink()
-            self.assertEqual(self.cli()["status"], "indexed")
+        compressed.write_bytes(zstd.compress(path.read_bytes()))
+        path.unlink()
+        self.assertEqual(self.cli()["status"], "indexed")
+        compressed.write_bytes(b"corrupt")
+        self.assertEqual(self.cli()["issues"], {"unreadable_log": 1})
 
     def test_compressed_context_and_repaired_child(self):
         self.write(self.root, meta(self.root), event("user_message", message="纠正"),
@@ -238,7 +235,7 @@ class TimelineTest(unittest.TestCase):
         stats = self.cli("--stats")["stats"]
         self.assertEqual(stats["wall_sec"], 20)
         self.assertEqual(stats["agent_sum_sec"], 20)
-        self.assertEqual(stats["cpu_sum_sec"], stats["agent_sum_sec"])
+        self.assertNotIn("cpu_sum_sec", stats)
         self.assertEqual(stats["main"]["sec"], 20)
 
     def test_antigravity_excludes_idle_gaps_between_requests(self):
@@ -250,7 +247,7 @@ class TimelineTest(unittest.TestCase):
         stats = self.cli("--transcript", path, "--stats")["stats"]
         self.assertEqual(stats["wall_sec"], 20)
         self.assertEqual(stats["agent_sum_sec"], 20)
-        self.assertEqual(stats["cpu_sum_sec"], stats["agent_sum_sec"])
+        self.assertNotIn("cpu_sum_sec", stats)
         self.assertEqual(stats["main"]["sec"], 20)
 
     def test_chain_stats_separates_main_subagents_and_merges_wall_clock(self):
@@ -316,4 +313,4 @@ class TimelineTest(unittest.TestCase):
         # Merged wall clock: 10:00:00 -> 10:00:40 = 40s, NOT 30+20+30 = 80s.
         self.assertEqual(chain["wall_sec"], 40.0)
         self.assertEqual(chain["agent_sum_sec"], 80.0)
-        self.assertEqual(chain["cpu_sum_sec"], 80.0)
+        self.assertNotIn("cpu_sum_sec", chain)
