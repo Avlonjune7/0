@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 
-TEMPLATE = Path(__file__).resolve().parents[1] / "skills/0-build/assets/verify.py"
+TEMPLATE = Path(__file__).resolve().parents[1] / "skills/me-tools/assets/verify.py"
 
 
 class ProjectVerifyTest(unittest.TestCase):

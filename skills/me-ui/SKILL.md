@@ -1,32 +1,25 @@
 ---
 name: me-ui
-description: 原创界面、视觉定调与蓝本选型、项目 DESIGN.md、前端初始化、业务页面、静态页与组件开发、shadcn/ui 注册表查询、UI SDK 迁移、界面评审、浏览器验收与性能排查。仅改文案或原样复用组件时跳过。
+description: 界面定调、页面和组件开发、DESIGN.md、shadcn/ui 与 UI SDK、视觉评审和浏览器验收。只改文案或原样复用组件时跳过。
 ---
 
 # me-ui
 
-根据产品目标、用户任务和真实内容独立设计。可以直接原创，也可按需参考或融合蓝本。在授权范围内主动采用更合适的方案，说明重要取舍。
-
-已有项目遵循根 `DESIGN.md` 和已确认的设计，增量沿用同级页面与公共组件。换肤、改全站变量、新建或修改根 `DESIGN.md` 须有对应的明确授权。只实现需求范围内的功能。
-
 ## 个人偏好
 
-偏好清晰、克制、少重复的界面。后台通常适合全宽、紧凑布局，常用操作与异常优先，少用装饰性渐变、毛玻璃和层层嵌套的卡片。按任务调整，评审时不把偏好当作验收条件。
+偏好清晰、克制、少重复。后台通常全宽紧凑，常用操作和异常优先，少用装饰性渐变、毛玻璃和层层嵌套的卡片。已有项目以根 `DESIGN.md` 和已确认的设计为准。偏好不作硬性验收标准。换肤、改全站变量、新建或修改设计规范、迁移组件库须有对应授权。
 
 ## 技术选择
 
-- 既有项目局部修改沿用项目技术栈，不顺带迁移或引入第二套组件库。迁移须明确授权。
-- 新建独立静态页或轻量工具可用原生 HTML/CSS/JS，按交互复杂度、包体和维护需求选择。
-- 新建正式业务系统和管理后台默认选 React + TypeScript + Tailwind CSS + shadcn/ui。明确需求或项目约束更适合其他方案时说明取舍。选用这套体系时，交互底座只用 UI SDK。
+既有项目局部修改沿用项目技术栈和公共组件，不顺带迁移。独立静态页或轻量工具可用原生 HTML/CSS/JS。
 
-使用 shadcn/ui 与 UI SDK 时，以下约定优先于官方默认流程。组件组合查官方 `shadcn` 技能的 UI SDK 专项规则，交互和测试查官方 `ui-sdk` 技能，API 以项目安装版本为准。
+新建正式业务系统和管理后台默认 React + TypeScript + Tailwind CSS + shadcn/ui。项目需要其他方案时说明取舍。选用 shadcn/ui 时交互底座只用 UI SDK。
 
-- 用全局 `shadcn`，初始化用 `shadcn init --base ui-sdk`，预设和排错不得切换底座。
-- 优先复用，缺件默认从 `@shadcn` 按需安装。PowerShell 示例 `shadcn search '@shadcn' -q dialog`。应用设计规范不附带全量安装、组件展示页或画廊。
+用全局 CLI 执行 `shadcn init --base ui-sdk`，不为预设或排错换底座。按需从 `@shadcn` 取组件，PowerShell 查询示例 `shadcn search '@shadcn' -q dialog`。组件组合查官方 `shadcn` 的 UI SDK 规则，交互和测试查官方 `ui-sdk`，API 以项目版本为准。
 
-## 按任务选读
+## 按需参考
 
-- 首次定调、换肤或选型查[设计工作流](references/workflow.md)。需要蓝本时检索[统一索引](catalog.md)，已给路径直接读。
-- 编写根 `DESIGN.md` 时按需取用[工程设计模板](assets/design-template.md)。已有项目核对页面与源码，局部更新保留原结构。只整理规范时不改实现。
-- 使用 UI SDK 初始化、开发组件或迁移时查[组件规范](references/components.md)。
-- 评审、实机验收、浏览器排障与性能测量查[验证](references/verification.md)。
+- [首次定调与换肤](references/workflow.md)。可以原创，需要范例再查[蓝本索引](catalog.md)。
+- [工程设计模板](assets/design-template.md)。只整理规范时不改实现，不附带画廊或全量安装。
+- [组件开发与迁移](references/components.md)。
+- [实机验收与性能排查](references/verification.md)。

@@ -321,6 +321,8 @@ class CommittedSourceTests(unittest.TestCase):
             git("config", "user.email", "fixture@example.invalid")
             (repo / "skills/me-tools").mkdir(parents=True)
             (repo / "skills/me-tools/SKILL.md").write_text("---\nname: me-tools\n---\nv1\n", encoding="utf-8")
+            (repo / "global").mkdir()
+            (repo / "global/AGENTS.md").write_text("project guidance\n", encoding="utf-8")
             (repo / "agents").mkdir()
             (repo / "agents/worker.toml").write_text('name = "worker"\n', encoding="utf-8")
             git("add", ".")

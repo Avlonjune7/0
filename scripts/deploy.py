@@ -2,7 +2,7 @@
 
 By default, syncs:
 1. Managed skill folders (existing skill roots and shared junctions), preserving unmanaged skills.
-2. Codex subagent roles (agents/*.toml) and execpolicy rules (rules/default.rules).
+2. Codex subagent roles (agents/*.toml).
 3. Existing nonblank Codex and Antigravity AGENTS.md files. Explicit agents-md also creates missing files.
 """
 import argparse
@@ -31,8 +31,8 @@ PRIMARY_TARGETS = [
     CODEX / "skills",
     AGY / "skills",
 ]
-GLOBAL_PATHS = ("global/AGENTS.md", "agents", "rules/default.rules")
-GLOBAL_GROUPS = ("agents-md", "roles", "rules")
+GLOBAL_PATHS = ("global/AGENTS.md", "agents")
+GLOBAL_GROUPS = ("agents-md", "roles")
 SUMMARY_LIMIT = 20
 
 
@@ -130,8 +130,6 @@ def _managed_group(rel: str) -> str | None:
         return "agents-md"
     if rel.startswith("agents/") and rel.endswith(".toml") and "/" not in rel[len("agents/"):]:
         return "roles"
-    if rel == "rules/default.rules":
-        return "rules"
     return None
 
 
@@ -484,7 +482,7 @@ def main() -> int:
     ap.add_argument("--verbose", action="store_true", help="list individual skill file differences")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--skills-only", action="store_true", help=f"sync only the {len(SKILLS)} managed skill folders")
-    mode.add_argument("--global-only", action="store_true", help="sync only global roles, rules and enabled AGENTS.md")
+    mode.add_argument("--global-only", action="store_true", help="sync only Codex roles and enabled AGENTS.md")
     args = ap.parse_args()
     if args.global_only and (args.target or args.skill):
         ap.error("--target and --skill cannot be combined with --global-only")
@@ -500,7 +498,10 @@ def main() -> int:
 
     try:
         rev = resolve_revision(args.revision)
-    except DeployError as exc:
+        if run_skills and args.global_item:
+            # Validate the whole selection before changing any skill.
+            select_entries(snapshot_global(rev), args.global_item, CODEX, AGY)
+    except (OSError, RuntimeError, tarfile.TarError) as exc:
         print(f"ERROR: {exc}")
         return 1
 

@@ -12,7 +12,7 @@ WORKSPACE = Path(__file__).resolve().parents[1]
 
 
 def load_snapshot_module():
-    path = WORKSPACE / "skills" / "0-optimize" / "scripts" / "baseline_snapshot.py"
+    path = WORKSPACE / "skills" / "me-tools" / "scripts" / "baseline_snapshot.py"
     spec = importlib.util.spec_from_file_location("baseline_snapshot_mod", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -24,7 +24,7 @@ snapshot_mod = load_snapshot_module()
 
 class CommandMeasurementTest(unittest.TestCase):
     def measure(self, *args):
-        script = WORKSPACE / "skills/0-optimize/scripts/measure.py"
+        script = WORKSPACE / "skills/me-tools/scripts/measure.py"
         return subprocess.run([sys.executable, "-B", str(script), "--", *args],
                               capture_output=True, text=True, timeout=15)
 

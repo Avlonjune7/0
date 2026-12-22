@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Collect a deterministic project baseline snapshot for 0-optimize."""
+"""Collect a deterministic project baseline snapshot."""
 
 import argparse
 from collections import defaultdict
@@ -400,7 +400,7 @@ def compact_view(snapshot: dict) -> dict:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Collect a deterministic project baseline snapshot for 0-optimize.")
+    parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="project root (default: cwd)")
     parser.add_argument("--top", type=int, default=10, help="largest files or workspace samples per group (default: 10)")
     parser.add_argument("--max-files", type=int, default=5000, help="max files to scan (default: 5000)")

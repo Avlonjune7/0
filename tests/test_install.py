@@ -29,7 +29,7 @@ class InstallTest(unittest.TestCase):
             self.assertEqual(install_mod.deploy_global(codex, agy, check=True), 0)
             self.assertEqual((codex / "AGENTS.md").read_bytes(), b"")
             self.assertEqual((agy / "AGENTS.md").read_bytes(), b"")
-            self.assertTrue((codex / "rules" / "default.rules").is_file())
+            self.assertFalse((codex / "rules").exists())
             self.assertTrue((codex / "agents" / "reviewer.toml").is_file())
 
     def test_explicit_agents_md_creates_missing_but_preserves_blank(self):
@@ -69,7 +69,7 @@ class InstallTest(unittest.TestCase):
                 for path in paths:
                     self.assertIn(f"~ {path}", out.getvalue())
                     self.assertEqual(path.read_bytes(), b"initial\r\n")
-                self.assertEqual(install_mod.deploy_global(*clients, items=["rules"]), 0)
+                self.assertEqual(install_mod.deploy_global(*clients, items=["roles"]), 0)
                 self.assertTrue(all(path.read_bytes() == b"initial\r\n" for path in paths))
                 self.assertEqual(install_mod.deploy_global(*clients), 0)
                 self.assertTrue(all(path.read_bytes() == b"updated\n" for path in paths))
@@ -114,6 +114,9 @@ class InstallTest(unittest.TestCase):
             (codex / "hooks.json").write_bytes(personal)
             config = b'[features]\r\nmemories = true\r\n'
             (codex / "config.toml").write_bytes(config)
+            local_policy = codex / "rules" / "default.rules"
+            local_policy.parent.mkdir()
+            local_policy.write_bytes(b"personal")
 
             self.assertEqual(install_mod.deploy_global(codex, agy, check=True), 1)
             self.assertEqual((codex / "hooks.json").read_bytes(), personal)
@@ -124,20 +127,28 @@ class InstallTest(unittest.TestCase):
             self.assertEqual((agy / "AGENTS.md").read_bytes(), b"")
             self.assertFalse((agy / "hooks.json").exists())
             self.assertEqual((codex / "hooks.json").read_bytes(), personal)
-            self.assertTrue((codex / "rules" / "default.rules").is_file())
+            self.assertEqual(local_policy.read_bytes(), b"personal")
+            self.assertFalse(install_mod.baseline_path(local_policy).exists())
             self.assertEqual((codex / "config.toml").read_bytes(), config)
 
-    def test_codex_roles_set_model_and_effort_without_parent_session_overrides(self):
-        expected = {
-            "explorer": ("gpt-6.3-astra", "low"),
-            "worker": ("gpt-6.3-astra", "low"),
-            "reviewer": ("gpt-6.3-astra", "high"),
-        }
-        for name, model_and_effort in expected.items():
+    def test_removed_global_items_do_not_partially_sync(self):
+        for item in ("rules", "rules/default.rules"):
+            argv = ["deploy", "--skill", "me-tools", "--global-item", item]
+            with self.subTest(item=item), patch("sys.argv", argv), patch.object(install_mod, "deploy") as sync, \
+                    patch.object(install_mod, "deploy_global") as glob, patch("sys.stdout", new_callable=io.StringIO) as out:
+                self.assertEqual(install_mod.main(), 1)
+                self.assertIn("unknown global item", out.getvalue())
+                sync.assert_not_called()
+                glob.assert_not_called()
+
+    def test_codex_roles_inherit_model_and_set_effort_without_parent_session_overrides(self):
+        expected = {"explorer": "low", "worker": "low", "reviewer": "high"}
+        for name, effort in expected.items():
             with self.subTest(name=name):
                 role = tomllib.loads((WORKSPACE / "agents" / f"{name}.toml").read_text(encoding="utf-8"))
                 self.assertEqual(role["name"], name)
-                self.assertEqual((role["model"], role["model_reasoning_effort"]), model_and_effort)
+                self.assertNotIn("model", role)
+                self.assertEqual(role["model_reasoning_effort"], effort)
                 self.assertFalse({"sandbox_mode", "approval_policy", "service_tier"} & role.keys())
 
     def test_committed_snapshot_scoping_and_local_conflict_protection(self):
@@ -166,14 +177,13 @@ class InstallTest(unittest.TestCase):
             write_repo("global/AGENTS.md", "rules v1\n")
             write_repo("agents/worker.toml", 'name = "worker"\nversion = 1\n')
             write_repo("agents/explorer.toml", 'name = "explorer"\nversion = 1\n')
-            write_repo("rules/default.rules", "rule v1\n")
             git("add", ".")
             git("commit", "-m", "v1")
             rev1 = git("rev-parse", "HEAD")
 
             personal_hooks = {"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "echo keep"}]}]}}
             (codex / "hooks.json").write_text(json.dumps(personal_hooks), encoding="utf-8")
-            self.assertEqual(install_mod.deploy_global(codex, agy, revision=rev1, items=["roles", "rules", "agents-md"], repo=repo), 0)
+            self.assertEqual(install_mod.deploy_global(codex, agy, revision=rev1, items=["roles", "agents-md"], repo=repo), 0)
 
             write_repo("global/AGENTS.md", "rules v2\n")
             write_repo("agents/worker.toml", 'name = "worker"\nversion = 2\n')

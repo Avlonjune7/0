@@ -1,23 +1,12 @@
 ---
 name: me-docs
-description: 接口、配置、权限、操作或交付变化时同步说明和示例，即使未提文档。项目接入、深度建档、重写 README、核对源码与文档漂移、合并整理文档。纯内部重构、无说明影响的文案或样式小改、只讨论计划或单独接入 Git 时跳过。
+description: 接口、配置、权限或用法变化时同步说明和示例。项目接入、建档、重写 README、整理文档或对照源码查错。跳过无行为变化的小改。
 ---
 
 # me-docs
 
-沿用项目布局，缺入口再查[文档分工](references/layout.md)。以读者能完成任务为准，按项目和范围取舍。保留必要警告、独有信息和历史决定。只查或讨论不写文件。
+只核对就报告差异。获准同步时按[行为变化](references/sync.md)查受影响的说明、示例和项目约定。区分过期说明、实现缺陷和未决冲突，保留历史及已批要求。
 
-## 按任务取证
+接入默认只补启动和[验收入口](../me-tools/references/verify.md)。完整接入才联动 [Git 接入](../me-tools/references/git-setup.md)，明确跳过 Git 时不动。建档或整理按[文档分工](references/layout.md)保留独有信息并修复引用。PRIVATE.md、ssh.md 等私有资料不索引、不迁移、不清理。
 
-- **同步行为变化**。从已确认需求和最终差异追到使用方，按[同步验收](references/sync.md)更新受影响的说明和示例。业务、架构、权限、入口或验收方式变化时核对根 AGENTS.md 与 README.md。仍准确就保留原文，按项目要求留档。
-- **核对漂移**。从文档查对应版本的实现，再从有效需求和实现反查遗漏。区分实现缺陷、过期说明与未决冲突。获准同步只修确定项，不能改写已批规格迎合现状。
-- **项目接入**。默认轻量，核实启动与总验收入口，保留既有约定，只补必要缺口。获准补验收时按[项目验收](../0-build/references/verify.md)处理。完整接入时联动 [Git 接入](../me-tools/references/git-setup.md)，轻量、仅文档或明确跳过 Git 时不改 Git。
-- **建档与整理**。沿委托范围内的真实入口核实定义、调用、状态、失败和副作用。全库任务盘点模块和覆盖缺口，专项任务跟到相关依赖。扫描只用于定位，关键事实附路径和符号。按授权合并或删除过期内容并修复上下游引用。
-
-新建或重写首页按[根 README 模板](assets/root-readme.md)取必要项。私有服务按[部署规范](../me-tools/references/server-deploy.md)写快速安装。按需用[模块模板](assets/module-readme.md)或[工作约定](assets/workflow.md)。
-
-## 边界与验证
-
-配置优先看示例与变量名。私有资料沿用根 PRIVATE.md 或已有 ssh.md，不索引、不迁移、不清理。仅核对跟踪、忽略和打包风险，只报路径。
-
-按实际改动验证事实、示例和引用，报告范围、冲突与未验证项。检查本地链接用 `python -B <技能目录>/scripts/check_links.py --root <项目根> <文档相对路径...>`。退出码 1 表示死链或目标无法核验，2 表示输入错误。
+按需取用[根 README](assets/root-readme.md)、[模块说明](assets/module-readme.md)、[工作约定](assets/workflow.md)或[私有服务安装说明](../me-tools/references/server-deploy.md)。本地链接检查用 `python -B <技能目录>/scripts/check_links.py --root <项目根> <相对路径...>`。

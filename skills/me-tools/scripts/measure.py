@@ -1,4 +1,4 @@
-"""Run one authorized command. Keep stdout intact and append resource JSON to stderr."""
+"""Measure one authorized command. Keep stdout intact and append resource JSON to stderr."""
 import json
 import subprocess
 import sys

@@ -238,7 +238,7 @@ class DeployAuditStatsTest(unittest.TestCase):
             self.assertEqual(other.read_bytes(), b"private")
 
             # Verify broken link detection in --skills-root mode and missing checker reporting
-            with (target / "0-build" / "SKILL.md").open("a", encoding="utf-8") as entry:
+            with (target / "0-plan" / "SKILL.md").open("a", encoding="utf-8") as entry:
                 entry.write("\n[bad](missing.md)\n")
             self.assertTrue(any("broken links" in e for e in audit_mod.audit(target)))
             (target / "me-docs" / "scripts" / "check_links.py").unlink()
@@ -426,7 +426,7 @@ class DeployAuditStatsTest(unittest.TestCase):
             codex_events = [
                 {"type": "response_item", "payload": {"type": "function_call", "name": "read_file", "arguments": '{"path": "skills/me-ui/SKILL.md"}'}},
                 {"type": "response_item", "payload": {"type": "function_call", "name": "read_file", "arguments": '{"path": "skills/me-tools/references/windows-and-cli.md"}'}},
-                {"type": "response_item", "payload": {"type": "function_call", "name": "read_file", "arguments": '{"path": "skills/0-optimize/references/audit-profiles.md,AGENTS.md"}'}},
+                {"type": "response_item", "payload": {"type": "function_call", "name": "read_file", "arguments": '{"path": "skills/me-tools/references/audit-profiles.md,AGENTS.md"}'}},
                 {"type": "token_usage_record", "payload": {"usage": {"input_tokens": 1000}, "thread_token_usage": {"input_tokens": 1000, "cached_input_tokens": 800, "output_tokens": 50}}},
             ]
             codex_log.write_text("\n".join(json.dumps(e) for e in codex_events), encoding="utf-8")
@@ -434,7 +434,7 @@ class DeployAuditStatsTest(unittest.TestCase):
             self.assertEqual(res["skill_hits"], {
                 "me-ui/SKILL.md": 1,
                 "me-tools/references/windows-and-cli.md": 1,
-                "0-optimize/references/audit-profiles.md": 1,
+                "me-tools/references/audit-profiles.md": 1,
             })
 
             ag_log = root / "ag.jsonl"
@@ -492,9 +492,9 @@ class DeployAuditStatsTest(unittest.TestCase):
             me_ui_text = "---\nname: me-ui\ndescription: concise semantic trigger\n---\n" + ("a" * 1600)
             me_ui.write_text(me_ui_text, encoding="utf-8")
 
-            build_md = skills / "0-build" / "SKILL.md"
-            build_text = "---\nname: 0-build\ndescription: build\ndisable-model-invocation: true\n---\n" + ("b" * 2600)
-            build_md.write_text(build_text, encoding="utf-8")
+            plan_md = skills / "0-plan" / "SKILL.md"
+            plan_text = "---\nname: 0-plan\ndescription: plan\ndisable-model-invocation: true\n---\n" + ("b" * 2600)
+            plan_md.write_text(plan_text, encoding="utf-8")
 
             ref = skills / "me-ui" / "references" / "workflow.md"
             ref.parent.mkdir()
@@ -505,7 +505,7 @@ class DeployAuditStatsTest(unittest.TestCase):
             stats: dict[str, int] = {}
             self.assertEqual(audit_mod.audit(skills, repository=True, stats=stats), [])
             self.assertEqual(stats["me-ui/SKILL.md"], len(me_ui_text))
-            self.assertEqual(stats["0-build/SKILL.md"], len(build_text))
+            self.assertEqual(stats["0-plan/SKILL.md"], len(plan_text))
             self.assertEqual(stats["me-ui/references/workflow.md"], 5100)
             self.assertEqual(stats["global/AGENTS.md"], 1500)
 

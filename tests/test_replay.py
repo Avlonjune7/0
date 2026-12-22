@@ -87,11 +87,11 @@ class ReplayTest(unittest.TestCase):
             self.assertEqual(card["incomplete"], ["b"])
 
     def test_each_requested_scope_must_match(self):
-        cases = {"R03": {"scope": "0-build/agents"}, "R14": {"scope": "0-review"}}
-        for scopes, ids in [(["0-reveiw"], ["R03"]), (["0-build", "0-reveiw"], None)]:
+        cases = {"R03": {"scope": "implementation/agents"}, "R14": {"scope": "0-review"}}
+        for scopes, ids in [(["0-reveiw"], ["R03"]), (["implementation", "0-reveiw"], None)]:
             with self.subTest(scopes=scopes), self.assertRaisesRegex(ValueError, "0-reveiw"):
                 replay.select_cases(cases, scopes=scopes, case_ids=ids)
-        picked = replay.select_cases(cases, scopes=["0-review", "0-build/agents"], case_ids=["R03"])
+        picked = replay.select_cases(cases, scopes=["0-review", "implementation/agents"], case_ids=["R03"])
         self.assertEqual(list(picked), ["R03", "R14"])
 
     def test_subset_selection_by_scope_and_case(self):

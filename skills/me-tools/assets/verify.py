@@ -1,4 +1,4 @@
-"""Copy to scripts/verify.py and fill CHECKS with verified project commands."""
+"""Project template. Copy to scripts/verify.py and fill CHECKS with verified commands."""
 import os
 from pathlib import Path
 import shutil

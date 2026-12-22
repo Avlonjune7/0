@@ -1,6 +1,6 @@
 interface:
   display_name: "me-tools 工具与部署"
-  short_description: "工具排障、构建打包、私有服务安装与版本更新"
+  short_description: "构建打包、项目验收、工作区扫描、资源测量和私有服务发布"
   default_prompt: "按 $me-tools 处理当前工具、构建或私有服务部署任务。"
 
 policy:
