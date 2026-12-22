@@ -15,7 +15,7 @@
 实施和优化可以直接自然语言委托，也可以点名使用下面的手动快捷指令（Codex 用 `$`，Antigravity 用 `/`；平时零常驻开销）：
 
 - [`$0-build`](skills/0-build/SKILL.md) 接续当前已确认任务持续实施、排障与复测，直到本地交付。仅批准方案不会自动开工。
-- [`$0-optimize`](skills/0-optimize/SKILL.md) 默认排查整个项目，直接完成收益明确的低风险改进并复测交付，重大取舍先问；也可限定局部范围或「只诊断，不改代码」。
+- [`$0-optimize`](skills/0-optimize/SKILL.md) 默认排查整个项目的结构和性能，主动找出可合并的概念、重复流程和运行开销。直接完成低风险改进并复测，重大取舍先说明影响并征求确认。也可限定范围或「只诊断，不改代码」。
 
 有专门需要时可点名[规划](skills/0-plan/SKILL.md)、[独立评审](skills/0-review/SKILL.md)或[复盘](skills/0-learn/SKILL.md)。[界面](skills/me-ui/SKILL.md)与[工具和部署](skills/me-tools/SKILL.md)存放个人专有做法与本机/私有服务事实，按任务加载。推送、发版、操作生产分别按已有授权执行。
 
