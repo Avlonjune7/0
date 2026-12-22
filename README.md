@@ -59,7 +59,7 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。手动点名 `0-*`，`me
 | [0-optimize](skills/0-optimize/SKILL.md) | 排查性能、精简结构或[扫描工作区](skills/0-optimize/references/workspace.md) |
 | [0-learn](skills/0-learn/SKILL.md) | 复盘当前会话或[整个项目](skills/0-learn/references/project.md)，提出可复用改进 |
 | [me-docs](skills/me-docs/SKILL.md) | 项目接入、建档、整理和[源码同步验收](skills/me-docs/references/sync.md) |
-| [me-ui](skills/me-ui/SKILL.md) | 视觉选型、组件与页面验收 |
+| [me-ui](skills/me-ui/SKILL.md) | 唯一 UI 体系（React + shadcn/ui + UI SDK）、视觉定调与页面验收 |
 | [me-tools](skills/me-tools/SKILL.md) | [Git 接入](skills/me-tools/references/git-setup.md)、工具排障、构建、[安装工具](skills/me-tools/references/installer.md)与发版 |
 
 ---
@@ -100,7 +100,7 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。手动点名 `0-*`，`me
 
 - 只向已有技能根目录分发。保留指向所选同名实体的已有联接（Junction），其余按实体目录同步，不创建联接。客户端升级或调整挂载后，用[触发清单](evals/triggers.md)分别核实桌面端与 CLI 实际读取的技能路径。按[快速安装](#快速安装)预览，写入时只去掉 `--check`，保持提交和范围一致。
 - `--skill` 可重复，单用只同步所选技能。`--global-item` 选择 `roles`、`rules`、`agents-md` 或具体路径，可与技能组合。跨技能引用联合预览引用方和直接依赖。
-- 同步后在实体技能目录或全局文件旁保存 `.<名称>.sync.sha256`（预览不写）。已有本机差异且缺少基线时可加 `--base <完整哈希>`。清单外的个人技能原样保留。
+- 同步后在实体技能目录或全局文件旁保存 `.<名称>.sync.sha256`（预览不写）。已有本机差异且缺少基线时可加 `--base <完整哈希>`。清单外的个人技能原样保留。UI 相关的官方 [shadcn](https://github.com/shadcn-ui/ui/tree/main/skills/shadcn) 与 [ui-sdk](https://github.com/vercel-labs/ui) Skill 独立全局安装，不入本仓。
 
 ### 命令速查
 

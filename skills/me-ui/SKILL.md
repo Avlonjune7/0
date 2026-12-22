@@ -1,15 +1,15 @@
 ---
 name: me-ui
-description: 个人 UI 设计系统与工作流（设计参考：84 品牌蓝本 + 151 套风格与布局）：新项目/独立页面/换肤视觉定调、React/Vue（shadcn/ui / shadcn-vue）组件选型或迁移、新建页面或组件（含沿用 DESIGN.md 新增的业务组件）、界面设计与评审、页面验收、浏览器排查及前端性能测量。仅改文案或沿用现成模式的小改（如复用已有组件加一项）不触发。
+description: 个人 UI 设计系统与工作流（设计参考：84 品牌蓝本 + 151 套风格与布局）：新项目/独立页面/换肤视觉定调、React + shadcn/ui（ui-sdk）组件开发、新建页面或组件（含沿用 DESIGN.md 新增的业务组件）、界面设计与评审、页面验收、浏览器排查及前端性能测量。仅改文案或沿用现成模式的小改（如复用已有组件加一项）不触发。
 ---
 
 # 个人 UI 设计系统与工作流
 
-按需求和根 `DESIGN.md` 复用组件与同级样式。冲突先核对偏差，确认全局调整或局部例外。新项目或明确重选时 React 用 `shadcn/ui`，Vue 用 `shadcn-vue`。
+按需求和根 `DESIGN.md` 复用组件与同级样式。冲突先核对偏差，确认全局调整或局部例外。唯一前端技术体系为 `React + TypeScript + Tailwind CSS + shadcn/ui`（`--base ui-sdk`），组件 CLI 与底层行为直接调用已安装的官方 `shadcn` / `ui-sdk` Skill 与官方文档。
 
 ## 按任务选读
 
-- 既有项目增量跳过选型。新页面看[个人风格红线](references/components.md#个人风格红线)，公共控件、迁移或设计规范查[组件与 Token](references/components.md)对应段。
+- 既有项目增量跳过视觉定调。新页面看[个人风格红线](references/components.md#个人风格红线)，唯一底座门禁、公共控件或设计规范查[组件与 Token](references/components.md)对应段。
 - 页面验收、体验评审、浏览器排查或性能测量查[验证](references/verification.md)。纯排障和性能任务到此即可。
 - 视觉构思、打磨或截图诊断查[视觉自评](references/visual-design.md)。新项目、大模块、重设计或精修按[工作流](references/workflow.md)对应场景执行。
 

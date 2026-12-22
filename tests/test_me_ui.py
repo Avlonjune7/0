@@ -41,6 +41,30 @@ class MeUiSourceTest(unittest.TestCase):
             self.assertNotIn("select.mjs", text)
             self.assertNotIn("covers/", text)
 
+    def test_me_ui_enforces_single_ui_sdk_stack(self):
+        skill_text = (ME_UI / "SKILL.md").read_text(encoding="utf-8")
+        yaml_text = (ME_UI / "agents" / "openai.yaml").read_text(encoding="utf-8")
+        comp_text = (ME_UI / "references" / "components.md").read_text(encoding="utf-8")
+        verify_text = (ME_UI / "references" / "verification.md").read_text(encoding="utf-8")
+        review_text = (WORKSPACE / "skills" / "0-review" / "SKILL.md").read_text(encoding="utf-8")
+
+        self.assertIn("--base ui-sdk", skill_text)
+        self.assertIn("ui-sdk", yaml_text)
+        self.assertIn("npx shadcn@latest init --base ui-sdk", comp_text)
+        self.assertIn("shadcn info --json", comp_text)
+        self.assertIn("直接依赖", comp_text)
+        self.assertIn("位于 Tailwind 导入之前", comp_text)
+        self.assertIn("官方 `shadcn`、`ui-sdk` Skill", comp_text)
+        self.assertIn("唯一技术体系与强制门禁", verify_text)
+        self.assertIn("UI 对照 `DESIGN.md` 与 `me-ui`。", review_text)
+
+        for text in (skill_text, yaml_text, comp_text):
+            self.assertNotIn("shadcn-vue", text)
+            self.assertNotIn("Reka UI", text)
+            self.assertNotIn("Base UI", text)
+            self.assertNotIn("Radix UI", text)
+            self.assertNotIn("既有项目沿用现有底座", text)
+
 
 if __name__ == "__main__":
     unittest.main()
