@@ -102,13 +102,15 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。手动点名 `0-*`，`me
 - 只向已有技能根目录分发。保留指向所选同名实体的已有联接（Junction），其余按实体目录同步，不创建联接。客户端升级或调整挂载后，用[触发清单](evals/triggers.md)分别核实桌面端与 CLI 实际读取的技能路径。按[快速安装](#快速安装)预览，写入时只去掉 `--check`，保持提交和范围一致。
 - `--skill` 可重复，单用只同步所选技能。`--global-item` 选择 `roles`、`rules`、`agents-md` 或具体路径，可与技能组合。跨技能引用联合预览引用方和直接依赖。
 - 同步后在实体技能目录或全局文件旁保存 `.<名称>.sync.sha256`（预览不写）。已有本机差异且缺少基线时可加 `--base <完整哈希>`。清单外的个人技能原样保留。
-- 本机 UI 开发用 `npm install -g shadcn@latest` 安装或更新全局 CLI，独立安装官方 [shadcn](https://github.com/shadcn-ui/ui/tree/main/skills/shadcn) 与 [ui-sdk](https://github.com/vercel-labs/ui) Skill。用 `shadcn --version` 和 `shadcn search '@shadcn' -q dialog` 验证命令与注册表。项目初始化和验收遵循 [me-ui](skills/me-ui/SKILL.md)。
+- 本机用 `npm install -g shadcn@latest` 安装或更新全局 CLI，用 `shadcn --version` 和 `shadcn search '@shadcn' -q dialog` 验证命令与注册表。项目初始化和验收遵循 [me-ui](skills/me-ui/SKILL.md)。
+- 官方 [shadcn](https://github.com/shadcn-ui/ui/tree/main/skills/shadcn) 和 [ui-sdk](https://github.com/vercel-labs/ui) Skill 由 `skills` CLI 单独管理。首次安装用 `-g -a codex antigravity --copy`，cc-switch 的这两个目录通过 Junction 共享 Codex 的 `~\.agents\skills` 下的同名目录。下方更新命令同时刷新共享目录和 Antigravity 的独立副本。
 
 ### 命令速查
 
 | 目的 | 命令 |
 | --- | --- |
 | 总验收 | `python -B scripts/verify.py` |
+| 仅更新两个官方 UI 技能 | `npx skills@latest update -g ui-sdk shadcn` |
 | 工作区状态与全量同步预览 | `git status -sb; python -B scripts/deploy.py --check --verbose` |
 | 联合预览文档技能与 Git 接入指引 | `python -B scripts/deploy.py --revision "$revision" --skill me-docs --skill me-tools --check --verbose` |
 | 只预览技能差异 | `python -B scripts/deploy.py --skills-only --check` |
