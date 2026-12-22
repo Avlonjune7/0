@@ -61,9 +61,10 @@ class InstallTest(unittest.TestCase):
             self.assertEqual((codex / "AGENTS.md").read_bytes(), b"")
             self.assertEqual((agy / "AGENTS.md").read_bytes(), b"")
             self.assertFalse((codex / "rules").exists())
-            self.assertTrue((codex / "agents" / "reviewer.toml").is_file())
-            self.assertFalse((codex / "agents" / "worker.toml").exists())
-            self.assertFalse((codex / "agents" / "explorer.toml").exists())
+            for name in ("explorer", "worker", "reviewer"):
+                rel = f"agents/{name}.toml"
+                self.assertEqual((codex / rel).read_bytes(), (WORKSPACE / rel).read_bytes())
+                self.assertFalse((agy / rel).exists())
 
     def test_explicit_agents_md_creates_missing_but_preserves_blank(self):
         with TemporaryDirectory() as tmp:
@@ -165,7 +166,7 @@ class InstallTest(unittest.TestCase):
             self.assertEqual((codex / "config.toml").read_bytes(), config)
 
     def test_removed_global_items_do_not_partially_sync(self):
-        for item in ("rules", "rules/default.rules", "project-guide", "agents/worker.toml", "agents/explorer.toml"):
+        for item in ("rules", "rules/default.rules", "project-guide", "agents/unknown.toml"):
             argv = ["deploy", "--check", "--skill", "me-tools", "--global-item", item]
             with self.subTest(item=item), patch("sys.argv", argv), \
                     patch.object(install_mod, "snapshot_global", side_effect=worktree_global), \
@@ -177,14 +178,16 @@ class InstallTest(unittest.TestCase):
                 sync.assert_not_called()
                 glob.assert_not_called()
 
-    def test_only_reviewer_role_is_managed_and_inherits_model_at_high_effort(self):
-        role_files = sorted(p.name for p in (WORKSPACE / "agents").glob("*.toml"))
-        self.assertEqual(role_files, ["reviewer.toml"])
-        role = tomllib.loads((WORKSPACE / "agents" / "reviewer.toml").read_text(encoding="utf-8"))
-        self.assertEqual(role["name"], "reviewer")
-        self.assertNotIn("model", role)
-        self.assertEqual(role["model_reasoning_effort"], "high")
-        self.assertFalse({"sandbox_mode", "approval_policy", "service_tier"} & role.keys())
+    def test_codex_roles_inherit_model_and_set_effort_without_parent_session_overrides(self):
+        expected = {"explorer": "low", "worker": "low", "reviewer": "high"}
+        self.assertEqual({p.stem for p in (WORKSPACE / "agents").glob("*.toml")}, set(expected))
+        for name, effort in expected.items():
+            with self.subTest(name=name):
+                role = tomllib.loads((WORKSPACE / "agents" / f"{name}.toml").read_text(encoding="utf-8"))
+                self.assertEqual(role["name"], name)
+                self.assertNotIn("model", role)
+                self.assertEqual(role["model_reasoning_effort"], effort)
+                self.assertFalse({"sandbox_mode", "approval_policy", "service_tier"} & role.keys())
 
     def test_committed_snapshot_scoping_and_local_conflict_protection(self):
         with TemporaryDirectory(prefix="cga-global-snap-") as tmp, patch("sys.stdout", new_callable=io.StringIO) as out:
