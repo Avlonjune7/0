@@ -68,7 +68,7 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。手动点名 `0-*`，`me
 
 业务项目按[全局 SDD 规则](global/AGENTS.md#执行)与[项目验收](skills/0-build/references/verify.md)执行。公开行为变化同步受影响说明和示例。内部改动验证行为不变，按项目或用户要求留档。
 
-本仓库用 [verify.py](scripts/verify.py) 运行 Ruff（`E9,F`）与全模块并行单测（含技能审计）。空测试集、漏模块或任何失败均不通过。推送不会代跑验收。
+本仓库用 [verify.py](scripts/verify.py) 运行 Ruff（`E9,F`）与全模块并行单测（含技能审计）。技能审计检查调用策略、结构和链接，篇幅不影响验收。空测试集、漏模块或任何失败均不通过。推送不会代跑验收。
 
 ## 安全与授权
 
@@ -115,7 +115,7 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。手动点名 `0-*`，`me
 | 联合预览文档技能与 Git 接入指引 | `python -B scripts/deploy.py --revision "$revision" --skill me-docs --skill me-tools --check --verbose` |
 | 只预览技能差异 | `python -B scripts/deploy.py --skills-only --check` |
 | 只预览全局角色、命令策略与已启用的规则 | `python -B scripts/deploy.py --global-only --check`（可用 `--global-item` 限定单类或单文件） |
-| 审计技能与字符统计 | `python -B skills/0-learn/scripts/audit_skills.py --repo-root . --stats` |
+| 审计技能策略、结构和链接 | `python -B skills/0-learn/scripts/audit_skills.py --repo-root .`（按需加 `--stats` 查看字符统计） |
 | 校验回放清单 | `python -B evals/run_replay.py --dry-run`（可加 `--scope` / `--case`） |
 
 ---

@@ -1,4 +1,4 @@
-"""Static structure, policy, link, and character-count audit for 0-* and me-* skills.
+"""Audit structure, policies, and links for 0-* and me-* skills.
 
 Can audit either the repository skills directory or an installed skills root (--skills-root).
 """
@@ -76,10 +76,8 @@ def audit(
             for p in sorted(ref_dir.rglob("*")):
                 if p.is_dir():
                     errors.append(f"{name}: nested directory inside references/ is not allowed ({p.relative_to(sdir)})")
-                elif p.suffix == ".md":
-                    rtext = p.read_text(encoding="utf-8")
-                    if stats is not None:
-                        stats[f"{name}/{p.relative_to(sdir).as_posix()}"] = len(rtext)
+                elif stats is not None and p.suffix == ".md":
+                    stats[f"{name}/{p.relative_to(sdir).as_posix()}"] = len(p.read_text(encoding="utf-8"))
 
         if name == "me-docs":
             template = sdir / "assets/root-readme.md"
@@ -135,17 +133,17 @@ def main() -> int:
     else:
         skills_dir = DEFAULT_SKILLS_DIR
         repository = (skills_dir.parent / "scripts" / "deploy.py").is_file() or (skills_dir.parent / ".git").exists()
-    stats: dict[str, int] = {}
+    stats = {} if args.stats else None
     errors = audit(skills_dir, repository=repository, stats=stats)
-    if args.stats:
+    if stats is not None:
         for label, count in sorted(stats.items()):
             print(f"STAT: {label}: {count} chars")
+        print(f"STAT: total: {len(stats)} files, {sum(stats.values())} chars")
     if errors:
         for e in errors:
             print(f"FAIL: {e}")
         return 1
-    total_chars = sum(stats.values())
-    print(f"OK: audited {len(EXPECTED_SKILLS)} skills in {skills_dir} ({len(stats)} files, {total_chars} chars; policies, structure, and links all clean)")
+    print(f"OK: audited {len(EXPECTED_SKILLS)} skills in {skills_dir} (policies, structure, and links all clean)")
     return 0
 
 

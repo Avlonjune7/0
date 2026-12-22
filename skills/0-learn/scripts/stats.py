@@ -481,9 +481,6 @@ def main() -> int:
         )}
         if any(r["cmds"] for r in rows) else None
     )
-    total_chars = sum(r["result_chars"] for r in rows)
-    large_count = sum(r["large_results"] for r in rows)
-    large_chars = sum(r["large_chars"] for r in rows)
     merged_hits: dict[str, int] = {}
     for r in rows:
         for k, v in r.get("skill_hits", {}).items():
@@ -492,6 +489,9 @@ def main() -> int:
     scope = "Codex tool-arg refs only; excludes slash-injected & other clients"
 
     if args.as_json:
+        total_chars = sum(r["result_chars"] for r in rows)
+        large_count = sum(r["large_results"] for r in rows)
+        large_chars = sum(r["large_chars"] for r in rows)
         cold_refs = [ref for ref in all_skill_references() if merged_hits.get(ref, 0) == 0] if show_cold else []
         payload = {
             "mode": "codex",
@@ -538,9 +538,6 @@ def main() -> int:
               f"known status={cmd_counts['known_status']}, unknown={cmd_counts['unknown_fail']}); "
               f"repeat nonzero={cmd_counts['repeat_fail']}, repeat reads={cmd_counts['repeat_read']} "
               "(same cwd and command, same exit code or same recorded read output)")
-    if total_chars:
-        print(f"[Tool result text] {total_chars:,} chars; {large_count} results > {LARGE_RESULT_CHARS:,} chars "
-              f"account for {large_chars / total_chars:.1%} of text (not tokens)")
     if args.limit is not None or merged_hits:
         print_skill_hits(
             merged_hits,

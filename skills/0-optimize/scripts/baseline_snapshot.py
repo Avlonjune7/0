@@ -302,6 +302,9 @@ def detect_stacks(root: Path, by_ext: dict):
     return stacks
 
 
+SUMMARY_KEYS = ("source_files", "total_lines", "non_empty_lines", "total_dependencies")
+
+
 def build_snapshot(root: Path, top_n: int, max_files: int):
     info = entry_stat(root)
     if info is None or not stat.S_ISDIR(info.st_mode):
@@ -311,7 +314,6 @@ def build_snapshot(root: Path, top_n: int, max_files: int):
     file_records = []
     files_scanned = 0
     truncated = False
-    large_files = 0
     total_lines = 0
     total_non_empty = 0
 
@@ -331,8 +333,6 @@ def build_snapshot(root: Path, top_n: int, max_files: int):
         lines, non_empty = count_lines(root / rel)
         total_lines += lines
         total_non_empty += non_empty
-        if lines > 500:
-            large_files += 1
         ext_stat = by_ext[suffix]
         ext_stat["files"] += 1
         ext_stat["lines"] += lines
@@ -368,7 +368,6 @@ def build_snapshot(root: Path, top_n: int, max_files: int):
             "source_files": len(file_records),
             "total_lines": total_lines,
             "non_empty_lines": total_non_empty,
-            "large_files_gt_500": large_files,
             "total_dependencies": sum(deps.values()),
             "by_extension": sorted_ext,
         },
@@ -381,8 +380,7 @@ def build_snapshot(root: Path, top_n: int, max_files: int):
 def compute_delta(before: dict, after: dict):
     b_sum = before.get("summary", {})
     a_sum = after.get("summary", {})
-    keys = ("source_files", "total_lines", "non_empty_lines", "large_files_gt_500", "total_dependencies")
-    return {k: a_sum.get(k, 0) - b_sum.get(k, 0) for k in keys}
+    return {k: a_sum.get(k, 0) - b_sum.get(k, 0) for k in SUMMARY_KEYS}
 
 
 def compact_view(snapshot: dict) -> dict:
@@ -392,7 +390,7 @@ def compact_view(snapshot: dict) -> dict:
         "truncated": snapshot["truncated"],
         "stacks": snapshot["stacks"],
         "suggested_quadrants": snapshot["suggested_quadrants"],
-        "summary": {k: s[k] for k in ("source_files", "total_lines", "non_empty_lines", "large_files_gt_500", "total_dependencies")},
+        "summary": {k: s[k] for k in SUMMARY_KEYS},
         "top_files": snapshot["top_files"][:5],
         "available_tools": snapshot["available_tools"],
     }

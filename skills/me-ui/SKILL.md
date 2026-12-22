@@ -15,6 +15,6 @@ description: 个人 UI 设计系统与工作流（84 品牌蓝本 + 151 套风�
 
 ## 需要定调时
 
-新项目、换肤或获准独立定调时只选一份主参考。已定路径直接读，已知名称只查[品牌](brands-catalog.md)或[风格](styles-catalog.md)对应行，不重选。仅有需求或预览台复选时按[选型流程](references/workflow.md#按场景选型)比较，只读入选蓝本。
+新项目、换肤或获准独立定调时，按实际需求选择主参考，保持整体视觉一致。已定路径直接读，已知名称只查[品牌](brands-catalog.md)或[风格](styles-catalog.md)对应行，不重选。仅有需求或预览台复选时按[选型流程](references/workflow.md#按场景选型)比较，只读入选蓝本。
 
 84 套品牌与 136 套风格可作主参考，后者含滚动叙事、视差杂志、横滚画廊。另有 15 套布局可按页面或区域叠加，注明用途。用户预览入口为 `D:\project\design-preview\dist\index.html`，实施无需加载。

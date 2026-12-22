@@ -146,6 +146,20 @@ class WorkspaceInventoryTest(unittest.TestCase):
 
 
 class BaselineSnapshotTest(unittest.TestCase):
+    def test_snapshot_compares_old_reports_without_classifying_files_by_length(self):
+        with TemporaryDirectory(prefix="snapshot-length-") as tmp:
+            root = Path(tmp)
+            (root / "app.py").write_text("pass\n" * 501, encoding="utf-8")
+            current = snapshot_mod.build_snapshot(root, top_n=1, max_files=10)
+            previous = {"summary": {**current["summary"], "large_files_gt_500": 1}}
+            current["delta"] = snapshot_mod.compute_delta(previous, current)
+            compact = snapshot_mod.compact_view(current)
+            self.assertEqual(compact["summary"]["total_lines"], 501)
+            self.assertEqual(compact["delta"]["total_lines"], 0)
+            for report in (current, compact):
+                self.assertNotIn("large_files_gt_500", report["summary"])
+                self.assertNotIn("large_files_gt_500", report["delta"])
+
     def test_pyproject_counts_pep621_and_pep735_without_include_group_inflation(self):
         with TemporaryDirectory(prefix="snapshot-pyproject-") as tmp:
             root = Path(tmp)

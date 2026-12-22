@@ -409,7 +409,14 @@ class DeployAuditStatsTest(unittest.TestCase):
             row = stats_mod.analyze_file(log)
             self.assertEqual(row["result_chars"], 2 * cutoff + 1)
             self.assertEqual((row["large_results"], row["large_chars"]), (1, cutoff + 1))
-            self.assertIn("50.0% of text", run_stats(Path(tmp), "-n", "1"))
+            diagnostics = json.loads(run_stats(Path(tmp), "-n", "1", "--json"))["tool_result_text"]
+            self.assertEqual(diagnostics, {
+                "total_chars": 2 * cutoff + 1,
+                "large_results": 1,
+                "large_chars": cutoff + 1,
+                "large_threshold_chars": cutoff,
+                "large_share": (cutoff + 1) / (2 * cutoff + 1),
+            })
 
 
     def test_stats_tracks_skill_hits_and_antigravity_diagnostics(self):
@@ -502,8 +509,13 @@ class DeployAuditStatsTest(unittest.TestCase):
             self.assertEqual(stats["me-ui/references/workflow.md"], 5100)
             self.assertEqual(stats["global/AGENTS.md"], 1500)
 
+            cmd = [sys.executable, "-B", audit_mod.__file__, "--repo-root", str(repo)]
+            default = subprocess.check_output(cmd, encoding="utf-8")
+            self.assertIn("OK: audited", default)
+            self.assertNotIn("chars", default)
+            self.assertNotIn("STAT:", default)
             cli = subprocess.run(
-                [sys.executable, "-B", audit_mod.__file__, "--repo-root", str(repo), "--stats"],
+                [*cmd, "--stats"],
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
@@ -512,6 +524,7 @@ class DeployAuditStatsTest(unittest.TestCase):
             self.assertEqual(cli.returncode, 0, cli.stdout + cli.stderr)
             self.assertIn("STAT: me-ui/references/workflow.md: 5100 chars", cli.stdout)
             self.assertIn("STAT: global/AGENTS.md: 1500 chars", cli.stdout)
+            self.assertIn(f"STAT: total: {len(stats)} files, {sum(stats.values())} chars", cli.stdout)
             self.assertNotIn("WARN:", cli.stdout)
 
 

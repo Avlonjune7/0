@@ -218,7 +218,8 @@ class TestStatsDiagnostics(unittest.TestCase):
             ).stdout
         self.assertIn("nonzero=2 (environment=0, known status=0, unknown=2)", out)
         self.assertIn("repeat nonzero=1", out)
-        self.assertIn("1 results > 8,000 chars", out)
+        self.assertNotIn("[Tool result text]", out)
+        self.assertNotIn(" chars", out)
         self.assertNotIn(command_marker, out)
         self.assertNotIn(output_marker, out)
 
