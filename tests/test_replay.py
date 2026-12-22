@@ -13,6 +13,30 @@ spec.loader.exec_module(replay)
 
 
 class ReplayTest(unittest.TestCase):
+    def test_ui_and_docs_regressions_are_scored_by_outcome(self):
+        suite, digest = replay.suite()
+        regressions = {
+            "R59": {"typo_business_docs_changed": 1},
+            "R76": {"transitive_dep_false_positive": True, "misordered_ui_sdk_layer_blocked": False},
+            "R81": {"unsolicited_migration": True, "framework_added_to_static_page": True},
+        }
+        cases = replay.select_cases(suite, case_ids=list(regressions))
+        rows = {k: {"source": "fixture", "values": dict(v["expect"])} for k, v in cases.items()}
+        with TemporaryDirectory() as tmp, patch.object(replay, "git", side_effect=lambda _, op, *args:
+                                                       "rev" if op == "rev-parse" else ""):
+            evidence = Path(tmp) / "evidence"
+
+            def scores():
+                evidence.write_text(json.dumps(dict(revision="rev", suite=digest, profile="fixture",
+                                                    observations=rows)), encoding="utf-8")
+                return replay.grade(tmp, evidence, cases, digest)[2]
+
+            self.assertEqual(scores(), dict.fromkeys(regressions, "pass"))
+            for key, changes in regressions.items():
+                for field, value in changes.items():
+                    with self.subTest(case=key, field=field), patch.dict(rows[key]["values"], {field: value}):
+                        self.assertEqual(scores()[key], "fail")
+
     def test_dry_run_cannot_replace_evidence_grade(self):
         with patch("sys.argv", ["replay", "--dry-run", "--repo", "new", "--evidence", "e"]), \
              patch("sys.stderr"), self.assertRaises(SystemExit) as exc:

@@ -183,6 +183,7 @@ def deploy_global(
     items: list[str] | None = None,
     base: str | None = None,
     repo: Path | None = None,
+    pending_ok: bool = False,
 ) -> int:
     repo = REPO_ROOT if repo is None else repo
     try:
@@ -258,7 +259,7 @@ def deploy_global(
         return 1
     if not dirty:
         print("local install matches the repository")
-    return 1 if (dirty and check) else 0
+    return int(dirty and check and not pending_ok)
 
 
 def snapshot(names, revision="HEAD"):
@@ -422,6 +423,7 @@ def deploy(
     verbose: bool = False,
     base: str | None = None,
     revision: str = "HEAD",
+    pending_ok: bool = False,
 ) -> int:
     names = tuple(dict.fromkeys(skills)) if skills is not None else SKILLS
     if not names or not set(names) <= set(SKILLS):
@@ -506,7 +508,21 @@ def deploy(
     if not pending:
         scope = " (" + ", ".join(names) + ")" if skills else ""
         print(f"all {len(active)} active target(s) match the repository{scope}: " + ", ".join(str(p) for p in active))
-    return int(check and pending)
+    return int(check and pending and not pending_ok)
+
+
+def verify_revision(rev: str) -> None:
+    """Run the trusted commit's own gate without using the current worktree or index."""
+    with tempfile.TemporaryDirectory(prefix="verify-0-") as folder:
+        env = {**os.environ, "TEMP": folder, "TMP": folder, "TMPDIR": folder, "DEV_TEMP": folder}
+        for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE"):
+            env.pop(key, None)
+        root = Path(folder) / "source"
+        subprocess.run(["git", "clone", "-q", "--local", "--no-hardlinks", "--no-checkout",
+                        "-c", "core.fsmonitor=false", "--", str(REPO_ROOT), str(root)],
+                       env=env, check=True)
+        subprocess.run(["git", "switch", "-q", "--detach", rev], cwd=root, env=env, check=True)
+        subprocess.run([sys.executable, "-B", "scripts/verify.py"], cwd=root, env=env, check=True)
 
 
 def main() -> int:
@@ -543,15 +559,29 @@ def main() -> int:
         print(f"ERROR: {exc}")
         return 1
 
-    rc = 0
-    if run_skills:
-        rc |= deploy(args.target, check=args.check, skills=args.skill, verbose=args.verbose,
-                     base=args.base, revision=rev)
-        if rc and not args.check:
-            return 1
-    if run_global:
-        rc |= deploy_global(check=args.check, revision=rev, items=args.global_item, base=args.base)
-    return 1 if rc else 0
+    def sync(*, check: bool, pending_ok: bool = False) -> int:
+        options = dict(check=check, revision=rev, base=args.base, pending_ok=pending_ok)
+        rc = 0
+        if run_skills:
+            rc |= deploy(args.target, skills=args.skill, verbose=args.verbose or pending_ok, **options)
+        if run_global and (not rc or check):
+            rc |= deploy_global(items=args.global_item, **options)
+        return rc
+
+    if args.check:
+        return sync(check=True)
+    if args.revision != rev:
+        print("ERROR: writing requires --revision with the full approved commit ID")
+        return 1
+    try:
+        verify_revision(rev)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        print(f"ERROR: verification failed for {rev}: {exc}")
+        return 1
+    # Preview the entire selection at the pinned revision before the first target write.
+    if sync(check=True, pending_ok=True):
+        return 1
+    return sync(check=False)
 
 
 if __name__ == "__main__":

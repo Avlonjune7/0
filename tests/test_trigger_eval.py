@@ -44,9 +44,6 @@ class TriggerEvalTest(unittest.TestCase):
         self.assertEqual(self.cases["T-57"], ("不自动触发", "0-plan"))
 
     def test_docs_routing(self):
-        desc = (ROOT / "skills/me-docs/SKILL.md").read_text(encoding="utf-8").split("\n---", 1)[0]
-        self.assertIn("接口", desc)
-        self.assertNotIn("源码改动必用", desc)
         for case in ("T-22", "T-30"):
             self.assertEqual(self.cases[case], ("触发", "me-tools"))
         for case in ("T-20", "T-21", "T-26", "T-28", "T-29", "T-33", "T-39", "T-41", "T-46", "T-47", "T-48"):

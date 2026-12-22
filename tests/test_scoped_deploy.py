@@ -56,8 +56,9 @@ class ScopedDeployTests(unittest.TestCase):
         self.assertIn("+ references/example.md", self.out.getvalue())
         self.write(self.src / "0-learn/SKILL.md", "---\nname: 0-learn\n---\nnew\n")
         argv = ["deploy", "--skill", "me-tools", "--skill", "0-learn", "--skill", "me-tools",
-                "--target", str(self.first)]
-        with patch.object(sys, "argv", argv), patch.object(deploy_mod, "deploy_global") as global_install:
+                "--target", str(self.first), "--revision", deploy_mod.resolve_revision()]
+        with patch.object(sys, "argv", argv), patch.object(deploy_mod, "deploy_global") as global_install, \
+             patch.object(deploy_mod, "verify_revision"):
             self.assertEqual(deploy_mod.main(), 0)
             global_install.assert_not_called()
         self.assertEqual(untouched.read_text(encoding="utf-8"), "local")
@@ -114,14 +115,41 @@ class ScopedDeployTests(unittest.TestCase):
         self.assertEqual(deploy_mod.deploy([self.second, self.first], skills=["me-tools"], check=True), 0)
 
     def test_global_only_runs_pinned_selection_without_touching_skills(self):
-        argv = ["deploy", "--global-only", "--global-item", "agents-md"]
+        argv = ["deploy", "--global-only", "--global-item", "agents-md", "--revision", "a" * 40]
         with patch.object(sys, "argv", argv), patch.object(deploy_mod, "resolve_revision", return_value="a" * 40), \
+             patch.object(deploy_mod, "verify_revision") as gate, \
              patch.object(deploy_mod, "deploy_global", return_value=0) as config:
             self.assertEqual(deploy_mod.main(), 0)
         self.snapshot.assert_not_called()
+        gate.assert_called_once_with("a" * 40)
+        self.assertEqual([c.kwargs["check"] for c in config.call_args_list], [True, False])
+        for call in config.call_args_list:
+            self.assertEqual(call.kwargs["revision"], "a" * 40)
+            self.assertEqual(call.kwargs["items"], ["agents-md"])
+
+    def test_write_requires_pinned_revision_and_stops_before_any_write_on_conflict(self):
+        argv = ["deploy", "--skill", "me-tools", "--target", str(self.first), "--target", str(self.second)]
+        with patch.object(deploy_mod, "verify_revision") as gate:
+            with patch.object(sys, "argv", argv):
+                self.assertEqual(deploy_mod.main(), 1)
+            gate.assert_not_called()
+            self.write(self.second / "me-tools/SKILL.md", "personal")
+            with patch.object(sys, "argv", [*argv, "--revision", deploy_mod.resolve_revision()]):
+                self.assertEqual(deploy_mod.main(), 1)
+            self.assertIn("CONFLICT", self.out.getvalue())
+            self.assertEqual((self.first / "me-tools/SKILL.md").read_bytes(), b"first old")
+            self.assertEqual((self.second / "me-tools/SKILL.md").read_bytes(), b"personal")
+
+    def test_global_conflict_stops_joint_install_before_skills_are_written(self):
+        argv = ["deploy", "--revision", deploy_mod.resolve_revision(), "--skill", "me-tools",
+                "--global-item", "roles"]
+        with patch.object(sys, "argv", argv), patch.object(deploy_mod, "verify_revision"), \
+             patch.object(deploy_mod, "PRIMARY_TARGETS", [self.first]), \
+             patch.object(deploy_mod, "deploy_global", return_value=1) as config:
+            self.assertEqual(deploy_mod.main(), 1)
         config.assert_called_once()
-        self.assertEqual(config.call_args.kwargs["revision"], "a" * 40)
-        self.assertEqual(config.call_args.kwargs["items"], ["agents-md"])
+        self.assertTrue(config.call_args.kwargs["check"])
+        self.assertEqual((self.first / "me-tools/SKILL.md").read_bytes(), b"first old")
 
     def test_wrong_skill_outside_and_nested_links_block_the_whole_batch(self) -> None:
         for case in ("wrong skill", "unselected root", "nested link", "broken link"):
@@ -261,7 +289,7 @@ class CommittedSourceTests(unittest.TestCase):
             rev = deploy_mod.resolve_revision()
             docs = ["deploy", "--revision", rev, "--target", tmp, "--skill", "me-docs"]
             joint = [*docs, "--skill", "me-tools"]
-            with patch.object(sys, "argv", joint):
+            with patch.object(sys, "argv", joint), patch.object(deploy_mod, "verify_revision"):
                 self.assertEqual(deploy_mod.main(), 0)
             guide = Path(tmp) / "me-tools/references/git-setup.md"
             guide.unlink()
@@ -317,7 +345,7 @@ class CommittedSourceTests(unittest.TestCase):
                 self.assertEqual(entry.read_bytes(), b"personal")
 
     def test_revision_pins_the_preview_across_a_head_change(self):
-        with TemporaryDirectory() as tmp, patch("sys.stdout", new_callable=io.StringIO):
+        with TemporaryDirectory() as tmp, patch("sys.stdout", new_callable=io.StringIO) as out:
             repo = Path(tmp).resolve()
             entry = repo / "skills/me-tools/SKILL.md"
             entry.parent.mkdir(parents=True)
@@ -326,7 +354,10 @@ class CommittedSourceTests(unittest.TestCase):
 
             def commit(version):
                 entry.write_text("---\nname: me-tools\n---\n" + version, encoding="utf-8")
-                subprocess.check_call(["git", "-C", tmp, "add", "--", "skills/me-tools/SKILL.md"])
+                gate = repo / "scripts/verify.py"
+                gate.parent.mkdir(exist_ok=True)
+                gate.write_text("import sys\nsys.exit(" + ("0" if version == "approved" else "1") + ")\n")
+                subprocess.check_call(["git", "-C", tmp, "add", "--", "skills/me-tools/SKILL.md", "scripts/verify.py"])
                 subprocess.check_call(["git", "-C", tmp, "-c", "user.name=Fixture",
                                        "-c", "user.email=fixture@example.invalid", "commit", "-qm", version])
 
@@ -339,6 +370,10 @@ class CommittedSourceTests(unittest.TestCase):
                     self.assertEqual(deploy_mod.main(), 1)
                 self.assertFalse(list(target.iterdir()))
                 commit("later")
+                with patch.object(sys, "argv", [*argv[:-1], deploy_mod.resolve_revision()]):
+                    self.assertEqual(deploy_mod.main(), 1)
+                self.assertFalse(list(target.iterdir()))
+                self.assertIn("verification failed", out.getvalue())
                 with patch.object(sys, "argv", argv):
                     self.assertEqual(deploy_mod.main(), 0)
                 self.assertTrue((target / "me-tools/SKILL.md").read_bytes().endswith(b"approved"))
@@ -365,15 +400,19 @@ class CommittedSourceTests(unittest.TestCase):
 
             seen_revisions = []
             with patch.object(deploy_mod, "REPO_ROOT", repo), \
-                 patch.object(deploy_mod, "deploy", side_effect=lambda *a, **kw: (seen_revisions.append(("skills", kw["revision"])), 0)[1]), \
-                 patch.object(deploy_mod, "deploy_global", side_effect=lambda *a, **kw: (seen_revisions.append(("global", kw["revision"], kw.get("items"))), 0)[1]):
-                with patch.object(sys, "argv", ["deploy", "--skill", "me-tools", "--global-item", "agents/worker.toml"]):
+                 patch.object(deploy_mod, "verify_revision") as gate, \
+                 patch.object(deploy_mod, "deploy", side_effect=lambda *a, **kw: (seen_revisions.append(("skills", kw["revision"], kw["check"])), 0)[1]), \
+                 patch.object(deploy_mod, "deploy_global", side_effect=lambda *a, **kw: (seen_revisions.append(("global", kw["revision"], kw["check"], kw.get("items"))), 0)[1]):
+                with patch.object(sys, "argv", ["deploy", "--revision", head, "--skill", "me-tools", "--global-item", "agents/worker.toml"]):
                     self.assertEqual(deploy_mod.main(), 0)
+                gate.assert_called_once_with(head)
             self.assertEqual(
                 seen_revisions,
                 [
-                    ("skills", head),
-                    ("global", head, ["agents/worker.toml"]),
+                    ("skills", head, True),
+                    ("global", head, True, ["agents/worker.toml"]),
+                    ("skills", head, False),
+                    ("global", head, False, ["agents/worker.toml"]),
                 ],
             )
 

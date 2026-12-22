@@ -38,7 +38,9 @@ python -B scripts/deploy.py --revision "$revision" --check --verbose
 
 [总验收](scripts/verify.py)运行 Ruff 和全模块单测，包含技能结构与链接检查。业务项目另见[验收约定](skills/me-tools/references/verify.md)。本机 `dev` 工具由 `D:\code\envs` 独立维护。
 
-**预览不会写入，去掉 `--check` 会改变本机安装。** [分发脚本](scripts/deploy.py)只读已提交快照。退出码 0 表示一致，1 可能是待同步、冲突或错误。先处理冲突或错误。获准同步后沿用同一完整哈希和范围，只移除 `--check`，写入后再预览。冲突文件保留，其他安全项可能已更新。
+**预览不会写入，去掉 `--check` 会改变本机安装。** [分发脚本](scripts/deploy.py)预览返回 0 表示一致，1 可能是待同步、冲突或错误。先处理冲突或错误。获准同步后沿用同一完整哈希和范围，只移除 `--check`，写入后再预览。
+
+写入必须指定可信提交的完整哈希。脚本在仓外临时副本运行该提交的总验收，再一次性预检所选技能和全局文件。验收失败或预检发现冲突时不写入目标。写入期间发生并发修改或系统错误可能导致部分更新，请按原范围重新预览。临时副本只隔离文件，不能用于执行不可信代码。
 
 - `--target <已有临时技能目录>` 仅处理指定目录。普通分发面向 cc-switch、Codex 和 Antigravity 的现有技能根，保留已有共享关系。Codex 与 cc-switch 都可用时，Codex 缺少技能且没有独立同步基线才新建指向 cc-switch 同名技能的目录链接。保留已有独立副本。
 - 只同步[清单](skills/0-learn/scripts/skill_catalog.py)内技能，`--skill` 可重复。跨技能引用联合预览。个人技能及退役的旧目录不会自动删除。
@@ -55,7 +57,9 @@ python -B scripts/deploy.py --revision "$revision" --check --verbose
 
 Codex 使用 `$技能名`，Antigravity 使用 `/技能名`。工作流技能只在点名时使用，me 系列可按需加载。Codex CLI 可用 `codex debug prompt-input --disable omit_skill_descriptions` 对照默认输入，注意不要公开完整上下文。能看到描述仅证明可发现。按[触发示例](evals/triggers.md)核实新会话实际加载路径、产物和未授权副作用。
 
-[回放评分](evals/run_replay.py)只检查外部证据。`python -B evals/run_replay.py --scope sdd --dry-run` 仅核对清单。可按 `implementation`、`optimization` 或技能名筛选。需要比较时，固定任务与环境，在隔离副本复测。证据 JSON 包含完整提交 `revision`、清单摘要 `suite`、环境 `profile` 和按用例 ID 索引的 `observations`。每条附实际来源 `source` 与观测值 `values`，缺证据单列。
+[回放评分](evals/run_replay.py)只检查外部证据。`python -B evals/run_replay.py --scope sdd --dry-run` 仅核对清单。可按 `implementation`、`optimization` 或技能名筛选。模型、客户端或工作流有重大变化时，固定任务与环境，在隔离副本复测相关场景。日常小改复用仍有效的证据。单测验证程序能否判错，模型表现看实际产物和操作记录。
+
+证据 JSON 包含完整提交 `revision`、清单摘要 `suite`、环境 `profile` 和按用例 ID 索引的 `observations`。每条附实际来源 `source` 与观测值 `values`，缺证据单列。
 
 ```powershell
 python -B evals/run_replay.py --repo <候选仓库> --evidence <候选证据> --baseline-repo <基线仓库> --baseline-evidence <基线证据>

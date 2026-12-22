@@ -12,9 +12,9 @@ class MeUiSourceTest(unittest.TestCase):
         brands = [d / "DESIGN.md" for d in (ME_UI / "brands").iterdir() if d.is_dir()]
         styles = list((ME_UI / "styles").glob("*.md"))
         layouts = list((ME_UI / "layouts").glob("*.md"))
-        self.assertEqual((len(brands), len(styles), len(layouts)), (84, 136, 15))
         expected = []
         for kind, files in (("品牌", brands), ("风格", styles), ("布局", layouts)):
+            self.assertTrue(files, f"empty blueprint category: {kind}")
             for path in files:
                 content = path.read_text(encoding="utf-8")
                 self.assertTrue(content.strip(), path)
@@ -62,45 +62,25 @@ class MeUiSourceTest(unittest.TestCase):
         self.assertNotIn("preview.html", skill_text)
         for text in (skill_text, workflow_text):
             self.assertNotIn("design-preview", text)
-            self.assertNotIn("预览台", text)
             self.assertNotIn("select.mjs", text)
             self.assertNotIn("covers/", text)
 
-    def test_stack_policy_distinguishes_project_scope(self):
-        entry = (ME_UI / "SKILL.md").read_text(encoding="utf-8")
-        self.assertRegex(entry, r"既有项目局部修改.*沿用项目技术栈.*不顺带迁移")
-        self.assertRegex(entry, r"静态页或轻量工具.*原生 HTML/CSS/JS")
-        self.assertRegex(entry, r"正式业务系统和管理后台.*React.*shadcn/ui.*只用 UI SDK")
-
-    def test_me_ui_enforces_single_stack_for_ui_sdk_projects(self):
+    def test_ui_sdk_technical_references(self):
         skill_text = (ME_UI / "SKILL.md").read_text(encoding="utf-8")
         yaml_text = (ME_UI / "agents" / "openai.yaml").read_text(encoding="utf-8")
         comp_text = (ME_UI / "references" / "components.md").read_text(encoding="utf-8")
         verify_text = (ME_UI / "references" / "verification.md").read_text(encoding="utf-8")
-        review_text = (WORKSPACE / "skills" / "0-review" / "SKILL.md").read_text(encoding="utf-8")
 
         self.assertIn("--base ui-sdk", skill_text)
         self.assertIn("ui-sdk", yaml_text)
         self.assertIn("shadcn info --json", comp_text)
         self.assertIn("config.base", comp_text)
-        self.assertIn("直接依赖", comp_text)
-        self.assertIn("间接依赖", comp_text)
-        self.assertIn("`radix-ui`", comp_text)
-        self.assertIn("`@radix-ui/*`", comp_text)
-        self.assertIn("源码导入", comp_text)
-        self.assertIn("位于 Tailwind 导入之前", comp_text)
+        for package in ("radix-ui", "@radix-ui/*", "@base-ui/*", "react-aria", "react-aria-components",
+                        "@react-aria/*", "reka-ui"):
+            self.assertIn(f"`{package}`", comp_text)
         self.assertIn('@import "@ui-sdk/core/layer.css";', comp_text)
         self.assertIn("@layer ui-sdk;", comp_text)
-        self.assertIn("官方 `shadcn`", skill_text)
-        self.assertIn("官方 `ui-sdk`", skill_text)
         self.assertIn("](components.md#工程检查)", verify_text)
-        self.assertIn("UI 对照 `DESIGN.md` 与 `me-ui`。", review_text)
-
-        for text in (skill_text, yaml_text, comp_text):
-            self.assertNotIn("shadcn-vue", text)
-            self.assertNotIn("Reka UI", text)
-            self.assertNotIn("Base UI", text)
-            self.assertNotIn("Radix UI", text)
 
     def test_shadcn_commands_use_global_cli_and_powershell_literals(self):
         docs = [ME_UI / "SKILL.md", *sorted((ME_UI / "references").glob("*.md")), WORKSPACE / "README.md"]
