@@ -3,7 +3,7 @@
 By default, syncs:
 1. Managed skill folders (existing skill roots and shared junctions), preserving unmanaged skills.
 2. Codex subagent roles (agents/*.toml) and execpolicy rules (rules/default.rules).
-Global AGENTS.md is opt-in only (--global-item agents-md) so user-level blank opt-outs in Codex/Antigravity stay untouched.
+3. Existing nonblank Codex and Antigravity AGENTS.md files. Explicit agents-md also creates missing files.
 """
 import argparse
 import hashlib
@@ -33,7 +33,6 @@ PRIMARY_TARGETS = [
 ]
 GLOBAL_PATHS = ("global/AGENTS.md", "agents", "rules/default.rules")
 GLOBAL_GROUPS = ("agents-md", "roles", "rules")
-DEFAULT_GLOBAL_GROUPS = ("roles", "rules")
 SUMMARY_LIMIT = 20
 
 
@@ -149,7 +148,7 @@ def select_entries(
     agy_dir: Path,
 ) -> list[tuple[str, Path]]:
     if items is None:
-        selected_rels = [rel for rel in sorted(files) if _managed_group(rel) in DEFAULT_GLOBAL_GROUPS]
+        selected_rels = sorted(files)
     else:
         normalized_items = [item.replace("\\", "/") for item in dict.fromkeys(items)]
         if not normalized_items:
@@ -163,8 +162,13 @@ def select_entries(
             rel for rel in sorted(files)
             if rel in selected_set or _managed_group(rel) in selected_set
         ]
-    return [(rel, agy_dir / "AGENTS.md" if rel == "global/AGENTS.md" else codex_dir / rel)
-            for rel in selected_rels]
+    entries = []
+    for rel in selected_rels:
+        if rel == "global/AGENTS.md":
+            entries.extend((rel, folder / "AGENTS.md") for folder in (codex_dir, agy_dir))
+        else:
+            entries.append((rel, codex_dir / rel))
+    return entries
 
 
 def deploy_global(
@@ -195,19 +199,26 @@ def deploy_global(
         try:
             if os.path.lexists(dst) and (is_reparse_or_link(dst) or not dst.is_file()):
                 raise DeployError(f"expected an ordinary file: {dst}")
+            local = dst.read_bytes() if dst.is_file() else None
+            if rel == "global/AGENTS.md":
+                if local is None and items is None:
+                    print(f"SKIP: not enabled: {dst}")
+                    continue
+                if local is not None and not local.removeprefix(b"\xef\xbb\xbf").strip():
+                    print(f"SKIP: blank opt-out: {dst}")
+                    continue
             baseline = read_baseline(marker)
         except (OSError, RuntimeError) as exc:
             print(f"ERROR: {exc}")
             return 1
 
-        exists = dst.is_file()
-        local_stamp = digest(dst.read_bytes()) if exists else None
+        local_stamp = digest(local) if local is not None else None
         allowed = baseline
         if not allowed and rel in previous:
             allowed = digest(previous[rel])
 
         if local_stamp != src_stamp:
-            if (exists or baseline) and local_stamp != allowed:
+            if (local is not None or baseline) and local_stamp != allowed:
                 conflict = True
                 print(f"CONFLICT: local or unverified content preserved: {dst}")
                 continue
@@ -216,8 +227,12 @@ def deploy_global(
             if not check:
                 write_atomic(dst, src_bytes)
                 save_baseline(marker, src_stamp)
-        elif not check and baseline != src_stamp:
-            save_baseline(marker, src_stamp)
+        else:
+            if check and rel == "global/AGENTS.md":
+                status = "managed" if baseline == src_stamp else "matches, baseline pending"
+                print(f"OK: {status}: {dst}")
+            if not check and baseline != src_stamp:
+                save_baseline(marker, src_stamp)
 
     if conflict:
         return 1
@@ -469,7 +484,7 @@ def main() -> int:
     ap.add_argument("--verbose", action="store_true", help="list individual skill file differences")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--skills-only", action="store_true", help=f"sync only the {len(SKILLS)} managed skill folders")
-    mode.add_argument("--global-only", action="store_true", help="sync only global roles, rules, or opt-in agents-md")
+    mode.add_argument("--global-only", action="store_true", help="sync only global roles, rules and enabled AGENTS.md")
     args = ap.parse_args()
     if args.global_only and (args.target or args.skill):
         ap.error("--target and --skill cannot be combined with --global-only")

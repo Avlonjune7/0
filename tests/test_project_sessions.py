@@ -51,6 +51,21 @@ class ProjectSessionsTest(unittest.TestCase):
         self.assertEqual(r["issues"], {"unattributed_files": 1, "unattributed_messages": 1})
         self.assertEqual([m["text"] for e in r["sessions"] for m in e["messages"]], ["mine"])
 
+    def test_normalize_mirrored_and_event_only_user_messages_before_deduplication(self):
+        context = ("# AGENTS.md instructions for /p\n<INSTRUCTIONS>rules</INSTRUCTIONS>"
+                   "<environment_context>env</environment_context>\n")
+
+        def event(text):
+            return {"type": "event_msg", "payload": {"type": "user_message", "message": context + text}}
+
+        self.log("a.jsonl", meta("a", "/p"), event(""), event("again"), message(context + "again"),
+                 event("again"), message("again"), event("event only"))
+        result = collect("/p", [self.root])
+        self.assertEqual([m["text"] for m in result["sessions"][0]["messages"]], ["again", "again", "event only"])
+        summary = collect("/p", [self.root], summary_only=True)
+        self.assertEqual(summary["total_messages"], 3)
+        self.assertEqual(summary["total_chars"], len("againagainevent only"))
+
     def test_fork_archive_and_repeated_user_turns(self):
         rows = [meta("root", "/p"), message("again"), message("again")]
         self.log("active/a.jsonl", *rows)

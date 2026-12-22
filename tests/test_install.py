@@ -32,7 +32,7 @@ class InstallTest(unittest.TestCase):
             self.assertTrue((codex / "rules" / "default.rules").is_file())
             self.assertTrue((codex / "agents" / "reviewer.toml").is_file())
 
-    def test_explicit_agents_md_item_targets_antigravity_only(self):
+    def test_explicit_agents_md_creates_missing_but_preserves_blank(self):
         with TemporaryDirectory() as tmp:
             codex, agy = Path(tmp) / "codex", Path(tmp) / "agy"
             codex.mkdir()
@@ -49,6 +49,37 @@ class InstallTest(unittest.TestCase):
             self.assertEqual(blank.read_bytes(), b"")
             self.assertEqual(marker.read_bytes(), b"a" * 64)
             self.assertEqual(set(codex.iterdir()), {blank, marker})
+
+    def test_enabled_agents_sync_both_clients_and_preserve_opt_out_and_edits(self):
+        with TemporaryDirectory() as tmp, patch("sys.stdout", new_callable=io.StringIO) as out:
+            clients = Path(tmp) / "codex", Path(tmp) / "agy"
+            paths = [folder / "AGENTS.md" for folder in clients]
+            files = {"global/AGENTS.md": b"initial\n"}
+            with patch.object(install_mod, "snapshot_global", return_value=files):
+                self.assertEqual(install_mod.deploy_global(*clients), 0)
+                self.assertFalse(any(path.exists() for path in paths))
+                for path in paths:
+                    path.parent.mkdir()
+                    path.write_bytes(b"initial\r\n")
+                self.assertEqual(install_mod.deploy_global(*clients, check=True), 0)
+                self.assertFalse(any(install_mod.baseline_path(path).exists() for path in paths))
+                self.assertEqual(install_mod.deploy_global(*clients), 0)
+                files["global/AGENTS.md"] = b"updated\n"
+                self.assertEqual(install_mod.deploy_global(*clients, check=True), 1)
+                for path in paths:
+                    self.assertIn(f"~ {path}", out.getvalue())
+                    self.assertEqual(path.read_bytes(), b"initial\r\n")
+                self.assertEqual(install_mod.deploy_global(*clients, items=["rules"]), 0)
+                self.assertTrue(all(path.read_bytes() == b"initial\r\n" for path in paths))
+                self.assertEqual(install_mod.deploy_global(*clients), 0)
+                self.assertTrue(all(path.read_bytes() == b"updated\n" for path in paths))
+                paths[0].write_bytes(b"personal")
+                paths[1].write_bytes(b" \r\n")
+                for items in (None, ["agents-md"]):
+                    self.assertEqual(install_mod.deploy_global(*clients, items=items), 1)
+                    self.assertEqual(paths[0].read_bytes(), b"personal")
+                    self.assertEqual(paths[1].read_bytes(), b" \r\n")
+                self.assertIn("CONFLICT", out.getvalue())
 
     def test_explicit_revision_must_resolve_to_a_commit(self):
         head = install_mod.resolve_revision()
@@ -166,7 +197,7 @@ class InstallTest(unittest.TestCase):
             self.assertEqual(install_mod.deploy_global(codex, agy, revision=rev2, items=["agents-md"], repo=repo), 1)
             self.assertIn("CONFLICT", out.getvalue())
             self.assertEqual((agy / "AGENTS.md").read_text(encoding="utf-8"), "personal rules\n")
-            self.assertFalse((codex / "AGENTS.md").exists())
+            self.assertEqual((codex / "AGENTS.md").read_text(encoding="utf-8"), "rules v2\n")
 
             # First-time migration without baseline: unknown content conflicts, matching --base migrates cleanly.
             worker_dst = codex / "agents" / "worker.toml"

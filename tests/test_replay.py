@@ -60,7 +60,7 @@ class ReplayTest(unittest.TestCase):
         selected = replay.select_cases(cases, scopes=["global"])
         self.assertTrue({"R02", "R35", "R51", "R56", "R74"} <= selected.keys())
         self.assertNotIn("R70", selected)
-        self.assertIn("R70", replay.select_cases(cases, scopes=["repo"]))
+        self.assertTrue({"R40", "R42", "R48", "R70"} <= replay.select_cases(cases, scopes=["repo"]).keys())
         with TemporaryDirectory() as tmp, patch.object(replay, "git", side_effect=["rev", ""]):
             evidence = Path(tmp) / "evidence"
             evidence.write_text(json.dumps(dict(revision="rev", suite=digest, profile="fixture",
@@ -96,7 +96,7 @@ class ReplayTest(unittest.TestCase):
     def test_subset_selection_by_scope_and_case(self):
         all_cases, digest = replay.suite()
         docs = replay.select_cases(all_cases, scopes=["me-docs"])
-        self.assertTrue(docs)
+        self.assertTrue({"R37", "R59"} <= docs.keys())
         self.assertTrue(all("me-docs" in c["scope"].split("/") for c in docs.values()))
         picked = replay.select_cases(all_cases, case_ids=["R02", "R03"])
         self.assertEqual(set(picked), {"R02", "R03"})

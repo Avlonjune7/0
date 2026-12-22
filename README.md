@@ -5,7 +5,7 @@
 [快速安装](#快速安装) · [日常工作流](#日常工作流) · [技能导航](#技能导航) · [代码裁判](#代码裁判) · [安全与授权](#安全与授权) · [持续进化](#持续进化) · [命令速查](#命令速查)
 
 <a id="设计哲学"></a><a id="系统架构"></a>
-[全局规则](global/AGENTS.md)管跨项目边界（双端用户级默认留空以聚焦当前任务，按需显式启用），[仓库约定](AGENTS.md)管 0 的维护，操作细节按需读[对应技能](#技能导航)。[技能清单](skills/0-learn/scripts/skill_catalog.py)统一决定审计和分发范围。
+[全局规则](global/AGENTS.md)管跨项目边界，[仓库约定](AGENTS.md)管 0 的维护，操作细节按需读[对应技能](#技能导航)。[技能清单](skills/0-learn/scripts/skill_catalog.py)统一决定审计和分发范围。
 
 ---
 
@@ -90,14 +90,15 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。手动点名 `0-*`，`me
 
 ## 安装与维护
 
-本机同步只用单一入口 [deploy.py](scripts/deploy.py)，从已提交的 Git 快照读取，不接管个人客户端设置、钩子或双端用户级留空的 `AGENTS.md`。
+本机同步只用单一入口 [deploy.py](scripts/deploy.py)，从已提交的 Git 快照读取，不接管个人客户端设置和钩子。
 
 | 客户端 | 同步内容 |
 | --- | --- |
 | cc-switch | 实体技能目录（`D:\DATA\cc switch\skills`） |
-| Codex | 子代理、命令策略和 `~\.codex\skills` 下的受管技能 |
-| Antigravity | `~\.gemini\config\skills` 下的受管技能。`global/AGENTS.md` 仅在显式指定 `--global-item agents-md` 时写入 |
+| Codex | 子代理、命令策略、`~\.codex\skills` 下的受管技能和已启用的 `~\.codex\AGENTS.md` |
+| Antigravity | `~\.gemini\config\skills` 下的受管技能和已启用的 `~\.gemini\config\AGENTS.md` |
 
+- 两端已有的非空 `AGENTS.md` 随全局项同步。预览分端显示状态，内容一致但缺基线时，正式同步会登记基线。个人改动保留并报冲突。留空表示停用，默认跳过缺失文件。显式选择 `--global-item agents-md` 可在两端首次创建缺失文件，仍保留主动留空的文件。
 - 只向已有技能根目录分发。保留指向所选同名实体的已有联接（Junction），其余按实体目录同步，不创建联接。客户端升级或调整挂载后，用[触发清单](evals/triggers.md)分别核实桌面端与 CLI 实际读取的技能路径。按[快速安装](#快速安装)预览，写入时只去掉 `--check`，保持提交和范围一致。
 - `--skill` 可重复，单用只同步所选技能。`--global-item` 选择 `roles`、`rules`、`agents-md` 或具体路径，可与技能组合。跨技能引用联合预览引用方和直接依赖。
 - 同步后在实体技能目录或全局文件旁保存 `.<名称>.sync.sha256`（预览不写）。已有本机差异且缺少基线时可加 `--base <完整哈希>`。清单外的个人技能原样保留。
@@ -111,7 +112,7 @@ Codex 用 `$技能名`，Antigravity 用 `/技能名`。手动点名 `0-*`，`me
 | 工作区状态与全量同步预览 | `git status -sb; python -B scripts/deploy.py --check --verbose` |
 | 联合预览文档技能与 Git 接入指引 | `python -B scripts/deploy.py --revision "$revision" --skill me-docs --skill me-tools --check --verbose` |
 | 只预览技能差异 | `python -B scripts/deploy.py --skills-only --check` |
-| 只预览全局角色与命令策略 | `python -B scripts/deploy.py --global-only --check`（可用 `--global-item` 限定单类或单文件） |
+| 只预览全局角色、命令策略与已启用的规则 | `python -B scripts/deploy.py --global-only --check`（可用 `--global-item` 限定单类或单文件） |
 | 审计技能与字符统计 | `python -B skills/0-learn/scripts/audit_skills.py --repo-root . --stats` |
 | 校验回放清单 | `python -B evals/run_replay.py --dry-run`（可加 `--scope` / `--case`） |
 

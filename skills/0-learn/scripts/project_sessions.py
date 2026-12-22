@@ -170,7 +170,8 @@ def scan(path, root, sessions, messages, issues, known_paths, guardians):
                 elif kind == "event_msg" and p.get("type") in ("user_message", "agent_message"):
                     if isinstance(sid, str) and in_project(cwd, root) and isinstance(p.get("message"), str):
                         event_role = "user" if p["type"] == "user_message" else "assistant"
-                        event_turns.append((row.get("timestamp"), event_role, p["message"]))
+                        event_text = user_body(p["message"]) if event_role == "user" else p["message"]
+                        event_turns.append((row.get("timestamp"), event_role, event_text))
             elif agy:
                 client = "antigravity"
                 new_id = row.get("conversationId")
