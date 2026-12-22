@@ -1,7 +1,7 @@
 interface:
   display_name: "0-plan 需求与方案"
   short_description: "讨论需求或编写待批准的 Markdown 规格"
-  default_prompt: "使用 $0-plan 先澄清范围和验收条件，再写 Spec 草案，不改业务代码。"
+  default_prompt: "使用 $0-plan 按委托范围澄清需求和验收条件。只要求方案时交付 Spec 草案即停。"
 
 policy:
   allow_implicit_invocation: false

@@ -66,7 +66,7 @@ def select_cases(cases, scopes=None, case_ids=None):
     return {cid: case for cid, case in cases.items() if cid in wanted}
 
 
-def grade(repo, path, cases, digest, *, all_cases=None, diagnostics=None):
+def grade(repo, path, cases, digest, *, all_cases=None, diagnostics=None, gaps=None):
     rev = git(repo, "rev-parse", "HEAD")
     if git(repo, "status", "--porcelain"):
         raise ValueError(f"expected a clean checkout: {repo}")
@@ -89,12 +89,16 @@ def grade(repo, path, cases, digest, *, all_cases=None, diagnostics=None):
         if diagnostics is not None and case.get("observe"):
             diagnostics[key] = {field: values.get(field) for field in case["observe"]}
         wanted = case["expect"]
-        if not isinstance(row.get("source"), str) or not row["source"].strip() or wanted.keys() - values.keys():
+        missing = sorted(wanted.keys() - values.keys())
+        failed = sorted(k for k, expected in wanted.items() if k in values
+                        and (type(values[k]) is not type(expected) or values[k] != expected))
+        sourced = isinstance(row.get("source"), str) and bool(row["source"].strip())
+        if not sourced or missing:
             scores[key] = "missing"
-        elif all(type(values[k]) is type(v) and values[k] == v for k, v in wanted.items()):
-            scores[key] = "pass"
         else:
-            scores[key] = "fail"
+            scores[key] = "fail" if failed else "pass"
+        if gaps is not None and scores[key] != "pass":
+            gaps[key] = {"missing_source": not sourced, "missing": missing, "mismatched": failed}
     return rev, profile, scores
 
 
@@ -118,18 +122,21 @@ def main():
         return 0
     if not a.repo or not a.evidence or bool(a.baseline_repo) != bool(a.baseline_evidence):
         ap.error("supply --repo and --evidence; both baseline options must be supplied together")
-    diagnostics = {}
-    rev, profile, scores = grade(a.repo, a.evidence, cases, digest, all_cases=all_cases, diagnostics=diagnostics)
+    diagnostics, gaps = {}, {}
+    rev, profile, scores = grade(a.repo, a.evidence, cases, digest, all_cases=all_cases,
+                                 diagnostics=diagnostics, gaps=gaps)
     result = {"revision": rev, "cases": scores, "diagnostics": diagnostics, "passed": list(scores.values()).count("pass"),
-              "total": len(cases)}
+              "total": len(cases), "gaps": gaps}
     if len(cases) != len(all_cases):
         result["suite_total"] = len(all_cases)
     if a.baseline_repo:
-        previous = {}
-        base, bp, before = grade(a.baseline_repo, a.baseline_evidence, cases, digest, all_cases=all_cases, diagnostics=previous)
+        previous, old_gaps = {}, {}
+        base, bp, before = grade(a.baseline_repo, a.baseline_evidence, cases, digest,
+                                 all_cases=all_cases, diagnostics=previous, gaps=old_gaps)
         if profile != bp:
             raise ValueError("different run profiles")
-        result.update(baseline=base, baseline_cases=before, baseline_diagnostics=previous,
+        result.update(baseline=base, baseline_cases=before, baseline_diagnostics=previous, baseline_gaps=old_gaps,
+                      improvements=[k for k in cases if before[k] == "fail" and scores[k] == "pass"],
                       regressions=[k for k in cases if before[k] == "pass" and scores[k] == "fail"],
                       incomplete=[k for k in cases if "missing" in (before[k], scores[k])])
     print(json.dumps(result, indent=2))

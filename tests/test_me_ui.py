@@ -7,27 +7,49 @@ ME_UI = WORKSPACE / "skills" / "me-ui"
 
 
 class MeUiSourceTest(unittest.TestCase):
-    def test_me_ui_84_brands_and_catalog_integrity(self):
-        brand_dirs = sorted(p for p in (ME_UI / "brands").iterdir() if p.is_dir())
-        self.assertEqual(len(brand_dirs), 84)
-        catalog = (ME_UI / "brands-catalog.md").read_text(encoding="utf-8")
-        self.assertNotIn("— |", catalog)
-        self.assertIn("双主题｜密度", catalog)
-        for d in brand_dirs:
-            doc = d / "DESIGN.md"
-            self.assertTrue(doc.is_file() and doc.stat().st_size > 0, f"missing brand DESIGN.md: {d.name}")
-            rel = f"brands/{d.name}/DESIGN.md"
-            self.assertIn(f"[{rel}]({rel})", catalog)
+    def test_catalog_matches_blueprints_exactly_once(self):
+        self.assertEqual(list(ME_UI.glob("*catalog.md")), [ME_UI / "catalog.md"])
+        brands = [d / "DESIGN.md" for d in (ME_UI / "brands").iterdir() if d.is_dir()]
+        styles = list((ME_UI / "styles").glob("*.md"))
+        layouts = list((ME_UI / "layouts").glob("*.md"))
+        self.assertEqual((len(brands), len(styles), len(layouts)), (84, 136, 15))
+        expected = []
+        for kind, files in (("品牌", brands), ("风格", styles), ("布局", layouts)):
+            for path in files:
+                content = path.read_text(encoding="utf-8")
+                self.assertTrue(content.strip(), path)
+                expected.append((kind, path.relative_to(ME_UI).as_posix()))
+                if kind != "品牌":
+                    category = "visual" if kind == "风格" else "layout"
+                    self.assertIn(f"**类型**: {category}", content, path)
+                    self.assertIn(f"**Slug**: `{path.stem}`", content, path)
 
-    def test_me_ui_151_styles_and_catalog_integrity(self):
-        styles = sorted(p for p in (ME_UI / "styles").glob("*.md") if p.is_file() and p.stat().st_size > 0)
-        self.assertEqual(len(styles), 151)
-        catalog = (ME_UI / "styles-catalog.md").read_text(encoding="utf-8")
-        linked = set(re.findall(r"\[(styles/[a-z0-9-]+\.md)\]\(\1\)", catalog))
-        self.assertEqual(linked, {f"styles/{p.name}" for p in styles})
-        self.assertIn("浅色｜密度", catalog)
-        self.assertIn("深色｜密度", catalog)
-        self.assertIn("注意：", catalog)
+        catalog = (ME_UI / "catalog.md").read_text(encoding="utf-8")
+        rows = re.findall(r"^\| (品牌|风格|布局) \| \[[^\]]+\]\(([^)]+)\) \|", catalog, re.M)
+        self.assertCountEqual(rows, expected)
+
+    def test_catalog_selection_fields(self):
+        catalog = (ME_UI / "catalog.md").read_text(encoding="utf-8")
+        rows = [line.strip("|").split("|") for line in catalog.splitlines() if line.startswith("|")][2:]
+        self.assertEqual({row[2].strip() for row in rows}, {"浅色", "深色", "双主题"})
+        for row in rows:
+            with self.subTest(blueprint=row[1]):
+                self.assertEqual(len(row), 9)
+                self.assertTrue(all(field.strip() not in ("", "—") for field in row))
+                self.assertIn(row[3].strip(), {"紧凑", "适中", "宽松"})
+                self.assertIn(row[4].strip(), {"低", "中", "高"})
+
+    def test_docs_route_design_work_through_me_ui(self):
+        entry = (ME_UI / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("](assets/design-template.md)", entry)
+        self.assertTrue((ME_UI / "assets/design-template.md").is_file())
+        for doc, target in (
+            (WORKSPACE / "README.md", "skills/me-ui/SKILL.md"),
+            (WORKSPACE / "skills/me-docs/references/layout.md", "../../me-ui/SKILL.md"),
+        ):
+            text = doc.read_text(encoding="utf-8")
+            self.assertIn(f"]({target})", text)
+            self.assertNotIn("me-ui/assets/", text)
 
     def test_me_ui_decoupled_from_workbench_assets_and_regex_ranker(self):
         self.assertFalse((ME_UI / "covers").exists())
@@ -35,13 +57,22 @@ class MeUiSourceTest(unittest.TestCase):
         self.assertFalse((ME_UI / "selection.json").exists())
         skill_text = (ME_UI / "SKILL.md").read_text(encoding="utf-8")
         workflow_text = (ME_UI / "references" / "workflow.md").read_text(encoding="utf-8")
-        self.assertIn("design-preview", skill_text)
+        self.assertIn("](catalog.md)", skill_text)
+        self.assertIn("](../catalog.md)", workflow_text)
         self.assertNotIn("preview.html", skill_text)
         for text in (skill_text, workflow_text):
+            self.assertNotIn("design-preview", text)
+            self.assertNotIn("预览台", text)
             self.assertNotIn("select.mjs", text)
             self.assertNotIn("covers/", text)
 
-    def test_me_ui_enforces_single_ui_sdk_stack(self):
+    def test_stack_policy_distinguishes_project_scope(self):
+        entry = (ME_UI / "SKILL.md").read_text(encoding="utf-8")
+        self.assertRegex(entry, r"既有项目局部修改.*沿用项目技术栈.*不顺带迁移")
+        self.assertRegex(entry, r"静态页或轻量工具.*原生 HTML/CSS/JS")
+        self.assertRegex(entry, r"正式业务系统和管理后台.*React.*shadcn/ui.*只用 UI SDK")
+
+    def test_me_ui_enforces_single_stack_for_ui_sdk_projects(self):
         skill_text = (ME_UI / "SKILL.md").read_text(encoding="utf-8")
         yaml_text = (ME_UI / "agents" / "openai.yaml").read_text(encoding="utf-8")
         comp_text = (ME_UI / "references" / "components.md").read_text(encoding="utf-8")
@@ -58,8 +89,11 @@ class MeUiSourceTest(unittest.TestCase):
         self.assertIn("`@radix-ui/*`", comp_text)
         self.assertIn("源码导入", comp_text)
         self.assertIn("位于 Tailwind 导入之前", comp_text)
-        self.assertIn("官方 `shadcn`、`ui-sdk` Skill", comp_text)
-        self.assertIn("唯一技术体系与强制门禁", verify_text)
+        self.assertIn('@import "@ui-sdk/core/layer.css";', comp_text)
+        self.assertIn("@layer ui-sdk;", comp_text)
+        self.assertIn("官方 `shadcn`", skill_text)
+        self.assertIn("官方 `ui-sdk`", skill_text)
+        self.assertIn("](components.md#工程检查)", verify_text)
         self.assertIn("UI 对照 `DESIGN.md` 与 `me-ui`。", review_text)
 
         for text in (skill_text, yaml_text, comp_text):
@@ -67,7 +101,6 @@ class MeUiSourceTest(unittest.TestCase):
             self.assertNotIn("Reka UI", text)
             self.assertNotIn("Base UI", text)
             self.assertNotIn("Radix UI", text)
-            self.assertNotIn("既有项目沿用现有底座", text)
 
     def test_shadcn_commands_use_global_cli_and_powershell_literals(self):
         docs = [ME_UI / "SKILL.md", *sorted((ME_UI / "references").glob("*.md")), WORKSPACE / "README.md"]

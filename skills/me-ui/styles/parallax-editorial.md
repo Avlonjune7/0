@@ -1,7 +1,7 @@
 # Parallax Editorial（视差杂志）
 
 - **Slug**: `parallax-editorial`
-- **类型**: layout · **分类**: expressive
+- **类型**: visual · **分类**: expressive
 - **关键词**: 视差、杂志、编辑排版、景深、滚动、首字下沉
 - **在线 Demo**: https://www.stylekit.top/zh/styles/parallax-editorial
 

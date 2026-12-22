@@ -1,6 +1,6 @@
 interface:
   display_name: "me-ui 个人 UI 设计工作流"
-  short_description: "React + shadcn/ui (ui-sdk)、DESIGN.md、设计节奏与页面验收评审"
+  short_description: "界面设计、DESIGN.md、静态页与 shadcn/ui (ui-sdk) 开发、实机验收"
   default_prompt: "按 $me-ui 个人 UI 设计工作流处理当前界面设计、组件开发、DESIGN.md 或页面验收任务。"
 
 policy:

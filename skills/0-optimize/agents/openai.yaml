@@ -1,7 +1,7 @@
 interface:
   display_name: "0-optimize 工程优化"
   short_description: "诊断复杂度和性能，或只读排查工作区清理候选"
-  default_prompt: "使用 $0-optimize 先只读定位瓶颈并提出方案，确认后分批实施并对比实测结果。"
+  default_prompt: "使用 $0-optimize 定位瓶颈。只查时给出证据和建议，已授权优化时实施并复测。"
 
 policy:
   allow_implicit_invocation: false

@@ -1,7 +1,7 @@
 # Scrollytelling（滚动叙事）
 
 - **Slug**: `scrollytelling`
-- **类型**: layout · **分类**: expressive
+- **类型**: visual · **分类**: expressive
 - **关键词**: 滚动叙事、数据故事、步进、揭示、长报道、sticky
 - **在线 Demo**: https://www.stylekit.top/zh/styles/scrollytelling
 

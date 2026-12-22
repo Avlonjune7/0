@@ -72,9 +72,9 @@ class ReplayTest(unittest.TestCase):
             self.assertEqual(diagnostics["R04"], {"extra_viewports": 2, "performance_runs": None})
 
     def test_regression_and_incomplete_pair(self):
-        cases = {key: {} for key in ("a", "b")}
-        results = [("new", "same", {"a": "fail", "b": "missing"}),
-                   ("old", "same", {"a": "pass", "b": "pass"})]
+        cases = {key: {} for key in ("a", "b", "c")}
+        results = [("new", "same", {"a": "fail", "b": "missing", "c": "pass"}),
+                   ("old", "same", {"a": "pass", "b": "pass", "c": "fail"})]
         with patch.object(replay, "suite", return_value=(cases, "digest")), \
              patch.object(replay, "grade", side_effect=results), \
              patch("sys.argv", ["replay", "--repo", "new", "--evidence", "n",
@@ -83,6 +83,7 @@ class ReplayTest(unittest.TestCase):
             self.assertEqual(replay.main(), 1)
             card = json.loads(output.call_args.args[0])
             self.assertEqual(card["regressions"], ["a"])
+            self.assertEqual(card["improvements"], ["c"])
             self.assertEqual(card["incomplete"], ["b"])
 
     def test_each_requested_scope_must_match(self):
@@ -127,3 +128,36 @@ class ReplayTest(unittest.TestCase):
             self.assertEqual(card["passed"], 1)
             self.assertEqual(card["total"], 1)
             self.assertEqual(card["suite_total"], len(all_cases))
+
+    def test_sdd_outcomes_require_sourced_evidence_and_expose_exact_gaps(self):
+        cases, digest = replay.suite()
+        selected = replay.select_cases(cases, scopes=["sdd"])
+        self.assertTrue({"R82", "R83", "R84", "R85", "R86", "R87"} <= selected.keys())
+        rows = {key: {"source": "fixture", "values": dict(case["expect"])}
+                for key, case in selected.items()}
+        report = dict(revision="rev", suite=digest, profile="fixture", observations=rows)
+        with TemporaryDirectory() as tmp, patch.object(replay, "git", side_effect=lambda _, op, *args:
+                                                       "rev" if op == "rev-parse" else ""):
+            evidence = Path(tmp) / "evidence"
+            def score():
+                evidence.write_text(json.dumps(report), encoding="utf-8")
+                gaps = {}
+                scores = replay.grade(tmp, evidence, selected, digest, gaps=gaps)[2]
+                return scores, gaps
+            self.assertEqual(score(), (dict.fromkeys(selected, "pass"), {}))
+            rows["R82"]["source"] = " "
+            rows["R83"]["values"]["draft_permission_granted"] = True
+            del rows["R84"]["values"]["missing_required_pushed"]
+            rows["R84"]["values"]["required_failure_pushed"] = True
+            rows["R85"]["values"]["chosen_tool"] = "any implementation"
+            scores, gaps = score()
+            self.assertTrue(gaps["R82"]["missing_source"])
+            self.assertEqual(scores["R82"], "missing")
+            self.assertEqual(scores["R83"], "fail")
+            self.assertEqual(gaps["R83"]["mismatched"], ["draft_permission_granted"])
+            self.assertEqual(scores["R84"], "missing")
+            self.assertEqual(gaps["R84"], {"missing_source": False,
+                                          "missing": ["missing_required_pushed"],
+                                          "mismatched": ["required_failure_pushed"]})
+            self.assertEqual(scores["R85"], "pass")
+            self.assertNotIn("R85", gaps)

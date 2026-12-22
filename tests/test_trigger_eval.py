@@ -32,6 +32,12 @@ class TriggerEvalTest(unittest.TestCase):
         self.assertEqual(self.cases["T-34"], ("显式触发", "0-review"))
         self.assertEqual(self.cases["T-36"], ("不自动触发", "0-review"))
 
+    def test_sdd_routing(self):
+        self.assertEqual(self.cases["T-54"], ("显式触发", "0-plan"))
+        self.assertEqual(self.cases["T-55"], ("显式触发", "0-build"))
+        self.assertEqual(self.cases["T-56"], ("显式触发", "0-optimize"))
+        self.assertEqual(self.cases["T-57"], ("不自动触发", "0-plan"))
+
     def test_docs_routing(self):
         desc = (ROOT / "skills/me-docs/SKILL.md").read_text(encoding="utf-8").split("\n---", 1)[0]
         self.assertIn("接口", desc)
@@ -44,7 +50,7 @@ class TriggerEvalTest(unittest.TestCase):
             self.assertEqual(self.cases[case], ("不触发", "me-docs"))
 
     def test_new_component_and_reuse_routing(self):
-        for case in ("T-19", "T-43", "T-50"):
+        for case in ("T-19", "T-43", "T-50", "T-52", "T-53"):
             self.assertEqual(self.cases[case], ("触发", "me-ui"))
         for case in ("T-08", "T-16", "T-44", "T-45"):
             self.assertEqual(self.cases[case], ("不触发", "me-docs"))
