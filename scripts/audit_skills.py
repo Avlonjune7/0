@@ -1,6 +1,6 @@
-"""Audit structure, policies, and links for 0-* and me-* skills.
+"""Audit structure, policies, and links for managed 0-* and me-* skills.
 
-Can audit either the repository skills directory or an installed skills root (--skills-root).
+Can audit either the repository (--repo-root) or an installed skills root (--skills-root).
 """
 import argparse
 import json
@@ -10,9 +10,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-DEFAULT_SKILLS_DIR = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_SKILLS_DIR = REPO_ROOT / "skills"
 CATALOG = runpy.run_path(str(Path(__file__).with_name("skill_catalog.py")))
 EXPECTED_SKILLS = CATALOG["SKILLS"]
+DEFAULT_CHECKER = Path(__file__).with_name("check_links.py")
 
 
 def parse_frontmatter(text: str) -> dict[str, str]:
@@ -32,6 +34,7 @@ def audit(
     *,
     repository: bool = False,
     stats: dict[str, int] | None = None,
+    checker: Path | None = None,
 ) -> list[str]:
     errors: list[str] = []
     if not repository:
@@ -86,13 +89,6 @@ def audit(
                 elif stats is not None and p.suffix == ".md":
                     stats[f"{name}/{p.relative_to(sdir).as_posix()}"] = len(p.read_text(encoding="utf-8"))
 
-        if name == "me-docs":
-            template = sdir / "assets/root-readme.md"
-            if not template.is_file() or not template.read_text(encoding="utf-8").strip():
-                errors.append(f"missing or empty template: {template}")
-            if "](assets/root-readme.md)" not in text:
-                errors.append("me-docs: SKILL.md must link to assets/root-readme.md")
-
     md_files = []
     if repository:
         for rel in ("AGENTS.md", "global/AGENTS.md"):
@@ -109,12 +105,15 @@ def audit(
         if sdir.is_dir():
             md_files += [p.relative_to(repo_root).as_posix() for p in sdir.rglob("*.md")]
 
-    checker = skills_dir / "me-docs" / "scripts" / "check_links.py"
+    link_checker = DEFAULT_CHECKER if checker is None else checker
     if md_files:
-        if not checker.is_file():
-            errors.append(f"missing link checker: {checker}")
+        if not link_checker.is_file():
+            errors.append(f"missing link checker: {link_checker}")
         else:
-            res = subprocess.run([sys.executable, "-B", str(checker), "--root", str(repo_root), *md_files], capture_output=True, text=True, encoding="utf-8")
+            res = subprocess.run(
+                [sys.executable, "-B", str(link_checker), "--root", str(repo_root), *md_files],
+                capture_output=True, text=True, encoding="utf-8",
+            )
             if res.returncode != 0:
                 try:
                     data = json.loads(res.stdout or "{}")

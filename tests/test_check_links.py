@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 WORKSPACE = Path(__file__).resolve().parents[1]
-SCRIPT = WORKSPACE / "skills" / "me-docs" / "scripts" / "check_links.py"
+SCRIPT = WORKSPACE / "scripts" / "check_links.py"
 
 
 class CheckLinksTest(unittest.TestCase):

@@ -3,7 +3,8 @@
 By default, syncs:
 1. Managed skill folders (existing skill roots and shared junctions), preserving unmanaged skills.
 2. Codex subagent roles (agents/*.toml).
-3. Existing full AGENTS.md files. Use --global-item project-guide to opt into the one-line local guide.
+3. Enabled global AGENTS.md files (preserving missing, blank, or legacy 1-line project-guide opt-out).
+   Use --global-item agents-md to explicitly enable global/AGENTS.md on clients without blank opt-out.
 """
 import argparse
 import hashlib
@@ -21,7 +22,7 @@ import tempfile
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REPO_SKILLS = REPO_ROOT / "skills"
-CATALOG = runpy.run_path(str(REPO_SKILLS / "0-learn/scripts/skill_catalog.py"))
+CATALOG = runpy.run_path(str(Path(__file__).with_name("skill_catalog.py")))
 SKILLS = CATALOG["SKILLS"]
 HOME = Path.home()
 CODEX = HOME / ".codex"
@@ -29,9 +30,9 @@ AGY = HOME / ".gemini" / "config"
 CC_SKILLS = Path(r"D:\DATA\cc switch\skills")
 CODEX_SKILLS = CODEX / "skills"
 PRIMARY_TARGETS = [CC_SKILLS, CODEX_SKILLS, AGY / "skills"]
-PROJECT_GUIDE = "global/project-guide.md"
 GLOBAL_PATHS = ("global", "agents")
-GLOBAL_GROUPS = ("agents-md", "project-guide", "roles")
+GLOBAL_GROUPS = ("agents-md", "roles")
+LEGACY_GUIDE = "在 D:\\project 下工作时，先读取 D:\\project\\AGENTS.md 中的本机开发环境约定。\n".encode("utf-8")
 SUMMARY_LIMIT = 20
 
 
@@ -125,8 +126,6 @@ def committed_files(repo: Path, revision: str, paths):
 
 
 def _managed_group(rel: str) -> str | None:
-    if rel == PROJECT_GUIDE:
-        return "project-guide"
     if rel == "global/AGENTS.md":
         return "agents-md"
     if rel.startswith("agents/") and rel.endswith(".toml") and "/" not in rel[len("agents/"):]:
@@ -147,7 +146,7 @@ def select_entries(
     agy_dir: Path,
 ) -> list[tuple[str, Path]]:
     if items is None:
-        selected_rels = sorted(files.keys() - {PROJECT_GUIDE})
+        selected_rels = sorted(files.keys())
     else:
         normalized_items = [item.replace("\\", "/") for item in dict.fromkeys(items)]
         if not normalized_items:
@@ -161,13 +160,9 @@ def select_entries(
             rel for rel in sorted(files)
             if rel in selected_set or _managed_group(rel) in selected_set
         ]
-        if "project-guide" in selected_set and PROJECT_GUIDE not in files:
-            raise DeployError("this revision has no project guide")
-        if PROJECT_GUIDE in selected_rels and "global/AGENTS.md" in selected_rels:
-            raise DeployError("choose either project-guide or agents-md")
     entries = []
     for rel in selected_rels:
-        if rel in ("global/AGENTS.md", PROJECT_GUIDE):
+        if rel == "global/AGENTS.md":
             entries.extend((rel, folder / "AGENTS.md") for folder in (codex_dir, agy_dir))
         else:
             entries.append((rel, codex_dir / rel))
@@ -196,6 +191,9 @@ def deploy_global(
 
     dirty = False
     conflict = False
+    explicit_agents = items is not None and any(
+        i.replace("\\", "/") in ("agents-md", "global/AGENTS.md") for i in items
+    )
     for rel, dst in entries:
         src_bytes = files[rel]
         src_stamp = digest(src_bytes)
@@ -205,6 +203,7 @@ def deploy_global(
                 raise DeployError(f"expected an ordinary file: {dst}")
             local = dst.read_bytes() if dst.is_file() else None
             blank = local is not None and not local.removeprefix(b"\xef\xbb\xbf").strip()
+            is_legacy_guide = local is not None and normalized(local) == normalized(LEGACY_GUIDE)
             if rel == "global/AGENTS.md":
                 if local is None and items is None:
                     print(f"SKIP: not enabled: {dst}")
@@ -212,22 +211,9 @@ def deploy_global(
                 if blank:
                     print(f"SKIP: blank opt-out: {dst}")
                     continue
-                if local is not None and PROJECT_GUIDE in files and normalized(local) == normalized(files[PROJECT_GUIDE]):
-                    print(f"OK: project guide: {dst}")
+                if is_legacy_guide and not explicit_agents:
+                    print(f"SKIP: opt-out preserved: {dst}")
                     continue
-            if rel == PROJECT_GUIDE:
-                # Keep the full-policy baseline separate. A guide never authorizes replacing it.
-                if local is not None and normalized(local) == normalized(src_bytes):
-                    print(f"OK: project guide: {dst}")
-                elif local is None or blank:
-                    dirty = True
-                    print(f"~ {dst} (project guide)")
-                    if not check:
-                        write_atomic(dst, src_bytes)
-                else:
-                    conflict = True
-                    print(f"CONFLICT: nonblank instructions preserved: {dst}")
-                continue
             baseline = read_baseline(marker)
         except (OSError, RuntimeError) as exc:
             print(f"ERROR: {exc}")
@@ -237,6 +223,8 @@ def deploy_global(
         allowed = baseline
         if not allowed and rel in previous:
             allowed = digest(previous[rel])
+        if rel == "global/AGENTS.md" and is_legacy_guide and explicit_agents:
+            allowed = local_stamp
 
         if local_stamp != src_stamp:
             if (local is not None or baseline) and local_stamp != allowed:

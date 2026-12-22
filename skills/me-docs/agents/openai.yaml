@@ -1,7 +1,0 @@
-interface:
-  display_name: "me-docs 项目文档"
-  short_description: "文档建设与维护，按行为变化同步说明和示例，完整接入时联动 Git"
-  default_prompt: "使用 $me-docs 按我的目标和范围处理项目文档。只要求核对时报告差异，不写文件。"
-
-policy:
-  allow_implicit_invocation: true

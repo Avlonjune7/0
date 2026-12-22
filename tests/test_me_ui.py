@@ -39,17 +39,13 @@ class MeUiSourceTest(unittest.TestCase):
                 self.assertIn(row[3].strip(), {"紧凑", "适中", "宽松"})
                 self.assertIn(row[4].strip(), {"低", "中", "高"})
 
-    def test_docs_route_design_work_through_me_ui(self):
+    def test_readme_routes_design_work_through_me_ui(self):
         entry = (ME_UI / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("](assets/design-template.md)", entry)
         self.assertTrue((ME_UI / "assets/design-template.md").is_file())
-        for doc, target in (
-            (WORKSPACE / "README.md", "skills/me-ui/SKILL.md"),
-            (WORKSPACE / "skills/me-docs/references/layout.md", "../../me-ui/SKILL.md"),
-        ):
-            text = doc.read_text(encoding="utf-8")
-            self.assertIn(f"]({target})", text)
-            self.assertNotIn("me-ui/assets/", text)
+        readme = (WORKSPACE / "README.md").read_text(encoding="utf-8")
+        self.assertIn("](skills/me-ui/SKILL.md)", readme)
+        self.assertNotIn("me-ui/assets/", readme)
 
     def test_me_ui_decoupled_from_workbench_assets_and_regex_ranker(self):
         self.assertFalse((ME_UI / "covers").exists())
@@ -69,9 +65,9 @@ class MeUiSourceTest(unittest.TestCase):
         skill_text = (ME_UI / "SKILL.md").read_text(encoding="utf-8")
         yaml_text = (ME_UI / "agents" / "openai.yaml").read_text(encoding="utf-8")
         comp_text = (ME_UI / "references" / "components.md").read_text(encoding="utf-8")
-        verify_text = (ME_UI / "references" / "verification.md").read_text(encoding="utf-8")
 
         self.assertIn("--base ui-sdk", skill_text)
+        self.assertIn("](references/components.md#工程检查)", skill_text)
         self.assertIn("ui-sdk", yaml_text)
         self.assertIn("shadcn info --json", comp_text)
         self.assertIn("config.base", comp_text)
@@ -80,7 +76,6 @@ class MeUiSourceTest(unittest.TestCase):
             self.assertIn(f"`{package}`", comp_text)
         self.assertIn('@import "@ui-sdk/core/layer.css";', comp_text)
         self.assertIn("@layer ui-sdk;", comp_text)
-        self.assertIn("](components.md#工程检查)", verify_text)
 
     def test_shadcn_commands_use_global_cli_and_powershell_literals(self):
         docs = [ME_UI / "SKILL.md", *sorted((ME_UI / "references").glob("*.md")), WORKSPACE / "README.md"]

@@ -284,16 +284,16 @@ class ScopedDeployTests(unittest.TestCase):
 
 
 class CommittedSourceTests(unittest.TestCase):
-    def test_joint_preview_detects_missing_git_guide_without_repairing_it(self):
+    def test_joint_preview_detects_local_drift_on_second_skill_without_repairing_it(self):
         with TemporaryDirectory() as tmp, patch("sys.stdout", new_callable=io.StringIO) as out:
             rev = deploy_mod.resolve_revision()
-            docs = ["deploy", "--revision", rev, "--target", tmp, "--skill", "me-docs"]
-            joint = [*docs, "--skill", "me-tools"]
+            learn = ["deploy", "--revision", rev, "--target", tmp, "--skill", "0-learn"]
+            joint = [*learn, "--skill", "me-tools"]
             with patch.object(sys, "argv", joint), patch.object(deploy_mod, "verify_revision"):
                 self.assertEqual(deploy_mod.main(), 0)
             guide = Path(tmp) / "me-tools/references/git-setup.md"
             guide.unlink()
-            with patch.object(sys, "argv", [*docs, "--check"]):
+            with patch.object(sys, "argv", [*learn, "--check"]):
                 self.assertEqual(deploy_mod.main(), 0)
             with patch.object(sys, "argv", [*joint, "--check", "--verbose"]):
                 self.assertEqual(deploy_mod.main(), 1)
@@ -393,7 +393,7 @@ class CommittedSourceTests(unittest.TestCase):
             (repo / "global").mkdir()
             (repo / "global/AGENTS.md").write_text("project guidance\n", encoding="utf-8")
             (repo / "agents").mkdir()
-            (repo / "agents/worker.toml").write_text('name = "worker"\n', encoding="utf-8")
+            (repo / "agents/reviewer.toml").write_text('name = "reviewer"\n', encoding="utf-8")
             git("add", ".")
             git("commit", "-m", "v1")
             head = git("rev-parse", "HEAD")
@@ -403,16 +403,16 @@ class CommittedSourceTests(unittest.TestCase):
                  patch.object(deploy_mod, "verify_revision") as gate, \
                  patch.object(deploy_mod, "deploy", side_effect=lambda *a, **kw: (seen_revisions.append(("skills", kw["revision"], kw["check"])), 0)[1]), \
                  patch.object(deploy_mod, "deploy_global", side_effect=lambda *a, **kw: (seen_revisions.append(("global", kw["revision"], kw["check"], kw.get("items"))), 0)[1]):
-                with patch.object(sys, "argv", ["deploy", "--revision", head, "--skill", "me-tools", "--global-item", "agents/worker.toml"]):
+                with patch.object(sys, "argv", ["deploy", "--revision", head, "--skill", "me-tools", "--global-item", "agents/reviewer.toml"]):
                     self.assertEqual(deploy_mod.main(), 0)
                 gate.assert_called_once_with(head)
             self.assertEqual(
                 seen_revisions,
                 [
                     ("skills", head, True),
-                    ("global", head, True, ["agents/worker.toml"]),
+                    ("global", head, True, ["agents/reviewer.toml"]),
                     ("skills", head, False),
-                    ("global", head, False, ["agents/worker.toml"]),
+                    ("global", head, False, ["agents/reviewer.toml"]),
                 ],
             )
 

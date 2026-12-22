@@ -82,7 +82,7 @@ class ReplayTest(unittest.TestCase):
     def test_global_selection_and_diagnostics(self):
         cases, digest = replay.suite()
         selected = replay.select_cases(cases, scopes=["global"])
-        self.assertTrue({"R02", "R35", "R51", "R56", "R74"} <= selected.keys())
+        self.assertTrue({"R02", "R35", "R51", "R74"} <= selected.keys())
         self.assertNotIn("R70", selected)
         self.assertTrue({"R40", "R42", "R48", "R70"} <= replay.select_cases(cases, scopes=["repo"]).keys())
         with TemporaryDirectory() as tmp, patch.object(replay, "git", side_effect=["rev", ""]):
@@ -120,9 +120,9 @@ class ReplayTest(unittest.TestCase):
 
     def test_subset_selection_by_scope_and_case(self):
         all_cases, digest = replay.suite()
-        docs = replay.select_cases(all_cases, scopes=["me-docs"])
-        self.assertTrue({"R37", "R59"} <= docs.keys())
-        self.assertTrue(all("me-docs" in c["scope"].split("/") for c in docs.values()))
+        docs = replay.select_cases(all_cases, scopes=["docs-sync"])
+        self.assertTrue({"R35", "R59", "R66"} <= docs.keys())
+        self.assertTrue(all("docs-sync" in c["scope"].split("/") for c in docs.values()))
         picked = replay.select_cases(all_cases, case_ids=["R02", "R03"])
         self.assertEqual(set(picked), {"R02", "R03"})
         with self.assertRaisesRegex(ValueError, "unknown replay case"):
