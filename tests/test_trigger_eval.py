@@ -31,6 +31,11 @@ class TriggerEvalTest(unittest.TestCase):
         self.assertEqual(self.cases["T-10"], ("不自动触发", "0-review"))
         self.assertEqual(self.cases["T-34"], ("显式触发", "0-review"))
         self.assertEqual(self.cases["T-36"], ("不自动触发", "0-review"))
+        self.assertEqual(self.cases["T-58"], ("显式触发", "0-build"))
+        for case in ("T-59", "T-60"):
+            self.assertEqual(self.cases[case], ("显式触发", "0-optimize"))
+        self.assertEqual(self.cases["T-61"], ("不自动触发", "0-build"))
+        self.assertEqual(self.cases["T-62"], ("不自动触发", "0-optimize"))
 
     def test_sdd_routing(self):
         self.assertEqual(self.cases["T-54"], ("显式触发", "0-plan"))

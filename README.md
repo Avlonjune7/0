@@ -12,7 +12,12 @@
 | 查一下列表为什么慢 | 定位原因，只报告证据 |
 | 把列表加速，结果保持一致 | 实施并在相同条件下对比耗时和结果 |
 
-实施和优化都直接说。交付默认留在本地。推送、发版、操作生产分别按已有授权执行。仅批准方案不会自动开工。
+实施和优化可以直接说，也可以点名使用下面的工作流。Codex 用 `$`，Antigravity 用 `/`。
+
+- [`$0-build`](skills/0-build/SKILL.md) 接着已确定的任务实施，验证失败就排查、修复、复测，直到本地交付。仅批准方案不会自动开工。
+- [`$0-optimize`](skills/0-optimize/SKILL.md) 默认看整个项目，直接完成收益明确的低风险改进，复测后本地交付。重大取舍先问。可以限定范围，如 `$0-optimize 只优化订单列表`，也可以说「只诊断，不改代码」。
+
+推送、发版、操作生产分别按已有授权执行。
 
 有专门需要时可以点名[规划](skills/0-plan/SKILL.md)、[独立评审](skills/0-review/SKILL.md)或[复盘](skills/0-learn/SKILL.md)。[界面](skills/me-ui/SKILL.md)、[文档](skills/me-docs/SKILL.md)、[工具和部署](skills/me-tools/SKILL.md)存放个人做法，按任务查阅。
 
@@ -35,7 +40,8 @@ python -B scripts/deploy.py --revision "$revision" --check --verbose
 
 **预览不会写入，去掉 `--check` 会改变本机安装。** [分发脚本](scripts/deploy.py)只读已提交快照。退出码 0 表示一致，1 可能是待同步、冲突或错误。先处理冲突或错误。获准同步后沿用同一完整哈希和范围，只移除 `--check`，写入后再预览。冲突文件保留，其他安全项可能已更新。
 
-- `--target <已有临时技能目录>` 仅处理指定目录。普通分发面向 cc-switch、Codex 和 Antigravity 的现有技能根，保留已有共享关系。只同步[清单](skills/0-learn/scripts/skill_catalog.py)内技能，`--skill` 可重复。跨技能引用联合预览。个人技能及退役的旧目录不会自动删除。
+- `--target <已有临时技能目录>` 仅处理指定目录。普通分发面向 cc-switch、Codex 和 Antigravity 的现有技能根，保留已有共享关系。Codex 与 cc-switch 都可用时，Codex 缺少技能且没有独立同步基线才新建指向 cc-switch 同名技能的目录链接。保留已有独立副本。
+- 只同步[清单](skills/0-learn/scripts/skill_catalog.py)内技能，`--skill` 可重复。跨技能引用联合预览。个人技能及退役的旧目录不会自动删除。
 - `--global-item roles` 选择 Codex 角色，[调查](agents/explorer.toml)和[实施](agents/worker.toml)为 Low，[独评](agents/reviewer.toml)为 High，未固定模型。只读是行为约定。[系统级只读示例](skills/0-review/references/git-scope.md#windows-只读隔离)。
 - 本机用 `--global-item project-guide` 将[一行指引](global/project-guide.md)写入 Codex 的 `~\.codex\AGENTS.md` 和 Antigravity 的 `~\.gemini\config\AGENTS.md`，仅适用于空白或缺失的文件。它让 Agent 在 `D:\project` 下先读 `D:\project\AGENTS.md`，具体约定只维护一份。
 - 常规同步保留一行指引和主动留空的文件，只更新已启用的[完整全局约定](global/AGENTS.md)。`--global-item agents-md` 也可创建缺失文件。两种模式不能同时指定。指引不登记完整规则基线。本仓不接管客户端命令策略、钩子和个人设置。

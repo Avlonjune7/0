@@ -64,6 +64,40 @@ class ScopedDeployTests(unittest.TestCase):
         self.assertEqual(other.read_text(encoding="utf-8"), "local")
         self.assertEqual(deploy_mod.deploy([self.first], check=True, skills=["me-tools", "0-learn"]), 0)
 
+    def configure_shared_clients(self):
+        self.enterContext(patch.object(deploy_mod, "PRIMARY_TARGETS", [self.first, self.second]))
+        self.enterContext(patch.object(deploy_mod, "CC_SKILLS", self.first))
+        self.enterContext(patch.object(deploy_mod, "CODEX_SKILLS", self.second))
+
+    def test_default_install_links_only_missing_codex_skill(self) -> None:
+        self.configure_shared_clients()
+        real = self.first / "me-tools"
+        alias = self.second / "me-tools"
+        self.assertEqual(deploy_mod.deploy([self.first], skills=["me-tools"]), 0)
+        self.assertEqual(deploy_mod.deploy(check=True, skills=["me-tools"]), 1)
+        self.assertIn(f"link to {real}", self.out.getvalue())
+        self.assertFalse(alias.exists())
+        self.assertEqual(deploy_mod.deploy(skills=["me-tools"]), 0)
+        self.assertTrue(alias.is_symlink() and alias.samefile(real))
+        self.assertFalse(deploy_mod.baseline_path(alias).exists())
+        self.assertEqual(deploy_mod.deploy(check=True, skills=["me-tools"]), 0)
+
+    def test_existing_copy_or_baseline_is_not_converted_to_link(self) -> None:
+        self.configure_shared_clients()
+        alias = self.second / "me-tools"
+        self.assertEqual(deploy_mod.deploy([self.first, self.second], skills=["me-tools"]), 0)
+        self.assertEqual(deploy_mod.deploy(skills=["me-tools"]), 0)
+        self.assertFalse(deploy_mod.is_reparse_or_link(alias))
+        alias.rename(self.second / "moved")
+        self.assertEqual(deploy_mod.deploy(skills=["me-tools"]), 1)
+        self.assertFalse(alias.exists())
+
+    def test_conflicting_shared_skill_is_not_linked(self) -> None:
+        self.configure_shared_clients()
+        self.write(self.first / "me-tools/SKILL.md", "local edit")
+        self.assertEqual(deploy_mod.deploy(skills=["me-tools"]), 1)
+        self.assertFalse((self.second / "me-tools").exists())
+
     def test_same_skill_junction_is_kept_and_written_once(self) -> None:
         alias = self.second / "me-tools"
         real = self.first / "me-tools"

@@ -26,11 +26,9 @@ SKILLS = CATALOG["SKILLS"]
 HOME = Path.home()
 CODEX = HOME / ".codex"
 AGY = HOME / ".gemini" / "config"
-PRIMARY_TARGETS = [
-    Path(r"D:\DATA\cc switch\skills"),
-    CODEX / "skills",
-    AGY / "skills",
-]
+CC_SKILLS = Path(r"D:\DATA\cc switch\skills")
+CODEX_SKILLS = CODEX / "skills"
+PRIMARY_TARGETS = [CC_SKILLS, CODEX_SKILLS, AGY / "skills"]
 PROJECT_GUIDE = "global/project-guide.md"
 GLOBAL_PATHS = ("global", "agents")
 GLOBAL_GROUPS = ("agents-md", "project-guide", "roles")
@@ -439,6 +437,14 @@ def deploy(
         if not active:
             raise DeployError("no active target skill directories found")
         destinations, aliases = plan_destinations(active, names)
+        new_links = {}
+        if targets is None:
+            for name in names:
+                link, shared = CODEX_SKILLS / name, CC_SKILLS / name
+                if (link in destinations and shared in destinations
+                        and not os.path.lexists(link) and not os.path.lexists(baseline_path(link))):
+                    new_links[link] = shared
+                    del destinations[link]
         changes = {}
         conflicts = []
         for dst, name in destinations.items():
@@ -469,6 +475,9 @@ def deploy(
                 report(f"{alias}: shares {actual}")
         for p in conflicts:
             print(f"CONFLICT: local or unverified content preserved: {p}")
+        for link, shared in new_links.items():
+            if shared not in conflicts:
+                report(f"+ {link}: link to {shared}")
         for dst, (diff, local, marker, baseline) in changes.items():
             if diff:
                 counts = [sum(line.startswith(m) for line in diff) for m in ("+", "~", "-")]
@@ -481,6 +490,11 @@ def deploy(
             stamp = fingerprint(src)
             if stamp != baseline:
                 save_baseline(marker, stamp)
+        if not check and not conflicts:
+            for link, shared in new_links.items():
+                if os.path.lexists(baseline_path(link)) or drift(sources[link.name], local_tree(shared)):
+                    raise DeployError(f"shared skill changed during sync: {link} -> {shared}")
+                link.symlink_to(shared, target_is_directory=True)
     except (OSError, UnicodeError, RuntimeError, tarfile.TarError) as exc:
         print(f"ERROR: {exc}")
         return 1
@@ -488,7 +502,7 @@ def deploy(
         print(f"{reports - SUMMARY_LIMIT} more entries. Use --verbose for all details.")
     if conflicts:
         return 1
-    pending = any(row[0] for row in changes.values())
+    pending = bool(new_links) or any(row[0] for row in changes.values())
     if not pending:
         scope = " (" + ", ".join(names) + ")" if skills else ""
         print(f"all {len(active)} active target(s) match the repository{scope}: " + ", ".join(str(p) for p in active))
