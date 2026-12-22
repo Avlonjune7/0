@@ -15,6 +15,37 @@ spec.loader.exec_module(install_mod)
 
 
 class InstallTest(unittest.TestCase):
+    def test_project_guide_is_opt_in_and_survives_normal_sync(self):
+        with TemporaryDirectory() as tmp, patch("sys.stdout", new_callable=io.StringIO) as out:
+            clients = Path(tmp) / "codex", Path(tmp) / "agy"
+            paths = [folder / "AGENTS.md" for folder in clients]
+            paths[0].parent.mkdir()
+            paths[0].write_bytes(b"\xef\xbb\xbf \r\n")
+            marker = install_mod.baseline_path(paths[0])
+            marker.write_bytes(b"b" * 64)
+            files = {"global/AGENTS.md": b"full\n", "global/project-guide.md": b"guide\n"}
+            sync = install_mod.deploy_global
+            guide = ["project-guide"]
+            with patch.object(install_mod, "snapshot_global", return_value=files):
+                self.assertEqual(sync(*clients, items=guide, check=True), 1)
+                self.assertFalse(paths[1].exists())
+                self.assertEqual(paths[0].read_bytes(), b"\xef\xbb\xbf \r\n")
+                self.assertEqual(sync(*clients, items=guide), 0)
+                self.assertEqual(sync(*clients, items=guide, check=True), 0)
+                files["global/AGENTS.md"] = b"new defaults\n"
+                self.assertEqual(sync(*clients, check=True), 0)
+                self.assertEqual(sync(*clients), 0)
+                self.assertEqual(sync(*clients, items=["agents-md"]), 0)
+                self.assertEqual(marker.read_bytes(), b"b" * 64)
+                self.assertTrue(all(p.read_bytes() == b"guide\n" for p in paths))
+                paths[0].write_bytes(b"personal")
+                self.assertEqual(sync(*clients, items=guide), 1)
+                self.assertIn("CONFLICT", out.getvalue())
+                self.assertEqual(paths[0].read_bytes(), b"personal")
+                self.assertEqual(sync(*clients, items=["project-guide", "agents-md"]), 1)
+                del files["global/project-guide.md"]
+                self.assertEqual(sync(*clients, items=guide), 1)
+
     def test_default_sync_preserves_both_codex_and_antigravity_agents_opt_out(self):
         with TemporaryDirectory() as tmp:
             codex, agy = Path(tmp) / "codex", Path(tmp) / "agy"

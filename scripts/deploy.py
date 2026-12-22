@@ -3,7 +3,7 @@
 By default, syncs:
 1. Managed skill folders (existing skill roots and shared junctions), preserving unmanaged skills.
 2. Codex subagent roles (agents/*.toml).
-3. Existing nonblank Codex and Antigravity AGENTS.md files. Explicit agents-md also creates missing files.
+3. Existing full AGENTS.md files. Use --global-item project-guide to opt into the one-line local guide.
 """
 import argparse
 import hashlib
@@ -31,8 +31,9 @@ PRIMARY_TARGETS = [
     CODEX / "skills",
     AGY / "skills",
 ]
-GLOBAL_PATHS = ("global/AGENTS.md", "agents")
-GLOBAL_GROUPS = ("agents-md", "roles")
+PROJECT_GUIDE = "global/project-guide.md"
+GLOBAL_PATHS = ("global", "agents")
+GLOBAL_GROUPS = ("agents-md", "project-guide", "roles")
 SUMMARY_LIMIT = 20
 
 
@@ -126,6 +127,8 @@ def committed_files(repo: Path, revision: str, paths):
 
 
 def _managed_group(rel: str) -> str | None:
+    if rel == PROJECT_GUIDE:
+        return "project-guide"
     if rel == "global/AGENTS.md":
         return "agents-md"
     if rel.startswith("agents/") and rel.endswith(".toml") and "/" not in rel[len("agents/"):]:
@@ -146,7 +149,7 @@ def select_entries(
     agy_dir: Path,
 ) -> list[tuple[str, Path]]:
     if items is None:
-        selected_rels = sorted(files)
+        selected_rels = sorted(files.keys() - {PROJECT_GUIDE})
     else:
         normalized_items = [item.replace("\\", "/") for item in dict.fromkeys(items)]
         if not normalized_items:
@@ -160,9 +163,13 @@ def select_entries(
             rel for rel in sorted(files)
             if rel in selected_set or _managed_group(rel) in selected_set
         ]
+        if "project-guide" in selected_set and PROJECT_GUIDE not in files:
+            raise DeployError("this revision has no project guide")
+        if PROJECT_GUIDE in selected_rels and "global/AGENTS.md" in selected_rels:
+            raise DeployError("choose either project-guide or agents-md")
     entries = []
     for rel in selected_rels:
-        if rel == "global/AGENTS.md":
+        if rel in ("global/AGENTS.md", PROJECT_GUIDE):
             entries.extend((rel, folder / "AGENTS.md") for folder in (codex_dir, agy_dir))
         else:
             entries.append((rel, codex_dir / rel))
@@ -198,13 +205,30 @@ def deploy_global(
             if os.path.lexists(dst) and (is_reparse_or_link(dst) or not dst.is_file()):
                 raise DeployError(f"expected an ordinary file: {dst}")
             local = dst.read_bytes() if dst.is_file() else None
+            blank = local is not None and not local.removeprefix(b"\xef\xbb\xbf").strip()
             if rel == "global/AGENTS.md":
                 if local is None and items is None:
                     print(f"SKIP: not enabled: {dst}")
                     continue
-                if local is not None and not local.removeprefix(b"\xef\xbb\xbf").strip():
+                if blank:
                     print(f"SKIP: blank opt-out: {dst}")
                     continue
+                if local is not None and PROJECT_GUIDE in files and normalized(local) == normalized(files[PROJECT_GUIDE]):
+                    print(f"OK: project guide: {dst}")
+                    continue
+            if rel == PROJECT_GUIDE:
+                # Keep the full-policy baseline separate. A guide never authorizes replacing it.
+                if local is not None and normalized(local) == normalized(src_bytes):
+                    print(f"OK: project guide: {dst}")
+                elif local is None or blank:
+                    dirty = True
+                    print(f"~ {dst} (project guide)")
+                    if not check:
+                        write_atomic(dst, src_bytes)
+                else:
+                    conflict = True
+                    print(f"CONFLICT: nonblank instructions preserved: {dst}")
+                continue
             baseline = read_baseline(marker)
         except (OSError, RuntimeError) as exc:
             print(f"ERROR: {exc}")

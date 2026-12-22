@@ -37,7 +37,8 @@ python -B scripts/deploy.py --revision "$revision" --check --verbose
 
 - `--target <已有临时技能目录>` 仅处理指定目录。普通分发面向 cc-switch、Codex 和 Antigravity 的现有技能根，保留已有共享关系。只同步[清单](skills/0-learn/scripts/skill_catalog.py)内技能，`--skill` 可重复。跨技能引用联合预览。个人技能及退役的旧目录不会自动删除。
 - `--global-item roles` 选择 Codex 角色，[调查](agents/explorer.toml)和[实施](agents/worker.toml)为 Low，[独评](agents/reviewer.toml)为 High，未固定模型。只读是行为约定。[系统级只读示例](skills/0-review/references/git-scope.md#windows-只读隔离)。
-- [全局约定](global/AGENTS.md)只更新已启用的 `~\.codex\AGENTS.md` 和 `~\.gemini\config\AGENTS.md`。`--global-item agents-md` 可创建缺失文件，仍跳过留空文件。不启用全局约定时，项目可直接引用[项目验收](skills/me-tools/references/verify.md)。本仓不接管客户端命令策略、钩子和个人设置。
+- 本机用 `--global-item project-guide` 将[一行指引](global/project-guide.md)写入 Codex 的 `~\.codex\AGENTS.md` 和 Antigravity 的 `~\.gemini\config\AGENTS.md`，仅适用于空白或缺失的文件。它让 Agent 在 `D:\project` 下先读 `D:\project\AGENTS.md`，具体约定只维护一份。
+- 常规同步保留一行指引和主动留空的文件，只更新已启用的[完整全局约定](global/AGENTS.md)。`--global-item agents-md` 也可创建缺失文件。两种模式不能同时指定。指引不登记完整规则基线。本仓不接管客户端命令策略、钩子和个人设置。
 - 同步基线在目标旁的 `.<名称>.sync.sha256`。首次缺基线且本机已有差异时，可用 `--base <上次验收的完整提交>` 核对。
 - 官方 shadcn 和 ui-sdk 由 skills CLI 独立管理，更新用 `npx skills@latest update -g ui-sdk shadcn`。全局 CLI 用 `npm install -g shadcn@latest` 安装，运行 `shadcn --version` 核对。
 
