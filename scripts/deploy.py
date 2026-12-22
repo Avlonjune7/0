@@ -169,6 +169,20 @@ def select_entries(
     return entries
 
 
+def global_file_stamps(rel: str, local: bytes | None) -> set[str]:
+    """Match existing source and baseline hashes without rewriting a client's final newline."""
+    if local is None:
+        return set()
+    stamps = {digest(local)}
+    if rel == "global/AGENTS.md":
+        text = normalized(local)
+        if not text.endswith((b"\n", b"\r")):
+            stamps.add(digest(local + b"\n"))
+        elif text.endswith(b"\n") and not text.endswith(b"\n\n"):
+            stamps.add(hashlib.sha256(text[:-1]).hexdigest())
+    return stamps
+
+
 def deploy_global(
     codex_dir: Path = CODEX,
     agy_dir: Path = AGY,
@@ -203,7 +217,8 @@ def deploy_global(
                 raise DeployError(f"expected an ordinary file: {dst}")
             local = dst.read_bytes() if dst.is_file() else None
             blank = local is not None and not local.removeprefix(b"\xef\xbb\xbf").strip()
-            is_legacy_guide = local is not None and normalized(local) == normalized(LEGACY_GUIDE)
+            local_stamps = global_file_stamps(rel, local)
+            is_legacy_guide = rel == "global/AGENTS.md" and digest(LEGACY_GUIDE) in local_stamps
             if rel == "global/AGENTS.md":
                 if local is None and items is None:
                     print(f"SKIP: not enabled: {dst}")
@@ -219,15 +234,14 @@ def deploy_global(
             print(f"ERROR: {exc}")
             return 1
 
-        local_stamp = digest(local) if local is not None else None
         allowed = baseline
         if not allowed and rel in previous:
             allowed = digest(previous[rel])
-        if rel == "global/AGENTS.md" and is_legacy_guide and explicit_agents:
-            allowed = local_stamp
+        if is_legacy_guide and explicit_agents:
+            allowed = digest(LEGACY_GUIDE)
 
-        if local_stamp != src_stamp:
-            if (local is not None or baseline) and local_stamp != allowed:
+        if src_stamp not in local_stamps:
+            if (local is not None or baseline) and allowed not in local_stamps:
                 conflict = True
                 print(f"CONFLICT: local or unverified content preserved: {dst}")
                 continue

@@ -26,18 +26,19 @@ class InstallTest(unittest.TestCase):
         with TemporaryDirectory() as tmp, patch("sys.stdout", new_callable=io.StringIO) as out:
             clients = Path(tmp) / "codex", Path(tmp) / "agy"
             paths = [folder / "AGENTS.md" for folder in clients]
-            for path in paths:
+            guides = [install_mod.LEGACY_GUIDE, install_mod.LEGACY_GUIDE.removesuffix(b"\n")]
+            for path, guide in zip(paths, guides, strict=True):
                 path.parent.mkdir()
-                path.write_bytes(install_mod.LEGACY_GUIDE)
+                path.write_bytes(guide)
                 install_mod.baseline_path(path).write_bytes(b"b" * 64)
             files = {"global/AGENTS.md": b"consolidated rules\n"}
             sync = install_mod.deploy_global
             with patch.object(install_mod, "snapshot_global", return_value=files):
                 self.assertEqual(sync(*clients, check=True), 0)
                 self.assertEqual(sync(*clients), 0)
-                self.assertTrue(all(p.read_bytes() == install_mod.LEGACY_GUIDE for p in paths))
+                self.assertEqual([p.read_bytes() for p in paths], guides)
                 self.assertEqual(sync(*clients, items=["agents-md"], check=True), 1)
-                self.assertTrue(all(p.read_bytes() == install_mod.LEGACY_GUIDE for p in paths))
+                self.assertEqual([p.read_bytes() for p in paths], guides)
                 self.assertEqual(sync(*clients, items=["agents-md"]), 0)
                 self.assertTrue(all(p.read_bytes() == b"consolidated rules\n" for p in paths))
                 self.assertEqual(sync(*clients, check=True), 0)
@@ -114,6 +115,48 @@ class InstallTest(unittest.TestCase):
                     self.assertEqual(paths[0].read_bytes(), b"personal")
                     self.assertEqual(paths[1].read_bytes(), b" \r\n")
                 self.assertIn("CONFLICT", out.getvalue())
+
+    def test_agents_optional_final_newline_preserves_local_bytes_and_allows_upgrade(self):
+        files = {"global/AGENTS.md": b"first\nlast\n"}
+        with TemporaryDirectory() as tmp, patch.object(install_mod, "snapshot_global", return_value=files):
+            clients = Path(tmp) / "codex", Path(tmp) / "agy"
+            paths = [folder / "AGENTS.md" for folder in clients]
+            sync = install_mod.deploy_global
+            self.assertEqual(sync(*clients, items=["agents-md"]), 0)
+            for source, local in ((b"first\nlast\n", b"first\r\nlast"),
+                                  (b"next", b"next\r\n")):
+                with self.subTest(source=source):
+                    files["global/AGENTS.md"] = source
+                    self.assertEqual(sync(*clients), 0)
+                    for path in paths:
+                        path.write_bytes(local)
+                    self.assertEqual(sync(*clients, check=True), 0)
+                    self.assertEqual(sync(*clients), 0)
+                    for path in paths:
+                        self.assertEqual(path.read_bytes(), local)
+                        self.assertEqual(install_mod.read_baseline(install_mod.baseline_path(path)),
+                                         install_mod.digest(source))
+            files["global/AGENTS.md"] = b"updated\n"
+            self.assertEqual(sync(*clients, check=True, pending_ok=True), 0)
+            self.assertEqual(sync(*clients), 0)
+            self.assertTrue(all(path.read_bytes() == b"updated\n" for path in paths))
+
+    def test_optional_final_newline_does_not_hide_edits_or_apply_to_roles(self):
+        files = {"global/AGENTS.md": b"rules\n", "agents/worker.toml": b"role\n"}
+        with TemporaryDirectory() as tmp, patch.object(install_mod, "snapshot_global", return_value=files):
+            codex, agy = Path(tmp) / "codex", Path(tmp) / "agy"
+            sync = install_mod.deploy_global
+            self.assertEqual(sync(codex, agy, items=["agents-md", "roles"]), 0)
+            for name, local in (("AGENTS.md", b"rules\n\n"), ("AGENTS.md", b"rules "),
+                                ("AGENTS.md", b"edited"), ("agents/worker.toml", b"role")):
+                with self.subTest(local=local):
+                    path = codex / name
+                    original = path.read_bytes()
+                    path.write_bytes(local)
+                    self.assertEqual(sync(codex, agy, check=True, pending_ok=True), 1)
+                    self.assertEqual(sync(codex, agy), 1)
+                    self.assertEqual(path.read_bytes(), local)
+                    path.write_bytes(original)
 
     def test_explicit_revision_must_resolve_to_a_commit(self):
         head = install_mod.resolve_revision()
