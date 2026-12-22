@@ -73,6 +73,22 @@ def run_stats(sessions_dir: Path, *args: str, thread_id: str | None = None) -> s
 
 
 class DeployAuditStatsTest(unittest.TestCase):
+    def test_shared_install_checks_cross_skill_links_within_physical_root(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / "skills"
+            client = Path(tmp) / "client"
+            client.mkdir()
+            make_audit_skills(root)
+            for name in audit_mod.EXPECTED_SKILLS:
+                (client / name).symlink_to(root / name, target_is_directory=True)
+            entry = root / "0-build/SKILL.md"
+            with entry.open("a", encoding="utf-8") as stream:
+                stream.write("[tools](../me-tools/SKILL.md)\n")
+            self.assertEqual(audit_mod.audit(client), [])
+            with entry.open("a", encoding="utf-8") as stream:
+                stream.write("[outside](../../outside.md)\n")
+            self.assertTrue(any("outside the project root" in e for e in audit_mod.audit(client)))
+
     def test_manual_skill_requires_explicit_disable(self):
         with TemporaryDirectory() as tmp:
             skills = Path(tmp)

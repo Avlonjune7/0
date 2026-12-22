@@ -34,6 +34,13 @@ def audit(
     stats: dict[str, int] | None = None,
 ) -> list[str]:
     errors: list[str] = []
+    if not repository:
+        # Check a fully shared installation against its single physical root.
+        shared = (skills_dir / EXPECTED_SKILLS[0]).resolve().parent
+        if shared != skills_dir and all(
+            (skills_dir / name).resolve() == shared / name for name in EXPECTED_SKILLS
+        ):
+            skills_dir = shared
     repo_root = skills_dir.parent if repository else skills_dir
     if repository:
         for entry in skills_dir.glob("*/SKILL.md"):
