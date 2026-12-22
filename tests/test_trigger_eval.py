@@ -44,7 +44,7 @@ class TriggerEvalTest(unittest.TestCase):
             self.assertEqual(self.cases[case], ("不触发", "me-docs"))
 
     def test_new_component_and_reuse_routing(self):
-        for case in ("T-19", "T-43"):
+        for case in ("T-19", "T-43", "T-50"):
             self.assertEqual(self.cases[case], ("触发", "me-ui"))
         for case in ("T-08", "T-16", "T-44", "T-45"):
             self.assertEqual(self.cases[case], ("不触发", "me-docs"))

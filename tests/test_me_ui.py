@@ -50,9 +50,13 @@ class MeUiSourceTest(unittest.TestCase):
 
         self.assertIn("--base ui-sdk", skill_text)
         self.assertIn("ui-sdk", yaml_text)
-        self.assertIn("npx shadcn@latest init --base ui-sdk", comp_text)
         self.assertIn("shadcn info --json", comp_text)
+        self.assertIn("config.base", comp_text)
         self.assertIn("直接依赖", comp_text)
+        self.assertIn("间接依赖", comp_text)
+        self.assertIn("`radix-ui`", comp_text)
+        self.assertIn("`@radix-ui/*`", comp_text)
+        self.assertIn("源码导入", comp_text)
         self.assertIn("位于 Tailwind 导入之前", comp_text)
         self.assertIn("官方 `shadcn`、`ui-sdk` Skill", comp_text)
         self.assertIn("唯一技术体系与强制门禁", verify_text)
@@ -64,6 +68,19 @@ class MeUiSourceTest(unittest.TestCase):
             self.assertNotIn("Base UI", text)
             self.assertNotIn("Radix UI", text)
             self.assertNotIn("既有项目沿用现有底座", text)
+
+    def test_shadcn_commands_use_global_cli_and_powershell_literals(self):
+        docs = [ME_UI / "SKILL.md", *sorted((ME_UI / "references").glob("*.md")), WORKSPACE / "README.md"]
+        examples = (code for doc in docs for code in re.findall(r"`([^`\n]+)`", doc.read_text(encoding="utf-8")))
+        commands = [code for code in examples if re.search(r"\bshadcn(?:@\S+)?\s+", code)]
+        self.assertTrue(any(cmd.startswith("shadcn init ") for cmd in commands))
+        self.assertTrue(any(cmd.startswith("shadcn search '@shadcn' ") for cmd in commands))
+        for cmd in commands:
+            with self.subTest(cmd=cmd):
+                self.assertTrue(cmd.startswith("shadcn "))
+                self.assertNotRegex(cmd, r"\s@")
+                if cmd.startswith("shadcn init "):
+                    self.assertEqual(re.findall(r"--base[= ](\S+)", cmd), ["ui-sdk"])
 
 
 if __name__ == "__main__":

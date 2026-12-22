@@ -1,13 +1,13 @@
 # 组件与设计系统
 
 ## 唯一技术体系与强制门禁
-- **唯一体系**：所有 UI 项目统一使用 `React + TypeScript + Tailwind CSS + shadcn/ui`，底层交互底座唯一锁定 `ui-sdk`（初始化固定 `npx shadcn@latest init --base ui-sdk`）。不保留旧体系或多底座兼容与回退路径；不允许因组件缺失、实现困难或报错自行切换其他底座。
-  - **官方能力外置**：组件工程、CLI、注册表、主题与底层行为组合直接调用本机已安装的官方 `shadcn`、`ui-sdk` Skill 及对应官方文档，不在本规范重复维护。业务页优先复用项目统一组件层（如 `src/components/ui/`），缺失组件优先通过 `shadcn` CLI 安装，标准库未覆盖的复杂交互用 `ui-sdk` 行为原语组合实现。
+- **本机 CLI**：直接运行全局 `shadcn`。PowerShell 中用单引号包住以 `@` 开头的参数，例如 `shadcn search '@shadcn' -q dialog`、`shadcn view '@shadcn/dialog'`。初始化和迁移后核对实际底座，遇到故障修复根因，禁止切换底座或保留兼容层。
+  - **组件实现**：按任务读取官方 `shadcn`、`ui-sdk` Skill。复用项目统一组件层，缺失时按需从官方注册表安装。组件组合遵循 shadcn 的 UI SDK 专项规则，标准库未覆盖的交互用 UI SDK 行为原语组合，API 查项目已装版本的文档。参考蓝本只决定视觉。
   - **样式与 Token 落地**：核对安装版本，按 `components.json` 的 `tailwind.css` 定位样式入口并确保 `@layer ui-sdk;` 位于 Tailwind 导入之前，沿用项目主题结构将 `DESIGN.md` 映射为 shadcn 语义变量（全站字体/语义色/圆角/统一控件高度如 `h-9`/沿用原设计的字号与层级），业务页颜色与字号取自 Token，禁硬编码 `#hex` 与内联 `fontSize`，可用布局类。浮层样式验实际效果；视觉统一对照样板页；按职责边界、实际复用价值和维护成本决定是否抽取业务组件。
-  - **业务仓自动化门禁**：利用项目现有 `lint` 或 `verify` 落地（不另造检查框架，分别验证应拦与应放行样例），以下任一项不符即判验收失败：
-    1. 实际 base 识别结果（如 `shadcn info --json`）非 `ui-sdk`（不假设 `components.json` 存在 `base` 字段）；
-    2. 项目直接依赖引入其他 UI 底座（如 `@radix-ui/*`、`@base-ui/*`、`react-aria*`、`reka-ui` 等）或第二套组件体系（不误伤第三方间接依赖）；
-    3. 源码导入其他底座组件或私自引入第二套组件体系（通过现有 `lint` 拦截）；
+  - **业务仓自动化门禁**：接入项目现有 `lint` 或 `verify`，用正反例验证。出现任一情况即失败：
+    1. 在组件所属目录运行 `shadcn info --json` 失败，或返回的 `config.base` 不是 `ui-sdk`。不从 `components.json` 猜底座。
+    2. 直接依赖其他底座或第二套组件库（如 `radix-ui`、`@radix-ui/*`、`@base-ui/*`、`react-aria`、`react-aria-components`、`@react-aria/*`、`reka-ui`）。不因间接依赖误拦。
+    3. 源码导入其他底座或第二套组件库，即使依赖未直接声明也拦截。
     4. 全局样式入口缺失 `@layer ui-sdk;` 或其未位于 Tailwind 导入之前。
 - **既有代码收口**：禁止在页面级覆盖重做公共控件，同表单同类字段禁混用底层控件；遇历史异构控件按唯一体系直接统一底层实现，不给异构控件打补丁。
 
