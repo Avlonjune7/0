@@ -18,7 +18,9 @@
 - [`$0-build`](skills/0-build/SKILL.md) 接续当前已确认任务持续实施、排障与复测，直到本地交付。仅批准方案不会自动开工。
 - [`$0-optimize`](skills/0-optimize/SKILL.md) 默认排查整个项目的结构和性能，主动找出可合并的概念、重复流程和运行开销。直接完成低风险改进并复测，重大取舍先说明影响并征求确认。也可限定范围或「只诊断，不改代码」。
 
-有专门需要时可点名[规划](skills/0-plan/SKILL.md)、[独立评审](skills/0-review/SKILL.md)或[复盘](skills/0-learn/SKILL.md)。[界面](skills/me-ui/SKILL.md)与[工具和部署](skills/me-tools/SKILL.md)存放个人专有做法与本机/私有服务事实，按任务加载。推送、发版、操作生产分别按已有授权执行。
+有专门需要时可点名[规划](skills/0-plan/SKILL.md)、[独立评审](skills/0-review/SKILL.md)或[复盘](skills/0-learn/SKILL.md)。[界面](skills/me-ui/SKILL.md)与[工具和部署](skills/me-tools/SKILL.md)存放个人专有做法与本机/私有服务事实，按任务加载。
+
+优先在本机完成专项验证和性能复测，再对最终改动完成项目必验。推送、发版、操作生产分别按已有授权执行。复用发布脚本已验证的结果，保留必需的远端检查，不为可选 CI 延迟交付。
 
 ## 安装与维护
 
