@@ -3,7 +3,7 @@
 By default, syncs:
 1. Managed skill folders (existing skill roots and shared junctions), preserving unmanaged skills.
 2. Codex subagent roles (agents/*.toml).
-3. Enabled global AGENTS.md files (preserving missing, blank, or legacy 1-line project-guide opt-out).
+3. Enabled global AGENTS.md files (preserving missing or blank files).
    Use --global-item agents-md to explicitly enable global/AGENTS.md on clients without blank opt-out.
 """
 import argparse
@@ -32,7 +32,6 @@ CODEX_SKILLS = CODEX / "skills"
 PRIMARY_TARGETS = [CC_SKILLS, CODEX_SKILLS, AGY / "skills"]
 GLOBAL_PATHS = ("global", "agents")
 GLOBAL_GROUPS = ("agents-md", "roles")
-LEGACY_GUIDE = "在 D:\\project 下工作时，先读取 D:\\project\\AGENTS.md 中的本机开发环境约定。\n".encode("utf-8")
 SUMMARY_LIMIT = 20
 
 
@@ -205,9 +204,6 @@ def deploy_global(
 
     dirty = False
     conflict = False
-    explicit_agents = items is not None and any(
-        i.replace("\\", "/") in ("agents-md", "global/AGENTS.md") for i in items
-    )
     for rel, dst in entries:
         src_bytes = files[rel]
         src_stamp = digest(src_bytes)
@@ -216,19 +212,14 @@ def deploy_global(
             if os.path.lexists(dst) and (is_reparse_or_link(dst) or not dst.is_file()):
                 raise DeployError(f"expected an ordinary file: {dst}")
             local = dst.read_bytes() if dst.is_file() else None
-            blank = local is not None and not local.removeprefix(b"\xef\xbb\xbf").strip()
-            local_stamps = global_file_stamps(rel, local)
-            is_legacy_guide = rel == "global/AGENTS.md" and digest(LEGACY_GUIDE) in local_stamps
             if rel == "global/AGENTS.md":
                 if local is None and items is None:
                     print(f"SKIP: not enabled: {dst}")
                     continue
-                if blank:
+                if local is not None and not local.removeprefix(b"\xef\xbb\xbf").strip():
                     print(f"SKIP: blank opt-out: {dst}")
                     continue
-                if is_legacy_guide and not explicit_agents:
-                    print(f"SKIP: opt-out preserved: {dst}")
-                    continue
+            local_stamps = global_file_stamps(rel, local)
             baseline = read_baseline(marker)
         except (OSError, RuntimeError) as exc:
             print(f"ERROR: {exc}")
@@ -237,8 +228,6 @@ def deploy_global(
         allowed = baseline
         if not allowed and rel in previous:
             allowed = digest(previous[rel])
-        if is_legacy_guide and explicit_agents:
-            allowed = digest(LEGACY_GUIDE)
 
         if src_stamp not in local_stamps:
             if (local is not None or baseline) and allowed not in local_stamps:

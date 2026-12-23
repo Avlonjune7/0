@@ -22,11 +22,11 @@ def worktree_global(*_args, **_kwargs) -> dict[str, bytes]:
 
 
 class InstallTest(unittest.TestCase):
-    def test_legacy_project_guide_is_preserved_by_default_and_upgraded_on_explicit_enable(self):
+    def test_unverified_one_line_instructions_are_never_overwritten_by_explicit_enable(self):
         with TemporaryDirectory() as tmp, patch("sys.stdout", new_callable=io.StringIO) as out:
             clients = Path(tmp) / "codex", Path(tmp) / "agy"
             paths = [folder / "AGENTS.md" for folder in clients]
-            guides = [install_mod.LEGACY_GUIDE, install_mod.LEGACY_GUIDE.removesuffix(b"\n")]
+            guides = [b"See local guidance.\n", b"See local guidance."]
             for path, guide in zip(paths, guides, strict=True):
                 path.parent.mkdir()
                 path.write_bytes(guide)
@@ -34,18 +34,16 @@ class InstallTest(unittest.TestCase):
             files = {"global/AGENTS.md": b"consolidated rules\n"}
             sync = install_mod.deploy_global
             with patch.object(install_mod, "snapshot_global", return_value=files):
-                self.assertEqual(sync(*clients, check=True), 0)
-                self.assertEqual(sync(*clients), 0)
-                self.assertEqual([p.read_bytes() for p in paths], guides)
-                self.assertEqual(sync(*clients, items=["agents-md"], check=True), 1)
-                self.assertEqual([p.read_bytes() for p in paths], guides)
-                self.assertEqual(sync(*clients, items=["agents-md"]), 0)
-                self.assertTrue(all(p.read_bytes() == b"consolidated rules\n" for p in paths))
-                self.assertEqual(sync(*clients, check=True), 0)
-                paths[0].write_bytes(b"personal")
-                self.assertEqual(sync(*clients, items=["agents-md"]), 1)
-                self.assertIn("CONFLICT", out.getvalue())
-                self.assertEqual(paths[0].read_bytes(), b"personal")
+                for items in (None, ["agents-md"], ["global/AGENTS.md"]):
+                    for check in (True, False):
+                        with self.subTest(items=items, check=check):
+                            out.seek(0)
+                            out.truncate()
+                            self.assertEqual(sync(*clients, items=items, check=check), 1)
+                            self.assertEqual(out.getvalue().count("CONFLICT"), len(paths))
+                            self.assertEqual([p.read_bytes() for p in paths], guides)
+                            for path in paths:
+                                self.assertEqual(install_mod.baseline_path(path).read_bytes(), b"b" * 64)
 
     def test_default_sync_preserves_both_codex_and_antigravity_agents_opt_out(self):
         with TemporaryDirectory() as tmp, patch.object(install_mod, "snapshot_global", side_effect=worktree_global):
