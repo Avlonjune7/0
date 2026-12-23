@@ -20,6 +20,110 @@ def make_link(link: Path, target: Path) -> None:
     CreateJunction(str(target), str(link))
 
 
+class RetirementTests(unittest.TestCase):
+    def setUp(self):
+        root = Path(self.enterContext(TemporaryDirectory())).resolve()
+        repo = root / "repo"
+        self.shared, self.client, self.other = [root / name for name in ("shared", "client", "other")]
+        self.roots = [self.shared, self.client, self.other]
+        for folder in (repo, *self.roots):
+            folder.mkdir()
+
+        def git(*args):
+            return subprocess.check_output(
+                ["git", "-C", str(repo), *args], stderr=subprocess.PIPE, text=True).strip()
+
+        git("init")
+        git("config", "user.name", "Fixture")
+        git("config", "user.email", "fixture@example.invalid")
+        old = repo / "skills/0-old/SKILL.md"
+        old.parent.mkdir(parents=True)
+        old.write_text("---\nname: 0-old\n---\nold\n", encoding="utf-8")
+        (repo / "keep").touch()
+        git("add", ".")
+        git("commit", "-m", "before")
+        self.before = git("rev-parse", "HEAD")
+        self.link = self.client / "0-old"
+        for folder in (self.shared, self.other):
+            dst = folder / "0-old"
+            dst.mkdir()
+            (dst / old.name).write_bytes(old.read_bytes())
+            deploy_mod.save_baseline(deploy_mod.baseline_path(dst), deploy_mod.fingerprint(deploy_mod.local_tree(dst)))
+        self.link.symlink_to(self.shared / "0-old", target_is_directory=True)
+        self.personal = self.client / "personal"
+        self.personal.touch()
+        git("rm", "skills/0-old/SKILL.md")
+        git("commit", "-m", "retire")
+        self.after = git("rev-parse", "HEAD")
+        self.enterContext(patch.object(deploy_mod, "REPO_ROOT", repo))
+        self.enterContext(patch.object(deploy_mod, "PRIMARY_TARGETS", self.roots))
+        self.gate = self.enterContext(patch.object(deploy_mod, "verify_revision"))
+        self.out = self.enterContext(patch("sys.stdout", new_callable=io.StringIO))
+
+    def invoke(self, *flags, rev=None):
+        args = ["deploy", "--revision", rev or self.after, "--base", self.before, "--retire-skill", "0-old", *flags]
+        with patch.object(sys, "argv", args):
+            return deploy_mod.main()
+
+    def test_preview_retire_and_repeat_preserve_neighbors(self):
+        self.assertEqual(self.invoke("--check", "--verbose"), 1)
+        self.assertIn(str(self.link), self.out.getvalue())
+        self.gate.assert_not_called()
+        self.assertTrue(self.link.is_symlink() and self.link.exists())
+        self.assertEqual(self.invoke(), 0)
+        self.gate.assert_called_once_with(self.after)
+        for root in self.roots:
+            self.assertFalse((root / "0-old").exists() or (root / "0-old").is_symlink())
+            self.assertFalse((root / ".0-old.sync.sha256").exists())
+        self.assertTrue(self.personal.is_file())
+        self.assertEqual(self.invoke("--check"), 0)
+
+    def test_conflict_preserves_every_copy_and_link(self):
+        self.assertEqual(self.invoke(rev=self.before), 1)
+        marker = self.other / ".0-old.sync.sha256"
+        stamp = marker.read_bytes()
+        marker.unlink()
+        self.assertEqual(self.invoke(), 1)
+        marker.write_bytes(stamp)
+        cache = self.other / "0-old/__pycache__/extra.pyc"
+        cache.parent.mkdir()
+        cache.write_bytes(b"untracked")
+        self.assertEqual(self.invoke(), 1)
+        self.assertEqual(cache.read_bytes(), b"untracked")
+        cache.unlink()
+        edited = self.other / "0-old/SKILL.md"
+        edited.write_bytes(b"local changes")
+        with patch.object(deploy_mod, "deploy_global", return_value=0) as config:
+            self.assertEqual(self.invoke("--global-item", "agents-md"), 1)
+            config.assert_called_once()
+            self.assertTrue(config.call_args.kwargs["check"])
+        self.assertIn("CONFLICT", self.out.getvalue())
+        self.assertTrue(self.link.is_symlink() and self.link.exists())
+        self.assertTrue((self.shared / ".0-old.sync.sha256").exists())
+        self.assertEqual(edited.read_bytes(), b"local changes")
+
+    def test_retirement_rejects_active_skills_and_unselected_link_targets(self):
+        self.assertEqual(self.invoke("--retire-skill", "me-tools"), 1)
+        self.assertEqual(self.invoke("--target", str(self.client)), 1)
+        self.assertTrue(self.link.is_symlink() and self.link.exists())
+        self.assertTrue((self.other / "0-old/SKILL.md").exists())
+
+    def test_retirement_restores_copy_edited_after_preflight(self):
+        dst = self.other / "0-old"
+        rename = Path.rename
+
+        def edit_before_move(path, to):
+            if path == dst:
+                (dst / "local.txt").write_bytes(b"concurrent")
+            return rename(path, to)
+
+        with patch.object(Path, "rename", edit_before_move):
+            self.assertEqual(self.invoke("--target", str(self.other)), 1)
+        self.assertEqual((dst / "local.txt").read_bytes(), b"concurrent")
+        self.assertTrue(deploy_mod.baseline_path(dst).is_file())
+        self.assertTrue(self.link.is_symlink() and self.link.exists())
+
+
 class ScopedDeployTests(unittest.TestCase):
     def setUp(self) -> None:
         self.base = Path(self.enterContext(TemporaryDirectory(prefix="scoped-deploy-"))).resolve()

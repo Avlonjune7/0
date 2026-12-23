@@ -57,7 +57,7 @@ class DeployAuditTest(unittest.TestCase):
             make_audit_skills(root)
             for name in audit_mod.EXPECTED_SKILLS:
                 (client / name).symlink_to(root / name, target_is_directory=True)
-            entry = root / "0-build/SKILL.md"
+            entry = root / "0-optimize/SKILL.md"
             with entry.open("a", encoding="utf-8") as stream:
                 stream.write("[tools](../me-tools/SKILL.md)\n")
             self.assertEqual(audit_mod.audit(client), [])
@@ -233,7 +233,7 @@ class DeployAuditTest(unittest.TestCase):
             self.assertEqual(audit_mod.audit(target), [])
             self.assertEqual(other.read_bytes(), b"private")
 
-            with (target / "0-plan" / "SKILL.md").open("a", encoding="utf-8") as entry:
+            with (target / "0-learn" / "SKILL.md").open("a", encoding="utf-8") as entry:
                 entry.write("\n[bad](missing.md)\n")
             self.assertTrue(any("broken links" in e for e in audit_mod.audit(target)))
 
@@ -241,10 +241,10 @@ class DeployAuditTest(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             root = Path(tmp) / "skills"
             make_audit_skills(root)
-            with (root / "0-plan/SKILL.md").open("a", encoding="utf-8") as entry:
+            with (root / "0-learn/SKILL.md").open("a", encoding="utf-8") as entry:
                 entry.write("[outside](../../outside.md)\n")
             errors = audit_mod.audit(root)
-            self.assertTrue(any("outside the project root" in e and "0-plan" in e for e in errors))
+            self.assertTrue(any("outside the project root" in e and "0-learn" in e for e in errors))
 
     def test_audit_reports_char_stats_without_enforcing_char_limits(self):
         with TemporaryDirectory(prefix="audit-stats-") as tmp:
@@ -256,9 +256,9 @@ class DeployAuditTest(unittest.TestCase):
             me_ui_text = "---\nname: me-ui\ndescription: concise semantic trigger\n---\n" + ("a" * 1600)
             me_ui.write_text(me_ui_text, encoding="utf-8")
 
-            plan_md = skills / "0-plan" / "SKILL.md"
-            plan_text = "---\nname: 0-plan\ndescription: plan\ndisable-model-invocation: true\n---\n" + ("b" * 2600)
-            plan_md.write_text(plan_text, encoding="utf-8")
+            manual_md = skills / "0-learn" / "SKILL.md"
+            manual_text = "---\nname: 0-learn\ndescription: learn\ndisable-model-invocation: true\n---\n" + ("b" * 2600)
+            manual_md.write_text(manual_text, encoding="utf-8")
 
             ref = skills / "me-ui" / "references" / "workflow.md"
             ref.parent.mkdir()
@@ -269,7 +269,7 @@ class DeployAuditTest(unittest.TestCase):
             stats: dict[str, int] = {}
             self.assertEqual(audit_mod.audit(skills, repository=True, stats=stats), [])
             self.assertEqual(stats["me-ui/SKILL.md"], len(me_ui_text))
-            self.assertEqual(stats["0-plan/SKILL.md"], len(plan_text))
+            self.assertEqual(stats["0-learn/SKILL.md"], len(manual_text))
             self.assertEqual(stats["me-ui/references/workflow.md"], 5100)
             self.assertEqual(stats["global/AGENTS.md"], 1500)
 

@@ -13,12 +13,18 @@
 | 把列表加速，结果保持一致 | 实施并在相同条件下对比耗时和结果 |
 | [`$0-learn`](skills/0-learn/SKILL.md) 复盘刚才的交付 | 找出等待和返工原因，提出下次可复用的成果、可并行的工作及验证方法，确认后才写入 |
 
-实施和优化可以直接自然语言委托，也可以点名使用下面的手动快捷指令（Codex 用 `$`，Antigravity 用 `/`；平时零常驻开销）：
+### 从计划到交付
 
-- [`$0-build`](skills/0-build/SKILL.md) 接续当前已确认任务持续实施、排障与复测，直到本地交付。仅批准方案不会自动开工。
+1. 需求有取舍时，在 Codex 用官方 `@Plan`，默认先调查再批量提问。计划写清可独立验收的业务路径、通过证据和交付范围。仅批准计划不会开工。
+2. 明确委托实施。需要持续追踪时，在支持 Goal 的客户端使用 `/goal 按已确认的计划实施，完成全部必验并本地交付`。要推送、发版或部署时明确写入授权范围。以客户端显示的目标状态确认 Goal 已启用。
+
+简单任务可直接用自然语言委托。没有对应原生能力的客户端按[全局约定](global/AGENTS.md)执行。普通消息不会自动创建 Goal。
+
+### 专项技能
+
 - [`$0-optimize`](skills/0-optimize/SKILL.md) 默认排查整个项目的结构和性能，主动找出可合并的概念、重复流程和运行开销。直接完成低风险改进并复测，重大取舍先说明影响并征求确认。也可限定范围或「只诊断，不改代码」。
-
-有专门需要时可点名[规划](skills/0-plan/SKILL.md)、[独立评审](skills/0-review/SKILL.md)或[复盘](skills/0-learn/SKILL.md)。[界面](skills/me-ui/SKILL.md)与[工具和部署](skills/me-tools/SKILL.md)存放个人专有做法与本机/私有服务事实，按任务加载。
+- [`$0-review`](skills/0-review/SKILL.md) 用于独立评审，[`$0-learn`](skills/0-learn/SKILL.md) 用于复盘。两者按明确委托使用。
+- [界面](skills/me-ui/SKILL.md)与[工具和部署](skills/me-tools/SKILL.md)存放个人专有做法与本机/私有服务事实，按需加载。
 
 优先在本机完成专项验证和性能复测，再对最终改动完成项目必验。推送、发版、操作生产分别按已有授权执行。复用发布脚本已验证的结果，保留必需的远端检查，不为可选 CI 延迟交付。
 
@@ -42,7 +48,8 @@ python -B scripts/deploy.py --revision "$revision" --check --verbose
 **预览不会写入，去掉 `--check` 会改变本机安装。** [分发脚本](scripts/deploy.py)预览返回 0 表示一致，1 可能是待同步、冲突或错误。获准同步后沿用同一完整哈希和范围，只移除 `--check`，写入后再预览。脚本在仓外临时副本运行该提交的总验收并预检所选目标，失败或存在冲突时不写入。
 
 - `--target <已有临时技能目录>` 仅处理指定目录。普通分发面向 cc-switch、Codex 和 Antigravity 的现有技能根，保留已有共享关系（Codex 缺失且无独立基线时新建指向 cc-switch 同名目录的符号链接）。
-- 只同步[清单](scripts/skill_catalog.py)内 7 个受管技能，`--skill` 可重复。个人技能及退役旧目录不会自动删除。
+- 只同步[清单](scripts/skill_catalog.py)内的受管技能，`--skill` 可重复。个人技能及退役旧目录不会自动删除。
+- 明确要清理已退役的本机副本时，用 `--retire-skill <旧技能名> --base <旧版完整提交哈希>`（可重复指定技能），仍用新版 `--revision` 先预览再写入。仅当新版已移除技能、旧版内容与本机副本及同步基线一致时才清理。共享副本先解除对应链接。缺少基线、存在本地修改或链接指向未选目录时停止。只清退时不会安装其他技能，可同时指定 `--global-item agents-md` 更新全局约定。
 - `--global-only --global-item roles` 仅同步 Codex 的三个角色。[Explorer](agents/explorer.toml) 负责只读调查，[Worker](agents/worker.toml) 负责实施与验证，两者使用 Low 推理档位。[Reviewer](agents/reviewer.toml) 用 High，仅在点名 `0-review` 或明确要求独立评审时使用。角色均不固定模型。强制文件系统只读见 [Git 范围与只读隔离](skills/0-review/references/git-scope.md)。
 - 常规同步保留未启用、主动留空或旧一行指引状态，只更新已启用的[全局约定](global/AGENTS.md)。手动启用全局约定时运行 `python -B scripts/deploy.py --global-only --global-item agents-md --revision "$revision"`。本仓不接管客户端命令策略、钩子和个人设置。
 - 官方 shadcn 和 ui-sdk 由 skills CLI 独立管理，更新用 `npx skills@latest update -g ui-sdk shadcn`。全局 CLI 用 `npm install -g shadcn@latest` 安装，运行 `shadcn --version` 核对。

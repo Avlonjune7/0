@@ -275,12 +275,12 @@ def snapshot(names, revision="HEAD"):
     return trees
 
 
-def local_tree(root):
+def local_tree(root, *, include_cache=False):
     assert_plain_tree(root, optional=True)
     if not root.exists():
         return {}
     return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*")
-            if p.is_file() and not (p.suffix == ".pyc" and p.parent.name == "__pycache__")}
+            if p.is_file() and (include_cache or not (p.suffix == ".pyc" and p.parent.name == "__pycache__"))}
 
 
 def fingerprint(tree):
@@ -323,31 +323,34 @@ def check_destination(dst: Path) -> None:
 
 
 def safe_replace_dir(src, dst: Path, expected) -> None:
-    """Atomically swap a prepared directory and restore the original if the swap fails."""
+    """Swap in a prepared tree or retire it (src=None), restoring the original on mismatch."""
     check_destination(dst)
     parent = dst.parent
     tmp = parent / f".{dst.name}.tmp"
     bak = parent / f".{dst.name}.bak"
     parent.mkdir(parents=True, exist_ok=True)
-    tmp.mkdir()
+    if src is not None:
+        tmp.mkdir()
     moved_original = False
     try:
-        for name, data in src.items():
-            file = tmp / name
-            file.parent.mkdir(parents=True, exist_ok=True)
-            with file.open("xb") as f:
-                f.write(data)
-        if local_tree(tmp) != src:
-            raise DeployError(f"staging mismatch: {tmp}")
+        if src is not None:
+            for name, data in src.items():
+                file = tmp / name
+                file.parent.mkdir(parents=True, exist_ok=True)
+                with file.open("xb") as f:
+                    f.write(data)
+            if local_tree(tmp) != src:
+                raise DeployError(f"staging mismatch: {tmp}")
         if dst.exists():
             assert_plain_tree(dst)
             dst.rename(bak)
             moved_original = True
-            if local_tree(bak) != expected:
+            if local_tree(bak, include_cache=src is None) != expected:
                 raise DeployError(f"local edit during sync: {dst}")
         elif expected:
             raise DeployError(f"destination disappeared: {dst}")
-        tmp.rename(dst)
+        if src is not None:
+            tmp.rename(dst)
     except Exception:
         if moved_original and not os.path.lexists(dst):
             bak.rename(dst)
@@ -356,7 +359,7 @@ def safe_replace_dir(src, dst: Path, expected) -> None:
         if moved_original:
             shutil.rmtree(bak)
     finally:
-        if tmp.exists():
+        if src is not None and tmp.exists():
             shutil.rmtree(tmp)
 
 
@@ -394,7 +397,7 @@ def plan_destinations(
     skill_links: dict[Path, str] = {}
     for root in sorted(physical_roots):
         for other in physical_roots - {root}:
-            if any(other.is_relative_to(root / label) for name in SKILLS
+            if any(other.is_relative_to(root / label) for name in set(SKILLS).union(names)
                    for label in (name, f".{name}.tmp", f".{name}.bak")):
                 raise DeployError(f"selected root is inside another root's managed path: {other}")
         for name in names:
@@ -415,6 +418,58 @@ def plan_destinations(
                 raise DeployError(f"previous staging or backup exists beside link: {dst}")
         aliases[dst] = actual
     return ordinary, aliases
+
+
+def retire_skills(targets, names, *, check, revision, base, pending_ok=False) -> int:
+    """Remove only explicitly selected, unchanged installations of deleted skills."""
+    names = tuple(dict.fromkeys(names))
+    try:
+        if not base or not re.fullmatch(r"[0-9a-f]{40}", base):
+            raise DeployError("retirement requires a full --base commit ID")
+        if not names or any(not CATALOG["NAME"].fullmatch(n) or n in SKILLS for n in names):
+            raise DeployError("expected retired skill names outside the current catalog")
+        old = snapshot(names, base)
+        validate_sources(old)
+        remaining = subprocess.check_output(
+            ["git", "-C", str(REPO_ROOT), "ls-tree", "--name-only", revision, "--",
+             *(f"skills/{n}" for n in names)])
+        if remaining:
+            raise DeployError("skill still present in the selected revision")
+        active, missing = resolve_targets(targets)
+        if missing or not active:
+            raise DeployError("missing retirement target")
+        copies, links = plan_destinations(active, names)
+        for link, target in links.items():
+            if target not in copies or not link.is_symlink() or os.path.lexists(baseline_path(link)):
+                raise DeployError(f"unverified link preserved: {link}")
+            print(f"- {link} -> {target}")
+        removals = {}
+        for dst, name in copies.items():
+            marker = baseline_path(dst)
+            baseline = read_baseline(marker)
+            if not dst.exists() and baseline is None:
+                continue
+            local = local_tree(dst, include_cache=True)
+            if baseline != fingerprint(old[name]) or drift(old[name], local):
+                raise DeployError(f"CONFLICT: local or unverified content preserved: {dst}")
+            removals[dst] = local
+            print(f"- {dst} and {marker.name}")
+        if not links and not removals:
+            print("already retired: " + ", ".join(names))
+            return 0
+        if check:
+            return int(not pending_ok)
+        for link, target in links.items():
+            if not link.is_symlink() or link.resolve(strict=True) != target:
+                raise DeployError(f"link changed during retirement: {link}")
+            link.unlink()
+        for dst, local in removals.items():
+            safe_replace_dir(None, dst, local)
+            baseline_path(dst).unlink()
+    except (OSError, RuntimeError, subprocess.CalledProcessError, tarfile.TarError) as exc:
+        print(f"ERROR: {exc}")
+        return 1
+    return 0
 
 
 def deploy(
@@ -532,24 +587,27 @@ def main() -> int:
     ap.add_argument("--check", action="store_true", help="report drift only; exit 1 when any target differs")
     ap.add_argument("--target", action="append", type=Path, help="explicit target skill root(s) (implies --skills-only)")
     ap.add_argument("--skill", action="append", choices=SKILLS, help="sync only the selected skill(s); repeatable")
+    ap.add_argument("--retire-skill", action="append", help="remove an unchanged skill deleted since --base; repeatable")
     ap.add_argument("--global-item", action="append", help="sync only selected global group(s) or repo-relative path(s); repeatable")
     ap.add_argument("--revision", default="HEAD", help="use the same approved commit ID for preview and deployment")
-    ap.add_argument("--base", help="previously verified full commit for clients without a sync baseline")
+    ap.add_argument("--base", help="previous full commit for baseline recovery or explicit skill retirement")
     ap.add_argument("--verbose", action="store_true", help="list individual skill file differences")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--skills-only", action="store_true", help=f"sync only the {len(SKILLS)} managed skill folders")
     mode.add_argument("--global-only", action="store_true", help="sync only Codex roles and enabled AGENTS.md")
     args = ap.parse_args()
-    if args.global_only and (args.target or args.skill):
-        ap.error("--target and --skill cannot be combined with --global-only")
+    if args.global_only and (args.target or args.skill or args.retire_skill):
+        ap.error("skill options cannot be combined with --global-only")
+    if args.retire_skill and args.skill:
+        ap.error("--retire-skill cannot be combined with --skill")
     if args.global_item and (args.skills_only or args.target):
         ap.error("--global-item cannot be combined with --skills-only or --target")
 
-    run_skills = (not args.global_only) and (
+    run_skills = (not args.global_only) and not args.retire_skill and (
         args.skills_only or bool(args.target) or bool(args.skill) or not args.global_item
     )
     run_global = (not args.skills_only) and (not args.target) and (
-        args.global_only or bool(args.global_item) or not args.skill
+        args.global_only or bool(args.global_item) or not (args.skill or args.retire_skill)
     )
 
     try:
@@ -568,6 +626,8 @@ def main() -> int:
             rc |= deploy(args.target, skills=args.skill, verbose=args.verbose or pending_ok, **options)
         if run_global and (not rc or check):
             rc |= deploy_global(items=args.global_item, **options)
+        if args.retire_skill and (not rc or check):
+            rc |= retire_skills(args.target, args.retire_skill, **options)
         return rc
 
     if args.check:
