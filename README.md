@@ -37,7 +37,7 @@ $revision = git rev-parse --verify HEAD
 python -B scripts/deploy.py --revision "$revision" --check --verbose
 ```
 
-[总验收](scripts/verify.py)运行 Ruff 无缓存静态检查和全模块单测，包含[技能审计](scripts/audit_skills.py)与[本地链接检查](scripts/check_links.py)。本机 `dev` 工具由 `D:\code\envs` 独立维护。
+[总验收](scripts/verify.py)运行 Ruff 无缓存静态检查和全模块单测，包含[技能审计](scripts/audit_skills.py)（校验策略、结构与本地相对链接）。本机 `dev` 工具由 `D:\code\envs` 独立维护。
 
 **预览不会写入，去掉 `--check` 会改变本机安装。** [分发脚本](scripts/deploy.py)预览返回 0 表示一致，1 可能是待同步、冲突或错误。获准同步后沿用同一完整哈希和范围，只移除 `--check`，写入后再预览。脚本在仓外临时副本运行该提交的总验收并预检所选目标，失败或存在冲突时不写入。
 
@@ -53,12 +53,6 @@ python -B scripts/deploy.py --revision "$revision" --check --verbose
 <summary>排查技能没有生效或行为退步</summary>
 
 Codex 使用 `$技能名`，Antigravity 使用 `/技能名`。`0-*` 工作流只在点名时加载，`me-ui` 与 `me-tools` 按需加载。按[触发示例](evals/triggers.md)核实新会话实际加载路径、产物和未授权副作用。
-
-[回放评分](evals/run_replay.py)只检查外部证据，`python -B evals/run_replay.py --scope sdd --dry-run` 仅核对清单。模型、客户端或工作流有重大变化时，固定任务与环境在隔离副本同条件对照复测。
-
-```powershell
-python -B evals/run_replay.py --repo <候选仓库> --evidence <候选证据> --baseline-repo <基线仓库> --baseline-evidence <基线证据>
-```
 
 </details>
 

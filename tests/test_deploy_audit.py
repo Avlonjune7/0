@@ -37,12 +37,12 @@ def make_audit_skills(root: Path) -> None:
 
 def make_audit_repo(repo: Path):
     make_audit_skills(repo / "skills")
-    entries = ("AGENTS.md", "global/AGENTS.md", "evals/triggers.md", "evals/replay_cases.jsonl", "scripts/deploy.py")
+    entries = ("AGENTS.md", "global/AGENTS.md", "evals/triggers.md", "scripts/deploy.py")
     for rel in entries:
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(WORKSPACE / rel, repo / rel)
-    for helper in ("scripts/audit_skills.py", "scripts/check_links.py", "scripts/skill_catalog.py",
-                   "scripts/verify.py", "agents/reviewer.toml", "evals/run_replay.py", "LICENSE"):
+    for helper in ("scripts/audit_skills.py", "scripts/skill_catalog.py",
+                   "scripts/verify.py", "agents/reviewer.toml", "LICENSE"):
         (repo / helper).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(WORKSPACE / helper, repo / helper)
     (repo / "README.md").write_text("# 安装与维护\n", encoding="utf-8")
@@ -236,7 +236,6 @@ class DeployAuditTest(unittest.TestCase):
             with (target / "0-plan" / "SKILL.md").open("a", encoding="utf-8") as entry:
                 entry.write("\n[bad](missing.md)\n")
             self.assertTrue(any("broken links" in e for e in audit_mod.audit(target)))
-            self.assertTrue(any("missing link checker" in e for e in audit_mod.audit(target, checker=root / "absent.py")))
 
     def test_audit_rejects_unverified_only(self):
         with TemporaryDirectory() as tmp:
