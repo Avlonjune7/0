@@ -3,7 +3,6 @@
 - **Slug**: `anti-design`
 - **类型**: visual · **分类**: expressive
 - **关键词**: brutalism、anti-design、raw、experimental、bold、punk、rebellious
-- **在线 Demo**: https://www.stylekit.top/zh/styles/anti-design
 
 ## 定位与设计哲学
 

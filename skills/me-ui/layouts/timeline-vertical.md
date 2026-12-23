@@ -3,7 +3,6 @@
 - **Slug**: `timeline-vertical`
 - **类型**: layout · **分类**: minimal
 - **关键词**: 时间线、历程、里程碑、流程、步骤、进度
-- **在线 Demo**: https://www.stylekit.top/zh/styles/timeline-vertical
 
 ## 定位与设计哲学
 

@@ -3,7 +3,6 @@
 - **Slug**: `victorian-botanical`
 - **类型**: visual · **分类**: retro
 - **关键词**: 维多利亚、植物、插画、花卉、自然、线描、博物馆
-- **在线 Demo**: https://www.stylekit.top/zh/styles/victorian-botanical
 
 ## 定位与设计哲学
 

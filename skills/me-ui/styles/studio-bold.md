@@ -3,7 +3,6 @@
 - **Slug**: `studio-bold`
 - **类型**: visual · **分类**: modern
 - **关键词**: 工作室、创意、作品集、代理、品牌、项目展示、大胆、现代
-- **在线 Demo**: https://www.stylekit.top/zh/styles/studio-bold
 
 ## 定位与设计哲学
 

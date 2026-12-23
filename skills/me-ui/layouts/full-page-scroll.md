@@ -3,7 +3,6 @@
 - **Slug**: `full-page-scroll`
 - **类型**: layout · **分类**: expressive
 - **关键词**: 全屏、滚动、沉浸式、场景、品牌、故事
-- **在线 Demo**: https://www.stylekit.top/zh/styles/full-page-scroll
 
 ## 定位与设计哲学
 

@@ -3,7 +3,6 @@
 - **Slug**: `ink-wash`
 - **类型**: visual · **分类**: minimal
 - **关键词**: 水墨、国画、留白、意境、东方、书法、文化、气韵
-- **在线 Demo**: https://www.stylekit.top/zh/styles/ink-wash
 
 ## 定位与设计哲学
 

@@ -3,7 +3,6 @@
 - **Slug**: `cottagecore`
 - **类型**: visual · **分类**: retro
 - **关键词**: 田园、乡村、花卉、手工、温馨、自然
-- **在线 Demo**: https://www.stylekit.top/zh/styles/cottagecore
 
 ## 定位与设计哲学
 

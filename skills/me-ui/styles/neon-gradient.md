@@ -3,7 +3,6 @@
 - **Slug**: `neon-gradient`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 霓虹、渐变、深色、发光、科技、SaaS、年轻化
-- **在线 Demo**: https://www.stylekit.top/zh/styles/neon-gradient
 
 ## 定位与设计哲学
 

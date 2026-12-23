@@ -3,7 +3,6 @@
 - **Slug**: `developer-terminal`
 - **类型**: visual · **分类**: modern
 - **关键词**: 终端、命令行、CLI、开发者、等宽字体、terminal
-- **在线 Demo**: https://www.stylekit.top/zh/styles/developer-terminal
 
 ## 定位与设计哲学
 

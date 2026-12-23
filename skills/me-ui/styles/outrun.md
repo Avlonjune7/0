@@ -3,7 +3,6 @@
 - **Slug**: `outrun`
 - **类型**: visual · **分类**: retro
 - **关键词**: Outrun、复古未来、霓虹、网格、赛车、80年代
-- **在线 Demo**: https://www.stylekit.top/zh/styles/outrun
 
 ## 定位与设计哲学
 

@@ -3,7 +3,6 @@
 - **Slug**: `memphis`
 - **类型**: visual · **分类**: retro
 - **关键词**: 孟菲斯、几何、撞色、80年代、波普、图案、大胆
-- **在线 Demo**: https://www.stylekit.top/zh/styles/memphis
 
 ## 定位与设计哲学
 

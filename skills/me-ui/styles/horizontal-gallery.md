@@ -3,7 +3,6 @@
 - **Slug**: `horizontal-gallery`
 - **类型**: visual · **分类**: minimal
 - **关键词**: 横滚、画廊、策展、白盒、作品集、留白
-- **在线 Demo**: https://www.stylekit.top/zh/styles/horizontal-gallery
 
 ## 定位与设计哲学
 

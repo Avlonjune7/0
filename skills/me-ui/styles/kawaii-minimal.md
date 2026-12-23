@@ -3,7 +3,6 @@
 - **Slug**: `kawaii-minimal`
 - **类型**: visual · **分类**: minimal
 - **关键词**: 可爱、极简、粉彩、圆润、温柔、日系、卡哇伊
-- **在线 Demo**: https://www.stylekit.top/zh/styles/kawaii-minimal
 
 ## 定位与设计哲学
 

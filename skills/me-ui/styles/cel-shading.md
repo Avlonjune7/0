@@ -3,7 +3,6 @@
 - **Slug**: `cel-shading`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 赛璐璐、卡通、轮廓线、平面阴影、动画、游戏、toon、bold
-- **在线 Demo**: https://www.stylekit.top/zh/styles/cel-shading
 
 ## 定位与设计哲学
 

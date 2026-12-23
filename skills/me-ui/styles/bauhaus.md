@@ -3,7 +3,6 @@
 - **Slug**: `bauhaus`
 - **类型**: visual · **分类**: modern
 - **关键词**: 包豪斯、功能主义、几何、原色、现代主义、极简
-- **在线 Demo**: https://www.stylekit.top/zh/styles/bauhaus
 
 ## 定位与设计哲学
 

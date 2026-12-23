@@ -3,7 +3,6 @@
 - **Slug**: `witchcore`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 巫术、神秘、塔罗、月相、水晶、符文、暗黑
-- **在线 Demo**: https://www.stylekit.top/zh/styles/witchcore
 
 ## 定位与设计哲学
 

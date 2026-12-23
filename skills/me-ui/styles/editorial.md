@@ -3,7 +3,6 @@
 - **Slug**: `editorial`
 - **类型**: visual · **分类**: minimal
 - **关键词**: 杂志排版、衬线字体、优雅留白、网格系统、极简主义
-- **在线 Demo**: https://www.stylekit.top/zh/styles/editorial
 
 ## 定位与设计哲学
 

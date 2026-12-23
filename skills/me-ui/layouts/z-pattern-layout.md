@@ -3,7 +3,6 @@
 - **Slug**: `z-pattern-layout`
 - **类型**: layout · **分类**: modern
 - **关键词**: Z型、着陆页、营销、视觉引导、CTA、扫描路径
-- **在线 Demo**: https://www.stylekit.top/zh/styles/z-pattern-layout
 
 ## 定位与设计哲学
 

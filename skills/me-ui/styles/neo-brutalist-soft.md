@@ -3,7 +3,6 @@
 - **Slug**: `neo-brutalist-soft`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 柔和野兽派、温和对比、浅色阴影、细边框、淡彩
-- **在线 Demo**: https://www.stylekit.top/zh/styles/neo-brutalist-soft
 
 ## 定位与设计哲学
 

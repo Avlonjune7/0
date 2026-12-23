@@ -3,7 +3,6 @@
 - **Slug**: `constructivism`
 - **类型**: visual · **分类**: retro
 - **关键词**: 构成主义、苏联、海报、几何、宣传、对角线
-- **在线 Demo**: https://www.stylekit.top/zh/styles/constructivism
 
 ## 定位与设计哲学
 

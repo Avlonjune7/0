@@ -3,7 +3,6 @@
 - **Slug**: `acid-graphics`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 酸性、迷幻、荧光、扭曲、液态、锐舞
-- **在线 Demo**: https://www.stylekit.top/zh/styles/acid-graphics
 
 ## 定位与设计哲学
 

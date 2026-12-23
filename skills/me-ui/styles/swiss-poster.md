@@ -3,7 +3,6 @@
 - **Slug**: `swiss-poster`
 - **类型**: visual · **分类**: modern
 - **关键词**: 海报、大字体、网格、实验排版、国际主义、平面设计
-- **在线 Demo**: https://www.stylekit.top/zh/styles/swiss-poster
 
 ## 定位与设计哲学
 

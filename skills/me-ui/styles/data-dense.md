@@ -3,7 +3,6 @@
 - **Slug**: `data-dense`
 - **类型**: visual · **分类**: modern
 - **关键词**: 后台管理、数据表格、高密度、管理面板、运营、admin
-- **在线 Demo**: https://www.stylekit.top/zh/styles/data-dense
 
 ## 定位与设计哲学
 

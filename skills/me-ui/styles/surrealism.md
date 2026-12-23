@@ -3,7 +3,6 @@
 - **Slug**: `surrealism`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 超现实、梦境、潜意识、达利、马格里特、奇幻
-- **在线 Demo**: https://www.stylekit.top/zh/styles/surrealism
 
 ## 定位与设计哲学
 

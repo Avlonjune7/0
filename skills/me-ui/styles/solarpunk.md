@@ -3,7 +3,6 @@
 - **Slug**: `solarpunk`
 - **类型**: visual · **分类**: modern
 - **关键词**: 太阳朋克、生态未来、可持续、绿色科技、乌托邦、自然
-- **在线 Demo**: https://www.stylekit.top/zh/styles/solarpunk
 
 ## 定位与设计哲学
 

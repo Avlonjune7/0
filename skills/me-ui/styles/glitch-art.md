@@ -3,7 +3,6 @@
 - **Slug**: `glitch-art`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 故障、像素、RGB分离、扫描线、数字损坏、错位、glitch
-- **在线 Demo**: https://www.stylekit.top/zh/styles/glitch-art
 
 ## 定位与设计哲学
 

@@ -3,7 +3,6 @@
 - **Slug**: `korean-minimal`
 - **类型**: visual · **分类**: minimal
 - **关键词**: 韩式、极简、K-beauty、留白、粉彩、克制、精致
-- **在线 Demo**: https://www.stylekit.top/zh/styles/korean-minimal
 
 ## 定位与设计哲学
 

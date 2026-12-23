@@ -3,7 +3,6 @@
 - **Slug**: `immersive-photo`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 沉浸、摄影、全幅、大图、遮罩、Ken Burns
-- **在线 Demo**: https://www.stylekit.top/zh/styles/immersive-photo
 
 ## 定位与设计哲学
 

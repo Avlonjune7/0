@@ -3,7 +3,6 @@
 - **Slug**: `cyberpunk-neon`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 赛博朋克、霓虹、未来、发光、游戏、科技
-- **在线 Demo**: https://www.stylekit.top/zh/styles/cyberpunk-neon
 
 ## 定位与设计哲学
 

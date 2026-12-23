@@ -3,7 +3,6 @@
 - **Slug**: `material-design`
 - **类型**: visual · **分类**: modern
 - **关键词**: Material、Google、层次、动效、海拔、涟漪、卡片
-- **在线 Demo**: https://www.stylekit.top/zh/styles/material-design
 
 ## 定位与设计哲学
 

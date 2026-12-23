@@ -3,7 +3,6 @@
 - **Slug**: `holographic`
 - **类型**: visual · **分类**: expressive
 - **关键词**: holographic、iridescent、rainbow、prismatic、gradient、spectrum、foil、全息、虹彩、棱镜
-- **在线 Demo**: https://www.stylekit.top/zh/styles/holographic
 
 ## 定位与设计哲学
 

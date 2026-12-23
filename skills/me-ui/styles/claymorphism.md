@@ -3,7 +3,6 @@
 - **Slug**: `claymorphism`
 - **类型**: visual · **分类**: modern
 - **关键词**: 粘土、3D、可爱、柔软、圆润、儿童、趣味
-- **在线 Demo**: https://www.stylekit.top/zh/styles/claymorphism
 
 ## 定位与设计哲学
 

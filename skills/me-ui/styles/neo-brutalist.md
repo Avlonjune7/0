@@ -3,7 +3,6 @@
 - **Slug**: `neo-brutalist`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 粗边框、硬阴影、无圆角、高对比、功能主义、柔和野兽派、俏皮野兽派
-- **在线 Demo**: https://www.stylekit.top/zh/styles/neo-brutalist
 
 ## 定位与设计哲学
 

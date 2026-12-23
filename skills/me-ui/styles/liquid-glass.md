@@ -3,7 +3,6 @@
 - **Slug**: `liquid-glass`
 - **类型**: visual · **分类**: modern
 - **关键词**: 液态玻璃、流动玻璃、Apple、透明材质、光学折射、浮动导航、回弹
-- **在线 Demo**: https://www.stylekit.top/zh/styles/liquid-glass
 
 ## 定位与设计哲学
 

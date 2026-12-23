@@ -3,7 +3,6 @@
 - **Slug**: `watercolor-style`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 水彩、渐变、柔和、纸张、艺术、流动、诗意
-- **在线 Demo**: https://www.stylekit.top/zh/styles/watercolor-style
 
 ## 定位与设计哲学
 

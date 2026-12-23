@@ -3,7 +3,6 @@
 - **Slug**: `tropical-paradise`
 - **类型**: visual · **分类**: modern
 - **关键词**: 热带、天堂、棕榈、花卉、阳光、度假、明快
-- **在线 Demo**: https://www.stylekit.top/zh/styles/tropical-paradise
 
 ## 定位与设计哲学
 

@@ -3,7 +3,6 @@
 - **Slug**: `magic-circle`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 魔法阵、符文、神秘、奇幻、光效、几何、魔法
-- **在线 Demo**: https://www.stylekit.top/zh/styles/magic-circle
 
 ## 定位与设计哲学
 

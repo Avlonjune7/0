@@ -3,7 +3,6 @@
 - **Slug**: `f-pattern-layout`
 - **类型**: layout · **分类**: modern
 - **关键词**: F型、眼动、内容优先、扫描、阅读、博客、新闻
-- **在线 Demo**: https://www.stylekit.top/zh/styles/f-pattern-layout
 
 ## 定位与设计哲学
 

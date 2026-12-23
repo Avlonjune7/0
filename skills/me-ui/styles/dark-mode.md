@@ -3,7 +3,6 @@
 - **Slug**: `dark-mode`
 - **类型**: visual · **分类**: modern
 - **关键词**: 暗黑、深色、夜间、开发、专业、护眼
-- **在线 Demo**: https://www.stylekit.top/zh/styles/dark-mode
 
 ## 定位与设计哲学
 

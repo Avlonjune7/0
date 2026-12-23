@@ -3,7 +3,6 @@
 - **Slug**: `parallax-sections`
 - **类型**: layout · **分类**: modern
 - **关键词**: 视差、滚动、深度、层次、沉浸、固定背景、全屏
-- **在线 Demo**: https://www.stylekit.top/zh/styles/parallax-sections
 
 ## 定位与设计哲学
 

@@ -3,7 +3,6 @@
 - **Slug**: `frutiger-aero`
 - **类型**: visual · **分类**: retro
 - **关键词**: aero glass、translucent、sky blue、glossy、Vista、Y2K、nature、bubbles
-- **在线 Demo**: https://www.stylekit.top/zh/styles/frutiger-aero
 
 ## 定位与设计哲学
 

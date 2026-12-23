@@ -3,7 +3,6 @@
 - **Slug**: `retro-vintage`
 - **类型**: visual · **分类**: retro
 - **关键词**: 复古、怀旧、老式、手工、咖啡馆、独立、文艺
-- **在线 Demo**: https://www.stylekit.top/zh/styles/retro-vintage
 
 ## 定位与设计哲学
 

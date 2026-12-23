@@ -3,7 +3,6 @@
 - **Slug**: `medieval-manuscript`
 - **类型**: visual · **分类**: retro
 - **关键词**: 中世纪、手抄本、泥金、花体、羊皮纸、哥特字体、装饰
-- **在线 Demo**: https://www.stylekit.top/zh/styles/medieval-manuscript
 
 ## 定位与设计哲学
 

@@ -3,7 +3,6 @@
 - **Slug**: `vhs-aesthetic`
 - **类型**: visual · **分类**: retro
 - **关键词**: vhs、retro、glitch、scanlines、nostalgia、80s、cassette、analog
-- **在线 Demo**: https://www.stylekit.top/zh/styles/vhs-aesthetic
 
 ## 定位与设计哲学
 

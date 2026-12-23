@@ -3,7 +3,6 @@
 - **Slug**: `glassmorphism`
 - **类型**: visual · **分类**: modern
 - **关键词**: 毛玻璃、透明、模糊、现代、层叠
-- **在线 Demo**: https://www.stylekit.top/zh/styles/glassmorphism
 
 ## 定位与设计哲学
 

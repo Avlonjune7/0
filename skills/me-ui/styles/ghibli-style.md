@@ -3,7 +3,6 @@
 - **Slug**: `ghibli-style`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 吉卜力、宫崎骏、手绘、治愈、自然、梦幻、动画
-- **在线 Demo**: https://www.stylekit.top/zh/styles/ghibli-style
 
 ## 定位与设计哲学
 

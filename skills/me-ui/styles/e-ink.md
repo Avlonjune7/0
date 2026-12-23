@@ -3,7 +3,6 @@
 - **Slug**: `e-ink`
 - **类型**: visual · **分类**: modern
 - **关键词**: 电子纸、灰阶界面、阅读清单、点阵纹理、纸张背景、设备状态、墨色排版
-- **在线 Demo**: https://www.stylekit.top/zh/styles/e-ink
 
 ## 定位与设计哲学
 

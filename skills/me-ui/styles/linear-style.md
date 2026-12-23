@@ -3,7 +3,6 @@
 - **Slug**: `linear-style`
 - **类型**: visual · **分类**: minimal
 - **关键词**: Linear、极简、暗色、开发者、精确、工具
-- **在线 Demo**: https://www.stylekit.top/zh/styles/linear-style
 
 ## 定位与设计哲学
 

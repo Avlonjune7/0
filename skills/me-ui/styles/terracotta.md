@@ -3,7 +3,6 @@
 - **Slug**: `terracotta`
 - **类型**: visual · **分类**: minimal
 - **关键词**: 赤陶、大地色、地中海、暖调、手工、陶土、自然、温暖
-- **在线 Demo**: https://www.stylekit.top/zh/styles/terracotta
 
 ## 定位与设计哲学
 

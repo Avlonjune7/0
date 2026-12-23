@@ -3,7 +3,6 @@
 - **Slug**: `soft-ui`
 - **类型**: visual · **分类**: modern
 - **关键词**: 柔和、圆润、友好、消费类、App、社交、生活服务
-- **在线 Demo**: https://www.stylekit.top/zh/styles/soft-ui
 
 ## 定位与设计哲学
 

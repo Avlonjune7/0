@@ -3,7 +3,6 @@
 - **Slug**: `neon-samurai`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 霓虹武士、赛博武士、日本、霓虹、传统融合、动作
-- **在线 Demo**: https://www.stylekit.top/zh/styles/neon-samurai
 
 ## 定位与设计哲学
 

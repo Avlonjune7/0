@@ -3,7 +3,6 @@
 - **Slug**: `dashboard-layout`
 - **类型**: layout · **分类**: modern
 - **关键词**: 仪表盘、数据、面板、图表、监控、后台、分析
-- **在线 Demo**: https://www.stylekit.top/zh/styles/dashboard-layout
 
 ## 定位与设计哲学
 

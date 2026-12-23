@@ -3,7 +3,6 @@
 - **Slug**: `pop-art`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 波普艺术、半调网点、大胆色彩、流行文化、漫画风格、沃霍尔
-- **在线 Demo**: https://www.stylekit.top/zh/styles/pop-art
 
 ## 定位与设计哲学
 

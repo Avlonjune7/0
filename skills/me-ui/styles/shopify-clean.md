@@ -3,7 +3,6 @@
 - **Slug**: `shopify-clean`
 - **类型**: visual · **分类**: modern
 - **关键词**: 电商、独立站、产品展示、购物车、DTC、Shopify
-- **在线 Demo**: https://www.stylekit.top/zh/styles/shopify-clean
 
 ## 定位与设计哲学
 

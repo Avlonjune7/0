@@ -3,7 +3,6 @@
 - **Slug**: `paper-craft`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 纸艺、剪纸、手作、层叠、阴影、创意、质感
-- **在线 Demo**: https://www.stylekit.top/zh/styles/paper-craft
 
 ## 定位与设计哲学
 

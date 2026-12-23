@@ -3,7 +3,6 @@
 - **Slug**: `oversized-typography`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 超大字体、巨字排版、作品集、fluid typography、clamp、marquee
-- **在线 Demo**: https://www.stylekit.top/zh/styles/oversized-typography
 
 ## 定位与设计哲学
 

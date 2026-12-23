@@ -3,7 +3,6 @@
 - **Slug**: `gothic-lolita`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 哥特萝莉、蕾丝、玫瑰、维多利亚、暗黑、少女
-- **在线 Demo**: https://www.stylekit.top/zh/styles/gothic-lolita
 
 ## 定位与设计哲学
 

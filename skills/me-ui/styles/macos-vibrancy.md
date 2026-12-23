@@ -3,7 +3,6 @@
 - **Slug**: `macos-vibrancy`
 - **类型**: visual · **分类**: modern
 - **关键词**: macOS、原生、暗色、毛玻璃、桌面、vibrancy、侧边栏
-- **在线 Demo**: https://www.stylekit.top/zh/styles/macos-vibrancy
 
 ## 定位与设计哲学
 

@@ -3,7 +3,6 @@
 - **Slug**: `monochrome`
 - **类型**: visual · **分类**: minimal
 - **关键词**: 单色、黑白、灰阶、极简、无色彩、高级感、摄影、建筑
-- **在线 Demo**: https://www.stylekit.top/zh/styles/monochrome
 
 ## 定位与设计哲学
 

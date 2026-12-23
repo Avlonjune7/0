@@ -3,7 +3,6 @@
 - **Slug**: `vaporwave`
 - **类型**: visual · **分类**: retro
 - **关键词**: 蒸汽波、复古未来、霓虹、80年代、故障艺术、赛博、合成波、赛博朋克、vaporwave、synthwave、cyberpunk
-- **在线 Demo**: https://www.stylekit.top/zh/styles/vaporwave
 
 ## 定位与设计哲学
 

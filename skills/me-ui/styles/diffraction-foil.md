@@ -3,7 +3,6 @@
 - **Slug**: `diffraction-foil`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 镭射、烫印、衍射光栅、全息箔、收藏卡、防伪、WebGL、光谱、指针光源
-- **在线 Demo**: https://www.stylekit.top/zh/styles/diffraction-foil
 
 ## 定位与设计哲学
 

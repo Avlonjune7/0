@@ -3,7 +3,6 @@
 - **Slug**: `cyber-anime`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 赛博动漫、科幻UI、全息、霓虹、动漫、未来
-- **在线 Demo**: https://www.stylekit.top/zh/styles/cyber-anime
 
 ## 定位与设计哲学
 

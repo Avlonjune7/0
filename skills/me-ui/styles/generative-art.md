@@ -3,7 +3,6 @@
 - **Slug**: `generative-art`
 - **类型**: visual · **分类**: expressive
 - **关键词**: generative、algorithmic、procedural、noise、particles、fractal、code art、creative coding、生成艺术、算法、程序化
-- **在线 Demo**: https://www.stylekit.top/zh/styles/generative-art
 
 ## 定位与设计哲学
 

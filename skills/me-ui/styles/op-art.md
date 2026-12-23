@@ -3,7 +3,6 @@
 - **Slug**: `op-art`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 光学、幻觉、视觉、运动感、几何、黑白、振动
-- **在线 Demo**: https://www.stylekit.top/zh/styles/op-art
 
 ## 定位与设计哲学
 

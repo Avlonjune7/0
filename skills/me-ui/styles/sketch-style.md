@@ -3,7 +3,6 @@
 - **Slug**: `sketch-style`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 手绘、铅笔、素描、纸张、手写、涂鸦、不规则
-- **在线 Demo**: https://www.stylekit.top/zh/styles/sketch-style
 
 ## 定位与设计哲学
 

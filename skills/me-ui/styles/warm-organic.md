@@ -3,7 +3,6 @@
 - **Slug**: `warm-organic`
 - **类型**: visual · **分类**: minimal
 - **关键词**: 有机、温暖、自然、大地色、陶土、作品集、手工、建筑师
-- **在线 Demo**: https://www.stylekit.top/zh/styles/warm-organic
 
 ## 定位与设计哲学
 

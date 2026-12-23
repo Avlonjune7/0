@@ -3,7 +3,6 @@
 - **Slug**: `parallax-editorial`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 视差、杂志、编辑排版、景深、滚动、首字下沉
-- **在线 Demo**: https://www.stylekit.top/zh/styles/parallax-editorial
 
 ## 定位与设计哲学
 
@@ -84,12 +83,7 @@
 - 沙色 #C9BBA0 用于分隔线／次要装饰
 
 ### 字体
-标题使用衬线展示字体（推荐 Fraunces 或 Playfair Display）：
-```html
-<link rel="stylesheet" href="https://fonts.loli.net/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..600&display=swap" />
-```
-标题 font-family: "Fraunces", Georgia, serif；正文可用同一字族，或搭配一款人文风格无衬线字体。
-（fonts.googleapis.com 同样可用；loli.net 是它的国内镜像，方便中国大陆访问。）
+标题优先用本地衬线展示字体，字体栈为 `"Fraunces", "Playfair Display", Georgia, serif`。正文可沿用同一字族，或搭配人文风格无衬线字体。
 
 ### 视差引擎（招牌，rAF 节流）
 给每个视差层标记 data-parallax="速率"（0.1-0.5），用一个共享的 rAF 循环统一更新：

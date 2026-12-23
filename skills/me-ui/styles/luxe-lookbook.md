@@ -3,7 +3,6 @@
 - **Slug**: `luxe-lookbook`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 奢华、时装、画册、高级定制、编辑排版、衬线、留白、瓷白、哑光金、极简奢侈、maison、lookbook
-- **在线 Demo**: https://www.stylekit.top/zh/styles/luxe-lookbook
 
 ## 定位与设计哲学
 
@@ -271,9 +270,7 @@ io.observe(v);
   --ll-serif: "Playfair Display", "Times New Roman", Georgia, serif;
 }
 
-/* Load the Didone display face from the CN mirror */
-@import url("https://fonts.loli.net/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..700&display=swap");
-
+/* Use local Playfair Display when available, with the system serif fallbacks above. */
 .ll-display {
   font-family: var(--ll-serif);
   letter-spacing: -0.01em;

@@ -3,7 +3,6 @@
 - **Slug**: `shader-gradient`
 - **类型**: visual · **分类**: modern
 - **关键词**: shader、webgl、gradient、mesh gradient、fragment shader、living background、iridescent、着色器、渐变、流体渐变、网格渐变、首屏背景、高端 SaaS
-- **在线 Demo**: https://www.stylekit.top/zh/styles/shader-gradient
 
 ## 定位与设计哲学
 

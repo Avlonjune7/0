@@ -3,7 +3,6 @@
 - **Slug**: `film-noir`
 - **类型**: visual · **分类**: retro
 - **关键词**: 黑色电影、明暗对比、光影、戏剧、复古、神秘、高对比
-- **在线 Demo**: https://www.stylekit.top/zh/styles/film-noir
 
 ## 定位与设计哲学
 

@@ -3,7 +3,6 @@
 - **Slug**: `indian-festive`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 印度、排灯节、色彩节、曼荼罗、金色、宝石色、节庆
-- **在线 Demo**: https://www.stylekit.top/zh/styles/indian-festive
 
 ## 定位与设计哲学
 

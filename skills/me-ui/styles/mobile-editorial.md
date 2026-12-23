@@ -3,7 +3,6 @@
 - **Slug**: `mobile-editorial`
 - **类型**: visual · **分类**: minimal
 - **关键词**: 移动编辑、手机应用、杂志排版、内容社区、衬线标题、暖纸张
-- **在线 Demo**: https://www.stylekit.top/zh/styles/mobile-editorial
 
 ## 定位与设计哲学
 

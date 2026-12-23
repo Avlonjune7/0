@@ -3,7 +3,6 @@
 - **Slug**: `kinetic-typography`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 动态排印、可变字体、文字动画、跑马灯、动效
-- **在线 Demo**: https://www.stylekit.top/zh/styles/kinetic-typography
 
 ## 定位与设计哲学
 
@@ -83,11 +82,9 @@
 - 唯一强调色 #FF4D00：仅用于主 CTA、关键词、悬停反馈
 
 ### 可变字体引擎
-```html
-<link rel="stylesheet" href="https://fonts.loli.net/css2?family=Anybody:wdth,wght@50..150,100..900&display=swap" />
-```
+使用项目本地的 Anybody 可变字体（wdth 50–150，wght 100–900）。缺少对应字轴时保留静态字形和遮罩入场。
+
 展示字体栈：font-family: "Anybody", Archivo, ui-sans-serif, sans-serif
-（fonts.googleapis.com 同样可用；loli.net 是它的国内镜像，方便中国大陆访问）
 
 ### 遮罩上升入场（招牌）
 ```html

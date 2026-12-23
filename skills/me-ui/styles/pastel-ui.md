@@ -3,7 +3,6 @@
 - **Slug**: `pastel-ui`
 - **类型**: visual · **分类**: modern
 - **关键词**: 粉彩、手机应用、社区、柔和、高可读性、圆角卡片、快捷反馈
-- **在线 Demo**: https://www.stylekit.top/zh/styles/pastel-ui
 
 ## 定位与设计哲学
 

@@ -3,7 +3,6 @@
 - **Slug**: `gallery-dark`
 - **类型**: visual · **分类**: minimal
 - **关键词**: 摄影、画廊、暗色、作品集、全出血、大图、极简、视觉艺术家
-- **在线 Demo**: https://www.stylekit.top/zh/styles/gallery-dark
 
 ## 定位与设计哲学
 

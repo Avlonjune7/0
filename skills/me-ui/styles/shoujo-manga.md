@@ -3,7 +3,6 @@
 - **Slug**: `shoujo-manga`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 少女漫画、樱花、闪光、花瓣、爱心、浪漫、柔美
-- **在线 Demo**: https://www.stylekit.top/zh/styles/shoujo-manga
 
 ## 定位与设计哲学
 

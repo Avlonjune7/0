@@ -3,7 +3,6 @@
 - **Slug**: `magazine-grid`
 - **类型**: layout · **分类**: modern
 - **关键词**: 杂志、多栏、新闻、博客、内容、网格
-- **在线 Demo**: https://www.stylekit.top/zh/styles/magazine-grid
 
 ## 定位与设计哲学
 

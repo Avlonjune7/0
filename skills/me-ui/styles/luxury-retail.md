@@ -3,7 +3,6 @@
 - **Slug**: `luxury-retail`
 - **类型**: visual · **分类**: modern
 - **关键词**: 奢侈品、高端、品牌、零售、大留白、衬线
-- **在线 Demo**: https://www.stylekit.top/zh/styles/luxury-retail
 
 ## 定位与设计哲学
 

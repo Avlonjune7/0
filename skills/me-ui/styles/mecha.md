@@ -3,7 +3,6 @@
 - **Slug**: `mecha`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 机甲、高达、军事、钢铁、机械、工业
-- **在线 Demo**: https://www.stylekit.top/zh/styles/mecha
 
 ## 定位与设计哲学
 

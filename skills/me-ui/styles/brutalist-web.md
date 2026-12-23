@@ -3,7 +3,6 @@
 - **Slug**: `brutalist-web`
 - **类型**: visual · **分类**: minimal
 - **关键词**: 粗野主义、原始、低保真、系统字体、90年代、反设计、内容优先
-- **在线 Demo**: https://www.stylekit.top/zh/styles/brutalist-web
 
 ## 定位与设计哲学
 

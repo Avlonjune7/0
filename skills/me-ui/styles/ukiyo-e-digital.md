@@ -3,7 +3,6 @@
 - **Slug**: `ukiyo-e-digital`
 - **类型**: visual · **分类**: retro
 - **关键词**: 浮世绘、版画、日本、扁平色块、线描、葛饰北斋
-- **在线 Demo**: https://www.stylekit.top/zh/styles/ukiyo-e-digital
 
 ## 定位与设计哲学
 

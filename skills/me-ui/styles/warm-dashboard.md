@@ -3,7 +3,6 @@
 - **Slug**: `warm-dashboard`
 - **类型**: visual · **分类**: modern
 - **关键词**: 暖色、仪表盘、珊瑚色、赤陶、奶油白、数据可视化、舒适
-- **在线 Demo**: https://www.stylekit.top/zh/styles/warm-dashboard
 
 ## 定位与设计哲学
 

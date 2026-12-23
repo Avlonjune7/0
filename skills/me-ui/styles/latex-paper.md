@@ -3,7 +3,6 @@
 - **Slug**: `latex-paper`
 - **类型**: visual · **分类**: minimal
 - **关键词**: 学术、论文、LaTeX、排版、定理环境、编号公式、booktabs、参考文献
-- **在线 Demo**: https://www.stylekit.top/zh/styles/latex-paper
 
 ## 定位与设计哲学
 

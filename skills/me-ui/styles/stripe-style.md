@@ -3,7 +3,6 @@
 - **Slug**: `stripe-style`
 - **类型**: visual · **分类**: modern
 - **关键词**: Stripe、金融、支付、SaaS、开发者、专业、科技
-- **在线 Demo**: https://www.stylekit.top/zh/styles/stripe-style
 
 ## 定位与设计哲学
 

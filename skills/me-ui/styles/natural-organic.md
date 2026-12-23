@@ -3,7 +3,6 @@
 - **Slug**: `natural-organic`
 - **类型**: visual · **分类**: minimal
 - **关键词**: 自然、有机、大地色、手工、健康、环保、可持续
-- **在线 Demo**: https://www.stylekit.top/zh/styles/natural-organic
 
 ## 定位与设计哲学
 

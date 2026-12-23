@@ -3,7 +3,6 @@
 - **Slug**: `neo-brutalist-playful`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 俏皮野兽派、多彩、倾斜元素、年轻化
-- **在线 Demo**: https://www.stylekit.top/zh/styles/neo-brutalist-playful
 
 ## 定位与设计哲学
 

@@ -3,7 +3,6 @@
 - **Slug**: `jrpg`
 - **类型**: visual · **分类**: expressive
 - **关键词**: JRPG、角色扮演、游戏UI、幻想、魔法、状态面板
-- **在线 Demo**: https://www.stylekit.top/zh/styles/jrpg
 
 ## 定位与设计哲学
 

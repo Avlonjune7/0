@@ -3,7 +3,6 @@
 - **Slug**: `sci-fi-hud`
 - **类型**: visual · **分类**: modern
 - **关键词**: 科幻、HUD、全息、雷达、指挥中心、太空、发光边框、数据流
-- **在线 Demo**: https://www.stylekit.top/zh/styles/sci-fi-hud
 
 ## 定位与设计哲学
 

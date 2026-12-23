@@ -3,7 +3,6 @@
 - **Slug**: `cyber-wafuu`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 赛博和风、数字和风、折纸、日式科技、传统纹样、未来
-- **在线 Demo**: https://www.stylekit.top/zh/styles/cyber-wafuu
 
 ## 定位与设计哲学
 

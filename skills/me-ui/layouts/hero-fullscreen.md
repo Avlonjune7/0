@@ -3,7 +3,6 @@
 - **Slug**: `hero-fullscreen`
 - **类型**: layout · **分类**: expressive
 - **关键词**: 全屏、英雄区、大图、视频、品牌、震撼
-- **在线 Demo**: https://www.stylekit.top/zh/styles/hero-fullscreen
 
 ## 定位与设计哲学
 

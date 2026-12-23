@@ -3,7 +3,6 @@
 - **Slug**: `fresh-market`
 - **类型**: visual · **分类**: modern
 - **关键词**: 生鲜、食品、有机、电商、暖色、自然
-- **在线 Demo**: https://www.stylekit.top/zh/styles/fresh-market
 
 ## 定位与设计哲学
 

@@ -417,7 +417,7 @@ There is no photography. The only image-like elements are:
 
 **`install-snippet`** — the signature install pill
 - Background `{colors.surface-soft}`, text `{colors.ink}` rendered in `{typography.code-md}`, padding `12px 20px`, height `48px`, rounded `{rounded.full}`.
-- Contains the literal `curl -fsSL https://ollama.com/install.sh | sh` install command with a small copy-icon at the right edge. Sits directly below the hero headline as the page's most prominent "CTA."
+- Shows a single-line shell install command with a small copy icon at the right edge. Sits directly below the hero headline as the page's most prominent "CTA."
 
 **`command-tag`** — small inline command chip
 - Background `{colors.surface-soft}`, text `{colors.ink}` in `{typography.code-sm}`, padding `6px 12px`, rounded `{rounded.full}`.
@@ -457,7 +457,7 @@ There is no photography. The only image-like elements are:
 - `{colors.ink}` text with underline. Default decoration is `text-decoration: underline`.
 
 **`link-mute`** — secondary anchor in long-form prose
-- `{colors.body}` text with underline appearing on default — used in FAQ answers ("see [hello@ollama.com](mailto:)") and footer.
+- `{colors.body}` text underlined by default, used for contact links in FAQ answers and the footer.
 
 ### Navigation
 

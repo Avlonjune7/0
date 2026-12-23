@@ -3,7 +3,6 @@
 - **Slug**: `hand-drawn-doodle`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 手绘、涂鸦、插画、不规则、手写、创意
-- **在线 Demo**: https://www.stylekit.top/zh/styles/hand-drawn-doodle
 
 ## 定位与设计哲学
 

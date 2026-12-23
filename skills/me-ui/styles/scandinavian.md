@@ -3,7 +3,6 @@
 - **Slug**: `scandinavian`
 - **类型**: visual · **分类**: minimal
 - **关键词**: 北欧、斯堪的纳维亚、Hygge、木质、自然、温暖、留白、舒适
-- **在线 Demo**: https://www.stylekit.top/zh/styles/scandinavian
 
 ## 定位与设计哲学
 

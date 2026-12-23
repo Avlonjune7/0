@@ -3,7 +3,6 @@
 - **Slug**: `maximalism`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 极繁、华丽、层叠、混搭、饱和、装饰、丰富
-- **在线 Demo**: https://www.stylekit.top/zh/styles/maximalism
 
 ## 定位与设计哲学
 

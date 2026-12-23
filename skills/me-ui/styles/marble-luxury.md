@@ -3,7 +3,6 @@
 - **Slug**: `marble-luxury`
 - **类型**: visual · **分类**: modern
 - **关键词**: 大理石、奢华、金色、高端、纹理、精致、品牌
-- **在线 Demo**: https://www.stylekit.top/zh/styles/marble-luxury
 
 ## 定位与设计哲学
 

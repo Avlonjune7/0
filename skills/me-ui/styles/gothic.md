@@ -3,7 +3,6 @@
 - **Slug**: `gothic`
 - **类型**: visual · **分类**: retro
 - **关键词**: 哥特、暗黑、尖拱、华丽、神秘、中世纪
-- **在线 Demo**: https://www.stylekit.top/zh/styles/gothic
 
 ## 定位与设计哲学
 

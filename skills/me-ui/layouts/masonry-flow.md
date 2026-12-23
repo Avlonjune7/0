@@ -3,7 +3,6 @@
 - **Slug**: `masonry-flow`
 - **类型**: layout · **分类**: modern
 - **关键词**: 瀑布流、Pinterest、不等高、图片墙、作品集、gallery
-- **在线 Demo**: https://www.stylekit.top/zh/styles/masonry-flow
 
 ## 定位与设计哲学
 

@@ -3,7 +3,6 @@
 - **Slug**: `geometric-bold`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 几何、大胆、色块、艺术、创意、设计、先锋
-- **在线 Demo**: https://www.stylekit.top/zh/styles/geometric-bold
 
 ## 定位与设计哲学
 

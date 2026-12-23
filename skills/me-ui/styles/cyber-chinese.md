@@ -3,7 +3,6 @@
 - **Slug**: `cyber-chinese`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 赛博中华、霓虹灯笼、数字山水、东方未来、国潮、科技国风
-- **在线 Demo**: https://www.stylekit.top/zh/styles/cyber-chinese
 
 ## 定位与设计哲学
 

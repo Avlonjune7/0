@@ -3,7 +3,6 @@
 - **Slug**: `asymmetric-grid`
 - **类型**: layout · **分类**: modern
 - **关键词**: 非对称、网格、不规则、动态、张力、重叠、创意
-- **在线 Demo**: https://www.stylekit.top/zh/styles/asymmetric-grid
 
 ## 定位与设计哲学
 

@@ -3,7 +3,6 @@
 - **Slug**: `github-style`
 - **类型**: visual · **分类**: modern
 - **关键词**: GitHub、开发者、代码、简洁、灰度、蓝色、设计系统
-- **在线 Demo**: https://www.stylekit.top/zh/styles/github-style
 
 ## 定位与设计哲学
 

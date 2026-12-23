@@ -3,7 +3,6 @@
 - **Slug**: `impressionist-oil`
 - **类型**: visual · **分类**: retro
 - **关键词**: 油画、印象派、笔触、光影、莫奈、色彩、画布
-- **在线 Demo**: https://www.stylekit.top/zh/styles/impressionist-oil
 
 ## 定位与设计哲学
 

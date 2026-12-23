@@ -3,7 +3,6 @@
 - **Slug**: `cubism`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 立体主义、毕加索、几何、碎片、多视角、棱角、大地色
-- **在线 Demo**: https://www.stylekit.top/zh/styles/cubism
 
 ## 定位与设计哲学
 

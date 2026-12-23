@@ -3,7 +3,6 @@
 - **Slug**: `apple-style`
 - **类型**: visual · **分类**: minimal
 - **关键词**: Apple、极简、高端、科技、产品、留白、精致
-- **在线 Demo**: https://www.stylekit.top/zh/styles/apple-style
 
 ## 定位与设计哲学
 

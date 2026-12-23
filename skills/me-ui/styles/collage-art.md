@@ -3,7 +3,6 @@
 - **Slug**: `collage-art`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 拼贴、剪贴、混合材质、多层、杂志、撕纸、混搭
-- **在线 Demo**: https://www.stylekit.top/zh/styles/collage-art
 
 ## 定位与设计哲学
 

@@ -3,7 +3,6 @@
 - **Slug**: `soft-utility`
 - **类型**: visual · **分类**: modern
 - **关键词**: 工具应用、手机应用、效率、状态色、柔和层级、高频使用
-- **在线 Demo**: https://www.stylekit.top/zh/styles/soft-utility
 
 ## 定位与设计哲学
 

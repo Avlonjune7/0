@@ -3,7 +3,6 @@
 - **Slug**: `distill-style`
 - **类型**: visual · **分类**: minimal
 - **关键词**: 学术、科普、边注、引用、图表、衬线正文、研究者主页、Distill
-- **在线 Demo**: https://www.stylekit.top/zh/styles/distill-style
 
 ## 定位与设计哲学
 

@@ -3,7 +3,6 @@
 - **Slug**: `modern-gradient`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 渐变、现代、活力、创业、数字、动态、科技感
-- **在线 Demo**: https://www.stylekit.top/zh/styles/modern-gradient
 
 ## 定位与设计哲学
 

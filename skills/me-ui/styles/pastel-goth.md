@@ -3,7 +3,6 @@
 - **Slug**: `pastel-goth`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 粉彩哥特、柔暗、糖果色、骷髅、十字架、暗色、粉紫
-- **在线 Demo**: https://www.stylekit.top/zh/styles/pastel-goth
 
 ## 定位与设计哲学
 

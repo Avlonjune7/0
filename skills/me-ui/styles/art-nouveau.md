@@ -3,7 +3,6 @@
 - **Slug**: `art-nouveau`
 - **类型**: visual · **分类**: retro
 - **关键词**: 新艺术、有机曲线、藤蔓、花卉、穆夏、装饰线条
-- **在线 Demo**: https://www.stylekit.top/zh/styles/art-nouveau
 
 ## 定位与设计哲学
 

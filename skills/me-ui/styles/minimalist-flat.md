@@ -3,7 +3,6 @@
 - **Slug**: `minimalist-flat`
 - **类型**: visual · **分类**: minimal
 - **关键词**: 极简、扁平、无阴影、作品集、创意、艺术
-- **在线 Demo**: https://www.stylekit.top/zh/styles/minimalist-flat
 
 ## 定位与设计哲学
 

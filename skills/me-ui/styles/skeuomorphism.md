@@ -3,7 +3,6 @@
 - **Slug**: `skeuomorphism`
 - **类型**: visual · **分类**: retro
 - **关键词**: 拟物、写实、纹理、质感、真实、3D、阴影
-- **在线 Demo**: https://www.stylekit.top/zh/styles/skeuomorphism
 
 ## 定位与设计哲学
 

@@ -3,7 +3,6 @@
 - **Slug**: `particle`
 - **类型**: visual · **分类**: modern
 - **关键词**: particles、network、connections、floating、tech、nodes、constellation
-- **在线 Demo**: https://www.stylekit.top/zh/styles/particle
 
 ## 定位与设计哲学
 

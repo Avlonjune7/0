@@ -3,7 +3,6 @@
 - **Slug**: `zen-garden`
 - **类型**: visual · **分类**: minimal
 - **关键词**: 枯山水、日式、禅、砂纹、石组、苔藓、冥想、庭园、karesansui
-- **在线 Demo**: https://www.stylekit.top/zh/styles/zen-garden
 
 ## 定位与设计哲学
 

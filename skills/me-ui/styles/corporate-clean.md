@@ -3,7 +3,6 @@
 - **Slug**: `corporate-clean`
 - **类型**: visual · **分类**: minimal
 - **关键词**: 企业、专业、简洁、B2B、SaaS、后台、Dashboard
-- **在线 Demo**: https://www.stylekit.top/zh/styles/corporate-clean
 
 ## 定位与设计哲学
 

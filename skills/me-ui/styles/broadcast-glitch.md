@@ -3,7 +3,6 @@
 - **Slug**: `broadcast-glitch`
 - **类型**: visual · **分类**: retro
 - **关键词**: 故障艺术、故障广播、CRT、扫描线、MG动画
-- **在线 Demo**: https://www.stylekit.top/zh/styles/broadcast-glitch
 
 ## 定位与设计哲学
 

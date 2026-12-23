@@ -3,7 +3,6 @@
 - **Slug**: `bento-grid`
 - **类型**: layout · **分类**: modern
 - **关键词**: 网格、卡片、不规则、作品集、现代
-- **在线 Demo**: https://www.stylekit.top/zh/styles/bento-grid
 
 ## 定位与设计哲学
 

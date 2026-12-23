@@ -3,7 +3,6 @@
 - **Slug**: `notion-style`
 - **类型**: visual · **分类**: minimal
 - **关键词**: Notion、文档、极简、清爽、工具、协作、笔记
-- **在线 Demo**: https://www.stylekit.top/zh/styles/notion-style
 
 ## 定位与设计哲学
 

@@ -3,7 +3,6 @@
 - **Slug**: `steampunk`
 - **类型**: visual · **分类**: retro
 - **关键词**: 蒸汽朋克、维多利亚、齿轮、黄铜、机械、复古未来
-- **在线 Demo**: https://www.stylekit.top/zh/styles/steampunk
 
 ## 定位与设计哲学
 

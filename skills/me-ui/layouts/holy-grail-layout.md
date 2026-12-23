@@ -3,7 +3,6 @@
 - **Slug**: `holy-grail-layout`
 - **类型**: layout · **分类**: modern
 - **关键词**: 三栏、圣杯、经典、页头、页脚、侧边栏、导航
-- **在线 Demo**: https://www.stylekit.top/zh/styles/holy-grail-layout
 
 ## 定位与设计哲学
 

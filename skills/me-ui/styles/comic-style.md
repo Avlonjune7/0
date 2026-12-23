@@ -3,7 +3,6 @@
 - **Slug**: `comic-style`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 漫画、manga、网点、对话气泡、分镜、动作线、墨线
-- **在线 Demo**: https://www.stylekit.top/zh/styles/comic-style
 
 ## 定位与设计哲学
 

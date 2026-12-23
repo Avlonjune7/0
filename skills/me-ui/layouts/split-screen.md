@@ -3,7 +3,6 @@
 - **Slug**: `split-screen`
 - **类型**: layout · **分类**: modern
 - **关键词**: 分屏、对比、左右布局、对称、品牌、展示
-- **在线 Demo**: https://www.stylekit.top/zh/styles/split-screen
 
 ## 定位与设计哲学
 

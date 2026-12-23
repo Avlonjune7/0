@@ -52,7 +52,13 @@ python -B scripts/deploy.py --revision "$revision" --check --verbose
 - 明确要清理已退役的本机副本时，用 `--retire-skill <旧技能名> --base <旧版完整提交哈希>`（可重复指定技能），仍用新版 `--revision` 先预览再写入。仅当新版已移除技能、旧版内容与本机副本及同步基线一致时才清理。共享副本先解除对应链接。缺少基线、存在本地修改或链接指向未选目录时停止。只清退时不会安装其他技能，可同时指定 `--global-item agents-md` 更新全局约定。脚本只处理文件和链接，CC Switch 的安装登记和发现缓存需另行核对。
 - `--global-only --global-item roles` 仅同步 Codex 的三个角色。[Explorer](agents/explorer.toml) 负责只读调查，[Worker](agents/worker.toml) 负责实施与验证，两者使用 Low 推理档位。[Reviewer](agents/reviewer.toml) 用 High，仅在点名 `0-review` 或明确要求独立评审时使用。角色均不固定模型。强制文件系统只读见 [Git 范围与只读隔离](skills/0-review/references/git-scope.md)。
 - 常规同步只更新已启用的[全局约定](global/AGENTS.md)。文件缺失时可用 `--global-only --global-item agents-md` 显式启用。主动留空的文件始终保留，本地修改与同步基线不符时停止。本仓不接管客户端命令策略、钩子和个人设置。
-- 官方 shadcn 和 ui-sdk 由 skills CLI 独立管理，更新用 `npx skills@latest update -g ui-sdk shadcn`。全局 CLI 用 `npm install -g shadcn@latest` 安装，运行 `shadcn --version` 核对。
+- 官方 `shadcn` 和 `ui-sdk` 技能由 skills CLI 独立管理，更新用 `npx skills@latest update -g ui-sdk shadcn`。官方工具独立安装，均不随本仓库分发。PowerShell 用 `designmd` 调用 [Google DESIGN.md](https://github.com/google-labs-code/design.md)，避免与 Markdown 文件关联冲突。
+
+```powershell
+npm install -g shadcn@latest '@google/design.md@latest'
+shadcn --version
+designmd --version
+```
 
 </details>
 

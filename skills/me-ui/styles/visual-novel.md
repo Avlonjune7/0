@@ -3,7 +3,6 @@
 - **Slug**: `visual-novel`
 - **类型**: visual · **分类**: modern
 - **关键词**: 视觉小说、对话框、立绘、选项、游戏UI、交互故事
-- **在线 Demo**: https://www.stylekit.top/zh/styles/visual-novel
 
 ## 定位与设计哲学
 

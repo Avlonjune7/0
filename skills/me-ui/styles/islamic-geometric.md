@@ -3,7 +3,6 @@
 - **Slug**: `islamic-geometric`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 伊斯兰、几何、镶嵌、阿拉伯、花纹、纹理
-- **在线 Demo**: https://www.stylekit.top/zh/styles/islamic-geometric
 
 ## 定位与设计哲学
 

@@ -3,7 +3,6 @@
 - **Slug**: `kinetic-constructivism`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 构成主义、会动的构成主义、动态几何、机械运动、MG动画
-- **在线 Demo**: https://www.stylekit.top/zh/styles/kinetic-constructivism
 
 ## 定位与设计哲学
 
@@ -108,9 +107,8 @@
 - 回弹（克制）：cubic-bezier(0.34,1.4,0.64,1)，绝不用 >1.56 的夸张回弹
 
 ### 字体
-```html
-<link rel="stylesheet" href="https://fonts.loli.net/css2?family=Archivo:wght@700;800;900&family=Space+Mono&display=swap" />
-```
+优先使用项目自带或系统已安装的 Archivo（700–900）和 Space Mono。缺少时按下列字体栈回退。
+
 标题栈：font-family: "Archivo", "Anton", "Helvetica Neue", ui-sans-serif, sans-serif；超粗（800-900）、大写、tracking-tight。
 标签 / 数字：font-family: "Space Mono", ui-monospace, monospace；大写、letter-spacing 0.2-0.3em、tabular-nums。
 

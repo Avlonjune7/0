@@ -3,7 +3,6 @@
 - **Slug**: `neumorphism`
 - **类型**: visual · **分类**: modern
 - **关键词**: 立体感、双重阴影、柔和、浅色系、内凹外凸
-- **在线 Demo**: https://www.stylekit.top/zh/styles/neumorphism
 
 ## 定位与设计哲学
 

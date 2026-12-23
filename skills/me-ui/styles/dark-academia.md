@@ -3,7 +3,6 @@
 - **Slug**: `dark-academia`
 - **类型**: visual · **分类**: retro
 - **关键词**: 暗黑学院、古典、文学、旧书、学术、复古
-- **在线 Demo**: https://www.stylekit.top/zh/styles/dark-academia
 
 ## 定位与设计哲学
 

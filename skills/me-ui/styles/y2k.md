@@ -3,7 +3,6 @@
 - **Slug**: `y2k`
 - **类型**: visual · **分类**: retro
 - **关键词**: Y2K、千禧、未来主义、金属、透明、气泡、2000年代
-- **在线 Demo**: https://www.stylekit.top/zh/styles/y2k
 
 ## 定位与设计哲学
 

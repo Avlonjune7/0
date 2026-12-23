@@ -3,7 +3,6 @@
 - **Slug**: `risograph`
 - **类型**: visual · **分类**: expressive
 - **关键词**: Risograph、孔版印刷、专色、叠印、半色调、网点
-- **在线 Demo**: https://www.stylekit.top/zh/styles/risograph
 
 ## 定位与设计哲学
 

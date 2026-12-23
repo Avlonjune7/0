@@ -3,7 +3,6 @@
 - **Slug**: `neon-tokyo`
 - **类型**: visual · **分类**: modern
 - **关键词**: 霓虹、东京、夜景、歌舞伎町、都市、招牌、倒影
-- **在线 Demo**: https://www.stylekit.top/zh/styles/neon-tokyo
 
 ## 定位与设计哲学
 

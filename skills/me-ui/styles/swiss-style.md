@@ -3,7 +3,6 @@
 - **Slug**: `swiss-style`
 - **类型**: visual · **分类**: modern
 - **关键词**: 瑞士、国际主义、网格、Helvetica、理性、排版、极简
-- **在线 Demo**: https://www.stylekit.top/zh/styles/swiss-style
 
 ## 定位与设计哲学
 

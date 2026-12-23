@@ -3,7 +3,6 @@
 - **Slug**: `quantized-line-field`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 竖线、亮度场、量化、竹节线条、品牌卡片、扫描框、Canvas 2D
-- **在线 Demo**: https://www.stylekit.top/zh/styles/quantized-line-field
 
 ## 定位与设计哲学
 

@@ -3,7 +3,6 @@
 - **Slug**: `fluent-design`
 - **类型**: visual · **分类**: modern
 - **关键词**: Fluent、微软、亚克力、Reveal、光效、深度、动效
-- **在线 Demo**: https://www.stylekit.top/zh/styles/fluent-design
 
 ## 定位与设计哲学
 

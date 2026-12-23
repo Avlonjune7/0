@@ -3,7 +3,6 @@
 - **Slug**: `japanese-fresh`
 - **类型**: visual · **分类**: minimal
 - **关键词**: 日系、清新、淡雅、轻量、简约、治愈、生活
-- **在线 Demo**: https://www.stylekit.top/zh/styles/japanese-fresh
 
 ## 定位与设计哲学
 

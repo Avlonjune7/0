@@ -3,7 +3,6 @@
 - **Slug**: `blueprint`
 - **类型**: visual · **分类**: minimal
 - **关键词**: 蓝图、工程、技术、图纸、网格、标注、坐标
-- **在线 Demo**: https://www.stylekit.top/zh/styles/blueprint
 
 ## 定位与设计哲学
 

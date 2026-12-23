@@ -3,7 +3,6 @@
 - **Slug**: `cinematic-video-hero`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 电影感、视频背景、首屏、循环、海报帧、预告片
-- **在线 Demo**: https://www.stylekit.top/zh/styles/cinematic-video-hero
 
 ## 定位与设计哲学
 

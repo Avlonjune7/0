@@ -3,7 +3,6 @@
 - **Slug**: `card-stack`
 - **类型**: layout · **分类**: expressive
 - **关键词**: 卡片、堆叠、立体、层叠、轮播、3D
-- **在线 Demo**: https://www.stylekit.top/zh/styles/card-stack
 
 ## 定位与设计哲学
 

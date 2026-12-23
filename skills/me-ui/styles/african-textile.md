@@ -3,7 +3,6 @@
 - **Slug**: `african-textile`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 非洲、Kente、编织、扎染、纺织、大地、手工
-- **在线 Demo**: https://www.stylekit.top/zh/styles/african-textile
 
 ## 定位与设计哲学
 

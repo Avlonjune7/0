@@ -7,6 +7,19 @@ ME_UI = WORKSPACE / "skills" / "me-ui"
 
 
 class MeUiSourceTest(unittest.TestCase):
+    def test_blueprints_have_no_external_links(self):
+        external = re.compile(
+            r"""\b(?:https?://|mailto:|www\.)|(?:\]\(|url\(|(?:src|href)\s*=)\s*["']?//""", re.I
+        )
+        for folder in ("brands", "styles", "layouts"):
+            for path in (ME_UI / folder).rglob("*.md"):
+                content = path.read_text(encoding="utf-8")
+                # SVG namespace declarations identify the vocabulary and load no resource.
+                content = re.sub(r"""xmlns=(["'])http://www\.w3\.org/2000/svg\1""", "", content)
+                for number, line in enumerate(content.splitlines(), 1):
+                    if external.search(line):
+                        self.fail(f"{path.relative_to(ME_UI)}:{number} external link: {line[:120]}")
+
     def test_catalog_matches_blueprints_exactly_once(self):
         self.assertEqual(list(ME_UI.glob("*catalog.md")), [ME_UI / "catalog.md"])
         brands = [d / "DESIGN.md" for d in (ME_UI / "brands").iterdir() if d.is_dir()]

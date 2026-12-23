@@ -3,7 +3,6 @@
 - **Slug**: `pixel-art`
 - **类型**: visual · **分类**: retro
 - **关键词**: 像素、8-bit、复古、游戏、怀旧、独立、retro
-- **在线 Demo**: https://www.stylekit.top/zh/styles/pixel-art
 
 ## 定位与设计哲学
 
@@ -276,9 +275,7 @@ Pixel Art 是一种源于早期电子游戏的复古设计风格，通过像素�
   image-rendering: crisp-edges;
 }
 
-/* 像素字体（需要引入 Press Start 2P 字体） */
-@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
-
+/* 优先使用本地像素字体，缺少时回退到系统等宽字体。 */
 .pixel-font {
   font-family: 'Press Start 2P', monospace;
 }

@@ -3,7 +3,6 @@
 - **Slug**: `mid-century-modern`
 - **类型**: visual · **分类**: retro
 - **关键词**: 中世纪、原子时代、有机曲线、星芒、复古现代
-- **在线 Demo**: https://www.stylekit.top/zh/styles/mid-century-modern
 
 ## 定位与设计哲学
 

@@ -3,7 +3,6 @@
 - **Slug**: `launch-keynote`
 - **类型**: visual · **分类**: modern
 - **关键词**: keynote、apple、product launch、scroll scrub、frame sequence、发布会、产品发布、滚动逐帧、揭幕、纯黑舞台
-- **在线 Demo**: https://www.stylekit.top/zh/styles/launch-keynote
 
 ## 定位与设计哲学
 

@@ -3,7 +3,6 @@
 - **Slug**: `wabi-sabi`
 - **类型**: visual · **分类**: minimal
 - **关键词**: 侘寂、日式、禅、不完美、留白、Ma、纸张、自然、东方
-- **在线 Demo**: https://www.stylekit.top/zh/styles/wabi-sabi
 
 ## 定位与设计哲学
 

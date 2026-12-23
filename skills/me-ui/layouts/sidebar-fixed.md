@@ -3,7 +3,6 @@
 - **Slug**: `sidebar-fixed`
 - **类型**: layout · **分类**: modern
 - **关键词**: 侧边栏、后台、管理、导航、仪表盘、应用
-- **在线 Demo**: https://www.stylekit.top/zh/styles/sidebar-fixed
 
 ## 定位与设计哲学
 

@@ -3,7 +3,6 @@
 - **Slug**: `synthwave`
 - **类型**: visual · **分类**: retro
 - **关键词**: 合成波、80年代、霓虹、复古未来、网格、日落
-- **在线 Demo**: https://www.stylekit.top/zh/styles/synthwave
 
 ## 定位与设计哲学
 

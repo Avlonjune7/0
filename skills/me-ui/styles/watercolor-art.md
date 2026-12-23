@@ -3,7 +3,6 @@
 - **Slug**: `watercolor-art`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 水彩、晕染、透明、纸张、艺术、笔触、留白
-- **在线 Demo**: https://www.stylekit.top/zh/styles/watercolor-art
 
 ## 定位与设计哲学
 

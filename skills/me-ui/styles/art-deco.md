@@ -3,7 +3,6 @@
 - **Slug**: `art-deco`
 - **类型**: visual · **分类**: retro
 - **关键词**: 装饰艺术、奢华、金色、几何、1920年代、优雅、高端
-- **在线 Demo**: https://www.stylekit.top/zh/styles/art-deco
 
 ## 定位与设计哲学
 

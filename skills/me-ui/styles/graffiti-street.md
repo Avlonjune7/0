@@ -3,7 +3,6 @@
 - **Slug**: `graffiti-street`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 涂鸦、街头、喷漆、撞色、都市、反叛、标签
-- **在线 Demo**: https://www.stylekit.top/zh/styles/graffiti-street
 
 ## 定位与设计哲学
 
