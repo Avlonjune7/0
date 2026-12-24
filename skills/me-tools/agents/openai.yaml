@@ -1,7 +1,7 @@
 interface:
   display_name: "me-tools 工具与部署"
-  short_description: "Git 接入、Windows 构建打包、资源测量和 Debian 私有服务发布"
-  default_prompt: "按 $me-tools 处理当前工具、构建打包或私有服务部署任务。"
+  short_description: "Git 接入、Windows 本机与 WSL2 验收、构建打包、资源测量和 Debian 私有服务发布"
+  default_prompt: "按 $me-tools 处理当前工具、本机验收、构建打包或私有服务部署任务。"
 
 policy:
   allow_implicit_invocation: true

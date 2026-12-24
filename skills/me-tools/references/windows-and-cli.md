@@ -1,4 +1,15 @@
-# Windows 安装、PATH、打包与测量
+# Windows 本机验收、安装、打包与测量
+
+## 本机验收
+
+以下适用于 Windows 开发机的 `D:\project`。在原生 Linux 或远程主机上按目标环境和项目约定执行。
+
+- 找不到 `dev` 时直接用 `D:\code\envs\bin\dev.cmd`。仅在工具本身异常时运行 `dev doctor --deep`。
+- 一次性构建、浏览器配置、解包和回下载放在 `dev run -- <命令>` 或 `dev verify` 自动回收的临时目录（`TEMP` / `DEV_TEMP`）。长期留存的发行包放在 `D:\code\releases\<项目>\<版本>`。
+- 验已提交版本用 `dev run --snapshot <版本> -- <命令>` 隔离未提交改动。需要 Git 历史时改用 `dev run --checkout <版本> -- <命令>`。
+- 验证 Linux 运行态、安装脚本或 `systemd` 时使用本机唯一的 WSL2 发行版 `Debian`（Debian 13 x86-64，已开启 `systemd`）。在 `/tmp` 或 `/srv/ai-tests` 下建独立临时目录，服务使用独立端口。
+
+## 安装、PATH、打包与测量
 
 - 额外安装 CLI 与工具链优先 WinGet；支持自选目录时装到 `D:\code\cli\<工具名>`（固定路径遵循工具约定，项目依赖随项目）。
 - 命令找不到时，核对当前进程与用户/系统 PATH 差异及已知入口（`D:\code\cli`、WinGet 便携包 `D:\code\Portable\User`），临时补 PATH 只改当前进程。配置 pnpm 时在各目标终端（含 PowerShell 5.1 与 7）和项目目录分别核对 `packageManager`、`pnpm --version` 与 `pnpm store path`，避免误认客户端内置版本。
