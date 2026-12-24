@@ -4,6 +4,6 @@
 
 - 验收入口不明跑 `dev plan`；覆盖匹配用 `dev verify` 或对应专项，缺项另补。
 - 找不到 `dev` 直接调 `D:\code\envs\bin\dev.cmd`；仅工具本身异常才跑 `dev doctor --deep`。
-- 一次性构建、浏览器配置、解包、回下载放 `dev run -- <命令>` 或 `dev verify` 自动回收临时目录（`TEMP`/`DEV_TEMP`）；长期发行包放 `D:\code\releases\<项目>\<版本>`。
+- 一次性构建、浏览器配置、解包和下载验证放 `dev run -- <命令>` 或 `dev verify` 自动回收的临时目录（`TEMP`/`DEV_TEMP`）。仅需长期留存的发行包放 `D:\code\releases\<项目>\<版本>`，不另存验证副本。
 - 验已提交版本用 `dev run --snapshot <版本> -- <命令>` 隔离未提交改动；需 Git 历史改 `--checkout <版本>`。
 - 验 Linux 运行态/安装脚本/`systemd` 用本机唯一 WSL2 `Debian`（Debian 13 x86-64，已开 `systemd`），在 `/tmp` 或 `/srv/ai-tests` 建隔离目录并配独立端口。

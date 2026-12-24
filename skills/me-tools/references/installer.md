@@ -42,11 +42,10 @@ installer=$(curl -qfsS https://get.ktkk.net/demo) && bash -c "$installer"
 ```powershell
 python -B $tool init --app demo --repo owner/demo --port 8080 --public-key $pin
 python -B $tool build --key $key --out public-candidate
-python -B $tool verify --directory public-candidate
 ```
 
-- 默认配置 `installer.json`（子命令前可 `--config 路径`），输出放忽略目录或仓外；审查通过后按[一键安装交付](server-deploy.md#一键安装交付)发布，不可用刚下载内容自建信任基准。
-- 私有包打包签名（不替代业务验收与下载回验，产物禁入公开目录）：
+- 默认配置 `installer.json`（子命令前可 `--config 路径`），输出放忽略目录或仓外。`build` 已校验本地入口、仓库绑定和管理器签名。审查通过后按[一键安装交付](server-deploy.md#一键安装交付)发布，不可用刚下载内容自建信任基准。
+- 私有包打包签名（产物禁入公开目录）。`package` 已对清单签名并本地验签，仍需业务验收与 [GitHub Release 校验](server-deploy.md#github-release-校验)。
 
 ```powershell
 python -B $tool package --binary $binary --version $tag --commit $commit --key $key --out private-candidate
