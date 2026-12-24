@@ -13,6 +13,7 @@ description: 项目建档与交接、README/AGENTS.md 分工、规格编写与�
 | 规格编写、存放、状态与替代 | [规格管理](references/layout.md#规格管理) |
 | 核对源码差异与文档同步 | [同步与验收](references/sync.md) |
 | 编写使用说明 | [根 README 范例](assets/root-readme.md) |
+| 编写或精简项目交接指引 | [根 AGENTS.md 范例](assets/root-agents.md) |
 | 私有服务快速安装说明 | [私有服务部署](../me-tools/references/server-deploy.md) |
 | 完整接入联动 Git | [Git 接入](../me-tools/references/git-setup.md)（明确跳过 Git 时不动） |
 | Windows 本机验收规则 | [本机验收](../me-tools/references/local-verify.md) |
