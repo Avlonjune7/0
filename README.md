@@ -7,9 +7,10 @@
 | 你说 | 行为 |
 | --- | --- |
 | 聊聊退款重复提交怎么办 | 讨论方案与影响，不写文件 |
-| 把刚才的规则写成方案 | 输出含验收条件的草案并停止 |
+| 把刚才的规则写成方案 | 在会话中给出含验收条件的草案，要求保存时才写文件 |
 | 按已批方案修好并验重复提交 | 实施并核对实际结果与缺口 |
 | 查列表为什么慢 / 把列表加速 | 只定位报告证据 / 实施并同条件对比耗时与结果 |
+| 把工具的更新命令改成 `update` | 一起验证新命令并更新 README 的示例，不另写更新手册 |
 | [`$0-learn`](skills/0-learn/SKILL.md) 复盘刚才的交付 | 找等待、返工与硬约束机会，确认后写入 |
 
 - **规划与持续执行**：有取舍时在 Codex 用 `@Plan`（默认批量提问，批准不自动开工）；需持续追踪时用 `/goal 按已确认计划实施，完成全部必验并本地交付`（推送/发版须明确写入授权）。无原生能力的客户端按[全局约定](global/AGENTS.md)执行。
@@ -21,9 +22,22 @@
 <details>
 <summary>安装、验收与同步（Windows / PowerShell 7 / Python 3.15 / uv）</summary>
 
+首次安装先克隆仓库。
+
 ```powershell
 git clone https://github.com/Avlonjune7/0.git
 Set-Location 0
+```
+
+更新时在干净的本地 `main` 分支运行以下命令。无法快进时先核对分支差异。
+
+```powershell
+git pull --ff-only origin main
+```
+
+首次安装和更新都从仓库根目录验收并预览。
+
+```powershell
 python -B scripts/verify.py
 $revision = git rev-parse --verify HEAD
 python -B scripts/deploy.py --revision "$revision" --check --verbose
