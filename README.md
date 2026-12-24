@@ -24,7 +24,7 @@
 
 - [`$0-optimize`](skills/0-optimize/SKILL.md) 默认排查整个项目的结构和性能，主动找出可合并的概念、重复流程和运行开销。直接完成低风险改进并复测，重大取舍先说明影响并征求确认。也可限定范围或「只诊断，不改代码」。
 - [`$0-review`](skills/0-review/SKILL.md) 用于独立评审，[`$0-learn`](skills/0-learn/SKILL.md) 用于复盘。两者按明确委托使用。
-- [界面](skills/me-ui/SKILL.md)与[工具和部署](skills/me-tools/SKILL.md)存放个人专有做法与本机/私有服务事实，按需加载。
+- [界面与用户体验](skills/me-ui/SKILL.md)和[工具与部署](skills/me-tools/SKILL.md)按需加载，分别提供 UI/UX 设计与开发指引、本机工具与私有服务约定。
 
 优先在本机完成专项验证和性能复测，再对最终改动完成项目必验。推送、发版、操作生产分别按已有授权执行。复用发布脚本已验证的结果，保留必需的远端检查，不为可选 CI 延迟交付。
 
