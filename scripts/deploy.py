@@ -7,6 +7,7 @@ By default, syncs:
    Use --global-item agents-md to explicitly enable global/AGENTS.md on clients without blank opt-out.
 """
 import argparse
+from functools import cache
 import hashlib
 import io
 import os
@@ -194,11 +195,13 @@ def deploy_global(
     base: str | None = None,
     repo: Path | None = None,
     pending_ok: bool = False,
+    read_global=None,
 ) -> int:
     repo = REPO_ROOT if repo is None else repo
+    read_global = read_global or snapshot_global
     try:
-        files = snapshot_global(revision=revision, repo=repo)
-        previous = snapshot_global(revision=base, repo=repo) if base else {}
+        files = read_global(revision, repo)
+        previous = read_global(base, repo) if base else {}
         entries = select_entries(files, items, codex_dir, agy_dir)
     except (OSError, RuntimeError, tarfile.TarError) as exc:
         print(f"ERROR: {exc}")
@@ -267,11 +270,8 @@ def snapshot(names, revision="HEAD"):
 
 
 def local_tree(root, *, include_cache=False):
-    assert_plain_tree(root, optional=True)
-    if not root.exists():
-        return {}
-    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*")
-            if p.is_file() and (include_cache or not (p.suffix == ".pyc" and p.parent.name == "__pycache__"))}
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in assert_plain_tree(root, optional=True)
+            if include_cache or not (p.suffix == ".pyc" and p.parent.name == "__pycache__")}
 
 
 def fingerprint(tree):
@@ -288,21 +288,27 @@ def drift(src, dst):
     return out
 
 
-def assert_plain_tree(path: Path, *, optional: bool = False) -> None:
-    """Reject links before any reads or copies of the managed tree."""
+def assert_plain_tree(path: Path, *, optional: bool = False) -> list[Path]:
+    """Return ordinary files only after checking the entire tree for links."""
     if optional and not os.path.lexists(path):
-        return
+        return []
     if is_reparse_or_link(path) or not path.is_dir():
         raise DeployError(f"expected an ordinary directory: {path}")
     pending = [path]
+    files = []
     while pending:
-        for child in pending.pop().iterdir():
-            if is_reparse_or_link(child):
-                raise DeployError(f"unexpected nested link: {child}")
-            if child.is_dir():
-                pending.append(child)
-            elif not child.is_file():
-                raise DeployError(f"expected an ordinary file: {child}")
+        with os.scandir(pending.pop()) as entries:
+            for entry in entries:
+                info = entry.stat(follow_symlinks=False)
+                if info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                    raise DeployError(f"unexpected nested link: {entry.path}")
+                if stat.S_ISDIR(info.st_mode):
+                    pending.append(Path(entry.path))
+                elif stat.S_ISREG(info.st_mode):
+                    files.append(Path(entry.path))
+                else:
+                    raise DeployError(f"expected an ordinary file: {entry.path}")
+    return files
 
 
 def check_destination(dst: Path) -> None:
@@ -379,7 +385,14 @@ def collect_cross_skill_deps(sources: dict[str, dict[str, bytes]]) -> list[tuple
         for rel, data in sorted(tree.items()):
             if b"[" not in data or Path(rel).suffix.lower() not in {".md", ".markdown"}:
                 continue
-            lines = prose_lines(data.decode("utf-8-sig"))
+            text = data.decode("utf-8-sig")
+            # Leaving a skill requires "..". Keep encoded, escaped and tab-separated
+            # targets for the parser, including Markdown reference definitions.
+            if not any(token in text for token in ("..", "%", "&", "\\", "\t")):
+                continue
+            if "](" not in text and "]:" not in text:
+                continue
+            lines = prose_lines(text)
             src_dir = posixpath.dirname(f"{name}/{rel}")
             for line_no, raw_target, reason in find_links(lines):
                 if reason:
@@ -413,10 +426,9 @@ def validate_cross_skill_deps(sources: dict[str, dict[str, bytes]], active: list
             if folder.parent not in roots or folder.name != name or not folder.is_dir():
                 continue
             if folder not in installed:
-                assert_plain_tree(folder)
                 tree = {p.relative_to(folder).as_posix():
                         p.read_bytes() if p.suffix.lower() in {".md", ".markdown"} else b""
-                        for p in folder.rglob("*") if p.is_file()}
+                        for p in assert_plain_tree(folder)}
                 installed[folder] = tree, collect_cross_skill_deps({name: tree})
             trees[name], incoming = installed[folder]
             deps.extend(link for link in incoming if link[3] in sources)
@@ -477,7 +489,7 @@ def plan_destinations(
     return ordinary, aliases
 
 
-def retire_skills(targets, names, *, check, revision, base, pending_ok=False) -> int:
+def retire_skills(targets, names, *, check, revision, base, pending_ok=False, read_skills=None) -> int:
     """Remove only explicitly selected, unchanged installations of deleted skills."""
     names = tuple(dict.fromkeys(names))
     try:
@@ -485,7 +497,7 @@ def retire_skills(targets, names, *, check, revision, base, pending_ok=False) ->
             raise DeployError("retirement requires a full --base commit ID")
         if not names or any(not CATALOG["NAME"].fullmatch(n) or n in SKILLS for n in names):
             raise DeployError("expected retired skill names outside the current catalog")
-        old = snapshot(names, base)
+        old = (read_skills or snapshot)(names, base)
         validate_sources(old)
         remaining = subprocess.check_output(
             ["git", "-C", str(REPO_ROOT), "ls-tree", "--name-only", revision, "--",
@@ -538,15 +550,17 @@ def deploy(
     base: str | None = None,
     revision: str = "HEAD",
     pending_ok: bool = False,
+    read_skills=None,
 ) -> int:
     names = tuple(dict.fromkeys(skills)) if skills is not None else SKILLS
+    read_skills = read_skills or snapshot
     if not names or not set(names) <= set(SKILLS):
         print("ERROR: empty selection or unknown managed skill")
         return 1
     try:
-        sources = snapshot(names, revision)
+        sources = read_skills(names, revision)
         validate_sources(sources)
-        previous = snapshot(names, base) if base else {}
+        previous = read_skills(names, base) if base else {}
         active, missing = resolve_targets(targets)
         if missing:
             raise DeployError("target directory does not exist: " + ", ".join(map(str, missing)))
@@ -633,7 +647,8 @@ def verify_revision(rev: str) -> None:
         for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE"):
             env.pop(key, None)
         root = Path(folder) / "source"
-        subprocess.run(["git", "clone", "-q", "--local", "--no-hardlinks", "--no-checkout",
+        # Borrow Git objects only for this temporary checkout. Its index and files are independent.
+        subprocess.run(["git", "clone", "-q", "--shared", "--no-checkout",
                         "-c", "core.fsmonitor=false", "--", str(REPO_ROOT), str(root)],
                        env=env, check=True)
         subprocess.run(["git", "switch", "-q", "--detach", rev], cwd=root, env=env, check=True)
@@ -668,11 +683,15 @@ def main() -> int:
         args.global_only or bool(args.global_item) or not (args.skill or args.retire_skill)
     )
 
+    # Share only immutable Git input within this invocation. Every pass rereads clients.
+    read_skills, read_global = cache(snapshot), cache(snapshot_global)
     try:
         rev = resolve_revision(args.revision)
+        if args.base == "HEAD" and not args.retire_skill:
+            args.base = resolve_revision("HEAD")
         if run_skills and args.global_item:
             # Validate the whole selection before changing any skill.
-            select_entries(snapshot_global(rev), args.global_item, CODEX, AGY)
+            select_entries(read_global(rev, REPO_ROOT), args.global_item, CODEX, AGY)
     except (OSError, RuntimeError, tarfile.TarError) as exc:
         print(f"ERROR: {exc}")
         return 1
@@ -681,11 +700,11 @@ def main() -> int:
         options = dict(check=check, revision=rev, base=args.base, pending_ok=pending_ok)
         rc = 0
         if run_skills:
-            rc |= deploy(args.target, skills=args.skill, verbose=args.verbose or pending_ok, **options)
+            rc |= deploy(args.target, skills=args.skill, verbose=args.verbose or pending_ok, read_skills=read_skills, **options)
         if run_global and (not rc or check):
-            rc |= deploy_global(items=args.global_item, **options)
+            rc |= deploy_global(items=args.global_item, read_global=read_global, **options)
         if args.retire_skill and (not rc or check):
-            rc |= retire_skills(args.target, args.retire_skill, **options)
+            rc |= retire_skills(args.target, args.retire_skill, read_skills=read_skills, **options)
         return rc
 
     if args.check:
@@ -698,10 +717,13 @@ def main() -> int:
     except (OSError, subprocess.CalledProcessError) as exc:
         print(f"ERROR: verification failed for {rev}: {exc}")
         return 1
+    print(f"Verified {rev} with scripts/verify.py")
     # Preview the entire selection at the pinned revision before the first target write.
     if sync(check=True, pending_ok=True):
         return 1
-    return sync(check=False)
+    if sync(check=False):
+        return 1
+    return sync(check=True)
 
 
 if __name__ == "__main__":

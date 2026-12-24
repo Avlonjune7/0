@@ -226,10 +226,31 @@ class ScopedDeployTests(unittest.TestCase):
             self.assertEqual(deploy_mod.main(), 0)
         self.snapshot.assert_not_called()
         gate.assert_called_once_with("a" * 40)
-        self.assertEqual([c.kwargs["check"] for c in config.call_args_list], [True, False])
+        self.assertEqual([c.kwargs["check"] for c in config.call_args_list], [True, False, True])
         for call in config.call_args_list:
             self.assertEqual(call.kwargs["revision"], "a" * 40)
             self.assertEqual(call.kwargs["items"], ["agents-md"])
+
+    def test_only_committed_sources_are_reused_and_readback_detects_drift(self):
+        rev = deploy_mod.resolve_revision()
+        argv = ["deploy", "--skill", "me-tools", "--revision", rev, "--target", str(self.first)]
+        entry = self.first / "me-tools/SKILL.md"
+        save = deploy_mod.save_baseline
+
+        def edit_after_write(path, stamp):
+            save(path, stamp)
+            entry.write_bytes(b"changed after write")
+
+        with patch.object(sys, "argv", argv), patch.object(deploy_mod, "verify_revision") as gate, \
+             patch.object(deploy_mod, "save_baseline", side_effect=edit_after_write):
+            self.assertEqual(deploy_mod.main(), 1)
+            self.snapshot.assert_called_once_with(("me-tools",), rev)
+            gate.assert_called_once_with(rev)
+            self.assertIn("CONFLICT", self.out.getvalue())
+            self.assertEqual(entry.read_bytes(), b"changed after write")
+        with patch.object(sys, "argv", [*argv, "--check"]):
+            self.assertEqual(deploy_mod.main(), 1)
+            self.assertEqual(self.snapshot.call_count, 2)
 
     def test_write_requires_pinned_revision_and_stops_before_any_write_on_conflict(self):
         argv = ["deploy", "--skill", "me-tools", "--target", str(self.first), "--target", str(self.second)]
@@ -405,6 +426,24 @@ class ScopedDeployTests(unittest.TestCase):
         self.assertEqual(deploy_mod.deploy([self.second], skills=["me-tools"]), 0)
         self.assertEqual(consumer.read_bytes(), original)
 
+    def test_nested_installed_references_are_checked_after_local_edits(self):
+        consumer = self.second / "me-ui/.local/notes.MARKDOWN"
+        self.write(consumer, "[guide][ref]\n[ref]: notes.md\n")
+        self.assertEqual(deploy_mod.deploy([self.second], skills=["me-tools"]), 0)
+        for parent in ("%2E%2e", "&#46;&period;", r"\.\.", ".\t."):
+            with self.subTest(parent=parent):
+                self.write(consumer, f"[guide][ref]\n[ref]: <{parent}/{parent}/me-tools/missing.md>\n")
+                with self.assertRaisesRegex(deploy_mod.DeployError, r"notes.MARKDOWN:1: me-tools/missing.md"):
+                    deploy_mod.validate_cross_skill_deps({"me-tools": {}}, [self.second])
+
+    def test_unselected_skill_rejects_nested_junction_before_reading_files(self):
+        folder = self.second / "me-ui"
+        self.write(folder / "notes.md", "[guide](../me-tools/SKILL.md)")
+        make_link(folder / "linked", self.src)
+        with patch.object(Path, "read_bytes", side_effect=AssertionError("read before validation")):
+            with self.assertRaisesRegex(deploy_mod.DeployError, "unexpected nested link"):
+                deploy_mod.validate_cross_skill_deps({"me-tools": {}}, [self.second])
+
     def test_scoped_deploy_verifies_cross_skill_dependencies_without_expanding_writes(self) -> None:
         self.write(
             self.src / "me-docs/SKILL.md",
@@ -567,6 +606,8 @@ class CommittedSourceTests(unittest.TestCase):
                     ("global", head, True, ["agents/reviewer.toml"]),
                     ("skills", head, False),
                     ("global", head, False, ["agents/reviewer.toml"]),
+                    ("skills", head, True),
+                    ("global", head, True, ["agents/reviewer.toml"]),
                 ],
             )
 

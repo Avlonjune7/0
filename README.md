@@ -35,16 +35,17 @@ Set-Location 0
 git pull --ff-only origin main
 ```
 
-首次安装和更新都从仓库根目录验收并预览。
+首次安装和更新都从仓库根目录确认已验收的版本并预览。缺少验收证据时，先在对应的干净工作区运行 `python -B scripts/verify.py`。写入命令自带该提交的隔离总验收，通过后可复用同环境、同覆盖的结果。
 
 ```powershell
-python -B scripts/verify.py
 $revision = git rev-parse --verify HEAD
-python -B scripts/deploy.py --revision "$revision" --check --verbose
+if ($LASTEXITCODE -eq 0) { python -B scripts/deploy.py --revision "$revision" --check --verbose }
 ```
 
 - [总验收](scripts/verify.py)：Ruff 无缓存静态检查 + 全模块单测 + [技能审计](scripts/audit_skills.py)。本机 `dev` 由 `D:\code\envs` 独立维护。
-- [分发脚本](scripts/deploy.py)：`--check` 仅预览（0 一致，1 待同步/冲突/错误）；获准后沿用同一完整哈希和范围去掉 `--check` 写入并复检。只管[清单](scripts/skill_catalog.py)内技能与已启用的[全局约定](global/AGENTS.md) / Codex 角色（[Explorer](agents/explorer.toml)、[Worker](agents/worker.toml)、[Reviewer](agents/reviewer.toml)），不删个人技能，不接管客户端设置。完整参数（`--target`、`--skill`、`--retire-skill`、`--global-only` 等）见 `python -B scripts/deploy.py --help`。
+- [分发脚本](scripts/deploy.py) 的 `--check` 仅预览（0 一致，1 待同步、冲突或错误）。核对差异无冲突且获准后，沿用同一完整哈希和范围去掉 `--check`。脚本先在临时检出目录运行该提交的总验收，通过后复查目标、写入并自动回读。只在本次命令内复用提交快照。遇到失败先看实际差异，已写入的内容不会自动回滚。
+- 分发只管[清单](scripts/skill_catalog.py)内技能与已启用的[全局约定](global/AGENTS.md) / Codex 角色（[Explorer](agents/explorer.toml)、[Worker](agents/worker.toml)、[Reviewer](agents/reviewer.toml)），不删个人技能，不接管客户端设置。完整参数见 `python -B scripts/deploy.py --help`。
+- 需要核对多端技能结构、策略与链接时，运行 `python -B scripts/audit_skills.py --skills-root A --skills-root B`，用实际技能目录替换 A、B，可继续追加。各端分别核对映射，共用的物理目录只审一次。目录一致性与技能审计均不能证明客户端已加载新版本。
 - 局部分发会检查所选技能引用的文件和锚点，也会检查已安装的其他受管技能对它们的引用。遇到断链时先核对提示中的引用方和目标，需联合更新时用多个 `--skill` 重新预览。脚本不会自动扩大写入范围。
 - 官方 `shadcn`、`ui-sdk` 技能独立管理（`npx skills@latest update -g ui-sdk shadcn`）；CLI 独立安装（PowerShell 用 `designmd` 调用 [Google DESIGN.md](https://github.com/google-labs-code/design.md)）：
 

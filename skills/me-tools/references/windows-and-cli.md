@@ -5,6 +5,7 @@
 - 装 CLI/工具链优先 WinGet；支持自选目录时装 `D:\code\cli\<工具名>`（固定路径遵工具约定，项目依赖随项目）。
 - 命令找不到先查进程与用户/系统 PATH 差异及 `D:\code\cli`、`D:\code\Portable\User`，临时补 PATH 只改当前进程。配 pnpm 在目标终端（含 PS 5.1/7）与项目目录分别核对 `packageManager`、`pnpm --version`、`pnpm store path`。
 - 本机默认 PowerShell 7（核实查 `$PSVersionTable.PSVersion`、`(Get-Process -Id $PID).Path`）；原生命令用 `&&` 或 `$LASTEXITCODE`，不用 `;` 当条件；禁 `.ps1` 时调 `.cmd`（如 `pnpm.cmd`）。
+- 同目录、同权限的短操作共用一次 PowerShell 调用。依赖步骤失败即停，独立检查分别记录退出码。批量读取只返回命中位置和必要上下文，避免截断后重查。
 - CLI 派活 Codex 用 `codex.cmd exec -C "<项目根>"`（禁设仓外目录，否则桌面端不归档）；拉可见交互终端用 `wt.exe -d "<目录>" pwsh -NoExit -Command "..."`；解压深层包避 `MAX_PATH` 用短根目录 + `tar.exe -xf`。
 - 多 GitHub 账号 `git push` 私有仓报 `Repository not found`（GCM 串号）：先 `gh auth status`，改用 `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push ...`。
 - 跨平台 `.zip` 用 `/` 相对路径并核对入口、排除私有资料；Linux `.tar.gz` 显式设可执行 `0755`、普通 `0644`、`uid=gid=0`。

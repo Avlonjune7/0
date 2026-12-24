@@ -1,6 +1,6 @@
 """Audit structure, policies, and links for managed 0-* and me-* skills.
 
-Can audit either the repository (--repo-root) or an installed skills root (--skills-root).
+Can audit either the repository (--repo-root) or one or more installed skills roots (--skills-root).
 """
 import argparse
 import re
@@ -45,14 +45,26 @@ def audit(
     repository: bool = False,
     stats: dict[str, int] | None = None,
 ) -> list[str]:
-    errors: list[str] = []
     if not repository:
-        # Check a fully shared installation against its single physical root.
-        shared = (skills_dir / EXPECTED_SKILLS[0]).resolve().parent
-        if shared != skills_dir and all(
-            (skills_dir / name).resolve() == shared / name for name in EXPECTED_SKILLS
-        ):
-            skills_dir = shared
+        try:
+            skills_dir = _installed_root(skills_dir)
+        except (OSError, ValueError, RuntimeError) as exc:
+            return [str(exc)]
+    return _audit_content(skills_dir, repository=repository, stats=stats)
+
+
+def _installed_root(client: Path) -> Path:
+    # Only a complete, name-preserving mapping can share a link boundary.
+    paths = [(client / name).resolve(strict=True) for name in EXPECTED_SKILLS]
+    root = paths[0].parent
+    for name, path in zip(EXPECTED_SKILLS, paths):
+        if str(path) != str(root / name) or not path.is_dir():
+            raise ValueError(f"{name}: inconsistent skill mapping {path}, expected {root / name}")
+    return root
+
+
+def _audit_content(skills_dir: Path, *, repository: bool, stats: dict[str, int] | None) -> list[str]:
+    errors: list[str] = []
     repo_root = skills_dir.parent if repository else skills_dir
     if repository:
         for entry in skills_dir.glob("*/SKILL.md"):
@@ -123,29 +135,42 @@ def audit(
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     roots = ap.add_mutually_exclusive_group()
-    roots.add_argument("--skills-root", type=Path, help="audit installed skills only")
+    roots.add_argument("--skills-root", type=Path, action="append", help="audit installed skills (repeatable)")
     roots.add_argument("--repo-root", type=Path, help="audit a repository and its required entry files")
     ap.add_argument("--stats", action="store_true", help="print character count for each audited markdown file")
     args = ap.parse_args()
-    if args.repo_root is not None:
-        skills_dir, repository = args.repo_root.resolve() / "skills", True
-    elif args.skills_root is not None:
-        skills_dir, repository = args.skills_root.resolve(), False
+    repository = args.repo_root is not None
+    if repository:
+        clients = [args.repo_root.resolve() / "skills"]
+    elif args.skills_root:
+        clients = args.skills_root
     else:
-        skills_dir = DEFAULT_SKILLS_DIR
-        repository = (skills_dir.parent / "scripts" / "deploy.py").is_file() or (skills_dir.parent / ".git").exists()
-    stats = {} if args.stats else None
-    errors = audit(skills_dir, repository=repository, stats=stats)
-    if stats is not None:
-        for label, count in sorted(stats.items()):
-            print(f"STAT: {label}: {count} chars")
-        print(f"STAT: total: {len(stats)} files, {sum(stats.values())} chars")
-    if errors:
-        for e in errors:
-            print(f"FAIL: {e}")
-        return 1
-    print(f"OK: audited {len(EXPECTED_SKILLS)} skills in {skills_dir} (policies, structure, and links all clean)")
-    return 0
+        clients = [DEFAULT_SKILLS_DIR]
+        repository = (REPO_ROOT / "scripts" / "deploy.py").is_file() or (REPO_ROOT / ".git").exists()
+
+    results = {}
+    failed = False
+    for client in clients:
+        try:
+            root = client if repository else _installed_root(client)
+            key = str(root)
+            if key not in results:
+                stats = {} if args.stats else None
+                results[key] = _audit_content(root, repository=repository, stats=stats)
+                if stats is not None:
+                    for label, count in sorted(stats.items()):
+                        print(f"STAT: {label}: {count} chars")
+                    print(f"STAT: total: {len(stats)} files, {sum(stats.values())} chars")
+            errors = results[key]
+        except (OSError, ValueError, RuntimeError) as exc:
+            errors = [str(exc)]
+        if errors:
+            failed = True
+            for error in errors:
+                print(f"FAIL: {client}: {error}")
+        else:
+            print(f"OK: audited {len(EXPECTED_SKILLS)} skills in {client} (policies, structure, and links all clean)")
+    return int(failed)
 
 
 if __name__ == "__main__":

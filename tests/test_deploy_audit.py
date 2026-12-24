@@ -67,6 +67,50 @@ class DeployAuditTest(unittest.TestCase):
                 stream.write("[outside](../../outside.md)\n")
             self.assertTrue(any("outside the project root" in e for e in audit_mod.audit(client)))
 
+    def test_multiple_clients_validate_every_mapping_and_reuse_only_shared_content(self):
+        with TemporaryDirectory() as tmp:
+            root, client, copy = (Path(tmp) / name for name in ("shared", "client", "copy"))
+            make_audit_skills(root)
+            shutil.copytree(root, copy)
+            client.mkdir()
+            for name in audit_mod.EXPECTED_SKILLS:
+                (client / name).symlink_to(root / name, target_is_directory=True)
+
+            def run():
+                return subprocess.run(
+                    [sys.executable, "-B", audit_mod.__file__, "--stats",
+                     "--skills-root", root, "--skills-root", client, "--skills-root", copy],
+                    capture_output=True, text=True, encoding="utf-8",
+                )
+
+            result = run()
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(result.stdout.count("STAT: total:"), 2)
+            for path in (root, client, copy):
+                self.assertIn(f"in {path} (", result.stdout)
+
+            with patch.object(sys, "argv", ["audit", "--skills-root", str(root), "--skills-root", str(client),
+                                            "--skills-root", str(copy)]), patch("sys.stdout", io.StringIO()), \
+                    patch.object(audit_mod, "_audit_content", wraps=audit_mod._audit_content) as check:
+                self.assertEqual(audit_mod.main(), 0)
+                self.assertEqual([call.args[0] for call in check.call_args_list], [root.resolve(), copy.resolve()])
+
+            last = audit_mod.EXPECTED_SKILLS[-1]
+            (client / last).unlink()
+            (client / last).symlink_to(copy / last, target_is_directory=True)
+            result = run()
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn(f"FAIL: {client}: {last}", result.stdout)
+            self.assertIn(f"in {copy} (", result.stdout)
+
+            (client / last).unlink()
+            (copy / last / "SKILL.md").unlink()
+            result = run()
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+            self.assertIn(f"FAIL: {client}:", result.stdout)
+            self.assertIn(f"FAIL: {copy}: {last}: missing SKILL.md", result.stdout)
+            self.assertIn(f"in {root} (", result.stdout)
+
     def test_manual_skill_requires_explicit_disable(self):
         with TemporaryDirectory() as tmp:
             skills = Path(tmp)
