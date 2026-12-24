@@ -1,5 +1,6 @@
 import io
 import importlib.util
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -284,6 +285,33 @@ class DeployAuditTest(unittest.TestCase):
             self.assertIn("STAT: global/AGENTS.md: 1500 chars", cli.stdout)
             self.assertIn(f"STAT: total: {len(stats)} files, {sum(stats.values())} chars", cli.stdout)
             self.assertNotIn("WARN:", cli.stdout)
+
+    def test_core_repository_markdown_links_and_anchors_are_valid(self):
+        # Covers core repository docs and managed skill entry/reference/asset docs,
+        # excluding me-ui catalog.md and blueprint trees (checked by test_me_ui.py).
+        checker = WORKSPACE / "skills" / "me-docs" / "scripts" / "check_links.py"
+        targets = ["README.md", "AGENTS.md", "global/AGENTS.md", "evals/triggers.md"]
+        for name in audit_mod.EXPECTED_SKILLS:
+            sdir = WORKSPACE / "skills" / name
+            for rel in ("SKILL.md",):
+                targets.append((sdir / rel).relative_to(WORKSPACE).as_posix())
+            for sub in ("references", "assets"):
+                sub_dir = sdir / sub
+                if sub_dir.is_dir():
+                    targets.extend(
+                        p.relative_to(WORKSPACE).as_posix()
+                        for p in sorted(sub_dir.glob("*.md"))
+                    )
+        proc = subprocess.run(
+            [sys.executable, "-B", str(checker), "--root", str(WORKSPACE), "--summary-only", *targets],
+            capture_output=True, text=True, encoding="utf-8", check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["broken_count"], 0, report)
+        self.assertEqual(report["unverified_count"], 0, report)
+        self.assertEqual(report["input_error_count"], 0, report)
+        self.assertGreater(report["checked"], 0)
 
 
 if __name__ == "__main__":

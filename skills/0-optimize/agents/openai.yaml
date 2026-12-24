@@ -1,7 +1,7 @@
 interface:
-  display_name: "0-optimize 项目优化"
-  short_description: "定位前后端瓶颈和维护成本，直接完成低风险优化并验证收益"
-  default_prompt: "使用 $0-optimize 优化当前项目，直接实施收益明确的低风险改进并复测，重大取舍先问我。"
+  display_name: "0-optimize 结构与性能优化"
+  short_description: "排查全项目或指定范围的结构冗余与性能瓶颈，实施低风险优化并复测"
+  default_prompt: "使用 $0-optimize 优化当前项目，直接实施低风险改进并复测，重大取舍先问我。"
 
 policy:
   allow_implicit_invocation: false

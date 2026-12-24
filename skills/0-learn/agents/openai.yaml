@@ -1,7 +1,7 @@
 interface:
-  display_name: "0-learn 会话与项目复盘"
-  short_description: "复盘会话或项目，找出可复用的成果和并行提速机会，确认提案后再写入"
-  default_prompt: "使用 $0-learn 按指定范围复盘，未指定时仅看当前会话和关联执行。先给报告，有依据再提改进建议。"
+  display_name: "0-learn 会话复盘"
+  short_description: "复盘当前会话或指定范围，提炼硬约束与提速机会，确认后写入"
+  default_prompt: "使用 $0-learn 复盘当前会话或指定范围，先给报告，有依据再提改进提案。"
 
 policy:
   allow_implicit_invocation: false

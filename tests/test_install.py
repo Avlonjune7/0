@@ -226,6 +226,8 @@ class InstallTest(unittest.TestCase):
             with self.subTest(name=name):
                 role = tomllib.loads((WORKSPACE / "agents" / f"{name}.toml").read_text(encoding="utf-8"))
                 self.assertEqual(role["name"], name)
+                self.assertTrue(str(role.get("description", "")).strip())
+                self.assertTrue(str(role.get("developer_instructions", "")).strip())
                 self.assertNotIn("model", role)
                 self.assertEqual(role["model_reasoning_effort"], effort)
                 self.assertFalse({"sandbox_mode", "approval_policy", "service_tier"} & role.keys())
