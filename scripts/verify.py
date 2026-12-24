@@ -48,15 +48,11 @@ def run_suite(suite):
 
 
 def _satisfied(passed: set[str], required: set[str]) -> list[str]:
-    passed_modules = {test_id.split(".", 1)[0] for test_id in passed}
-    missing = []
-    for req in sorted(required):
-        if "." in req:
-            if req not in passed:
-                missing.append(req)
-        elif req not in passed_modules:
-            missing.append(req)
-    return missing
+    # Direct invocation adds the tests package. Discovery starts inside it.
+    cases = {test_id.removeprefix("tests.") for test_id in passed}
+    modules = {case.partition(".")[0] for case in cases}
+    covered = cases | modules
+    return sorted(req for req in required if req.removeprefix("tests.") not in covered)
 
 
 def summarize(outcomes, required, stream, elapsed):

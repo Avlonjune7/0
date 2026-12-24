@@ -14,7 +14,7 @@
 | [`$0-learn`](skills/0-learn/SKILL.md) 复盘刚才的交付 | 找等待、返工与硬约束机会，确认后写入 |
 
 - **规划与持续执行**：有取舍时在 Codex 用 `@Plan`（默认批量提问，批准不自动开工）；需持续追踪时用 `/goal 按已确认计划实施，完成全部必验并本地交付`（推送/发版须明确写入授权）。无原生能力的客户端按[全局约定](global/AGENTS.md)执行。
-- **显式工作流**（Codex `$技能名`，Antigravity `/技能名`）：[`$0-optimize`](skills/0-optimize/SKILL.md)（结构与性能精简优化）、[`$0-review`](skills/0-review/SKILL.md)（独立只读评审）、[`$0-learn`](skills/0-learn/SKILL.md)（会话复盘与沉淀）。
+- **显式工作流**（Codex `$技能名`，Antigravity `/技能名`）：[`$0-optimize`](skills/0-optimize/SKILL.md)（结构、性能与可靠性优化）、[`$0-review`](skills/0-review/SKILL.md)（独立只读评审）、[`$0-learn`](skills/0-learn/SKILL.md)（会话复盘与沉淀）。
 - **按需专项技能**：[`me-docs`](skills/me-docs/SKILL.md)（建档、交接、规格与文档同步）、[`me-ui`](skills/me-ui/SKILL.md)（界面、UX、`DESIGN.md`、`shadcn/ui` 与 `ui-sdk`）、[`me-tools`](skills/me-tools/SKILL.md)（Windows 本机与 WSL2 验收、Git、构建打包、资源测量与 Debian 私有服务部署）。
 
 ## 安装与维护
@@ -45,6 +45,7 @@ python -B scripts/deploy.py --revision "$revision" --check --verbose
 
 - [总验收](scripts/verify.py)：Ruff 无缓存静态检查 + 全模块单测 + [技能审计](scripts/audit_skills.py)。本机 `dev` 由 `D:\code\envs` 独立维护。
 - [分发脚本](scripts/deploy.py)：`--check` 仅预览（0 一致，1 待同步/冲突/错误）；获准后沿用同一完整哈希和范围去掉 `--check` 写入并复检。只管[清单](scripts/skill_catalog.py)内技能与已启用的[全局约定](global/AGENTS.md) / Codex 角色（[Explorer](agents/explorer.toml)、[Worker](agents/worker.toml)、[Reviewer](agents/reviewer.toml)），不删个人技能，不接管客户端设置。完整参数（`--target`、`--skill`、`--retire-skill`、`--global-only` 等）见 `python -B scripts/deploy.py --help`。
+- 局部分发会检查所选技能引用的文件和锚点，也会检查已安装的其他受管技能对它们的引用。遇到断链时先核对提示中的引用方和目标，需联合更新时用多个 `--skill` 重新预览。脚本不会自动扩大写入范围。
 - 官方 `shadcn`、`ui-sdk` 技能独立管理（`npx skills@latest update -g ui-sdk shadcn`）；CLI 独立安装（PowerShell 用 `designmd` 调用 [Google DESIGN.md](https://github.com/google-labs-code/design.md)）：
 
 ```powershell

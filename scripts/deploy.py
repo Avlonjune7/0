@@ -11,6 +11,7 @@ import hashlib
 import io
 import os
 from pathlib import Path
+import posixpath
 import re
 import runpy
 import shutil
@@ -23,6 +24,7 @@ import tempfile
 REPO_ROOT = Path(__file__).resolve().parents[1]
 REPO_SKILLS = REPO_ROOT / "skills"
 CATALOG = runpy.run_path(str(Path(__file__).with_name("skill_catalog.py")))
+CHECK_LINKS = runpy.run_path(str(REPO_SKILLS / "me-docs" / "scripts" / "check_links.py"))
 SKILLS = CATALOG["SKILLS"]
 HOME = Path.home()
 CODEX = HOME / ".codex"
@@ -367,6 +369,72 @@ def validate_sources(trees) -> None:
             raise DeployError(f"invalid source {entry}: expected frontmatter name {name!r}")
 
 
+def collect_cross_skill_deps(sources: dict[str, dict[str, bytes]]) -> list[tuple[str, str, int, str, str, str]]:
+    """Extract cross-skill references from the selected revision or installed Markdown."""
+    deps: list[tuple[str, str, int, str, str, str]] = []
+    prose_lines = CHECK_LINKS["prose_lines"]
+    find_links = CHECK_LINKS["find_links"]
+    parse_local_target = CHECK_LINKS["parse_local_target"]
+    for name, tree in sorted(sources.items()):
+        for rel, data in sorted(tree.items()):
+            if b"[" not in data or Path(rel).suffix.lower() not in {".md", ".markdown"}:
+                continue
+            lines = prose_lines(data.decode("utf-8-sig"))
+            src_dir = posixpath.dirname(f"{name}/{rel}")
+            for line_no, raw_target, reason in find_links(lines):
+                if reason:
+                    continue
+                status, path_str, fragment, _ = parse_local_target(raw_target)
+                if status != "local" or not path_str or path_str.startswith("/"):
+                    continue
+                resolved = posixpath.normpath(posixpath.join(src_dir, path_str))
+                if resolved in (".", "..") or resolved.startswith("../"):
+                    continue
+                parts = resolved.split("/", 1)
+                if len(parts) != 2:
+                    continue
+                dep_skill, dep_rel = parts
+                if dep_skill != name and dep_skill in SKILLS and dep_rel:
+                    deps.append((name, rel, line_no, dep_skill, dep_rel, fragment))
+    return deps
+
+
+def validate_cross_skill_deps(sources: dict[str, dict[str, bytes]], active: list[Path]) -> None:
+    """Check both ends of links affected by this selection, without expanding writes."""
+    roots = {root.resolve() for root in active}
+    outgoing = collect_cross_skill_deps(sources)
+    installed = {}
+    for root in sorted(roots):
+        # Overlay the selected revision on each client's remaining managed files.
+        trees = sources.copy()
+        deps = outgoing.copy()
+        for name in sorted(set(SKILLS) - sources.keys()):
+            folder = (root / name).resolve()
+            if folder.parent not in roots or folder.name != name or not folder.is_dir():
+                continue
+            if folder not in installed:
+                assert_plain_tree(folder)
+                tree = {p.relative_to(folder).as_posix():
+                        p.read_bytes() if p.suffix.lower() in {".md", ".markdown"} else b""
+                        for p in folder.rglob("*") if p.is_file()}
+                installed[folder] = tree, collect_cross_skill_deps({name: tree})
+            trees[name], incoming = installed[folder]
+            deps.extend(link for link in incoming if link[3] in sources)
+
+        for name, rel, line, target, path, fragment in deps:
+            data = trees.get(target, {}).get(path)
+            where = f"{root / name}/{rel}:{line}: {target}/{path}"
+            if data is None:
+                raise DeployError(
+                    f"missing cross-skill dependency for {where} "
+                    f"(check --skill {name} and --skill {target} together)"
+                )
+            if fragment:
+                lines = CHECK_LINKS["prose_lines"](data.decode("utf-8-sig"))
+                if fragment not in CHECK_LINKS["anchors"](lines):
+                    raise DeployError(f"incompatible cross-skill anchor for {where}#{fragment}")
+
+
 def plan_destinations(
     active: list[Path], names: tuple[str, ...]
 ) -> tuple[dict[Path, str], dict[Path, Path]]:
@@ -493,6 +561,7 @@ def deploy(
                         and not os.path.lexists(link) and not os.path.lexists(baseline_path(link))):
                     new_links[link] = shared
                     del destinations[link]
+        validate_cross_skill_deps(sources, active)
         changes = {}
         conflicts = []
         for dst, name in destinations.items():

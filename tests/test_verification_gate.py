@@ -47,6 +47,17 @@ class VerificationGateTest(unittest.TestCase):
         code, output = self.run_gate("skipped", "good")
         self.assertEqual(code, 0, output)
 
+    def test_package_prefixed_module_names_satisfy_gate(self):
+        passed = {"tests.test_alpha.AlphaTest.test_one"}
+        self.assertEqual(verify._satisfied(passed, {"tests.test_alpha"}), [])
+        self.assertEqual(verify._satisfied(passed, {"test_alpha"}), [])
+        self.assertEqual(verify._satisfied(passed, {"tests.test_alpha.AlphaTest.test_one"}), [])
+        self.assertEqual(verify._satisfied(passed, {"tests.test_alpha.absent"}), ["tests.test_alpha.absent"])
+        self.assertEqual(verify._satisfied(passed, {"test_alpha_other"}), ["test_alpha_other"])
+        self.assertEqual(verify._satisfied({"test_alpha.AlphaTest.test_one"}, {"tests.test_alpha"}), [])
+        self.assertEqual(verify._satisfied(passed, {"tests.test_alpha.AlphaTest.test_two"}),
+                         ["tests.test_alpha.AlphaTest.test_two"])
+
     def test_parallel_results_require_success_across_all_modules(self):
         passed = verify.Outcome({"test_alpha.AlphaTest.test_one"}, 1, 0, "")
         for other, expected in [

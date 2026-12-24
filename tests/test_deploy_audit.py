@@ -43,7 +43,8 @@ def make_audit_repo(repo: Path):
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(WORKSPACE / rel, repo / rel)
     for helper in ("scripts/audit_skills.py", "scripts/skill_catalog.py",
-                   "scripts/verify.py", "agents/reviewer.toml", "LICENSE"):
+                   "scripts/verify.py", "skills/me-docs/scripts/check_links.py",
+                   "agents/reviewer.toml", "LICENSE"):
         (repo / helper).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(WORKSPACE / helper, repo / helper)
     (repo / "README.md").write_text("# 安装与维护\n", encoding="utf-8")
@@ -246,6 +247,21 @@ class DeployAuditTest(unittest.TestCase):
                 entry.write("[outside](../../outside.md)\n")
             errors = audit_mod.audit(root)
             self.assertTrue(any("outside the project root" in e and "0-learn" in e for e in errors))
+
+    def test_audit_checks_markdown_anchors_via_shared_checker(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp) / "skills"
+            make_audit_skills(root)
+            target = root / "me-tools" / "references" / "guide.md"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("# Valid Section\n", encoding="utf-8")
+            with (root / "me-docs" / "SKILL.md").open("a", encoding="utf-8") as entry:
+                entry.write("[ok](../me-tools/references/guide.md#valid-section)\n")
+            self.assertEqual(audit_mod.audit(root), [])
+            with (root / "me-docs" / "SKILL.md").open("a", encoding="utf-8") as entry:
+                entry.write("[bad](../me-tools/references/guide.md#missing-section)\n")
+            errors = audit_mod.audit(root)
+            self.assertTrue(any("broken links" in e and "missing-section" in e for e in errors))
 
     def test_audit_reports_char_stats_without_enforcing_char_limits(self):
         with TemporaryDirectory(prefix="audit-stats-") as tmp:

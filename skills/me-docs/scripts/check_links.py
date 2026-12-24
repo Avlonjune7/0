@@ -160,18 +160,32 @@ def document_path(path, root):
     return None if private(path) or private(resolved) else resolved
 
 
-def inspect_target(source, target, root, anchor_cache, documents):
+def parse_local_target(target):
+    """Parse a Markdown link target into (status, path, fragment, reason).
+
+    status is one of: 'local', 'external', 'unverified'.
+    """
     target = html.unescape(PUNCTUATION_ESCAPE.sub(r"\1", target.strip("<>")))
     if re.match(r"^[A-Za-z]:[/\\]", target):
-        return "unverified", "absolute drive path"
+        return "unverified", "", "", "absolute drive path"
     try:
         url = urlsplit(target)
         if url.scheme or url.netloc:
-            return "external", None
+            return "external", "", "", None
         path = unquote(url.path, errors="strict")
         fragment = unquote(url.fragment, errors="strict")
         if "\\" in path or "\x00" in path:
-            return "unverified", "unsupported path separator or character"
+            return "unverified", "", "", "unsupported path separator or character"
+        return "local", path, fragment, None
+    except (OSError, ValueError, RuntimeError):
+        return "unverified", "", "", "target could not be resolved or accessed"
+
+
+def inspect_target(source, target, root, anchor_cache, documents):
+    status, path, fragment, reason = parse_local_target(target)
+    if status != "local":
+        return status, reason
+    try:
         base = root if path.startswith("/") else source.parent
         destination = document_path(base / path.lstrip("/"), root) if path else source
         if destination is None:
@@ -200,6 +214,58 @@ def inspect_target(source, target, root, anchor_cache, documents):
     return "ok", None
 
 
+def check_files(root, files):
+    report = {"files": [], "checked": 0, "skipped_external": 0, "skipped_private": 0, "broken": [], "unverified": [],
+              "input_errors": [], "limits": LIMITS}
+    input_error_types = Counter()
+    try:
+        resolved_root = Path(root).resolve(strict=True)
+        if not resolved_root.is_dir():
+            raise NotADirectoryError("project root must be a directory")
+    except (OSError, ValueError, RuntimeError) as error:
+        report["input_errors"].append({"file": str(root), "reason": str(error)})
+        input_error_types[type(error).__name__] += 1
+        resolved_root = None
+    if not report["input_errors"]:
+        documents = {}
+        for supplied in files:
+            try:
+                source = document_path(resolved_root / supplied, resolved_root)
+                if source is None:
+                    report["skipped_private"] += 1
+                    continue
+                if not source.is_relative_to(resolved_root) or source.suffix.lower() not in {".md", ".markdown"}:
+                    raise ValueError("expected a Markdown file inside the project root")
+                if source not in documents:
+                    documents[source] = prose_lines(source.read_text(encoding="utf-8-sig"))
+            except (OSError, ValueError, RuntimeError) as error:
+                report["input_errors"].append({"file": str(supplied), "reason": str(error)})
+                input_error_types[type(error).__name__] += 1
+        anchor_cache = {}
+        for source, lines in documents.items():
+            path = source.relative_to(resolved_root).as_posix()
+            report["files"].append(path)
+            for line_no, target, reason in find_links(lines):
+                status, reason = (
+                    ("unverified", reason)
+                    if reason
+                    else inspect_target(source, target, resolved_root, anchor_cache, documents)
+                )
+                if status in {"external", "private"}:
+                    report[f"skipped_{status}"] += 1
+                    continue
+                if status in {"ok", "broken"}:
+                    report["checked"] += 1
+                if status in {"broken", "unverified"}:
+                    report[status].append({"file": path, "line": line_no, "target": target, "reason": reason})
+    report["error_summary"] = {
+        "broken": Counter(item["reason"] for item in report["broken"]),
+        "unverified": Counter(item["reason"] for item in report["unverified"]),
+        "input_errors": input_error_types,
+    }
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
@@ -216,51 +282,7 @@ def main():
     )
     parser.add_argument("files", type=Path, nargs="+", help="Markdown files relative to --root or absolute")
     args = parser.parse_args()
-    report = {"files": [], "checked": 0, "skipped_external": 0, "skipped_private": 0, "broken": [], "unverified": [],
-              "input_errors": [], "limits": LIMITS}
-    input_error_types = Counter()
-    try:
-        root = args.root.resolve(strict=True)
-        if not root.is_dir():
-            raise NotADirectoryError("project root must be a directory")
-    except (OSError, ValueError, RuntimeError) as error:
-        report["input_errors"].append({"file": str(args.root), "reason": str(error)})
-        input_error_types[type(error).__name__] += 1
-    if not report["input_errors"]:
-        documents = {}
-        for supplied in args.files:
-            try:
-                source = document_path(root / supplied, root)
-                if source is None:
-                    report["skipped_private"] += 1
-                    continue
-                if not source.is_relative_to(root) or source.suffix.lower() not in {".md", ".markdown"}:
-                    raise ValueError("expected a Markdown file inside the project root")
-                if source not in documents:
-                    documents[source] = prose_lines(source.read_text(encoding="utf-8-sig"))
-            except (OSError, ValueError, RuntimeError) as error:
-                report["input_errors"].append({"file": str(supplied), "reason": str(error)})
-                input_error_types[type(error).__name__] += 1
-        anchor_cache = {}
-        for source, lines in documents.items():
-            path = source.relative_to(root).as_posix()
-            report["files"].append(path)
-            for line_no, target, reason in find_links(lines):
-                status, reason = (
-                    ("unverified", reason) if reason else inspect_target(source, target, root, anchor_cache, documents)
-                )
-                if status in {"external", "private"}:
-                    report[f"skipped_{status}"] += 1
-                    continue
-                if status in {"ok", "broken"}:
-                    report["checked"] += 1
-                if status in {"broken", "unverified"}:
-                    report[status].append({"file": path, "line": line_no, "target": target, "reason": reason})
-    report["error_summary"] = {
-        "broken": Counter(item["reason"] for item in report["broken"]),
-        "unverified": Counter(item["reason"] for item in report["unverified"]),
-        "input_errors": input_error_types,
-    }
+    report = check_files(args.root, args.files)
     exit_code = 2 if report["input_errors"] else int(bool(report["broken"] or report["unverified"]))
     if args.summary_only:
         for key, count in (("files", "file_count"), ("broken", "broken_count"),

@@ -386,6 +386,56 @@ class ScopedDeployTests(unittest.TestCase):
         self.assertIn("3 more entries", lines[-1])
         self.assertTrue(all(not list(p.iterdir()) for p in roots))
 
+    def test_scoped_update_preserves_links_from_installed_skills(self):
+        guide = self.src / "me-tools/references/example.md"
+        self.write(guide, "# Existing\n")
+        self.assertEqual(deploy_mod.deploy([self.second], skills=["me-tools"]), 0)
+        consumer = self.second / "me-docs/SKILL.md"
+        self.write(consumer, "[guide](../me-tools/references/example.md#existing)\n")
+        original = consumer.read_bytes()
+        self.write(guide, "# Renamed\n")
+        for check in (True, False):
+            with self.subTest(check=check):
+                self.assertEqual(deploy_mod.deploy([self.second], check=check, skills=["me-tools"]), 1)
+                self.assertIn("incompatible cross-skill anchor", self.out.getvalue())
+                self.assertIn("me-docs/SKILL.md:1", self.out.getvalue())
+                self.assertEqual((self.second / "me-tools/references/example.md").read_text(), "# Existing\n")
+                self.assertEqual(consumer.read_bytes(), original)
+        self.write(guide, "# Existing\nNew content\n")
+        self.assertEqual(deploy_mod.deploy([self.second], skills=["me-tools"]), 0)
+        self.assertEqual(consumer.read_bytes(), original)
+
+    def test_scoped_deploy_verifies_cross_skill_dependencies_without_expanding_writes(self) -> None:
+        self.write(
+            self.src / "me-docs/SKILL.md",
+            "---\nname: me-docs\n---\n[guide](../me-tools/references/example.md#section-a)\n",
+        )
+        self.write(self.src / "me-tools/references/example.md", "# Section A\n")
+        target = self.second
+        # Missing dependency blocks both check and write without touching target.
+        for check in (True, False):
+            self.assertEqual(deploy_mod.deploy([target], check=check, skills=["me-docs"]), 1)
+            self.assertIn("missing cross-skill dependency", self.out.getvalue())
+            self.assertFalse((target / "me-docs").exists())
+            self.assertFalse((target / "me-tools").exists())
+        # Incompatible anchor in existing dependency blocks without overwriting me-tools.
+        self.write(target / "me-tools/references/example.md", "# Other Heading\n")
+        self.assertEqual(deploy_mod.deploy([target], check=False, skills=["me-docs"]), 1)
+        self.assertIn("incompatible cross-skill anchor", self.out.getvalue())
+        self.assertFalse((target / "me-docs").exists())
+        # Compatible dependency allows scoped sync of me-docs only (does not rewrite me-tools).
+        self.write(target / "me-tools/references/example.md", "# Section A\nlocal-note\n")
+        self.assertEqual(deploy_mod.deploy([target], check=True, skills=["me-docs"]), 1)
+        self.assertEqual(deploy_mod.deploy([target], check=False, skills=["me-docs"]), 0)
+        self.assertTrue((target / "me-docs/SKILL.md").is_file())
+        self.assertIn("local-note", (target / "me-tools/references/example.md").read_text(encoding="utf-8"))
+        # Joint sync satisfies dependency from the committed snapshot directly on an empty target.
+        fresh = self.base / "fresh-client"
+        fresh.mkdir()
+        self.assertEqual(deploy_mod.deploy([fresh], check=False, skills=["me-docs", "me-tools"]), 0)
+        self.assertTrue((fresh / "me-docs/SKILL.md").is_file())
+        self.assertTrue((fresh / "me-tools/references/example.md").is_file())
+
 
 class CommittedSourceTests(unittest.TestCase):
     def test_joint_preview_detects_local_drift_on_second_skill_without_repairing_it(self):

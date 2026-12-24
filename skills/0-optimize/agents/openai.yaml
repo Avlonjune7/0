@@ -1,6 +1,6 @@
 interface:
-  display_name: "0-optimize 结构与性能优化"
-  short_description: "排查全项目或指定范围的结构冗余与性能瓶颈，实施低风险优化并复测"
+  display_name: "0-optimize 结构、性能与可靠性优化"
+  short_description: "查找可消除的复杂度、性能瓶颈与隐含不变量，实施低风险改进并复测"
   default_prompt: "使用 $0-optimize 优化当前项目，直接实施低风险改进并复测，重大取舍先问我。"
 
 policy:

@@ -7,49 +7,23 @@ import re
 import runpy
 import sys
 from pathlib import Path
-from urllib.parse import unquote
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SKILLS_DIR = REPO_ROOT / "skills"
 CATALOG = runpy.run_path(str(Path(__file__).with_name("skill_catalog.py")))
+CHECK_LINKS = runpy.run_path(str(DEFAULT_SKILLS_DIR / "me-docs" / "scripts" / "check_links.py"))
 EXPECTED_SKILLS = CATALOG["SKILLS"]
-_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
-_INLINE_CODE = re.compile(r"(`+)[^`]*?\1")
-_MD_LINK = re.compile(r"(?<!\\)!?\[[^\]]*\]\(\s*<?([^>\s)]+)>?(?:\s+[^)]*)?\)")
-_SKIP_TARGETS = {"PRIVATE.md", "ssh.md"}
 
 
 def _check_local_links(repo_root: Path, md_files: list[str]) -> list[str]:
-    root = repo_root.resolve()
+    report = CHECK_LINKS["check_files"](repo_root, [Path(rel) for rel in md_files])
     errors: list[str] = []
-    for rel in md_files:
-        src = (root / rel).resolve()
-        if not src.is_file():
-            continue
-        fence = None
-        for lineno, line in enumerate(src.read_text(encoding="utf-8").splitlines(), 1):
-            m = _FENCE.match(line)
-            if m:
-                fence = None if fence and line.lstrip().startswith(fence[0] * len(fence)) else (fence or m.group(1))
-                continue
-            if fence:
-                continue
-            cleaned = _INLINE_CODE.sub("", line)
-            for match in _MD_LINK.finditer(cleaned):
-                raw = match.group(1)
-                if raw.startswith(("#", "http://", "https://", "mailto:", "file://")):
-                    continue
-                target_str = unquote(raw.split("#", 1)[0].split("?", 1)[0])
-                if not target_str or Path(target_str).name in _SKIP_TARGETS:
-                    continue
-                target = (src.parent / target_str).resolve()
-                try:
-                    target.relative_to(root)
-                except ValueError:
-                    errors.append(f"{rel}:{lineno}: link points outside the project root ({raw})")
-                    continue
-                if not target.exists():
-                    errors.append(f"broken links: {rel}:{lineno} ({raw})")
+    for item in report["input_errors"]:
+        errors.append(f"{item['file']}: {item['reason']}")
+    for item in report["broken"]:
+        errors.append(f"broken links: {item['file']}:{item['line']} ({item['target']}: {item['reason']})")
+    for item in report["unverified"]:
+        errors.append(f"{item['file']}:{item['line']}: {item['reason']} ({item['target']})")
     return errors
 
 
