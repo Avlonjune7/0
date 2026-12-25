@@ -551,15 +551,12 @@ Pill for interactive, card-radius (24px) for containers, full circle for icons. 
 - Pricing tier rows: 3-up → 2-up → 1-up.
 - Asset rows on mobile stack vertically: ticker line on top, price + change line beneath.
 
-## Iteration Guide
+## Design notes
 
-1. Focus on a single component at a time. Reference YAML keys directly.
-2. New CTAs default to `{rounded.pill}` (100px); new icon plates default to `{rounded.full}`. Cards use `{rounded.xl}`.
-3. Variants live as separate entries inside the `components:` block.
-4. Use `{token.refs}` everywhere — never inline hex.
-5. Hover state never documented. Only Default and Active/Pressed.
-6. CoinbaseDisplay 400 for display, CoinbaseSans 400/600/700 for body. CoinbaseMono on every number.
-7. Coinbase Blue stays scarce — one or two blue moments per band.
+- New CTAs default to `{rounded.pill}` (100px); new icon plates default to `{rounded.full}`. Cards use `{rounded.xl}`.
+- These examples omit hover states.
+- CoinbaseDisplay 400 for display, CoinbaseSans 400/600/700 for body. CoinbaseMono on every number.
+- Coinbase Blue stays scarce — one or two blue moments per band.
 
 ## Known Gaps
 

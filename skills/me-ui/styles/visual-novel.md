@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: modern
 - **关键词**: 视觉小说、对话框、立绘、选项、游戏UI、交互故事
 
-## 定位与设计哲学
+## 适用场景与特征
 
 借鉴ADV视觉小说游戏UI的设计风格，半透明对话框面板、角色铭牌徽章、装饰性边角框线、分支选项按钮和存档界面，打造沉浸式交互故事体验。
-
-> A design style inspired by ADV visual novel game UI, featuring semi-transparent dialogue panels, character nameplate badges, ornate corner decorations, branching choice buttons, and save screen interfaces for an immersive interactive storytelling experience.
 
 Visual Novel 风格源于日本ADV（Adventure）视觉小说游戏的UI设计，强调叙事沉浸感和角色互动。
 
@@ -20,26 +18,15 @@ Visual Novel 风格源于日本ADV（Adventure）视觉小说游戏的UI设计�
 - 场景氛围渲染：通过天空渐变、剪影、柔光营造时间和情感氛围
 - 存档界面设计：带装饰边角的暗色面板，包含输入框和操作按钮
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用粗重的野蛮主义边框（border-4+）
+- 避免使用霓虹灯 RGB 分离阴影效果
+- 避免使用像素艺术风格或等宽字体用于主内容
+- 避免使用纯黑背景 bg-black
+- 避免使用全大写加宽字距的终端风格文字
 
-You are a Visual Novel design style frontend development expert. All generated code must strictly follow these constraints:
-
-## 绝对禁止
-
-- 禁止使用粗重的野蛮主义边框（border-4+）
-- 禁止使用霓虹灯 RGB 分离阴影效果
-- 禁止使用像素艺术风格或等宽字体用于主内容
-- 禁止使用纯黑背景 bg-black
-- 禁止使用全大写加宽字距的终端风格文字
-
-## 必须遵守
+## 实现要点
 
 - 使用半透明暗色面板 bg-[#1a202c]/85 作为对话框
 - 使用半透明亮色面板 bg-white/70 作为信息卡片
@@ -69,30 +56,11 @@ Primary:
 - Scene background: sky gradient with character silhouettes (rounded-t-full ellipse shapes)
 - Save screen panel: dark panel with ornate corners, form inputs, and dual action buttons
 
-## Animation & Interaction Rules
+## 动效与交互示例
 - Dialogue Focus: 模拟游戏中的"选择支"。悬停选项按钮时，通过加深背景模糊（`backdrop-blur`）并叠加一层非常微弱的白色或主题色渐变（如 `hover:bg-white/10`），营造出选项被聚光灯照亮的沉浸感。
 - Cursor Prompt: 悬停时，在文本的左侧利用隐藏元素浮现一个小小的指示符（如 ▶ 或 ✦），并带有轻微的位移动画（`opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0`），高度还原视觉小说的 UI 特征。
 - Sprite Breathing: 过渡动画必须极其平滑（`duration-300 ease-in-out`）。卡片悬停时，可以有极其微小且缓慢的上浮（`hover:-translate-y-0.5`），模拟游戏角色立绘（Sprite）呼吸的动作。
 - Story Text: 点击（`:active`）时，选项框可以稍微横向移动（`active:translate-x-2`）以示确认，而不是传统的下沉。
-
-## 必须遵循（Do）
-
-- 使用半透明暗色面板 bg-[#1a202c]/85 作为对话框
-- 使用半透明亮色面板 bg-white/70 作为信息卡片
-- 所有面板添加毛玻璃效果 backdrop-blur-md
-- 使用衬线字体 font-serif 用于叙事/对话文本
-- 使用无衬线字体 font-sans 用于UI标签和按钮
-- 添加角色铭牌徽章（彩色小标签 inline-block px-3 py-0.5 bg-[color] rounded-sm）
-- 对话面板添加L形装饰边角（border-l/t/r/b 组合）
-- 使用圆角 rounded-lg 保持柔和界面感
-
-## 绝对禁止（Don't）
-
-- 禁止使用粗重的野蛮主义边框（border-4+）
-- 禁止使用霓虹灯 RGB 分离阴影效果
-- 禁止使用像素艺术风格或等宽字体用于主内容
-- 禁止使用纯黑背景 bg-black
-- 禁止使用全大写加宽字距的终端风格文字
 
 ## 完整 Design Tokens
 

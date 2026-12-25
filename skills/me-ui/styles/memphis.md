@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: retro
 - **关键词**: 孟菲斯、几何、撞色、80年代、波普、图案、大胆
 
-## 定位与设计哲学
+## 适用场景与特征
 
 80年代意大利设计运动，大胆的几何图形、鲜艳的撞色、不规则形状和有趣的图案，打破传统设计规则。
-
-> An 80s Italian design movement featuring bold geometric shapes, vivid contrasting colors, irregular forms, and playful patterns that break traditional design rules.
 
 Memphis（孟菲斯）是1980年代由意大利设计师 Ettore Sottsass 创立的设计运动，以打破传统、拥抱混乱和趣味性著称。
 
@@ -18,27 +16,16 @@ Memphis（孟菲斯）是1980年代由意大利设计师 Ettore Sottsass 创立�
 - 几何图形：圆形、三角形、波浪线的自由组合
 - 趣味性：设计应该有趣、令人愉悦
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用单调的配色
+- 避免过于对称规整的布局
+- 避免使用细边框
+- 保留几何装饰元素
+- 避免几何装饰在 hover 时保持静止（失去孟菲斯游乐场的灵魂）
+- 避免按钮 hover 使用位移减小阴影（应是增大阴影 + 换色，而非向阴影方向移动）
 
-你是一个 Memphis 设计风格的前端开发专家。生成的所有代码必须严格遵守以下约束：
-
-## 绝对禁止
-
-- 禁止使用单调的配色
-- 禁止过于对称规整的布局
-- 禁止使用细边框
-- 禁止省略几何装饰元素
-- 禁止几何装饰在 hover 时保持静止（失去孟菲斯游乐场的灵魂）
-- 禁止按钮 hover 使用位移减小阴影（应是增大阴影 + 换色，而非向阴影方向移动）
-
-## 必须遵守
+## 实现要点
 
 - 使用鲜艳的撞色组合
 - 添加几何图形装饰（圆、三角、波浪）
@@ -67,34 +54,12 @@ Memphis（孟菲斯）是1980年代由意大利设计师 Ettore Sottsass 创立�
 - 方形 rotate-45
 - 波浪线、点状、条纹图案
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Playful Chaos: 卡片内装饰几何使用 group 类各自向不同方向独立运动（circle: group-hover:translate-x-4 group-hover:-translate-y-2；triangle: group-hover:-translate-x-2 group-hover:rotate-12），禁止统一方向。
 - Toy Button Physics: 按钮 active 状态 active:translate-x-[6px] active:translate-y-[6px] active:shadow-none，模拟玩具按键完全贴地。
 - Pop Swap: hover 时即刻切换高饱和撞色（hover:bg-pink-400），transition-colors duration-150，禁止使用渐变过渡。
 - Snappy Motion: 所有动画 duration-150 ease-out，保持波普玩具的干脆感。
-
-## 必须遵循（Do）
-
-- 使用鲜艳的撞色组合
-- 添加几何图形装饰（圆、三角、波浪）
-- 使用粗边框 border-4
-- 不规则的布局和形状
-- 添加点状、条纹、波浪图案
-- 使用粗体无衬线字体
-- 卡片使用 group 类，内部几何装饰在 hover 时各自向不同方向位移或旋转（Playful Chaos，游乐场活泼感）
-- 标题和文字在 group-hover 时可瞬间切换高饱和撞色（Pop Swap，波普色彩反转），使用 transition-colors duration-150
-- 所有动画使用 duration-150 ease-out，保持波普玩具的干脆感
-- 按钮 hover 时换色并增大阴影：hover:bg-pink-400 hover:shadow-[8px_8px_0px_#000]（撞色波普强化）
-
-## 绝对禁止（Don't）
-
-- 禁止使用单调的配色
-- 禁止过于对称规整的布局
-- 禁止使用细边框
-- 禁止省略几何装饰元素
-- 禁止几何装饰在 hover 时保持静止（失去孟菲斯游乐场的灵魂）
-- 禁止按钮 hover 使用位移减小阴影（应是增大阴影 + 换色，而非向阴影方向移动）
 
 ## 完整 Design Tokens
 

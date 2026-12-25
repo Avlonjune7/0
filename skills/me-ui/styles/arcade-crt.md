@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: retro
 - **关键词**: CRT、扫描线、复古游戏、街机、像素、霓虹、色差
 
-## 定位与设计哲学
+## 适用场景与特征
 
 80-90年代街机显示器美学，包含扫描线、屏幕曲率、霓虹辉光和RGB色差效果。适合游戏、复古科技、创意项目。
-
-> 80-90s arcade monitor aesthetics featuring scanlines, screen curvature, neon glow, and RGB chromatic aberration effects. Ideal for gaming, retro tech, and creative projects.
 
 Arcade CRT 风格再现了80-90年代街机CRT显示器的怀旧辉光。
 
@@ -20,19 +18,7 @@ Arcade CRT 风格再现了80-90年代街机CRT显示器的怀旧辉光。
 - RGB色差：标题使用品红和青色偏移的 text-shadow
 - 高饱和度：仅使用高饱和度霓虹色
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
-
-## 官方设计系统完整规范（aiRules）
-
-STYLE: Arcade CRT
-TYPE: Retro gaming CRT monitor aesthetic
-
-## 必须遵守
+## 实现要点
 
 - Use scanline overlay on all content areas
 - Apply neon glow (text-shadow/box-shadow) to key elements
@@ -41,7 +27,7 @@ TYPE: Retro gaming CRT monitor aesthetic
 - Add RGB chromatic aberration on headlines
 - Use high-saturation neon colors only
 
-## 绝对禁止
+## 注意事项
 
 - Don't use pastel or muted colors
 - Don't use serif or sans-serif body fonts
@@ -68,23 +54,6 @@ Animation & Interaction Rules:
 - Arcade Button Press: 点击状态 (`:active`) 必须模拟真实的物理街机按键被用力砸下的感觉。使用强烈位移 `active:translate-y-[4px]`，并瞬间改变阴影大小。
 - CRT Distortion: 交互时，可以通过改变 text-shadow 的偏移量，瞬间放大 RGB 色差（如洋红和青色分离距离）。
 - Instant Feedback: CRT 没有平滑物理惯性，交互响应时间应偏短，如 `duration-100` 或 `duration-150`。
-
-## 必须遵循（Do）
-
-- Use scanline overlay on all content areas
-- Apply neon glow (text-shadow/box-shadow) to key elements
-- Use monospace/pixel fonts for all text
-- Keep backgrounds near-black to maximize neon contrast
-- Add RGB chromatic aberration on headlines
-- Use high-saturation neon colors only
-
-## 绝对禁止（Don't）
-
-- Don't use pastel or muted colors
-- Don't use serif or sans-serif body fonts
-- Don't use rounded corners larger than 4px
-- Don't use subtle shadows - only neon glows
-- Don't use gradients that aren't neon-to-dark
 
 ## 完整 Design Tokens
 

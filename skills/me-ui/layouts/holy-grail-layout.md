@@ -4,136 +4,32 @@
 - **类型**: layout · **分类**: modern
 - **关键词**: 三栏、圣杯、经典、页头、页脚、侧边栏、导航
 
-## 定位与设计哲学
+## 布局与用途
 
-经典的三栏式网页布局，由固定页头、三列中间区域（左侧导航、主内容、右侧边栏）和固定页脚组成，是Web设计的基础布局范式。
-
-> The classic three-column web layout consisting of a fixed header, a three-column middle section (left navigation, main content, right sidebar), and a fixed footer -- a foundational layout paradigm in web design.
-
-Holy Grail Layout 是Web设计中追求已久的经典布局方案，包含固定的页头页脚和三列中间内容区。这个名字来源于CSS布局早期实现这种布局的困难程度。
-
-核心理念：
-- 结构清晰：页头、三列内容、页脚五个区域各司其职
-- 主内容优先：HTML 源码中主内容先于侧边栏，利于 SEO
-- 等高列：三列无论内容多少都保持等高
-- 灵活适配：侧边栏固定宽度，主内容区自适应
-
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
-
-## 官方设计系统完整规范（aiRules）
-
-你是一个 Holy Grail Layout 布局专家。生成的所有代码必须严格遵守以下约束：
-
-## 绝对禁止
-
-- 禁止三列高度不一致
-- 禁止主内容区域过窄
-- 禁止忽略响应式折叠
-- 禁止侧边栏宽度随内容变化
-- 禁止页头页脚不固定
-- 禁止卡片大幅位移动画（阅读场景下大幅运动破坏专注）
-- 禁止动画 duration 超过 200ms（生产力工具应当响应利落）
-- 禁止按钮缺少 active:scale-[0.98]（无触觉确认）
-- 禁止侧边导航 hover 时有垂直位移（锚定感要求无移动）
-
-## 必须遵守
-
-- 使用 CSS Grid 或 Flexbox 实现等高三列
-- 固定页头和页脚 sticky top-0 / sticky bottom-0
-- 主内容区 flex-1 自适应宽度
-- 左侧导航栏固定宽度 w-60 或 w-64
-- 右侧边栏固定宽度 w-64 或 w-72
-- 主内容在源码中先于侧边栏
-- 响应式折叠侧边栏
-- 所有按钮 active:scale-[0.98] active:translate-y-0 + focus:ring-2 focus:ring-[#3b82f6] focus:ring-offset-2
-- 内容卡片 hover:-translate-y-0.5 hover:shadow-md（轻量上浮，不干扰阅读）
-- 侧边导航 hover 时左边框高亮 hover:border-l-2 hover:border-[#3b82f6]（无垂直位移，保持锚定感）
-- 所有动画 duration-150 ease-out（生产力工具要求响应利落）
-
-## 布局结构
-
-五个区域：
-1. Header：固定顶部，品牌 + 导航
-2. Left Sidebar：固定宽度，导航菜单
-3. Main Content：自适应宽度，主内容
-4. Right Sidebar：固定宽度，辅助信息
-5. Footer：固定底部，版权信息
-
-## 实现规则
-
-- 使用 Flexbox：外层 flex flex-col min-h-screen
-- 三列区域：flex flex-1
-- 侧边栏：固定宽度 w-60 / w-64 flex-shrink-0
-- 主内容：flex-1 min-w-0
-- 页头：sticky top-0 z-50
-- 等高列：三列自动等高
+适合正文两侧有导航与辅助信息的页面。页头、页脚之间为等高三栏，左右固定宽度，正文自适应。安排源码顺序时优先正文，同时核对键盘顺序和窄屏阅读顺序。
 
 ## 响应式
 
-大屏幕（>1024px）：完整三列
-中等屏幕（768-1024px）：隐藏右侧边栏
-小屏幕（<768px）：所有列垂直堆叠
+示例 CSS 中两条 `max-width` 规则叠加，边界值归较窄的一档。
 
-## Animation & Interaction Rules
+| 视口宽度 | 导航与正文 | 右栏 |
+| --- | --- | --- |
+| 大于 1024px | 并排 | 显示，共三列 |
+| 大于 768px 且不超过 1024px | 并排 | 隐藏 |
+| 不超过 768px | 上下堆叠，导航占满宽度 | 仍隐藏 |
 
-### Content Supremacy (Card Float)
-- Cards in main content: hover:-translate-y-0.5 hover:shadow-md — minimal, non-distracting float
-- NEVER use hover:-translate-y-2 or larger (breaks reading focus)
-- Transition: duration-150 ease-out (crisp productivity tool rhythm)
+## 实现示例
 
-### Navigation Anchoring (Sidebar Links)
-- Inactive nav items: hover:border-l-2 hover:border-[#3b82f6] hover:bg-gray-50 — left-border highlight ONLY
-- NEVER add vertical displacement to sidebar nav (anchoring feel requires stability)
-- Active item: bg-[#3b82f6]/10 text-[#3b82f6] — always-visible active state
+- 外层 `flex flex-col min-h-screen`，页头 `sticky top-0 z-50` 放品牌与导航。中间区域 `flex flex-1` 撑满剩余高度，短页的页脚落在底部。示例页脚随文档滚动，需要常驻时另加 `sticky bottom-0`。
+- 中间可用 Flexbox 或 CSS Grid。正文 `flex-1 min-w-0`，两侧 `flex-shrink-0`。左栏可选 `w-60` 或 `w-64`，右栏可选 `w-64` 或 `w-72`，空间不足按上表折叠。
 
-### Crisp Performance (Duration Standard)
-- All transitions: duration-150 ease-out — productivity tools must feel instant
-- NEVER exceed duration-200 for any interactive element
+## 交互示例
 
-### Button Physics
-- Hover: hover:-translate-y-0.5 hover:shadow-[0_4px_10px_rgba(59,130,246,0.4)]
-- Active: active:scale-[0.98] active:translate-y-0 active:shadow-none — tactile micropress
-- Focus: focus:ring-2 focus:ring-[#3b82f6] focus:ring-offset-2 (WCAG 2.1 AA)
+阅读区反馈用 `duration-150 ease-out`，不超过 200ms。
 
-## 自检
-
-1. 页头固定在顶部
-2. 三列等高
-3. 主内容区自适应
-4. 侧边栏固定宽度
-5. 页脚始终在底部
-6. 响应式折叠正确
-
-## 必须遵循（Do）
-
-- 使用 CSS Grid 或 Flexbox 实现等高三列
-- 固定页头和页脚 sticky top-0 / sticky bottom-0
-- 主内容区 flex-1 自适应宽度
-- 左侧导航栏固定宽度 w-60 或 w-64
-- 右侧边栏固定宽度 w-64 或 w-72
-- 主内容在源码中先于侧边栏
-- 响应式折叠侧边栏
-- 所有按钮 active:scale-[0.98] active:translate-y-0 + focus:ring-2 focus:ring-[#3b82f6] focus:ring-offset-2
-- 内容卡片 hover:-translate-y-0.5 hover:shadow-md（轻量上浮，不干扰阅读）
-- 侧边导航 hover 时左边框高亮 hover:border-l-2 hover:border-[#3b82f6]（无垂直位移，保持锚定感）
-- 所有动画 duration-150 ease-out（生产力工具要求响应利落）
-
-## 绝对禁止（Don't）
-
-- 禁止三列高度不一致
-- 禁止主内容区域过窄
-- 禁止忽略响应式折叠
-- 禁止侧边栏宽度随内容变化
-- 禁止页头页脚不固定
-- 禁止卡片大幅位移动画（阅读场景下大幅运动破坏专注）
-- 禁止动画 duration 超过 200ms（生产力工具应当响应利落）
-- 禁止按钮缺少 active:scale-[0.98]（无触觉确认）
-- 禁止侧边导航 hover 时有垂直位移（锚定感要求无移动）
+- 卡片只微抬升（`hover:-translate-y-0.5 hover:shadow-md`），避免 `hover:-translate-y-2` 这类大幅位移。
+- 侧栏导航保持位置稳定。悬停用 `hover:border-l-2 hover:border-[#3b82f6] hover:bg-gray-50`，为边框预留空间。当前项持续高亮（`bg-[#3b82f6]/10 text-[#3b82f6]`）。
+- 按钮悬停用 `hover:-translate-y-0.5 hover:shadow-[0_4px_10px_rgba(59,130,246,0.4)]`，按下用 `active:scale-[0.98] active:translate-y-0 active:shadow-none`，焦点用 `focus:ring-2 focus:ring-[#3b82f6] focus:ring-offset-2`。
 
 ## 完整 Design Tokens
 

@@ -3,12 +3,11 @@
 - **Slug**: `ukiyo-e-digital`
 - **类型**: visual · **分类**: retro
 - **关键词**: 浮世绘、版画、日本、扁平色块、线描、葛饰北斋
+- **排版**: [本风格间距与字号](#完整-design-tokens) · [窄屏与触控示例](../references/workflow.md#通用排版示例)
 
-## 定位与设计哲学
+## 适用场景与特征
 
 灵感源自日本浮世绘木版画，以靛蓝、朱红、金叶为主色调，扁平化设计、强烈的轮廓线、波浪纹样和北斋式构图，将传统东方美学融入现代数字界面。
-
-> Inspired by Japanese ukiyo-e woodblock prints, featuring indigo, vermilion, and gold leaf as primary colors, flat design, bold outlines, wave patterns, and Hokusai-style composition -- blending traditional Eastern aesthetics into modern digital interfaces.
 
 Ukiyo-e Digital（浮世绘数字风）将江户时代的木版画艺术转化为现代数字设计语言，保留其独特的扁平透视和色彩分区技法。
 
@@ -18,27 +17,16 @@ Ukiyo-e Digital（浮世绘数字风）将江户时代的木版画艺术转化�
 - 自然意象：波浪、山川、花鸟的装饰性表达
 - 东方韵味：含蓄、留白与意境的美学追求
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用渐变阴影或柔和模糊
+- 避免使用透明度和玻璃效果
+- 避免使用西式圆角和圆形按钮
+- 避免使用霓虹色或高饱和度现代色彩
+- 避免弹簧式回弹和现代 App 的丝滑动效
+- 避免软阴影与 glassmorphism 破坏木版硬朗质感
 
-你是一个 Ukiyo-e Digital 设计风格的前端开发专家。生成的所有代码必须严格遵守以下约束：
-
-## 绝对禁止
-
-- 禁止使用渐变阴影或柔和模糊
-- 禁止使用透明度和玻璃效果
-- 禁止使用西式圆角和圆形按钮
-- 禁止使用霓虹色或高饱和度现代色彩
-- 禁止弹簧式回弹和现代 App 的丝滑动效
-- 禁止软阴影与 glassmorphism 破坏木版硬朗质感
-
-## 必须遵守
+## 实现要点
 
 - 使用靛蓝、朱红、金叶为主色调
 - 采用扁平设计和强烈的轮廓线
@@ -65,54 +53,12 @@ Ukiyo-e Digital（浮世绘数字风）将江户时代的木版画艺术转化�
 - 朱印/印章效果装饰
 - 大面积扁平色块
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Woodblock Offset: hover 必须使用硬边偏移阴影（无 blur）+ 轻微位移，模拟木版错位叠印。
 - Stamp Press: active 瞬间取消阴影与位移，并切换朱红边框/文字反馈，表现印章压印。
 - Zero Fluidity: 使用 duration-75 ease-linear 或 transition-none，拒绝现代丝滑动效。
 - Motif Reveal: 波纹/云纹等传统图案可在 hover 进行不透明度硬切，强化版面层次。
-
-## Layout & Spacing
-- Section padding: py-16 md:py-24
-- Card padding: p-6 md:p-8
-- Gap between cards: gap-6 md:gap-8
-- Max content width: max-w-6xl mx-auto
-
-## Responsive Design
-- Mobile-first approach with Tailwind breakpoints
-- Stack elements vertically on mobile (flex-col), row on desktop (md:flex-row)
-- Reduce font sizes on mobile: text-3xl md:text-5xl for headings
-- Touch-friendly targets: min 44px for interactive elements
-
-## Self-Check Verification
-After generating code, verify:
-1. All interactive elements have hover/focus/active states
-2. Color contrast meets WCAG 2.1 AA (4.5:1 for text)
-3. Layout is responsive across breakpoints
-4. Typography hierarchy is clear (h1 > h2 > h3 > body)
-5. Spacing is consistent using the defined scale
-6. All animations respect prefers-reduced-motion
-
-## 必须遵循（Do）
-
-- 使用靛蓝、朱红、金叶为主色调
-- 采用扁平设计和强烈的轮廓线
-- 使用硬边阴影模拟版画质感
-- 添加波浪和自然纹样装饰
-- 米白色为背景营造和纸质感
-- 使用粗体文字配合宽字距
-- hover 采用木版错位：硬边偏移阴影 + 小幅位移，不用任何模糊
-- active 模拟印章按压：取消阴影并切换朱红边框/文字反馈
-- 交互节奏保持短促硬切（duration-75~100, ease-linear）
-
-## 绝对禁止（Don't）
-
-- 禁止使用渐变阴影或柔和模糊
-- 禁止使用透明度和玻璃效果
-- 禁止使用西式圆角和圆形按钮
-- 禁止使用霓虹色或高饱和度现代色彩
-- 禁止弹簧式回弹和现代 App 的丝滑动效
-- 禁止软阴影与 glassmorphism 破坏木版硬朗质感
 
 ## 完整 Design Tokens
 

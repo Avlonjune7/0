@@ -3,12 +3,11 @@
 - **Slug**: `outrun`
 - **类型**: visual · **分类**: retro
 - **关键词**: Outrun、复古未来、霓虹、网格、赛车、80年代
+- **排版**: [本风格间距与字号](#完整-design-tokens) · [窄屏与触控示例](../references/workflow.md#通用排版示例)
 
-## 定位与设计哲学
+## 适用场景与特征
 
 80年代日落、棕榈树剪影、跑车、网格地平线和复古浪潮美学。洋红与紫色霓虹、青色天空，充满速度感和怀旧未来主义。
-
-> 80s sunsets, palm tree silhouettes, sports cars, grid horizons, and retro wave aesthetics. Magenta and purple neon with cyan skies -- brimming with speed and nostalgic futurism.
 
 Outrun 是一种根植于80年代流行文化的视觉美学，命名自同名电子游戏。它将夕阳、跑车、棕榈树和霓虹灯光融为一体，创造出一种永恒的复古未来主义视觉语言。
 
@@ -18,27 +17,16 @@ Outrun 是一种根植于80年代流行文化的视觉美学，命名自同名�
 - 网格地平线：透视网格地板延伸向无限的地平线
 - 棕榈剪影：黑色棕榈树映衬渐变天空
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用明亮的白色背景
+- 避免使用现代简约风格
+- 保留霓虹发光效果
+- 避免使用柔和低饱和配色
+- 避免只使用单色发光（Outrun 必须有洋红+青色的色散层次）
+- 避免完全静止的网格背景（缺少速度幻觉会丢失风格核心）
 
-你是一个 Outrun 复古未来设计风格的前端开发专家。生成的所有代码必须严格遵守以下约束：
-
-## 绝对禁止
-
-- 禁止使用明亮的白色背景
-- 禁止使用现代简约风格
-- 禁止省略霓虹发光效果
-- 禁止使用柔和低饱和配色
-- 禁止只使用单色发光（Outrun 必须有洋红+青色的色散层次）
-- 禁止完全静止的网格背景（缺少速度幻觉会丢失风格核心）
-
-## 必须遵守
+## 实现要点
 
 - 使用洋红、紫色、青色霓虹配色
 - 添加日落渐变天空背景
@@ -66,54 +54,12 @@ Outrun 是一种根植于80年代流行文化的视觉美学，命名自同名�
 - 棕榈树剪影
 - 扫描线效果
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Perspective Drive: 网格或扫描线在 hover 时通过 bg-position 位移制造高速前冲幻觉。
 - Dual Neon Glow: 悬停发光至少叠加洋红与青色两层阴影，形成复古霓虹色散。
 - CRT Jitter: active 状态允许短促闪烁和轻微下压，模拟老式屏幕反馈。
 - Horizon Tilt: 卡片交互可配合极轻微抬升和底部光带增强地平线动势。
-
-## Layout & Spacing
-- Section padding: py-16 md:py-24
-- Card padding: p-6 md:p-8
-- Gap between cards: gap-6 md:gap-8
-- Max content width: max-w-6xl mx-auto
-
-## Responsive Design
-- Mobile-first approach with Tailwind breakpoints
-- Stack elements vertically on mobile (flex-col), row on desktop (md:flex-row)
-- Reduce font sizes on mobile: text-3xl md:text-5xl for headings
-- Touch-friendly targets: min 44px for interactive elements
-
-## Self-Check Verification
-After generating code, verify:
-1. All interactive elements have hover/focus/active states
-2. Color contrast meets WCAG 2.1 AA (4.5:1 for text)
-3. Layout is responsive across breakpoints
-4. Typography hierarchy is clear (h1 > h2 > h3 > body)
-5. Spacing is consistent using the defined scale
-6. All animations respect prefers-reduced-motion
-
-## 必须遵循（Do）
-
-- 使用洋红、紫色、青色霓虹配色
-- 添加日落渐变天空背景
-- 使用透视网格地面效果
-- 添加霓虹发光效果
-- 使用粗体无衬线字体
-- 添加棕榈树或跑车剪影元素
-- 交互叠加双霓虹光晕：hover:shadow-[0_0_20px_#ff006e,0_0_40px_#00d4ff]（Dual Neon Glow）
-- 网格或扫描线在 hover 时可用 bg-position 产生位移，制造向地平线冲刺感（Perspective Drive）
-- active 状态加入轻微屏幕闪烁（active:bg-[#ff006e]/20）与短促下压反馈
-
-## 绝对禁止（Don't）
-
-- 禁止使用明亮的白色背景
-- 禁止使用现代简约风格
-- 禁止省略霓虹发光效果
-- 禁止使用柔和低饱和配色
-- 禁止只使用单色发光（Outrun 必须有洋红+青色的色散层次）
-- 禁止完全静止的网格背景（缺少速度幻觉会丢失风格核心）
 
 ## 完整 Design Tokens
 

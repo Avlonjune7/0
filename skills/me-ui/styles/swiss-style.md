@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: modern
 - **关键词**: 瑞士、国际主义、网格、Helvetica、理性、排版、极简
 
-## 定位与设计哲学
+## 适用场景与特征
 
 源于瑞士的理性主义设计风格，强调网格系统、无衬线字体、清晰层次和客观信息传达，是现代平面设计的基石。
-
-> A rationalist design style originating from Switzerland, emphasizing grid systems, sans-serif typography, clear hierarchy, and objective information delivery -- a cornerstone of modern graphic design.
 
 Swiss International Style（瑞士国际风格）是20世纪50年代在瑞士发展起来的设计运动，强调清晰、客观、理性的视觉传达。
 
@@ -18,28 +16,17 @@ Swiss International Style（瑞士国际风格）是20世纪50年代在瑞士发
 - 负空间：大量留白增强可读性
 - 客观传达：设计服务于信息，而非装饰
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用装饰性元素
+- 避免使用衬线字体作为正文
+- 避免过度装饰或渐变
+- 避免打破网格系统
+- 避免 hover 时引入新颜色以外的装饰（只允许颜色和边框色变化，不添加阴影或变形）
+- 避免使用 `duration-300` 或更长（Swiss Style 精准高效，`duration-150 ease-out` 是上限）
+- 避免按钮不带箭头图标（Swiss Style 按钮必须包含方向性，`→` 是排版的一部分）
 
-你是一个 Swiss International Style 设计风格的前端开发专家。生成的所有代码必须严格遵守以下约束：
-
-## 绝对禁止
-
-- 禁止使用装饰性元素
-- 禁止使用衬线字体作为正文
-- 禁止过度装饰或渐变
-- 禁止打破网格系统
-- 禁止 hover 时引入新颜色以外的装饰（只允许颜色和边框色变化，不添加阴影或变形）
-- 禁止使用 `duration-300` 或更长（Swiss Style 精准高效，`duration-150 ease-out` 是上限）
-- 禁止按钮不带箭头图标（Swiss Style 按钮必须包含方向性，`→` 是排版的一部分）
-
-## 必须遵守
+## 实现要点
 
 - 使用严格的网格系统
 - 选用 Helvetica 或类似的无衬线字体
@@ -66,35 +53,12 @@ Swiss International Style（瑞士国际风格）是20世纪50年代在瑞士发
 - 标签：小号、大写、宽字距
 - 正文：适中字号、充足行高
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Rational Restraint: Only color and border-color change on hover — zero `translate`, `scale`, or new `shadow`. The grid is a rational system; its geometry must not be disturbed by interaction. Forbidden: `hover:-translate-y-*`, `hover:scale-*`, `hover:shadow-*`.
 - Guide Line Extension: The left border activates from `border-[#cccccc]` to `hover:border-[#ff0000]` and background shifts to `hover:bg-[#f0f0f0]` — the structural grid line becomes a red typographic accent, making the module feel "selected" on the layout.
 - Hierarchy Focus: The category/label element turns `group-hover:text-[#ff0000] transition-colors duration-150 ease-out` — the taxonomic hierarchy is highlighted, reinforcing Swiss style's belief that information structure is the highest design value.
 - Clean Cut Transitions: Use `duration-150 ease-out` for color changes. Button arrow icon uses `group-hover:translate-x-2 transition-transform duration-150 ease-out` — the arrow is the only permitted movement, indicating directionality as a typographic element.
-
-## 必须遵循（Do）
-
-- 使用严格的网格系统
-- 选用 Helvetica 或类似的无衬线字体
-- 保持大量负空间
-- 使用黑白为主的配色
-- 文字左对齐，避免居中
-- 使用简洁的几何图形
-- Rational Restraint: only color and border-color change on interaction — zero translate, scale, or shadow added. The grid must not be disturbed
-- Guide Line Extension: left border changes from gray to red `hover:border-[#ff0000]` and background shifts to `hover:bg-[#f0f0f0]` — the structure becomes activated, not decorated
-- Hierarchy Focus: category label turns red `group-hover:text-[#ff0000]` on hover — the taxonomic label is highlighted, reinforcing information hierarchy
-- Clean Cut Transitions: use `duration-150 ease-out` — Swiss style is precise and efficient, not slow nor instantaneous
-
-## 绝对禁止（Don't）
-
-- 禁止使用装饰性元素
-- 禁止使用衬线字体作为正文
-- 禁止过度装饰或渐变
-- 禁止打破网格系统
-- 禁止 hover 时引入新颜色以外的装饰（只允许颜色和边框色变化，不添加阴影或变形）
-- 禁止使用 `duration-300` 或更长（Swiss Style 精准高效，`duration-150 ease-out` 是上限）
-- 禁止按钮不带箭头图标（Swiss Style 按钮必须包含方向性，`→` 是排版的一部分）
 
 ## 完整 Design Tokens
 

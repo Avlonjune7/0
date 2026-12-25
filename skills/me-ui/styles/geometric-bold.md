@@ -3,12 +3,11 @@
 - **Slug**: `geometric-bold`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 几何、大胆、色块、艺术、创意、设计、先锋
+- **排版**: [本风格间距与字号](#完整-design-tokens) · [窄屏与触控示例](../references/workflow.md#通用排版示例)
 
-## 定位与设计哲学
+## 适用场景与特征
 
 大胆的几何图形设计，强烈的形状对比、鲜明的色块、动态的构图。适合艺术展览、设计机构、创意品牌。
-
-> Bold geometric design with strong shape contrasts, vivid color blocks, and dynamic compositions. Ideal for art exhibitions, design agencies, and creative brands.
 
 Geometric Bold 风格受包豪斯和构成主义艺术的影响，通过简单但强烈的几何形状创造视觉冲击。
 
@@ -18,19 +17,7 @@ Geometric Bold 风格受包豪斯和构成主义艺术的影响，通过简单�
 - 动态平衡：通过不对称创造视觉张力
 - 艺术表达：每个页面都是一件艺术品
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
-
-## 官方设计系统完整规范（aiRules）
-
-STYLE: Geometric Bold
-TYPE: Bold artistic design with strong shapes
-
-## 必须遵守
+## 实现要点
 
 - 使用纯色色块 bg-black, bg-white, bg-red-500, bg-blue-600
 - 使用规则几何形状 circle, square, triangle
@@ -40,13 +27,13 @@ TYPE: Bold artistic design with strong shapes
 - 使用 rotate-* 旋转元素增加动态感
 - 黑白为主，一到两种强调色
 
-## 绝对禁止
+## 注意事项
 
-- 禁止使用渐变色
-- 禁止使用柔和/低对比度的颜色
-- 禁止使用阴影效果
-- 禁止过多颜色（最多3-4种）
-- 禁止对称/常规的布局
+- 避免使用渐变色
+- 避免使用柔和/低对比度的颜色
+- 避免使用阴影效果
+- 避免过多颜色（最多3-4种）
+- 避免对称/常规的布局
 
 COLOR RULES:
 - Base: Black and White
@@ -58,51 +45,12 @@ TYPOGRAPHY:
 - Labels: text-xs tracking-[0.3em]
 - Numbers: Often used as design elements
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Blocky Impact: 交互使用纯色硬切与短位移反馈，避免柔和透明度过渡。
 - Shape Snapping: 几何装饰在 hover 时可瞬时旋转/放大，形成结构突变感。
 - Heavy Press: active 状态优先用位移与层级回弹表达按压，不依赖柔和缩放。
 - Linear & Fast: 统一使用 duration-100 + ease-linear，拒绝弹簧感和慢速拖尾。
-
-## Layout & Spacing
-- Section padding: py-16 md:py-24
-- Card padding: p-6 md:p-8
-- Gap between cards: gap-6 md:gap-8
-- Max content width: max-w-6xl mx-auto
-
-## Responsive Design
-- Mobile-first approach with Tailwind breakpoints
-- Stack elements vertically on mobile (flex-col), row on desktop (md:flex-row)
-- Reduce font sizes on mobile: text-3xl md:text-5xl for headings
-- Touch-friendly targets: min 44px for interactive elements
-
-## Self-Check Verification
-After generating code, verify:
-1. All interactive elements have hover/focus/active states
-2. Color contrast meets WCAG 2.1 AA (4.5:1 for text)
-3. Layout is responsive across breakpoints
-4. Typography hierarchy is clear (h1 > h2 > h3 > body)
-5. Spacing is consistent using the defined scale
-6. All animations respect prefers-reduced-motion
-
-## 必须遵循（Do）
-
-- 使用纯色色块 bg-black, bg-white, bg-red-500, bg-blue-600
-- 使用规则几何形状 circle, square, triangle
-- 大胆使用超大字体 text-6xl, text-8xl, text-[10rem]
-- 使用 absolute 定位创造重叠效果
-- 边角使用 rounded-none 或 rounded-full
-- 使用 rotate-* 旋转元素增加动态感
-- 黑白为主，一到两种强调色
-
-## 绝对禁止（Don't）
-
-- 禁止使用渐变色
-- 禁止使用柔和/低对比度的颜色
-- 禁止使用阴影效果
-- 禁止过多颜色（最多3-4种）
-- 禁止对称/常规的布局
 
 ## 完整 Design Tokens
 

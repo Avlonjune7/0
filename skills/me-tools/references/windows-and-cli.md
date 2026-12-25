@@ -1,24 +1,39 @@
 # Windows 工具、打包与系统约定
 
-## 工具安装、PATH、打包与资源测量
+## 工具安装与 PATH
 
-- 装 CLI/工具链优先 WinGet；支持自选目录时装 `D:\code\cli\<工具名>`（固定路径遵工具约定，项目依赖随项目）。
-- 命令找不到先查进程与用户/系统 PATH 差异及 `D:\code\cli`、`D:\code\Portable\User`，临时补 PATH 只改当前进程。配 pnpm 在目标终端（含 PS 5.1/7）与项目目录分别核对 `packageManager`、`pnpm --version`、`pnpm store path`。
-- 本机默认 PowerShell 7（核实查 `$PSVersionTable.PSVersion`、`(Get-Process -Id $PID).Path`）；原生命令用 `&&` 或 `$LASTEXITCODE`，不用 `;` 当条件；禁 `.ps1` 时调 `.cmd`（如 `pnpm.cmd`）。
-- 同目录、同权限的短操作共用一次 PowerShell 调用。依赖步骤失败即停，独立检查分别记录退出码。批量读取只返回命中位置和必要上下文，避免截断后重查。
-- CLI 派活 Codex 用 `codex.cmd exec -C "<项目根>"`（禁设仓外目录，否则桌面端不归档）；拉可见交互终端用 `wt.exe -d "<目录>" pwsh -NoExit -Command "..."`；解压深层包避 `MAX_PATH` 用短根目录 + `tar.exe -xf`。
-- 多 GitHub 账号 `git push` 私有仓报 `Repository not found`（GCM 串号）：先 `gh auth status`，改用 `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push ...`。
-- 跨平台 `.zip` 用 `/` 相对路径并核对入口、排除私有资料；Linux `.tar.gz` 显式设可执行 `0755`、普通 `0644`、`uid=gid=0`。
-- 单次测量已授权命令的直接进程耗时、CPU 秒数与峰值工作集（`peak_rss_bytes`）：`python -B <技能目录>/scripts/measure.py -- <可执行文件> [参数...]`（标准输出与退出码原样透传，标准错误末行追加测量 JSON）。
+- 安装 CLI 或工具链优先用 WinGet。可选位置时放 `D:\code\cli\<工具名>`，固定路径遵循工具约定，项目依赖随项目。
+- 找不到命令时，先比较进程、用户与系统 PATH，检查 `D:\code\cli` 和 `D:\code\Portable\User`。临时补 PATH 只改当前进程。
+- 配置 pnpm 时，在目标终端（包括 PowerShell 5.1 和 7）与项目目录分别核对 `packageManager`、`pnpm --version` 和 `pnpm store path`。
+
+## PowerShell 与命令行
+
+本机默认 PowerShell 7。用 `$PSVersionTable.PSVersion` 与 `(Get-Process -Id $PID).Path` 核实实际版本和路径。同目录、同权限的短操作合并调用。依赖步骤失败即停，独立检查分别保留退出码。批量读取只返回命中位置和必要上下文。
+
+| 场景 | 做法 |
+| --- | --- |
+| 原生命令有依赖 | PowerShell 7 用 `&&`，或显式判断 `$LASTEXITCODE`。分号只分隔命令 |
+| 只展示测试或构建日志的前几行 | 管道末端用 `Select-Object -First 10 -Wait`，随即保存 `$LASTEXITCODE`。缺少 `-Wait` 可能提前终止上游，丢失失败码和清理步骤 |
+| 执行策略禁止 `.ps1` | 调对应的 `.cmd`，如 `pnpm.cmd` |
+| Codex CLI 派活 | 用 `codex.cmd exec -C "<项目根>"`。指定仓外目录会影响桌面端归档 |
+| 需要可见交互终端 | `wt.exe -d "<目录>" pwsh -NoExit -Command "..."` |
+| 解压深层包可能超过 `MAX_PATH` | 选择短根目录，用 `tar.exe -xf` |
+| 多个 GitHub 账号下私有仓库推送报 `Repository not found` | 先查 `gh auth status` 和远端。确认 GCM 串号且推送已获授权后，单次用 `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push ...` |
+
+## 打包与资源测量
+
+- 跨平台 `.zip` 使用 `/` 和相对路径，核对入口位置，排除私有资料。Linux `.tar.gz` 显式设可执行文件 `0755`、普通文件 `0644`、`uid=gid=0`。
+- 单次测量已授权命令的直接进程，用 `python -B <技能目录>/scripts/measure.py -- <可执行文件> [参数...]`。标准输出与退出码原样透传，标准错误末行追加 JSON，含耗时、CPU 秒数和峰值工作集（`peak_rss_bytes`）。
 
 ## Git 中文路径、长路径与在线自更新
 
-- 用户级配置（修改前用 `git config --show-origin --get` 核对原值，按原作用域回滚）：
+用户级配置变更前用 `git config --show-origin --get <键>` 核对原值，回滚沿用原作用域。脚本解析文件名优先用 `-z`（NUL 分隔）。
 
 ```powershell
 git config --global core.quotepath false
 git config --global core.longpaths true
 ```
 
-- 系统长路径由 `HKLM\SYSTEM\CurrentControlSet\Control\FileSystem\LongPathsEnabled`（DWORD=`1`，需管理员与授权）控制；脚本解析文件名优先 `-z`（NUL 分隔）。
-- Windows 在线自更新替换 EXE 时，仅对旧进程退出后短暂出现的 `ACCESS_DENIED`、`SHARING_VIOLATION`、`LOCK_VIOLATION` 限时重试（超时保留原错），安装与回滚共用同一替换逻辑，并用真实文件锁句柄与子进程验升级与回滚。
+系统长路径由 `HKLM\SYSTEM\CurrentControlSet\Control\FileSystem\LongPathsEnabled`（DWORD 为 `1`）控制，修改需要管理员权限和授权。
+
+在线自更新时，升级和回滚共用 EXE 替换逻辑。只对旧进程退出后短暂出现的 `ACCESS_DENIED`、`SHARING_VIOLATION`、`LOCK_VIOLATION` 限时重试，超时保留原错。用真实文件锁句柄与子进程分别验升级和回滚。

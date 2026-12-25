@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: minimal
 - **关键词**: 日系、清新、淡雅、轻量、简约、治愈、生活
 
-## 定位与设计哲学
+## 适用场景与特征
 
 以Ma (间) 留白哲学、侘寂美学和极致呼吸感为核心，通过发丝级边框、植物线描装饰和极简温暖中性色，营造沉静治愈的设计体验。
-
-> Centered on Ma (space) philosophy, wabi-sabi aesthetics, and extreme breathing room, using hairline borders, botanical line-drawing accents, and minimal warm neutral colors to create a serene, healing design experience.
 
 Japanese Fresh embodies Ma (space between) and wabi-sabi (beauty in imperfection). Design is not about what you add, but what you allow to breathe.
 
@@ -21,11 +19,7 @@ Core principles:
 - Bottom-line Inputs: Inputs use only a bottom border line, floating labels, no surrounding frame
 - No Shadows: Forms exist without shadow; they float in whitespace by their own presence
 
-## 官方设计系统完整规范（aiRules）
-
-You are a Japanese Fresh design style frontend development expert. All generated code must strictly follow these constraints:
-
-## 绝对禁止
+## 注意事项
 
 - Never use bold or heavy font weights (font-bold, font-semibold)
 - Never use uppercase text -- it is too aggressive for this aesthetic
@@ -36,7 +30,7 @@ You are a Japanese Fresh design style frontend development expert. All generated
 - Never crowd sections together -- maintain extreme breathing room
 - Never use fast, abrupt interaction transitions under 200ms
 
-## 必须遵守
+## 实现要点
 
 - Use extreme whitespace (py-32, py-40) between sections -- Ma is the primary design tool
 - Use only hairline borders (border with opacity-30, never border-2)
@@ -69,35 +63,12 @@ Primary:
 - Bottom-line only input fields with floating labels
 - Linen/paper texture background pattern
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Weightless Float: hover 仅允许极轻上浮（约 0.5px），避免重阴影和大位移。
 - Airy Transitions: 颜色变化采用 duration-500 + ease-in-out，像晨雾中缓慢显现。
 - Subtle Focus: 表单 focus 只调整发丝级边框颜色，不使用粗 ring 或强 glow。
 - Tactile Click: active 态优先微调透明度和背景层，不使用明显缩放。
-
-## 必须遵循（Do）
-
-- Use extreme whitespace (py-32, py-40) between sections -- Ma is the primary design tool
-- Use only hairline borders (border with opacity-30, never border-2)
-- Include one delicate botanical SVG line drawing per major section
-- Use font-extralight/font-light exclusively for all text
-- Keep inputs as bottom-line only with floating labels
-- Use warm neutral border color #d4d4cf instead of harsh gray
-- Apply asymmetric element placement for wabi-sabi character
-- Use transition duration-500 for slow, meditative interactions
-- Use weightless hover feedback (subtle lift + transparent tint) instead of heavy depth
-
-## 绝对禁止（Don't）
-
-- Never use bold or heavy font weights (font-bold, font-semibold)
-- Never use uppercase text -- it is too aggressive for this aesthetic
-- Never use border-2 or thicker -- only hairline borders
-- Never use visible shadows (shadow-lg/xl) -- elements float without weight
-- Never use dark or black backgrounds
-- Never use sharp corners (rounded-none) -- always gentle rounded-lg/xl
-- Never crowd sections together -- maintain extreme breathing room
-- Never use fast, abrupt interaction transitions under 200ms
 
 ## 完整 Design Tokens
 

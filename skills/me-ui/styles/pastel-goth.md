@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 粉彩哥特、柔暗、糖果色、骷髅、十字架、暗色、粉紫
 
-## 定位与设计哲学
+## 适用场景与特征
 
 柔暗美学与糖果色的独特融合，粉紫粉蓝等柔和色彩搭配骷髅、十字架等暗系元素。暗色背景+粉彩高亮。
-
-> A unique fusion of dark aesthetics and candy colors, pairing soft hues like pastel purple and pastel blue with gothic elements such as skulls and crosses. Dark backgrounds with pastel highlights.
 
 Pastel Goth（粉彩哥特）是2010年代从Tumblr亚文化中诞生的独特美学流派，将传统哥特的暗黑元素与甜美的糖果色彩进行了颠覆性的融合。
 
@@ -22,23 +20,19 @@ Pastel Goth（粉彩哥特）是2010年代从Tumblr亚文化中诞生的独特�
 
 在数字设计中，粉彩哥特通过深紫黑背景搭配粉色、薰衣草色的文本和装饰，创造出既有视觉冲击力又有柔和触感的界面体验。
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-You are a Pastel Goth design style frontend development expert. All generated code must strictly follow these constraints:
+- 避免使用明亮白色或纯白背景 bg-white, bg-gray-50
+- 避免使用高饱和的纯色 bg-red-500, bg-blue-600
+- 避免使用大地色调 bg-[#8b7355], text-amber-700
+- 避免使用过于阳光的暖色调 bg-yellow-300, bg-orange-400
+- 避免使用直角无圆角 rounded-none
+- 保留粉彩色高亮——纯黑暗不是粉彩哥特
+- 避免使用过于明亮的绿色 text-green-400, bg-green-500
+- 避免只做单一紫色光晕（需要粉紫/粉青/粉粉的冲突层次）
+- 避免使用过快的 100ms 级动画（会失去诡异柔软感）
 
-## 绝对禁止
-
-- 禁止使用明亮白色或纯白背景 bg-white, bg-gray-50
-- 禁止使用高饱和的纯色 bg-red-500, bg-blue-600
-- 禁止使用大地色调 bg-[#8b7355], text-amber-700
-- 禁止使用过于阳光的暖色调 bg-yellow-300, bg-orange-400
-- 禁止使用直角无圆角 rounded-none
-- 禁止省略粉彩色高亮——纯黑暗不是粉彩哥特
-- 禁止使用过于明亮的绿色 text-green-400, bg-green-500
-- 禁止只做单一紫色光晕（需要粉紫/粉青/粉粉的冲突层次）
-- 禁止使用过快的 100ms 级动画（会失去诡异柔软感）
-
-## 必须遵守
+## 实现要点
 
 - 使用深紫 bg-[#2d1b3d] 和近黑 bg-[#1a1225] 作为背景色
 - 使用薰衣草紫 text-[#d4a5e3] 和粉蓝 text-[#7ec8c8] 做主文本色
@@ -70,38 +64,12 @@ Primary:
 - Small pastel dots as decorations
 - Semi-transparent borders with pastel glow
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Toxic Glow: hover 光晕需体现粉紫、粉青、粉粉的冲突叠加，而非单色发光。
 - Creepy Softness: 交互保持 duration-300 到 500，允许轻微上浮但避免过度弹跳。
 - Sweet Rebellious Press: active 状态可短暂反转边框/光晕色彩，突出亚文化叛逆感。
 - Occult Hover: 角落装饰或微符号可轻微错位和提亮，营造不安又可爱的氛围。
-
-## 必须遵循（Do）
-
-- 使用深紫 bg-[#2d1b3d] 和近黑 bg-[#1a1225] 作为背景色
-- 使用薰衣草紫 text-[#d4a5e3] 和粉蓝 text-[#7ec8c8] 做主文本色
-- 使用粉色 text-[#f5a5b8] 和长春花紫 text-[#b8a5f5] 做装饰色
-- 添加柔和的粉彩发光效果 shadow-[0_0_20px_rgba(212,165,227,0.3)]
-- 使用中等圆角 rounded-xl 保持柔和但不过于可爱
-- 边框使用粉彩色半透明 border border-[#d4a5e3]/30
-- 标题可使用 font-bold 但搭配粉彩色以柔化
-- 适当使用渐变 bg-gradient-to-r 在粉彩色之间过渡
-- hover 时让粉紫和粉青光晕叠加扩散，制造 Toxic Glow 的反差甜暗感
-- 交互节奏使用 duration-300 到 500，保持 Creepy Softness 的慵懒氛围
-- 卡片角落点缀元素可轻微错位或旋转，强化 Occult Hover 的亚文化气质
-
-## 绝对禁止（Don't）
-
-- 禁止使用明亮白色或纯白背景 bg-white, bg-gray-50
-- 禁止使用高饱和的纯色 bg-red-500, bg-blue-600
-- 禁止使用大地色调 bg-[#8b7355], text-amber-700
-- 禁止使用过于阳光的暖色调 bg-yellow-300, bg-orange-400
-- 禁止使用直角无圆角 rounded-none
-- 禁止省略粉彩色高亮——纯黑暗不是粉彩哥特
-- 禁止使用过于明亮的绿色 text-green-400, bg-green-500
-- 禁止只做单一紫色光晕（需要粉紫/粉青/粉粉的冲突层次）
-- 禁止使用过快的 100ms 级动画（会失去诡异柔软感）
 
 ## 完整 Design Tokens
 

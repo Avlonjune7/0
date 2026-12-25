@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 赛博和风、数字和风、折纸、日式科技、传统纹样、未来
 
-## 定位与设计哲学
+## 适用场景与特征
 
 青海波纹样与电路走线融合、鸟居门导航框架、麻叶纹网格、金继ぎ金色修复线、障子屏风格栅面板、传统纹样被科技'侵入'的日式赛博美学。
-
-> A Japanese cyber aesthetic where seigaiha wave patterns merge with circuit traces, torii gate navigation frames, asanoha hemp leaf grids, kintsugi gold repair lines, and shoji screen grid panels -- traditional patterns 'hacked' by technology.
 
 Cyber Wafuu reimagines traditional Japanese visual culture through digital disruption, creating a sophisticated fusion where heritage patterns are "hacked" by technology.
 
@@ -21,11 +19,7 @@ Core principles:
 - Cherry blossom + neon: organic sakura forms outlined in electric light
 - Pattern collision: traditional repeating patterns visibly intersecting with digital traces
 
-## 官方设计系统完整规范（aiRules）
-
-你是一位专精于 Cyber Wafuu（赛博和风）风格的前端开发专家。所有生成的代码都必须严格遵守以下规范：
-
-## 绝对禁止
+## 注意事项
 
 - No soft pastel colors
 - No organic irregular rounded shapes
@@ -35,7 +29,7 @@ Core principles:
 - No bouncy spring motion or large scale transforms
 - No slow dreamy transitions beyond 320ms on interactive controls
 
-## 必须遵守
+## 实现要点
 
 - Use dark indigo backgrounds (bg-[#080814])
 - Add seigaiha wave pattern backgrounds with CSS repeating-radial-gradient
@@ -47,7 +41,7 @@ Core principles:
 - Use restrained interaction motion: subtle hover lift (1-2px) with circuit-glow amplification
 - Trigger directional circuit sweeps or shoji-line brightening on hover/focus for ritual feedback
 
-## 必须遵循
+## 设计要点
 
 - 深靛蓝背景：bg-[#080814] 或 bg-[#1e3a5f]
 - 用青海波纹样作为背景纹理（repeating-radial-gradient）
@@ -82,28 +76,6 @@ Core principles:
 - 障子屏格栅卡片边框（CSS 网格叠加）
 - 鸟居导航外框
 - 麻叶纹背景图案
-
-## 必须遵循（Do）
-
-- Use dark indigo backgrounds (bg-[#080814])
-- Add seigaiha wave pattern backgrounds with CSS repeating-radial-gradient
-- Use shoji screen grid as card frame structure
-- Apply kintsugi gold crack line borders and accents
-- Use torii gate shape for navigation framing
-- Add circuit trace connecting lines between elements
-- Layer traditional patterns with digital overlay effects
-- Use restrained interaction motion: subtle hover lift (1-2px) with circuit-glow amplification
-- Trigger directional circuit sweeps or shoji-line brightening on hover/focus for ritual feedback
-
-## 绝对禁止（Don't）
-
-- No soft pastel colors
-- No organic irregular rounded shapes
-- No Western serif fonts
-- No rounded-full borders
-- No light backgrounds (bg-white, bg-gray-50)
-- No bouncy spring motion or large scale transforms
-- No slow dreamy transitions beyond 320ms on interactive controls
 
 ## 完整 Design Tokens
 

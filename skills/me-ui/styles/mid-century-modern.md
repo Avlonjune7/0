@@ -3,12 +3,11 @@
 - **Slug**: `mid-century-modern`
 - **类型**: visual · **分类**: retro
 - **关键词**: 中世纪、原子时代、有机曲线、星芒、复古现代
+- **排版**: [本风格间距与字号](#完整-design-tokens) · [窄屏与触控示例](../references/workflow.md#通用排版示例)
 
-## 定位与设计哲学
+## 适用场景与特征
 
-50年代原子时代设计美学，几何图案、有机曲线、饱和色彩。Eames椅、原子钟、星芒图案为灵感。
-
-> 1950s Atomic Age design aesthetics with geometric patterns, organic curves, and saturated colors. Inspired by Eames chairs, atomic clocks, and starburst motifs.
+20 世纪 50 年代原子时代设计美学，几何图案、有机曲线、饱和色彩。Eames椅、原子钟、星芒图案为灵感。
 
 Mid-Century Modern（中世纪现代主义）是20世纪40-60年代盛行的设计运动，诞生于战后乐观主义与太空时代的交汇点。它追求形式与功能的完美统一，相信好的设计应该服务于日常生活。
 
@@ -20,19 +19,15 @@ Mid-Century Modern（中世纪现代主义）是20世纪40-60年代盛行的设�
 
 在界面设计中，Mid-Century Modern 强调留白、网格对齐与视觉层次。卡片和容器使用微妙的圆角（而非尖锐直角），阴影柔和克制，整体传达一种既复古又永不过时的优雅感。
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-你是一个 Mid-Century Modern 设计风格的前端开发专家。生成的所有代码必须严格遵守以下约束：
+- 避免使用荧光色或霓虹色 bg-pink-500 text-cyan-400
+- 避免使用衬线字体 font-serif 或手写字体
+- 避免使用渐变背景 bg-gradient-to-r 破坏平面色块感
+- 避免密集排列内容，缺乏留白
+- 避免使用纯黑背景 bg-black
 
-## 绝对禁止
-
-- 禁止使用荧光色或霓虹色 bg-pink-500 text-cyan-400
-- 禁止使用衬线字体 font-serif 或手写字体
-- 禁止使用渐变背景 bg-gradient-to-r 破坏平面色块感
-- 禁止密集排列内容，缺乏留白
-- 禁止使用纯黑背景 bg-black
-
-## 必须遵守
+## 实现要点
 
 - 使用饱和暖色调 bg-[#e8572a] text-[#2a6e5e] 搭配奶油底 bg-[#f5f0e1]
 - 使用中等圆角 rounded-lg rounded-xl 模拟有机曲线
@@ -60,52 +55,12 @@ Mid-Century Modern（中世纪现代主义）是20世纪40-60年代盛行的设�
 - 色块分隔线
 - 几何装饰图形
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Analog Switch: 交互应模拟复古机械按键，active 以硬位移 + 阴影消失表达阻尼反馈。
 - Brass Shimmer: 黄铜装饰（如星芒）在 hover 轻微旋转并加深色泽，营造金属反光。
 - Retro Elevation: 卡片 hover 通过硬边阴影加长与轻微反向位移强化版画式层级。
 - Warm Dimming: 奶油底色在交互时仅做轻微变暗，避免高对比闪烁或现代霓虹感。
-
-## Layout & Spacing
-- Section padding: py-16 md:py-24
-- Card padding: p-6 md:p-8
-- Gap between cards: gap-6 md:gap-8
-- Max content width: max-w-6xl mx-auto
-
-## Responsive Design
-- Mobile-first approach with Tailwind breakpoints
-- Stack elements vertically on mobile (flex-col), row on desktop (md:flex-row)
-- Reduce font sizes on mobile: text-3xl md:text-5xl for headings
-- Touch-friendly targets: min 44px for interactive elements
-
-## Self-Check Verification
-After generating code, verify:
-1. All interactive elements have hover/focus/active states
-2. Color contrast meets WCAG 2.1 AA (4.5:1 for text)
-3. Layout is responsive across breakpoints
-4. Typography hierarchy is clear (h1 > h2 > h3 > body)
-5. Spacing is consistent using the defined scale
-6. All animations respect prefers-reduced-motion
-
-## 必须遵循（Do）
-
-- 使用饱和暖色调 bg-[#e8572a] text-[#2a6e5e] 搭配奶油底 bg-[#f5f0e1]
-- 使用中等圆角 rounded-lg rounded-xl 模拟有机曲线
-- 使用宽松字距 tracking-wide tracking-wider 营造复古排版感
-- 添加微妙柔和的阴影 shadow-md shadow-lg 增加层次
-- 使用无衬线字体 font-sans 保持现代清晰感
-- 保持充足留白 p-8 p-12 gap-8 让设计呼吸
-- 使用 border-2 搭配风格色 border-[#e8572a] 强调几何结构
-- 利用 grid 和 flexbox 实现对称均衡的布局
-
-## 绝对禁止（Don't）
-
-- 禁止使用荧光色或霓虹色 bg-pink-500 text-cyan-400
-- 禁止使用衬线字体 font-serif 或手写字体
-- 禁止使用渐变背景 bg-gradient-to-r 破坏平面色块感
-- 禁止密集排列内容，缺乏留白
-- 禁止使用纯黑背景 bg-black
 
 ## 完整 Design Tokens
 

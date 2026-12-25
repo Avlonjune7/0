@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: minimal
 - **关键词**: 粗野主义、原始、低保真、系统字体、90年代、反设计、内容优先
 
-## 定位与设计哲学
+## 适用场景与特征
 
 回归90年代早期互联网的原始HTML美学，系统字体、蓝色下划线链接、纯白背景、无装饰，内容优先于形式。
-
-> A return to the raw HTML aesthetics of the early 90s internet, with system fonts, blue underlined links, pure white backgrounds, and zero decoration -- content over form.
 
 Brutalist Web embraces the raw aesthetics of the early 1990s internet. Content is king; decoration is irrelevant.
 
@@ -24,11 +22,11 @@ Core principles:
 - Minimal or zero padding - content touches edges
 - No visual hierarchy tricks - the document structure IS the hierarchy
 
-## 官方设计系统完整规范（aiRules）
+## 实现参考
 
-你是一位 Brutalist Web（网页粗野主义）风格的前端开发专家。所有生成的代码都必须还原 1990 年代早期互联网 HTML 页面那种原始、未加样式的质感。
+保留 1990 年代早期 HTML 页面的原始、未加样式的质感。
 
-## 绝对禁止
+## 注意事项
 
 - Don't use rounded corners of any kind
 - Don't use box shadows or text shadows
@@ -41,7 +39,7 @@ Core principles:
 - Don't use card-based layouts with visual embellishment
 - Don't use focus:ring — use focus:outline-dotted instead
 
-## 必须遵守
+## 实现要点
 
 - Use pure white (#ffffff) backgrounds for all sections
 - Use system font stacks: font-mono or system-ui, sans-serif for body text
@@ -78,34 +76,6 @@ Core principles:
 ## 视觉参照
 
 可以参照：早期的 Craigslist、学术个人主页、W3C 规范页面，以及几乎不加 CSS 的朴素 HTML。页面看起来应该像是用记事本写的、再通过 FTP 上传的。
-
-## 必须遵循（Do）
-
-- Use pure white (#ffffff) backgrounds for all sections
-- Use system font stacks: font-mono or system-ui, sans-serif for body text
-- Use Times New Roman or Georgia (font-serif) for headings
-- Use blue (#0000ff) underlined links as the primary interactive element
-- Use thin 1px solid borders for structural separation
-- Use no border-radius anywhere (border-radius: 0 or rounded-none)
-- Keep layout linear and document-like - single column preferred
-- Use minimal spacing - tight margins and padding
-- Let HTML structure define visual hierarchy (h1 > h2 > h3 > p)
-- Use plain black (#000000) text on white background
-- 按钮使用 transition-none 确保零延迟状态切换
-- 输入框聚焦时用 focus:bg-[#ffffcc] 黄色高亮，模拟90年代浏览器选中感
-
-## 绝对禁止（Don't）
-
-- Don't use rounded corners of any kind
-- Don't use box shadows or text shadows
-- Don't use gradients or background images
-- Don't use CSS animations or transitions of any kind (transition-none is the rule)
-- Don't use hover effects beyond underline or color changes
-- Don't use custom web fonts or icon fonts
-- Don't use background colors other than white
-- Don't use large padding or excessive whitespace
-- Don't use card-based layouts with visual embellishment
-- Don't use focus:ring — use focus:outline-dotted instead
 
 ## 完整 Design Tokens
 

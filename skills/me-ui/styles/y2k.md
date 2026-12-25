@@ -3,12 +3,11 @@
 - **Slug**: `y2k`
 - **类型**: visual · **分类**: retro
 - **关键词**: Y2K、千禧、未来主义、金属、透明、气泡、2000年代
+- **排版**: [本风格间距与字号](#完整-design-tokens) · [窄屏与触控示例](../references/workflow.md#通用排版示例)
 
-## 定位与设计哲学
+## 适用场景与特征
 
 2000年代初的未来主义美学，金属质感、透明塑料、气泡元素、银色和彩虹渐变，充满对数字时代的乐观想象。
-
-> Early-2000s futuristic aesthetic with metallic textures, transparent plastics, bubble elements, silver and rainbow gradients, brimming with optimistic visions of the digital age.
 
 Y2K（千禧风格）是1990年代末至2000年代初的设计美学，反映了人们对新千年和数字未来的乐观想象。
 
@@ -18,25 +17,14 @@ Y2K（千禧风格）是1990年代末至2000年代初的设计美学，反映了
 - 透明元素：透明塑料、气泡、水滴效果
 - 彩虹渐变：全息效果、彩虹反光
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用暗沉的配色
+- 避免使用过于扁平的设计
+- 保留光泽/反光效果
+- 避免使用粗糙的纹理
 
-你是一个 Y2K 设计风格的前端开发专家。生成的所有代码必须严格遵守以下约束：
-
-## 绝对禁止
-
-- 禁止使用暗沉的配色
-- 禁止使用过于扁平的设计
-- 禁止省略光泽/反光效果
-- 禁止使用粗糙的纹理
-
-## 必须遵守
+## 实现要点
 
 - 使用银色/金属渐变 bg-gradient-to-r from-gray-300 via-white to-gray-300
 - 添加气泡/球体装饰元素
@@ -66,43 +54,6 @@ Y2K（千禧风格）是1990年代末至2000年代初的设计美学，反映了
 - 气泡弹跳（Bubble Pop）：Y2K 充满乐观和玩具感。必须使用弹性自定义缓动 `ease-[cubic-bezier(0.34,1.56,0.64,1)]`，悬停时夸张放大（`hover:scale-105` 或 `hover:-translate-y-1`），点击时如果冻般挤压（`active:scale-90`）。
 - 镭射炫光（CD Glare）：阴影颜色必须使用高饱和度青色（#00ffff）和粉色（#ff69b4）的混合光晕，模拟 CD 光盘的镭射反光。禁止使用黑色阴影。
 - 熔岩灯效果：卡片内的圆形气泡装饰在悬停时产生非对称移动或拉伸，就像熔岩灯中的液滴上升。
-
-## Layout & Spacing
-- Section padding: py-16 md:py-24
-- Card padding: p-6 md:p-8
-- Gap between cards: gap-6 md:gap-8
-- Max content width: max-w-6xl mx-auto
-
-## Responsive Design
-- Mobile-first approach with Tailwind breakpoints
-- Stack elements vertically on mobile (flex-col), row on desktop (md:flex-row)
-- Reduce font sizes on mobile: text-3xl md:text-5xl for headings
-- Touch-friendly targets: min 44px for interactive elements
-
-## Self-Check Verification
-After generating code, verify:
-1. All interactive elements have hover/focus/active states
-2. Color contrast meets WCAG 2.1 AA (4.5:1 for text)
-3. Layout is responsive across breakpoints
-4. Typography hierarchy is clear (h1 > h2 > h3 > body)
-5. Spacing is consistent using the defined scale
-6. All animations respect prefers-reduced-motion
-
-## 必须遵循（Do）
-
-- 使用银色/金属渐变 bg-gradient-to-r from-gray-300 via-white to-gray-300
-- 添加气泡/球体装饰元素
-- 使用透明/半透明效果 bg-white/30 backdrop-blur
-- 彩虹渐变文字效果
-- 圆润的未来感造型 rounded-full
-- 添加星星、闪光装饰
-
-## 绝对禁止（Don't）
-
-- 禁止使用暗沉的配色
-- 禁止使用过于扁平的设计
-- 禁止省略光泽/反光效果
-- 禁止使用粗糙的纹理
 
 ## 完整 Design Tokens
 

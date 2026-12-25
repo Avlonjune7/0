@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: minimal
 - **关键词**: 单色、黑白、灰阶、极简、无色彩、高级感、摄影、建筑
 
-## 定位与设计哲学
+## 适用场景与特征
 
 纯黑白灰的极致单色设计，通过精确的灰阶层次、字重对比和负空间构建视觉层次，不依赖任何色彩即达到高级感。适合摄影、建筑和高端品牌。
-
-> An ultimate monochrome design in pure black, white, and gray, building visual hierarchy through precise grayscale levels, font-weight contrast, and negative space without relying on any color. Ideal for photography, architecture, and premium brands.
 
 单色极简（Monochrome）是对色彩的彻底放弃，仅凭黑、白、灰三者的精确调度构建完整的视觉层次。
 
@@ -19,16 +17,8 @@
 - 负空间构图：大量留白不是空白，是设计的一部分
 - 网格秩序：严格的网格系统确保每一个元素都有精确的位置
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 实现参考
 
-## 官方设计系统完整规范（aiRules）
-
-You are designing in Monochrome style.
 - Use ONLY grayscale colors: #111111, #333333, #666666, #999999, #cccccc, #e5e5e5, #f5f5f5, #fafafa, #ffffff
 - NEVER use any color with hue (no blue, red, green, pink, orange, etc.)
 - Build hierarchy with font-weight contrast: font-light for body, font-bold for headings
@@ -39,14 +29,14 @@ You are designing in Monochrome style.
 - Uppercase tracking-wider for labels and small text
 - Grid-based alignment for all layouts
 
-## 绝对禁止
+## 注意事项
 
-- 禁止使用任何带色相的颜色（无 blue/red/green/pink 等）
-- 禁止使用 rounded-full 圆形圆角
-- 禁止使用重阴影 shadow-lg shadow-xl shadow-2xl
-- 禁止使用渐变 bg-gradient-to-*
+- 避免使用任何带色相的颜色（无 blue/red/green/pink 等）
+- 避免使用 rounded-full 圆形圆角
+- 避免使用重阴影 shadow-lg shadow-xl shadow-2xl
+- 避免使用渐变 bg-gradient-to-*
 
-## 必须遵守
+## 实现要点
 
 - 使用纯灰色调背景 bg-[#fafafa] 或 bg-white
 - 主要文字使用深灰 text-[#111111]，次要文字 text-[#666666]
@@ -55,28 +45,12 @@ You are designing in Monochrome style.
 - 极细边框分隔 border-[#e5e5e5]
 - 网格布局对齐 grid-based layout
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Deliberate Slowness: 交互应使用 duration-500 到 700 的缓慢节奏，避免快速跳变。
 - Grayscale Breathing: 仅允许相邻灰阶过渡（如 #111111 到 #2a2a2a），保持克制。
 - Line Growth: 优先使用细线延展作为交互提示，减少大面积反差切换。
 - Static Elevation: 避免 translate 和重阴影，维持安静二维平面感。
-
-## 必须遵循（Do）
-
-- 使用纯灰色调背景 bg-[#fafafa] 或 bg-white
-- 主要文字使用深灰 text-[#111111]，次要文字 text-[#666666]
-- 通过 font-light 和 font-bold 的字重对比建立层次
-- 大量负空间留白 py-24 px-8
-- 极细边框分隔 border-[#e5e5e5]
-- 网格布局对齐 grid-based layout
-
-## 绝对禁止（Don't）
-
-- 禁止使用任何带色相的颜色（无 blue/red/green/pink 等）
-- 禁止使用 rounded-full 圆形圆角
-- 禁止使用重阴影 shadow-lg shadow-xl shadow-2xl
-- 禁止使用渐变 bg-gradient-to-*
 
 ## 完整 Design Tokens
 

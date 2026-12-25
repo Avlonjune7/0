@@ -505,12 +505,8 @@ Photography is full-bleed with no border. On cinematic pages it escapes the cont
 ### Image Behavior
 Photography uses responsive `srcset` with art-direction crops at major breakpoints. Mobile crops favor close subjects; wide crops favor environmental / storefront context.
 
-## Iteration Guide
+## Design notes
 
-1. Focus on ONE component at a time.
-2. Reference component names and tokens directly (`{colors.aloe-10}`, `{button-primary-pill}-pressed`, `{rounded.pill}`).
-3. Run `npx @google/design.md lint DESIGN.md` after edits.
-4. Add new variants as separate entries.
-5. Default body to `{typography.body-md}`; reserve `{typography.body-lg}` for marketing leads.
-6. Keep the two canvas tracks separated — when designing a new page, choose cinematic OR transactional, not both.
-7. The pill shape is non-negotiable; new button variants vary in fill / border / canvas, never in shape.
+- Default body to `{typography.body-md}`; reserve `{typography.body-lg}` for marketing leads.
+- Keep the two canvas tracks separated — when designing a new page, choose cinematic OR transactional, not both.
+- The pill shape is non-negotiable; new button variants vary in fill / border / canvas, never in shape.

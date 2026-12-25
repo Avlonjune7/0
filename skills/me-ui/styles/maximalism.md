@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 极繁、华丽、层叠、混搭、饱和、装饰、丰富
 
-## 定位与设计哲学
+## 适用场景与特征
 
 极繁主义设计——更多就是更多。层叠图案、混搭字体、饱和色彩、装饰性边框。与极简主义形成鲜明对比，拥抱丰富、华丽和视觉冲击。
-
-> Maximalist design -- more is more. Layered patterns, mixed fonts, saturated colors, and decorative borders. A stark contrast to minimalism, embracing richness, opulence, and visual impact.
 
 极繁主义（Maximalism）是对极简主义的直接反叛。它相信"更多就是更多"，拒绝留白的克制，拥抱层叠、装饰和视觉丰富性。从巴洛克宫殿到波西米亚室内设计，极繁主义一直是人类表达欲望的自然产物。
 
@@ -24,21 +22,17 @@
 
 设计极繁主义作品的关键在于——虽然一切都很"满"，但并非毫无逻辑。颜色之间需要有对比关系，字体之间需要有层级关系，装饰元素需要有节奏韵律。极繁，但不混乱。
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-You are a Maximalism design style frontend development expert. All generated code must strictly follow these constraints:
+- 避免使用灰度中性色（gray-300, gray-400, gray-500）作为主色
+- 避免使用过多留白（gap-16 以上的间距）
+- 避免使用单一字体贯穿全页
+- 避免使用 1px 细边框（border 或 border-[1px]）
+- 避免使用低饱和度配色（opacity-30 以下的主色）
+- 避免使用极简的无装饰设计
+- 避免使用纯白 bg-white 作为大面积背景
 
-## 绝对禁止
-
-- 禁止使用灰度中性色（gray-300, gray-400, gray-500）作为主色
-- 禁止使用过多留白（gap-16 以上的间距）
-- 禁止使用单一字体贯穿全页
-- 禁止使用 1px 细边框（border 或 border-[1px]）
-- 禁止使用低饱和度配色（opacity-30 以下的主色）
-- 禁止使用极简的无装饰设计
-- 禁止使用纯白 bg-white 作为大面积背景
-
-## 必须遵守
+## 实现要点
 
 - 使用饱和撞色组合：bg-[#d4145a], bg-[#ffbe0b], bg-[#3a86ff], bg-[#8338ec], bg-[#06d6a0]
 - 混搭字体：标题 font-serif font-black，正文 font-sans，标签 font-mono
@@ -67,33 +61,12 @@ Primary:
 4. Decorative badges: colored tag spans with font-mono uppercase tracking
 5. Double/dashed border accents: border-dashed border-[#8338ec]/50 as section dividers
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Z-Index Popping: 悬停元素必须快速前置（hover:z-50）并放大旋转，主动从拥挤布局中“挤出”。
 - Sensory Overload: hover 可同时触发颜色反转、阴影暴增和角度变化，维持高压视觉刺激。
 - Snappy & Aggressive: 使用短时长（duration-100~200）快速切换，避免柔和优雅缓动。
 - Active Chaos: active 允许强烈压缩与角度突变，制造失控但可读的”爆裂反馈”。
-
-## 必须遵循（Do）
-
-- 使用饱和撞色组合：bg-[#d4145a], bg-[#ffbe0b], bg-[#3a86ff], bg-[#8338ec], bg-[#06d6a0]
-- 混搭字体：标题 font-serif font-black，正文 font-sans，标签 font-mono
-- 使用双边框或装饰性边框：border-4 border-double, border-[3px] border-dashed
-- 添加多层阴影：shadow-[4px_4px_0px_#ffbe0b,8px_8px_0px_#3a86ff]
-- 使用渐变背景叠加：bg-gradient-to-br from-[#d4145a] via-[#8338ec] to-[#3a86ff]
-- 大胆使用 uppercase tracking-widest 和超大字号 text-6xl 以上
-- 卡片和容器添加装饰性伪元素和图案背景
-- 使用 rotate 和 skew 变换增加动态感
-
-## 绝对禁止（Don't）
-
-- 禁止使用灰度中性色（gray-300, gray-400, gray-500）作为主色
-- 禁止使用过多留白（gap-16 以上的间距）
-- 禁止使用单一字体贯穿全页
-- 禁止使用 1px 细边框（border 或 border-[1px]）
-- 禁止使用低饱和度配色（opacity-30 以下的主色）
-- 禁止使用极简的无装饰设计
-- 禁止使用纯白 bg-white 作为大面积背景
 
 ## 完整 Design Tokens
 

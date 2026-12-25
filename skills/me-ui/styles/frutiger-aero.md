@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: retro
 - **关键词**: aero glass、translucent、sky blue、glossy、Vista、Y2K、nature、bubbles
 
-## 定位与设计哲学
+## 适用场景与特征
 
 Windows Vista/7时代的玻璃质感美学，天空蓝渐变、半透明毛玻璃面板与自然元素融合，营造清新通透的数字自然感。
-
-> Glass-textured aesthetics from the Windows Vista/7 era, blending sky-blue gradients, translucent frosted glass panels, and natural elements for a fresh, airy digital-nature feel.
 
 Frutiger Aero draws inspiration from the Windows Vista/7 Aero glass aesthetic -- sky-blue gradients, frosted glass panels, water droplets, and a feeling of floating in clean air.
 
@@ -18,11 +16,7 @@ Core principles:
 - Light and airy: Generous whitespace, soft shadows, rounded corners everywhere
 - Glossy reflections: Subtle gradient highlights that simulate light on glass surfaces
 
-## 官方设计系统完整规范（aiRules）
-
-你是 Frutiger Aero 设计风格专家。所有生成的代码都必须遵循以下规则：
-
-## 绝对禁止
+## 注意事项
 
 - Don't use dark or black backgrounds
 - Don't use sharp corners or angular shapes
@@ -32,7 +26,7 @@ Core principles:
 - Don't use active:scale-[0.98] — use active:scale-95 for the jelly bounce physics
 - Don't use focus:ring without focus:ring-offset-sky-500 (focus ring invisible on sky blue background)
 
-## 必须遵守
+## 实现要点
 
 - Use sky blue gradient backgrounds (from-sky-300 to-sky-500)
 - Apply backdrop-blur and translucent white panels (bg-white/30 to bg-white/50)
@@ -72,7 +66,6 @@ Core principles:
 
 ## 自检清单
 
-生成代码后请核实：
 1. 是否存在天蓝色渐变背景
 2. 所有面板是否都有 backdrop-blur 和半透明白色背景
 3. 按钮（h-1/2 绝对定位）和卡片上是否存在光泽上半部 div
@@ -80,29 +73,6 @@ Core principles:
 5. 是否使用 active:scale-95（而非 scale-[0.98] 或 scale-[0.97]）
 6. 所有可聚焦元素是否都有 focus:ring-offset-sky-500
 7. 所有元素是否都是大圆角（rounded-2xl 及以上）
-
-## 必须遵循（Do）
-
-- Use sky blue gradient backgrounds (from-sky-300 to-sky-500)
-- Apply backdrop-blur and translucent white panels (bg-white/30 to bg-white/50)
-- Use large rounded corners (rounded-2xl to rounded-3xl)
-- Add glossy top-half highlight div (absolute, bg-gradient-to-b from-white/60 to-white/10, h-1/2) on buttons and cards
-- Include nature-inspired decorative elements (bubbles, leaves, water) as absolute positioned blur divs
-- Use clean sans-serif typography
-- Aurora orbs on cards: two absolute blur-3xl divs (green + sky-blue) that group-hover:scale-150
-- Buttons use active:scale-95 for bouncy jelly press physics
-- Luminous glow on button hover: hover:shadow-[0_8px_20px_rgba(2,132,199,0.6)]
-- focus:ring-2 focus:ring-sky-300 focus:ring-offset-2 focus:ring-offset-sky-500 for all focusable elements
-
-## 绝对禁止（Don't）
-
-- Don't use dark or black backgrounds
-- Don't use sharp corners or angular shapes
-- Don't use neon or harsh colors
-- Don't use monospace fonts
-- Don't use flat/matte surfaces without any glass effect
-- Don't use active:scale-[0.98] — use active:scale-95 for the jelly bounce physics
-- Don't use focus:ring without focus:ring-offset-sky-500 (focus ring invisible on sky blue background)
 
 ## 完整 Design Tokens
 

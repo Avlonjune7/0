@@ -1,7 +1,7 @@
 interface:
   display_name: "0-review 项目与专项评审"
-  short_description: "手动评审默认查全项目，指定范围时只审该范围"
-  default_prompt: "使用 $0-review 只读评审。按指定对象确定范围，未指定范围时评审整个项目。"
+  short_description: "独立只读核查可达问题，按实际影响分级并附证据"
+  default_prompt: "使用 $0-review 独立只读评审指定对象及其影响，未指定时审整个项目。"
 
 policy:
   allow_implicit_invocation: false

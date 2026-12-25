@@ -452,11 +452,8 @@ The brand uses minimal photography. Customer logo strips display wordmarks at un
 ### Image Behavior
 Product UI mockups use `srcset` with desktop / mobile crops; mobile crops focus on the most actionable inner panel.
 
-## Iteration Guide
+## Design notes
 
-1. Focus on ONE component at a time.
-2. Reference component names and tokens directly.
-3. Run `npx @google/design.md lint DESIGN.md` after edits.
-4. Default body to `{typography.body-md}`; use `{typography.code}` for any developer-facing snippet.
-5. Keep emerald scarce; one filled green button per viewport.
-6. The white-canvas commitment is non-negotiable — adding atmospheric backdrops breaks the brand.
+- Default body to `{typography.body-md}`; use `{typography.code}` for any developer-facing snippet.
+- Keep emerald scarce; one filled green button per viewport.
+- The white-canvas commitment is non-negotiable — adding atmospheric backdrops breaks the brand.

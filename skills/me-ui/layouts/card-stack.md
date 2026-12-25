@@ -4,106 +4,21 @@
 - **类型**: layout · **分类**: expressive
 - **关键词**: 卡片、堆叠、立体、层叠、轮播、3D
 
-## 定位与设计哲学
+## 布局与用途
 
-卡片前后重叠的立体布局，通过 Z 轴层叠和偏移创造深度感，适合轮播、步骤展示、卡组选择。
+适合轮播、步骤展示或卡组选择。保持容器高度稳定，用偏移、缩放和层叠顺序突出当前卡片，露出后续卡片的边缘。
 
-> 3D layout with overlapping cards, creating depth through Z-axis stacking and offsets. Ideal for carousels, step-by-step displays, and card deck selection.
+## 堆叠与切换
 
-Card Stack（卡片堆叠布局）是一种利用 Z 轴创造深度感的布局方式，多张卡片前后重叠，形成视觉层次。
+容器用 `relative group` 和 Flexbox 居中，给绝对定位的卡片留足高度。通常展示 3–5 张，下方 CSS 仅显示前三张。提供切换提示，支持点击或拖拽，触屏保留简单的单次操作。隐藏卡片不能截获点击或键盘焦点。
 
-核心理念：
-- 深度感知：通过层叠暗示更多内容
-- 焦点引导：最前面的卡片获得最多关注
-- 交互预期：暗示可以翻阅或切换
-- 空间节省：在有限空间展示多个选项
-- 洗牌动感：hover 时牌堆像手持扑克般散开
+| 层次 | 初始排列 | 悬停时的变化 |
+| --- | --- | --- |
+| 前 | `z-30 scale-100 opacity-100` | 上移 24px，放大到 1.05 倍并加 `shadow-2xl` |
+| 中 | `z-20 scale-95 translate-y-4 rotate-2 opacity-80` | 转至 6°，左移 20px，下移量改为 32px，透明度升至 0.9 |
+| 后 | `z-10 scale-90 translate-y-8 -rotate-3 opacity-60` | 转至 −6°，右移 20px，下移量改为 48px，透明度升至 0.8 |
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
-
-## 官方设计系统完整规范（aiRules）
-
-你是一位专精于 Card Stack（卡片堆叠布局）的前端开发专家。生成的所有代码都必须严格遵守以下约束。
-
-## 绝对禁止
-
-- 禁止堆叠过多卡片导致混乱
-- 禁止卡片完全重叠看不出层次
-- 禁止忽略交互反馈
-- 禁止动画过于复杂影响性能
-- 禁止在移动端使用过于复杂的手势
-- 禁止底层卡片在 hover 时静止不动（缺乏景深感）
-
-## 必须遵守
-
-- 使用 transform 和 z-index 创建层叠效果
-- 后方卡片缩小和偏移 scale-95 translate-y-4
-- 添加渐进的透明度 opacity-80, opacity-60
-- 支持拖拽或点击切换卡片
-- 添加流畅的过渡动画 transition-all duration-[400ms]
-- 限制可见卡片数量（通常 3-5 张）
-- 提供视觉提示说明可以交互
-- group-hover 时底层卡片向两侧散开（不同 rotate 和 translate-x）
-- 顶层卡片 hover 时显著上浮 + shadow-2xl，模拟揭牌感
-
-## 动效与交互规则
-
-- 洗牌散开：group-hover 时，后方卡片以不同的 rotate 与 translate-x 数值向两侧散开，如同洗一副扑克牌。
-- 立体揭牌：顶层卡片 hover 时应显著上浮（group-hover:-translate-y-6 group-hover:scale-105 group-hover:shadow-2xl），模拟实体卡片被拿起的手感。
-- 平滑回弹：使用 ease-out，让卡片以先快后慢的节奏自然归位。
-- 堆叠若现：hover 时轻微改变后方卡片的透明度，暗示它们仍然存在。
-
-## 堆叠结构
-
-容器：
-- relative 定位并配合 group 类，实现兄弟元素之间的联动
-- flex 居中对齐
-- 固定高度以保持布局稳定
-
-卡片（从前到后）：
-- 卡片 1（最前）：z-30、scale-100、opacity-100
-- 卡片 2（居中）：z-20、scale-95、translateY-4、rotate-2、opacity-80
-- 卡片 3（最后）：z-10、scale-90、translateY-8、rotate(-3)、opacity-60
-
-group-hover 时：
-- 卡片 1：-translate-y-6、scale-105、shadow-2xl
-- 卡片 2：rotate-6、translate-x-(-5)、translate-y-8
-- 卡片 3：-rotate-6、translate-x-5、translate-y-14
-
-## 自检清单
-
-生成代码后请核实：
-1. 卡片通过不同的 scale 与 opacity 呈现出清晰的视觉层次
-2. group-hover 时后方卡片向两侧散开
-3. 顶层卡片 hover 时有明显的上浮效果
-4. 可见卡片最多 3-5 张
-5. 移动端触控目标足够友好
-
-## 必须遵循（Do）
-
-- 使用 transform 和 z-index 创建层叠效果
-- 后方卡片缩小和偏移 scale-95 translate-y-4
-- 添加渐进的透明度 opacity-80, opacity-60
-- 支持拖拽或点击切换卡片
-- 添加流畅的过渡动画 transition-all duration-[400ms]
-- 限制可见卡片数量（通常 3-5 张）
-- 提供视觉提示说明可以交互
-- group-hover 时底层卡片向两侧散开（不同 rotate 和 translate-x）
-- 顶层卡片 hover 时显著上浮 + shadow-2xl，模拟揭牌感
-
-## 绝对禁止（Don't）
-
-- 禁止堆叠过多卡片导致混乱
-- 禁止卡片完全重叠看不出层次
-- 禁止忽略交互反馈
-- 禁止动画过于复杂影响性能
-- 禁止在移动端使用过于复杂的手势
-- 禁止底层卡片在 hover 时静止不动（缺乏景深感）
+可用 `group-hover` 让后两张向两侧散开，离开后平滑归位。过渡示例为 `transition-all duration-[400ms] ease-out`。核对切换时容器高度稳定、前后层次可辨。
 
 ## 完整 Design Tokens
 

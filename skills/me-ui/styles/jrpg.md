@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: JRPG、角色扮演、游戏UI、幻想、魔法、状态面板
 
-## 定位与设计哲学
+## 适用场景与特征
 
 经典日式 RPG 菜单与对话框美学，斜面边框、渐变背景、状态栏、华丽框架。适合游戏界面、互动叙事、奇幻风格产品。
-
-> Classic Japanese RPG menu and dialogue box aesthetics with beveled borders, gradient backgrounds, status bars, and ornate frames. Ideal for game interfaces, interactive narratives, and fantasy-style products.
 
 JRPG 风格源自经典日式角色扮演游戏的菜单与 UI 设计，通过斜面边框、渐变背景和精致框架重现复古游戏体验。
 
@@ -18,19 +16,7 @@ JRPG 风格源自经典日式角色扮演游戏的菜单与 UI 设计，通过�
 - 状态可视化：HP/MP/EXP 条形图直观展示数值
 - 华丽装饰：边角纹饰和框架增强奇幻世界感
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
-
-## 官方设计系统完整规范（aiRules）
-
-STYLE: JRPG
-TYPE: Classic Japanese RPG menu interface
-
-## 必须遵守
+## 实现要点
 
 - 背景使用深海军蓝 bg-[#0f172a] 或 bg-slate-900
 - 使用 border-2 border-[#1e40af] 搭配内阴影模拟斜面效果
@@ -41,15 +27,15 @@ TYPE: Classic Japanese RPG menu interface
 - 按钮使用内阴影 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] 模拟凸起
 - 菜单交互使用硬切反馈（duration-75 到 120）模拟手柄选中节奏
 
-## 绝对禁止
+## 注意事项
 
-- 禁止使用极简扁平风格（无边框、无阴影）
-- 禁止使用白色或浅色背景
-- 禁止仅使用现代无衬线字体（需搭配衬线或像素字体）
-- 禁止使用圆角过大 rounded-full 的按钮
-- 禁止使用透明/无底色的面板
-- 禁止使用低对比度配色
-- 禁止使用慢速网页化过渡（duration-300+）稀释游戏菜单手感
+- 避免使用极简扁平风格（无边框、无阴影）
+- 避免使用白色或浅色背景
+- 避免仅使用现代无衬线字体（需搭配衬线或像素字体）
+- 避免使用圆角过大 rounded-full 的按钮
+- 避免使用透明/无底色的面板
+- 避免使用低对比度配色
+- 避免使用慢速网页化过渡（duration-300+）稀释游戏菜单手感
 
 COLOR RULES:
 - Primary: Royal Blue (#1e40af)
@@ -71,27 +57,6 @@ Animation & Interaction Rules:
 - Retro Confirm Press: active 必须有按键下压感（scale + translate-y + inset shadow 切换）。
 - Menu Hover State: hover 时点亮金色边框或高亮条，保持高对比确认反馈。
 - Flashing Prompts: 提示性标签可使用轻量 pulse，避免大面积动画干扰读数。
-
-## 必须遵循（Do）
-
-- 背景使用深海军蓝 bg-[#0f172a] 或 bg-slate-900
-- 使用 border-2 border-[#1e40af] 搭配内阴影模拟斜面效果
-- 金色高亮文字 text-[#fbbf24] 用于标题和重要信息
-- 使用渐变背景 bg-gradient-to-b from-blue-900 to-slate-900
-- 状态栏使用 bg-[#22c55e] 表示 HP，bg-blue-500 表示 MP
-- 卡片面板使用双层边框 ring-1 ring-blue-400/20 border-2 border-blue-800
-- 按钮使用内阴影 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] 模拟凸起
-- 菜单交互使用硬切反馈（duration-75 到 120）模拟手柄选中节奏
-
-## 绝对禁止（Don't）
-
-- 禁止使用极简扁平风格（无边框、无阴影）
-- 禁止使用白色或浅色背景
-- 禁止仅使用现代无衬线字体（需搭配衬线或像素字体）
-- 禁止使用圆角过大 rounded-full 的按钮
-- 禁止使用透明/无底色的面板
-- 禁止使用低对比度配色
-- 禁止使用慢速网页化过渡（duration-300+）稀释游戏菜单手感
 
 ## 完整 Design Tokens
 

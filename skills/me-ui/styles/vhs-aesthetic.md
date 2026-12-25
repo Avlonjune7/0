@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: retro
 - **关键词**: vhs、retro、glitch、scanlines、nostalgia、80s、cassette、analog
 
-## 定位与设计哲学
+## 适用场景与特征
 
 80-90年代VHS录像带视觉美学，色彩失真、扫描线噪点与信号故障效果。适合怀旧、复古科技、创意影像项目。
-
-> 80-90s VHS tape visual aesthetics with color distortion, scanline noise, and signal glitch effects. Ideal for nostalgia, retro tech, and creative video projects.
 
 VHS Aesthetic 再现了80-90年代VHS磁带的模拟温暖感与美丽缺陷。
 
@@ -21,19 +19,7 @@ VHS Aesthetic 再现了80-90年代VHS磁带的模拟温暖感与美丽缺陷。
 - 单色字体：所有文字使用 monospace 字体，大写优先
 - 极暗背景：黑色或深紫色背景最大化霓虹对比度
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
-
-## 官方设计系统完整规范（aiRules）
-
-STYLE: VHS Aesthetic
-TYPE: 80-90s VHS tape visual aesthetic
-
-## 必须遵守
+## 实现要点
 
 - Apply horizontal scanline overlay on all content areas
 - Use RGB color separation on text (magenta + cyan offset shadows)
@@ -44,7 +30,7 @@ TYPE: 80-90s VHS tape visual aesthetic
 - Add tracking distortion effects on hover
 - Use uppercase text with wide letter-spacing for labels
 
-## 绝对禁止
+## 注意事项
 
 - Don't use clean, crisp typography
 - Don't use light backgrounds
@@ -68,31 +54,11 @@ SPECIAL EFFECTS:
 - Blinking REC indicator
 - VHS timestamp badges
 
-## Animation & Interaction Rules
+## 动效与交互示例
 - Tape Tracking Jitter: 彻底抛弃丝滑动画。悬停时，必须通过极短时间的 `duration-75` 产生干脆甚至有些生硬的画面反馈（例如瞬间的 `skew-x-2` 或 `translate-x-1`），模拟老式录像带播放时的画面跳动（Tracking error）。
 - Chroma Split Glow: 霓虹阴影不能只是发光，必须是"错位"的。悬停时，洋红（Magenta）和青色（Cyan）的 `text-shadow` 或 `box-shadow` 必须向相反方向剧烈拉开距离，模拟磁带色散。
 - Scanline Distortion: 卡片上覆盖的扫描线（Scanline）在容器被悬停时，应加快垂直滚动的速度，或者瞬间改变不透明度（如从 `opacity-10` 变为 `opacity-30`）。
 - Playback Snap: 点击 (`:active`) 状态应该模拟按下了沉重的录像机物理按键。消除所有光晕，并产生生硬的下沉（`active:scale-95 active:shadow-none`）。
-
-## 必须遵循（Do）
-
-- Apply horizontal scanline overlay on all content areas
-- Use RGB color separation on text (magenta + cyan offset shadows)
-- Add noise/grain texture overlay with low opacity
-- Include VHS-style timestamps and REC indicators
-- Use monospace fonts throughout
-- Keep backgrounds dark (black or deep purple #1a0a2e)
-- Add tracking distortion effects on hover
-- Use uppercase text with wide letter-spacing for labels
-
-## 绝对禁止（Don't）
-
-- Don't use clean, crisp typography
-- Don't use light backgrounds
-- Don't use modern sans-serif fonts
-- Don't use smooth gradients
-- Don't use rounded corners larger than 2px
-- Don't use subtle, refined effects
 
 ## 完整 Design Tokens
 

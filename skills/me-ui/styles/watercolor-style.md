@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 水彩、渐变、柔和、纸张、艺术、流动、诗意
 
-## 定位与设计哲学
+## 适用场景与特征
 
 灵感源自水彩画的设计风格，柔和的颜色渐变、模糊的边缘效果、纸张质感背景和流动的色彩扩散，传递艺术感与诗意。
-
-> A design style inspired by watercolor painting, featuring soft color gradients, blurred edge effects, paper texture backgrounds, and flowing color diffusion, conveying artistry and poetry.
 
 Watercolor Style 是一种模拟水彩画效果的设计风格，通过柔和的颜色渐变、模糊的边缘和流动的色彩扩散，为界面注入艺术气息和诗意感受。
 
@@ -18,25 +16,14 @@ Watercolor Style 是一种模拟水彩画效果的设计风格，通过柔和的
 - 纸张质感：底层保留水彩纸的温暖纹理
 - 透明叠加：水彩的半透明特性，颜色层层叠加
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用硬边框 border-4 border-black
+- 避免使用纯黑色背景
+- 避免使用直角 rounded-none
+- 避免使用过于饱和或刺眼的颜色
 
-你是一位专精于 Watercolor Style（水彩画风）的前端开发专家。生成的所有代码都必须严格遵守以下约束：
-
-## 绝对禁止
-
-- 禁止使用硬边框 border-4 border-black
-- 禁止使用纯黑色背景
-- 禁止使用直角 rounded-none
-- 禁止使用过于饱和或刺眼的颜色
-
-## 必须遵守
+## 实现要点
 
 - 使用柔和的渐变 bg-gradient-to-* 模拟水彩渗透
 - 使用半透明色彩 opacity 或 rgba 模拟水彩透明
@@ -66,7 +53,6 @@ Watercolor Style 是一种模拟水彩画效果的设计风格，通过柔和的
 
 ## 自检清单
 
-每次生成代码后请核对：
 1. 没有硬边框和直角
 2. 使用了柔和的渐变与半透明色
 3. 背景是温暖的纸张色
@@ -79,22 +65,6 @@ Watercolor Style 是一种模拟水彩画效果的设计风格，通过柔和的
 - 湿纸效果（Damp Paper）：卡片悬停时背景微微提亮或加深（如 from-[#e8a87c]/20 加深至 /30），模拟纸张吸水后的质感变化。
 - 液态缓动（Liquid Slowness）：水彩的流动是缓慢的，强制使用 `duration-500` 配合 `ease-in-out`，禁止使用 `duration-150` 或 `ease-linear` 等快速缓动。
 - 柔和按压（Soft Press）：点击时使用 `active:scale-[0.98]` 配合内阴影加深，模拟湿润纸面上的轻柔按压感，避免剧烈的弹簧回弹。
-
-## 必须遵循（Do）
-
-- 使用柔和的渐变 bg-gradient-to-* 模拟水彩渗透
-- 使用半透明色彩 opacity 或 rgba 模拟水彩透明
-- 使用大圆角 rounded-3xl 或 rounded-full 柔化边缘
-- 使用温暖的纸张色背景 bg-[#faf8f5]
-- 使用柔和的阴影 shadow-lg 配合低透明度
-- 使用衬线字体增加艺术感
-
-## 绝对禁止（Don't）
-
-- 禁止使用硬边框 border-4 border-black
-- 禁止使用纯黑色背景
-- 禁止使用直角 rounded-none
-- 禁止使用过于饱和或刺眼的颜色
 
 ## 完整 Design Tokens
 

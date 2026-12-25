@@ -1,6 +1,6 @@
 interface:
   display_name: "me-docs 项目文档"
-  short_description: "项目建档与接入、README/AGENTS.md 分工维护，按行为与入口变化同步说明并校验链接"
+  short_description: "建档、交接和规格管理，按源码变化同步受影响的说明与示例"
   default_prompt: "使用 $me-docs 按我的目标和范围处理项目文档。只要求核对时报告差异，不写文件。"
 
 policy:

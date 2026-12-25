@@ -508,15 +508,12 @@ Compact developer-ergonomic radii — 8px CTAs, 12px cards. Pill geometry is res
 - Feature grid: 3-up → 2-up → 1-up.
 - Ecosystem tile grid: 8-up → 4-up → 3-up → 2-up.
 
-## Iteration Guide
+## Design notes
 
-1. Focus on a single component at a time.
-2. CTAs default to `{rounded.md}` (8px). Cards use `{rounded.lg}` (12px).
-3. Variants live as separate entries.
-4. Use `{token.refs}` everywhere — never inline hex.
-5. Hover state never documented.
-6. Inter 600 for display, Inter 400 for body. JetBrains Mono on code.
-7. Black stays the only CTA color; text-link blue stays inline-only.
+- CTAs default to `{rounded.md}` (8px). Cards use `{rounded.lg}` (12px).
+- These examples omit hover states.
+- Inter 600 for display, Inter 400 for body. JetBrains Mono on code.
+- Black stays the only CTA color; text-link blue stays inline-only.
 
 ## Known Gaps
 

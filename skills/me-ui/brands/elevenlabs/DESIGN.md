@@ -486,15 +486,12 @@ The system uses **hairline + soft drop**. Cards float above the off-white canvas
 - Feature grid: 3-up → 2-up → 1-up.
 - Gradient orbs reduce diameter at every breakpoint but never disappear.
 
-## Iteration Guide
+## Design notes
 
-1. Focus on a single component at a time.
-2. CTAs default to `{rounded.pill}`. Cards use `{rounded.xl}` (16px).
-3. Variants live as separate entries.
-4. Use `{token.refs}` everywhere — never inline hex.
-5. Hover state never documented.
-6. Waldenburg 300 for display, Inter 400/500 for body.
-7. Gradient orbs scoped to atmospheric decoration.
+- CTAs default to `{rounded.pill}`. Cards use `{rounded.xl}` (16px).
+- These examples omit hover states.
+- Waldenburg 300 for display, Inter 400/500 for body.
+- Gradient orbs scoped to atmospheric decoration.
 
 ## Known Gaps
 

@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: brutalism、anti-design、raw、experimental、bold、punk、rebellious
 
-## 定位与设计哲学
+## 适用场景与特征
 
 故意打破传统UI规范的粗野主义实验风格，极粗边框、高饱和色彩与不规则排版
-
-> An experimental brutalist style that deliberately breaks traditional UI conventions, with ultra-thick borders, high-saturation colors, and irregular typography.
 
 Anti-Design deliberately breaks every UI convention. Where traditional design seeks harmony, Anti-Design seeks visual conflict.
 
@@ -22,11 +20,7 @@ Core principles:
 - Intentional visual conflict between adjacent elements
 - Hard offset shadows only - no soft shadows ever
 
-## 官方设计系统完整规范（aiRules）
-
-你是一位 Anti-Design（反设计）风格的前端开发专家。所有生成的代码都必须严格遵守以下约束：
-
-## 绝对禁止
+## 注意事项
 
 - Don't use rounded corners of any kind
 - Don't use subtle or muted colors
@@ -37,7 +31,7 @@ Core principles:
 - Don't use backdrop-blur or translucency
 - Don't use smooth polished easing (ease-in-out, spring, bounce)
 
-## 必须遵守
+## 实现要点
 
 - Use ultra-thick black borders (4-8px) on everything
 - Use sharp corners only (border-radius: 0)
@@ -79,32 +73,6 @@ Core principles:
 - 大幅混搭字号
 - 非对称边框宽度
 - 交替使用高饱和区块背景
-
-## 必须遵循（Do）
-
-- Use ultra-thick black borders (4-8px) on everything
-- Use sharp corners only (border-radius: 0)
-- Apply high-saturation primary colors (red, blue, yellow, magenta)
-- Rotate text and elements at odd angles (-3deg to 5deg)
-- Mix font sizes dramatically within the same section
-- Use asymmetric, uneven borders (thicker on right/bottom)
-- Create intentional visual conflict between adjacent elements
-- Use hard offset shadows only (e.g., shadow-[8px_8px_0_#000])
-- Use font-black weight and uppercase for emphasis
-- Use aggressive hover states with abrupt color flips and border jumps
-- Break alignment on interaction using translate/rotate/size shifts
-- Prefer transition-none or linear timing for raw feedback
-
-## 绝对禁止（Don't）
-
-- Don't use rounded corners of any kind
-- Don't use subtle or muted colors
-- Don't use consistent spacing or alignment
-- Don't use drop shadows or soft shadows
-- Don't use gradients (flat colors only)
-- Don't make things pretty or harmonious
-- Don't use backdrop-blur or translucency
-- Don't use smooth polished easing (ease-in-out, spring, bounce)
 
 ## 完整 Design Tokens
 

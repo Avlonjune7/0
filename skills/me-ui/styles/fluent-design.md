@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: modern
 - **关键词**: Fluent、微软、亚克力、Reveal、光效、深度、动效
 
-## 定位与设计哲学
+## 适用场景与特征
 
 微软推出的设计系统，融合了光效、深度、动效、材质和缩放五大元素，打造自然直观的跨平台体验。
-
-> Microsoft's design system integrating five key elements -- light, depth, motion, material, and scale -- to create natural and intuitive cross-platform experiences.
 
 Fluent Design System（流利设计系统）是微软于 2017 年推出的设计语言，旨在创造跨设备的一致体验。
 
@@ -19,28 +17,17 @@ Fluent Design System（流利设计系统）是微软于 2017 年推出的设计
 - Material（材质）：亚克力等半透明材质
 - Scale（缩放）：适应不同尺寸的设备
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免过度使用亚克力效果
+- 避免使用不协调的配色
+- 注意焦点状态
+- 避免使用过重的阴影（Fluent 阴影是柔和分层的）
+- 避免按钮缺少 active:scale-[0.97]（无触觉确认）
+- 避免 focus:ring 缺少 focus:ring-offset-2
+- 避免动画超过 duration-200（Fluent 是流畅利落的，不是缓慢漂移的）
 
-你是一位精通 Fluent Design System（流利设计系统）的前端开发专家。生成的所有代码都必须严格遵守微软的 Fluent Design 设计原则。
-
-## 绝对禁止
-
-- 禁止过度使用亚克力效果
-- 禁止使用不协调的配色
-- 禁止忽略焦点状态
-- 禁止使用过重的阴影（Fluent 阴影是柔和分层的）
-- 禁止按钮缺少 active:scale-[0.97]（无触觉确认）
-- 禁止 focus:ring 缺少 focus:ring-offset-2
-- 禁止动画超过 duration-200（Fluent 是流畅利落的，不是缓慢漂移的）
-
-## 必须遵守
+## 实现要点
 
 - 使用亚克力（Acrylic）半透明效果 bg-white/70 backdrop-blur-xl
 - 添加 Reveal 高亮边框效果（hover 时 border-white/60）
@@ -74,36 +61,12 @@ Fluent Design System（流利设计系统）是微软于 2017 年推出的设计
 
 ## 自检清单
 
-生成代码后请核实：
 1. 所有按钮是否都有 active:scale-[0.97] active:translate-y-0
 2. 所有可聚焦元素是否都有 focus:ring-2 focus:ring-offset-2
 3. 卡片是否具备 hover:-translate-y-1 加阴影扩张
 4. 卡片是否使用了 group 类；图标容器是否具备 group-hover:scale-105
 5. 是否没有超过 200ms 的动画时长
 6. 亚克力效果是否有选择地使用，而非滥用于所有元素
-
-## 必须遵循（Do）
-
-- 使用亚克力（Acrylic）半透明效果 bg-white/70 backdrop-blur-xl
-- 添加 Reveal 高亮边框效果（hover 时 border-white/60）
-- 使用微软标志性蓝色 bg-[#0078d4]
-- 保持简洁现代的布局
-- 使用 Z 轴深度：hover:-translate-y-0.5 搭配阴影层级提升
-- 使用 Segoe UI 字体风格
-- 按钮 active:scale-[0.97] 触觉按压确认
-- 所有可交互元素 focus:ring-2 focus:ring-[#0078d4] focus:ring-offset-2
-- 卡片 hover:-translate-y-1 + 阴影扩张（亚克力材质浮起）
-- 图标容器 hover 时蓝色填充 + group-hover:scale-105 微交互
-
-## 绝对禁止（Don't）
-
-- 禁止过度使用亚克力效果
-- 禁止使用不协调的配色
-- 禁止忽略焦点状态
-- 禁止使用过重的阴影（Fluent 阴影是柔和分层的）
-- 禁止按钮缺少 active:scale-[0.97]（无触觉确认）
-- 禁止 focus:ring 缺少 focus:ring-offset-2
-- 禁止动画超过 duration-200（Fluent 是流畅利落的，不是缓慢漂移的）
 
 ## 完整 Design Tokens
 

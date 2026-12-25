@@ -520,7 +520,7 @@ Inferred from component width tokens and progressive nav heights:
 - `opacity 0.3s ease-in` fade-in transition on image load (prevents jarring pop-in)
 - Rewards app-in-hand photography scales proportionally; never stretches
 
-## 9. Agent Prompt Guide
+## 9. Quick reference and examples
 
 ### Quick Color Reference
 
@@ -537,7 +537,7 @@ Inferred from component width tokens and progressive nav heights:
 - Rewards text: "Rewards Green (`#33433d`)"
 - Destructive: "Red (`#c82014`)"
 
-### Example Component Prompts
+### Component examples
 
 1. "Create a primary Starbucks CTA pill button with Green Accent (`#00754A`) background, white text 'Explore our afternoon menu', SoDoSans font at 16px weight 600 with `-0.01em` letter-spacing, `50px` border-radius (full pill), `7px 16px` padding. Apply `transform: scale(0.95)` as the active state with a `0.2s ease` transition."
 
@@ -559,19 +559,14 @@ Inferred from component width tokens and progressive nav heights:
 
 10. "Create a Starbucks nutrition facts table — two-column layout inside a White card. Left column: 'Ingredients' header (24/400 Text Black), followed by ingredient list or 'Not available for this item' placeholder paragraph in 14/400 Text Black Soft. Right column: 'Nutrition' header, then label/value rows (nutrient name left, value right) separated by `1px solid #e7e7e7` hairlines. Typography: labels in 14/400 Text Black, values in 14/700 Text Black right-aligned. Footnote asterisk markers in 13/400 Text Black Soft at the bottom."
 
-### Iteration Guide
+### Design notes
 
-When refining existing screens generated with this design system:
-1. Focus on ONE component at a time
-2. Reference specific color names and hex codes from this document
-3. Use natural language descriptions ("warm cream canvas," "four-tier green system") alongside exact values
-4. Preserve the 50px pill + `scale(0.95)` active state universally
-5. Check that greens are mapped to their correct role (Green Accent for CTA, Starbucks Green for heading, House Green for band)
-6. Don't introduce gradients — the system is color-block
-7. Keep SoDoSans tracking at `-0.01em` / `-0.16px` across the board
+- Preserve the 50px pill + `scale(0.95)` active state universally
+- Check that greens are mapped to their correct role (Green Accent for CTA, Starbucks Green for heading, House Green for band)
+- Don't introduce gradients — the system is color-block
+- Keep SoDoSans tracking at `-0.01em` / `-0.16px` across the board
 
 ### Known Gaps
-
 - SoDoSans is a proprietary typeface not available on Google Fonts — when implementing publicly, use Inter or Manrope as a substitute and document the swap
 - Lander Tall (Rewards serif) is also custom — substitute with Iowan Old Style, Lora, or Source Serif Pro
 - Specific per-component animation timings beyond the few documented (`--duration: 0.4s`, `--iconTransition: all ease-out 0.2s`, `--expanderDuration: 300ms`) are not captured for every interactive surface

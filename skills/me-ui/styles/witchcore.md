@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 巫术、神秘、塔罗、月相、水晶、符文、暗黑
 
-## 定位与设计哲学
+## 适用场景与特征
 
 神秘学美学风格，塔罗牌、月相符号、水晶与草药元素。深紫色调搭配金色神秘符文，暗色背景上闪烁的星尘效果。
-
-> Occult aesthetic style with tarot cards, moon phase symbols, crystals, and herbal elements. Deep purple tones paired with golden mystical runes and shimmering stardust effects on dark backgrounds.
 
 Witchcore（巫术核心）设计灵感源自神秘学、塔罗牌与自然魔法传统，通过深邃的暗紫色调与闪烁的金色符文，构建一个充满仪式感与神秘力量的视觉世界。
 
@@ -22,12 +20,7 @@ Witchcore（巫术核心）设计灵感源自神秘学、塔罗牌与自然魔�
 
 适合场景：神秘学应用、塔罗占卜平台、水晶疗愈商店、暗黑美学博客、独立游戏界面。
 
-## 官方设计系统完整规范（aiRules）
-
-风格：Witchcore
-类型：神秘学氛围的界面
-
-## 必须遵守
+## 实现要点
 
 - 背景使用深紫至午夜黑渐变 bg-gradient-to-b from-[#4a1942] to-[#0d0b14]
 - 金色符文文字 text-[#c9a74e] 搭配微光效果 [text-shadow:0_0_8px_rgba(201,167,78,0.4)]
@@ -38,14 +31,14 @@ Witchcore（巫术核心）设计灵感源自神秘学、塔罗牌与自然魔�
 - 交互元素悬停时增强金色光芒 hover:shadow-[0_0_20px_rgba(201,167,78,0.3)]
 - 使用紫水晶色 text-[#7b68ae] 作为次要信息色
 
-## 绝对禁止
+## 注意事项
 
-- 禁止使用明亮白色或浅灰色背景
-- 禁止使用高饱和度的霓虹色（如 cyan、lime）
-- 禁止使用圆润可爱的设计元素（如 rounded-full 按钮）
-- 禁止使用现代无衬线字体作为主标题
-- 禁止使用欢快明亮的渐变（如粉蓝、粉紫渐变）
-- 禁止使用扁平化设计语言，所有元素需有层次与深度
+- 避免使用明亮白色或浅灰色背景
+- 避免使用高饱和度的霓虹色（如 cyan、lime）
+- 避免使用圆润可爱的设计元素（如 rounded-full 按钮）
+- 避免使用现代无衬线字体作为主标题
+- 避免使用欢快明亮的渐变（如粉蓝、粉紫渐变）
+- 避免使用扁平化设计语言，所有元素需有层次与深度
 
 ## 配色规则
 - 主色：神秘紫（#4a1942）
@@ -65,26 +58,6 @@ Witchcore（巫术核心）设计灵感源自神秘学、塔罗牌与自然魔�
 - 神秘辉光：悬停时，金色符文辉光（text-shadow 或使用 #c9a74e 的 box-shadow）必须扩散并脉动，仿佛注入了魔力。标题应使用 drop-shadow CSS filter 增强文字辉光。
 - 暗影吞没：在深色背景（#0d0b14）上，悬停时应扩展深紫色/紫水晶色外部光晕，模拟暗物质或神秘雾气蔓延。
 - 护符按压：在 :active 状态取消光晕，加入深邃的内阴影（active:shadow-[inset_0_0_20px_rgba(0,0,0,0.8)])，并轻微向下位移（active:translate-y-1），模拟按压沉重的护符或仪式物件。
-
-## 必须遵循（Do）
-
-- 背景使用深紫至午夜黑渐变 bg-gradient-to-b from-[#4a1942] to-[#0d0b14]
-- 金色符文文字 text-[#c9a74e] 搭配微光效果 [text-shadow:0_0_8px_rgba(201,167,78,0.4)]
-- 边框使用金色半透明 border border-[#c9a74e]/30 hover:border-[#c9a74e]/60
-- 卡片背景使用 bg-[#0d0b14]/80 backdrop-blur-sm 营造朦胧感
-- 星尘背景效果使用 radial-gradient 微光点缀
-- 使用衬线字体 font-serif 搭配 tracking-wider 增加仪式感
-- 交互元素悬停时增强金色光芒 hover:shadow-[0_0_20px_rgba(201,167,78,0.3)]
-- 使用紫水晶色 text-[#7b68ae] 作为次要信息色
-
-## 绝对禁止（Don't）
-
-- 禁止使用明亮白色或浅灰色背景
-- 禁止使用高饱和度的霓虹色（如 cyan、lime）
-- 禁止使用圆润可爱的设计元素（如 rounded-full 按钮）
-- 禁止使用现代无衬线字体作为主标题
-- 禁止使用欢快明亮的渐变（如粉蓝、粉紫渐变）
-- 禁止使用扁平化设计语言，所有元素需有层次与深度
 
 ## 完整 Design Tokens
 

@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 手绘、涂鸦、插画、不规则、手写、创意
 
-## 定位与设计哲学
+## 适用场景与特征
 
 手绘线条、涂鸦插画、不规则形状和手写字体。像在笔记本上随手画出的设计，充满创意和趣味性，传达温暖亲切的手工感。
-
-> Hand-drawn lines, doodle illustrations, irregular shapes, and handwritten fonts. Like designs casually sketched in a notebook -- full of creativity and fun, conveying a warm and approachable handmade feel.
 
 Hand-Drawn Doodle 风格模拟手工绘制的质感，营造温暖、亲切、创意十足的视觉体验。
 
@@ -20,27 +18,16 @@ Hand-Drawn Doodle 风格模拟手工绘制的质感，营造温暖、亲切、�
 - 装饰元素：胶带、图钉、回形针、咖啡渍等纸张装饰
 - 涂鸦点缀：随手画的星星、波浪线、箭头等装饰
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用精确的几何形状和直角（rounded-none）
+- 避免使用渐变效果
+- 避免使用精确阴影（shadow-md 等）
+- 避免使用等宽字体
+- 避免使用实线边框（border-solid）
+- 避免使用大圆角（rounded-lg 及以上）
 
-You are a Hand-Drawn Doodle design style frontend development expert. All generated code must strictly follow these constraints:
-
-## 绝对禁止
-
-- 禁止使用精确的几何形状和直角（rounded-none）
-- 禁止使用渐变效果
-- 禁止使用精确阴影（shadow-md 等）
-- 禁止使用等宽字体
-- 禁止使用实线边框（border-solid）
-- 禁止使用大圆角（rounded-lg 及以上）
-
-## 必须遵守
+## 实现要点
 
 - 使用虚线边框（border-dashed）模拟手绘线条
 - 使用奶白纸张色 #fffef5 背景
@@ -72,32 +59,12 @@ Primary:
 - Coffee stain ring decorations
 - Hand-drawn stars and squiggles via SVG
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Stop-Motion Jitter: hover 通过微小旋转与位移制造手绘颤动感，避免平滑机械运动。
 - Ink Filling: 可增强边框粗细或颜色对比来模拟“补笔”，但仍保持 border-dashed 手绘语义。
 - Offset Smudge: 仅使用硬边偏移阴影，hover 时改变偏移量与标记笔颜色，像二次描边。
 - Paper Press: active 状态压平阴影并轻微缩放（如 scale-[0.98]），呈现手指按纸反馈。
-
-## 必须遵循（Do）
-
-- 使用虚线边框（border-dashed）模拟手绘线条
-- 使用奶白纸张色 #fffef5 背景
-- 使用墨黑 #2c2c2c 作为主色
-- 添加微妙旋转（rotate）模拟手绘不规则感
-- 使用标记笔配色：红 #ff6b6b、蓝绿 #4ecdc4、黄 #ffd93d
-- 使用无衬线字体，保持随意感
-- 添加笔记本横线背景
-- 使用胶带/图钉/回形针等装饰元素
-
-## 绝对禁止（Don't）
-
-- 禁止使用精确的几何形状和直角（rounded-none）
-- 禁止使用渐变效果
-- 禁止使用精确阴影（shadow-md 等）
-- 禁止使用等宽字体
-- 禁止使用实线边框（border-solid）
-- 禁止使用大圆角（rounded-lg 及以上）
 
 ## 完整 Design Tokens
 

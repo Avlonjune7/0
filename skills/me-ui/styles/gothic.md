@@ -3,12 +3,11 @@
 - **Slug**: `gothic`
 - **类型**: visual · **分类**: retro
 - **关键词**: 哥特、暗黑、尖拱、华丽、神秘、中世纪
+- **排版**: [本风格间距与字号](#完整-design-tokens) · [窄屏与触控示例](../references/workflow.md#通用排版示例)
 
-## 定位与设计哲学
+## 适用场景与特征
 
 中世纪哥特建筑美学，尖拱、玫瑰窗、手抄本装饰、大教堂氛围。深紫与血红配色，金色装饰线条，充满黑暗而庄严的神秘气息。
-
-> Medieval Gothic architectural aesthetics -- pointed arches, rose windows, manuscript decorations, and cathedral atmosphere. Deep purple and blood red palette with gold ornamental lines, filled with dark and solemn mystery.
 
 Gothic（哥特式）设计灵感源自中世纪晚期的大教堂建筑和手抄本装饰艺术，强调垂直线条、尖拱结构和精致的装饰纹样。
 
@@ -18,26 +17,15 @@ Gothic（哥特式）设计灵感源自中世纪晚期的大教堂建筑和手�
 - 金色点缀：以金色装饰线条和细节突出奢华感
 - 手抄本风格：繁复的装饰边框和花体字
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用明亮欢快的配色
+- 避免使用圆润可爱的元素
+- 避免使用现代无衬线字体作为主标题
+- 避免使用过于简约的设计
+- 避免快速抖动、弹性跳动等轻浮动效
 
-你是一个 Gothic 哥特式设计风格的前端开发专家。生成的所有代码必须严格遵守以下约束：
-
-## 绝对禁止
-
-- 禁止使用明亮欢快的配色
-- 禁止使用圆润可爱的元素
-- 禁止使用现代无衬线字体作为主标题
-- 禁止使用过于简约的设计
-- 禁止快速抖动、弹性跳动等轻浮动效
-
-## 必须遵守
+## 实现要点
 
 - 使用深紫、血红、黑色为主色调
 - 添加金色装饰线条和边框
@@ -62,51 +50,12 @@ Gothic（哥特式）设计灵感源自中世纪晚期的大教堂建筑和手�
 - 精致边框
 - 玫瑰窗图案
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Cathedral Weight: 禁止轻浮弹跳或快速位移，交互应以光影与色阶的缓慢变化为主。
 - Divine Illumination: 金色边框与文字在 hover 时缓慢增强发光，模拟烛火与神圣光晕。
 - Stone Mechanism: `:active` 通过深色内阴影增强按压阻尼感，而非常规缩放反馈。
 - Eternal Slowness: 动画建议 `duration-500` 到 `duration-700` 搭配 `ease-in-out`，维持庄严厚重气质。
-
-## Layout & Spacing
-- Section padding: py-16 md:py-24
-- Card padding: p-6 md:p-8
-- Gap between cards: gap-6 md:gap-8
-- Max content width: max-w-6xl mx-auto
-
-## Responsive Design
-- Mobile-first approach with Tailwind breakpoints
-- Stack elements vertically on mobile (flex-col), row on desktop (md:flex-row)
-- Reduce font sizes on mobile: text-3xl md:text-5xl for headings
-- Touch-friendly targets: min 44px for interactive elements
-
-## Self-Check Verification
-After generating code, verify:
-1. All interactive elements have hover/focus/active states
-2. Color contrast meets WCAG 2.1 AA (4.5:1 for text)
-3. Layout is responsive across breakpoints
-4. Typography hierarchy is clear (h1 > h2 > h3 > body)
-5. Spacing is consistent using the defined scale
-6. All animations respect prefers-reduced-motion
-
-## 必须遵循（Do）
-
-- 使用深紫、血红、黑色为主色调
-- 添加金色装饰线条和边框
-- 使用衬线字体传达古典感
-- 营造黑暗、神秘的氛围
-- 使用尖拱形状和哥特式图案
-- 添加精致的装饰纹样
-- 交互以缓慢光影增强为主，保持庄严厚重感
-
-## 绝对禁止（Don't）
-
-- 禁止使用明亮欢快的配色
-- 禁止使用圆润可爱的元素
-- 禁止使用现代无衬线字体作为主标题
-- 禁止使用过于简约的设计
-- 禁止快速抖动、弹性跳动等轻浮动效
 
 ## 完整 Design Tokens
 

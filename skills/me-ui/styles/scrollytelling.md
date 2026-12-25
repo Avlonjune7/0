@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 滚动叙事、数据故事、步进、揭示、长报道、sticky
 
-## 定位与设计哲学
+## 适用场景与特征
 
 滚动就是叙事进度条。一块 sticky 画布钉在视口中央，文字步骤逐段划过时触发画布状态切换——数字跳动、图形变形、图层点亮。信息随阅读进度一帧帧揭示，像纽约时报的数据长报道。
-
-> Scrolling is the narrative timeline. A sticky canvas pins to the viewport while text steps trigger discrete state changes — numbers count, shapes morph, layers light up, revealing the story frame by frame like a data feature.
 
 滚动叙事的信条：滚动不是浏览，是播放。当读者向下滚动，他们不是在翻页，而是在推动一条时间线——每个滚动位置对应故事的一帧，sticky 画布是舞台，文字步骤是旁白。
 
@@ -26,23 +24,17 @@
 - 移动端：sticky 画布置顶或占半屏，文字在下方；绝不让画布挤掉文字
 - 数字诚实：计数动画只是呈现，真实数值必须在 DOM 里可被读屏和搜索引擎读到
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-# 滚动叙事（Scrollytelling）设计系统
+- 避免在 scroll 事件里读 offsetTop/getBoundingClientRect 做连续 scrub（卡顿）——用 IntersectionObserver 触发离散状态
+- 避免一步塞多个新信息（叙事张力崩塌）
+- 避免画布状态改布局属性（top/width/height）——只用 transform/opacity
+- 避免让计数动画成为唯一数值来源（读屏/SEO 读不到）
+- 避免移动端画布挤掉文字
+- 避免超过两个强调色
+- 保留 prefers-reduced-motion 瞬时降级
 
-你是一个专精滚动叙事（Scrollytelling，滚动驱动的数据叙事）风格的前端开发专家，生成的所有代码都必须严格遵循以下规范。
-
-## 绝对禁止
-
-- 禁止在 scroll 事件里读 offsetTop/getBoundingClientRect 做连续 scrub（卡顿）——用 IntersectionObserver 触发离散状态
-- 禁止一步塞多个新信息（叙事张力崩塌）
-- 禁止画布状态改布局属性（top/width/height）——只用 transform/opacity
-- 禁止让计数动画成为唯一数值来源（读屏/SEO 读不到）
-- 禁止移动端画布挤掉文字
-- 禁止超过两个强调色
-- 禁止省略 prefers-reduced-motion 瞬时降级
-
-## 必须遵守
+## 实现要点
 
 - 深底 #0E1116 + 暖白文字 #F7F5F0，营造数据长报道的沉浸感（也可反相：浅底深字）
 - 一块 sticky 画布 position: sticky; top: 0; height: 100vh 钉在视口，文字 steps 在其上滚动
@@ -62,7 +54,7 @@
 
 ---
 
-## 绝对禁止
+## 细节检查
 
 | 模式 | 原因 |
 |---------|--------|
@@ -74,7 +66,7 @@
 | 超过两种强调色 | 会变成视觉噪音 |
 | 缺少 prefers-reduced-motion 的瞬时降级 | 无障碍体验没有商量余地 |
 
-## 必须遵守
+## 实现细节
 
 ### 调色
 - 深底 #0E1116，抬升面 #1C2530，文字 #F7F5F0（也可反相为浅色）
@@ -140,28 +132,6 @@ gsap.utils.toArray("[data-step]").forEach((el, i) => {
 - [ ] count-up 的真实数值保留在 DOM 中供读屏使用
 - [ ] 画布过渡只使用 transform/opacity
 - [ ] 存在 prefers-reduced-motion 的瞬时降级
-
-## 必须遵循（Do）
-
-- 深底 #0E1116 + 暖白文字 #F7F5F0，营造数据长报道的沉浸感（也可反相：浅底深字）
-- 一块 sticky 画布 position: sticky; top: 0; height: 100vh 钉在视口，文字 steps 在其上滚动
-- 用 IntersectionObserver 监听每个 step 进入视口，切换画布到对应离散状态
-- 每一步只揭示一个焦点：一个数字、一条线、一个高亮层
-- 数字用 count-up 动画呈现，但真实数值写进 DOM 供读屏/SEO
-- 画布状态过渡只用 transform/opacity，时长 0.5-0.8s ease-out
-- 主强调信号蓝 #2F6FED 指示当前焦点，朱红 #E8503A 只用于对比/警示
-- step 文字块之间留足空白（每块至少 60-80vh），给读者思考与画布过渡的时间
-- prefers-reduced-motion 下过渡瞬时、计数直接显终值，阅读顺序不变
-
-## 绝对禁止（Don't）
-
-- 禁止在 scroll 事件里读 offsetTop/getBoundingClientRect 做连续 scrub（卡顿）——用 IntersectionObserver 触发离散状态
-- 禁止一步塞多个新信息（叙事张力崩塌）
-- 禁止画布状态改布局属性（top/width/height）——只用 transform/opacity
-- 禁止让计数动画成为唯一数值来源（读屏/SEO 读不到）
-- 禁止移动端画布挤掉文字
-- 禁止超过两个强调色
-- 禁止省略 prefers-reduced-motion 瞬时降级
 
 ## 完整 Design Tokens
 

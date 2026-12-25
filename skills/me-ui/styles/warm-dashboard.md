@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: modern
 - **关键词**: 暖色、仪表盘、珊瑚色、赤陶、奶油白、数据可视化、舒适
 
-## 定位与设计哲学
+## 适用场景与特征
 
 温暖柔和的仪表盘设计风格，采用珊瑚/赤陶色背景、奶油白卡片、柔和阴影，营造舒适专业的数据展示体验。
-
-> A warm and soft dashboard design style with coral/terracotta backgrounds, cream-white cards, and gentle shadows, creating a comfortable and professional data display experience.
 
 Warm Dashboard（暖色仪表盘）是一种温暖、专业的界面设计风格，通过暖色调背景和柔和的卡片设计，让数据展示更加亲和友好。
 
@@ -19,26 +17,15 @@ Warm Dashboard（暖色仪表盘）是一种温暖、专业的界面设计风格
 - 专业可读：深灰文字确保数据可读性
 - 点缀色彩：青绿、金黄作为数据高亮和图表色
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用冷色背景（蓝色、紫色）
+- 避免使用纯黑文字 text-black
+- 避免使用硬边阴影
+- 避免使用高饱和度霓虹色
+- 避免使用粗边框 border-2 及以上
 
-你是一个 Warm Dashboard（暖色仪表盘）设计风格的前端开发专家。
-
-## 绝对禁止
-
-- 禁止使用冷色背景（蓝色、紫色）
-- 禁止使用纯黑文字 text-black
-- 禁止使用硬边阴影
-- 禁止使用高饱和度霓虹色
-- 禁止使用粗边框 border-2 及以上
-
-## 必须遵守
+## 实现要点
 
 - 背景使用暖色调 bg-[#d4a088] 或 bg-[#c9967a]
 - 卡片使用奶油白 bg-[#faf8f5] 或 bg-white
@@ -85,30 +72,11 @@ Warm Dashboard（暖色仪表盘）是一种温暖、专业的界面设计风格
 - p-6 md:p-8 lg:p-10
 - 统计卡片网格 + 图表卡片
 
-## Animation & Interaction Rules
+## 动效与交互示例
 - Micro-Focus: 作为数据密集的仪表盘，卡片交互绝不能引发剧烈的视觉跳跃。悬停时仅允许极轻微的上浮（`hover:-translate-y-0.5`），并通过增强阴影（`shadow-xl` 变 `shadow-2xl`）来聚焦视线。
 - Tinted Diffusion: 抛弃死黑色的阴影。悬停高光操作（如主按钮）时，必须散发出与主色同色系的柔和光晕（如 `hover:shadow-[0_8px_20px_rgba(74,157,154,0.25)]`），维持整体的温暖氛围。
 - Data Pulse: 增强数据易读性。当悬停在数据卡片上时，可令内部的关键指标（KPI 数值）快速地微量放大（`group-hover:scale-105`）或切换为强调色（青绿或金黄），帮助用户锁定核心信息。
 - Warm Utility: 所有状态过渡需兼顾高效与柔和，推荐使用 `duration-200 ease-out`。
-
-## 必须遵循（Do）
-
-- 背景使用暖色调 bg-[#d4a088] 或 bg-[#c9967a]
-- 卡片使用奶油白 bg-[#faf8f5] 或 bg-white
-- 使用大圆角 rounded-2xl 或 rounded-3xl
-- 使用柔和漫射阴影 shadow-xl shadow-black/10
-- 图表使用青绿 #4a9d9a 和金黄 #e8b86d 配色
-- 文字使用深灰 text-gray-800 或 text-gray-600
-- 侧边栏使用半透明白色 bg-white/80 backdrop-blur
-- 数据高亮使用点缀色圆形背景
-
-## 绝对禁止（Don't）
-
-- 禁止使用冷色背景（蓝色、紫色）
-- 禁止使用纯黑文字 text-black
-- 禁止使用硬边阴影
-- 禁止使用高饱和度霓虹色
-- 禁止使用粗边框 border-2 及以上
 
 ## 完整 Design Tokens
 

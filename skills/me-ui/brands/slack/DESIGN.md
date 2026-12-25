@@ -471,12 +471,8 @@ The brand uses **product UI screenshots** more than photography. UI mockups sit 
 ### Image Behavior
 Product UI mockups use `srcset` for desktop / tablet / mobile crops; the mobile crop centers on the most actionable inner panel rather than scaling the whole composite down.
 
-## Iteration Guide
+## Design notes
 
-1. Focus on ONE component at a time.
-2. Reference component names and tokens directly (`{colors.primary}`, `{button-primary-pill}-pressed`, `{rounded.pill}`).
-3. Run `npx @google/design.md lint DESIGN.md` after edits.
-4. Add new variants as separate entries.
-5. Default body to `{typography.body-md}`; reserve `{typography.body-lg}` for marketing leads.
-6. Keep aubergine scarce — one filled aubergine button per viewport.
-7. Pair every hero band with the pastel-mesh gradient backdrop; bare-canvas heroes read as off-brand.
+- Default body to `{typography.body-md}`; reserve `{typography.body-lg}` for marketing leads.
+- Keep aubergine scarce — one filled aubergine button per viewport.
+- Pair every hero band with the pastel-mesh gradient backdrop; bare-canvas heroes read as off-brand.

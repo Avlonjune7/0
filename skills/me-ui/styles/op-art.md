@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 光学、幻觉、视觉、运动感、几何、黑白、振动
 
-## 定位与设计哲学
+## 适用场景与特征
 
 光学艺术运动风格，利用几何图案制造视觉幻象和运动感。黑白对比为核心，辅以振动色彩对。
-
-> Op Art movement style that uses geometric patterns to create optical illusions and a sense of motion. Black-and-white contrast at its core, supplemented by vibrating color pairs.
 
 Op Art（光学艺术）兴起于1960年代，以Bridget Riley和Victor Vasarely为代表。它利用精密的几何图案在二维平面上制造运动、振动和深度的视觉幻象，挑战观者的感知系统。
 
@@ -20,24 +18,20 @@ Op Art的核心在于"视觉张力"：当黑与白以特定频率和角度交替
 
 排版追求极简与几何感：无衬线字体、均匀字重、严格网格对齐。文字本身不应与光学图案竞争注意力，而是作为图案海洋中的"安全岛"——清晰、稳定、可读。
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-你是一个 Op Art 欧普艺术设计风格的前端开发专家。生成的所有代码必须严格遵守以下约束：
+- 避免在大面积使用密集光学图案导致视觉疲劳
+- 避免使用柔和渐变 bg-gradient-to-r 削弱对比度
+- 避免使用柔和阴影 shadow-sm shadow-md 破坏平面感
+- 避免使用圆角 rounded-lg rounded-xl rounded-full
+- 避免使用衬线字体 font-serif
+- 避免使用超过两种强调色，保持黑白为主体
+- 避免使用半透明或模糊效果 opacity-50 backdrop-blur
+- 避免 hover 时使用平滑渐变过渡（必须是黑白硬切，duration-100 或 duration-150）
+- 避免光学图案在 hover 时保持静止（旋转或动效是制造错觉的来源，静止则丧失 Op Art 精髓）
+- 避免 active 状态使用平滑过渡颜色（警示红应为瞬间闪现，非渐变）
 
-## 绝对禁止
-
-- 禁止在大面积使用密集光学图案导致视觉疲劳
-- 禁止使用柔和渐变 bg-gradient-to-r 削弱对比度
-- 禁止使用柔和阴影 shadow-sm shadow-md 破坏平面感
-- 禁止使用圆角 rounded-lg rounded-xl rounded-full
-- 禁止使用衬线字体 font-serif
-- 禁止使用超过两种强调色，保持黑白为主体
-- 禁止使用半透明或模糊效果 opacity-50 backdrop-blur
-- 禁止 hover 时使用平滑渐变过渡（必须是黑白硬切，duration-100 或 duration-150）
-- 禁止光学图案在 hover 时保持静止（旋转或动效是制造错觉的来源，静止则丧失 Op Art 精髓）
-- 禁止 active 状态使用平滑过渡颜色（警示红应为瞬间闪现，非渐变）
-
-## 必须遵守
+## 实现要点
 
 - 使用纯黑白高对比 bg-black text-white bg-white text-black
 - 使用几何图案元素——同心圆、条纹、棋盘格作为装饰
@@ -71,40 +65,12 @@ Op Art的核心在于"视觉张力"：当黑与白以特定频率和角度交替
 - 莫尔条纹
 - 几何线条
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Illusion Generation: 卡片使用 group 类，内部同心圆装饰 group-hover:animate-[spin_4s_linear_infinite]，静止几何变为动态错觉，禁止在非 hover 状态旋转（避免视觉污染）。
 - Harsh Strobe: hover 时整体黑白反转 hover:bg-black hover:text-white transition-colors duration-150，必须是硬切，禁止平滑渐变。
 - Warp & Distort: 标题在 group-hover 时施加 skew 扭曲 group-hover:-skew-x-12 transition-transform duration-150，制造空间错觉。
 - Brutal Action: active 状态瞬间切换警示红 active:bg-[#ff3300] active:border-[#ff3300]，无过渡，模拟刺目光爆。
-
-## 必须遵循（Do）
-
-- 使用纯黑白高对比 bg-black text-white bg-white text-black
-- 使用几何图案元素——同心圆、条纹、棋盘格作为装饰
-- 使用振动色彩对作为点缀 text-[#ff3300] bg-[#0066ff] text-[#ffcc00]
-- 使用极简无衬线字体 font-sans font-medium
-- 使用严格网格对齐 grid grid-cols-* items-center justify-center
-- 保持大面积留白平衡光学图案的视觉强度
-- 使用 border-2 border-black 强调几何线条
-- 使用 rounded-none 保持锐利的几何边缘
-- 卡片使用 group 类，hover 时内部同心圆装饰触发旋转：group-hover:animate-[spin_4s_linear_infinite]（Illusion Generation，静止几何变为动态错觉）
-- hover 时内容区整体黑白反转：hover:bg-black hover:text-white transition-colors duration-150（Harsh Strobe，极端对撞）
-- 标题在 group-hover 时施加透视扭曲：group-hover:-skew-x-12 transition-transform duration-150（Warp & Distort，空间错觉）
-- active 状态瞬间切换为警示红：active:bg-[#ff3300] active:border-[#ff3300]（Brutal Action，刺目光爆）
-
-## 绝对禁止（Don't）
-
-- 禁止在大面积使用密集光学图案导致视觉疲劳
-- 禁止使用柔和渐变 bg-gradient-to-r 削弱对比度
-- 禁止使用柔和阴影 shadow-sm shadow-md 破坏平面感
-- 禁止使用圆角 rounded-lg rounded-xl rounded-full
-- 禁止使用衬线字体 font-serif
-- 禁止使用超过两种强调色，保持黑白为主体
-- 禁止使用半透明或模糊效果 opacity-50 backdrop-blur
-- 禁止 hover 时使用平滑渐变过渡（必须是黑白硬切，duration-100 或 duration-150）
-- 禁止光学图案在 hover 时保持静止（旋转或动效是制造错觉的来源，静止则丧失 Op Art 精髓）
-- 禁止 active 状态使用平滑过渡颜色（警示红应为瞬间闪现，非渐变）
 
 ## 完整 Design Tokens
 

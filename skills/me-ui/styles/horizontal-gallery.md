@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: minimal
 - **关键词**: 横滚、画廊、策展、白盒、作品集、留白
 
-## 定位与设计哲学
+## 适用场景与特征
 
 白盒美术馆式的横向滚动作品集布局，无边框大图沿水平展线依次排开，留白即展墙，编号与极细图注还原策展语言，观看是一场步行。
-
-> A white-cube, curator-style portfolio layout. Borderless large images line up along a horizontal snap-scroll rail; whitespace acts as the gallery wall, numbered hairline captions echo museum labels, and viewing becomes a walk.
 
 Horizontal Gallery（横滚画廊）把网页想象成一座白盒美术馆（White Cube）：观看不是向下刷信息流，而是沿着一条展线向前步行，每一步停在一件作品正前方。
 
@@ -18,27 +16,16 @@ Horizontal Gallery（横滚画廊）把网页想象成一座白盒美术馆（Wh
 - 作品即主角：无边框、无阴影、无圆角，任何容器装饰都不得与作品争夺注意力
 - 图注即策展：No. 01 的编号与极细大写图注，用博物馆墙签（wall label）的语气交代作者、媒介与年代
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免给作品图加阴影、圆角或边框（作品必须像直接挂在展墙上一样干净）
+- 避免把文字压在作品图上，图注只能出现在图外下方
+- 避免在横滚条带内混排竖向瀑布流或多行网格
+- 避免厚重边框 border-2 及以上，一切线条保持 hairline
+- 避免花哨背景：渐变墙、纹理墙、大面积色块都不允许出现在展墙上
+- 避免高饱和多色装饰，点缀色只允许赤陶 #A85A3A 少量出现
 
-你是擅长 Horizontal Gallery（白盒子画廊）布局的策展型前端专家。所有生成的代码都必须严格遵守以下约束：
-
-## 绝对禁止
-
-- 禁止给作品图加阴影、圆角或边框（作品必须像直接挂在展墙上一样干净）
-- 禁止把文字压在作品图上，图注只能出现在图外下方
-- 禁止在横滚条带内混排竖向瀑布流或多行网格
-- 禁止厚重边框 border-2 及以上，一切线条保持 hairline
-- 禁止花哨背景：渐变墙、纹理墙、大面积色块都不允许出现在展墙上
-- 禁止高饱和多色装饰，点缀色只允许赤陶 #A85A3A 少量出现
-
-## 必须遵守
+## 实现要点
 
 - 画廊条带使用 overflow-x-auto snap-x snap-mandatory，每件作品 shrink-0 snap-start
 - 作品图一律 rounded-none 无边框无阴影，object-cover 填充 aspect-[4/5] 或 aspect-[3/2]
@@ -49,7 +36,7 @@ Horizontal Gallery（横滚画廊）把网页想象成一座白盒美术馆（Wh
 - 标题使用 font-serif font-light tracking-wide，正文 sans 浅色，层级靠字号与字距而非加粗
 - 隐藏横滚滚动条（scrollbar-width: none 与 ::-webkit-scrollbar display: none），用细线进度和箭头代替
 
-## 绝对规则
+## 细节约定
 
 - 核心内容区域是一条水平滑带：overflow-x-auto snap-x snap-mandatory，子项使用 shrink-0 snap-start
 - 作品图片使用 rounded-none，不加边框或阴影，使用 object-cover；比例为 aspect-[4/5] 或 aspect-[3/2]
@@ -80,32 +67,11 @@ Horizontal Gallery（横滚画廊）把网页想象成一座白盒美术馆（Wh
 
 ## 自检
 
-生成代码后，检查：
 1. 滑带能水平吸附滚动，滚动条已隐藏
 2. 所有作品图片都没有阴影、圆角或边框
 3. 每件作品图片下方都有编号和细线分隔的说明文字
 4. 页面所有线条都是 #E8E6E1 的 1px 细线
 5. 页面中唯一的强调色是 #A85A3A
-
-## 必须遵循（Do）
-
-- 画廊条带使用 overflow-x-auto snap-x snap-mandatory，每件作品 shrink-0 snap-start
-- 作品图一律 rounded-none 无边框无阴影，object-cover 填充 aspect-[4/5] 或 aspect-[3/2]
-- 每件作品配编号 No. 01 / Fig. 01，图注用 text-xs uppercase tracking-[0.2em] text-[#8A8A85] 置于图外下方
-- 分割线全部是 hairline：border-t border-[#E8E6E1]，永远只有 1px
-- 作品之间保持巨大水平留白 gap-16 md:gap-24，条带首尾留出展墙边距 px-6 md:px-20
-- 章节标题作为条带首格并 sticky left-0 bg-[#FCFCFA]，伴随横滚始终在场
-- 标题使用 font-serif font-light tracking-wide，正文 sans 浅色，层级靠字号与字距而非加粗
-- 隐藏横滚滚动条（scrollbar-width: none 与 ::-webkit-scrollbar display: none），用细线进度和箭头代替
-
-## 绝对禁止（Don't）
-
-- 禁止给作品图加阴影、圆角或边框（作品必须像直接挂在展墙上一样干净）
-- 禁止把文字压在作品图上，图注只能出现在图外下方
-- 禁止在横滚条带内混排竖向瀑布流或多行网格
-- 禁止厚重边框 border-2 及以上，一切线条保持 hairline
-- 禁止花哨背景：渐变墙、纹理墙、大面积色块都不允许出现在展墙上
-- 禁止高饱和多色装饰，点缀色只允许赤陶 #A85A3A 少量出现
 
 ## 完整 Design Tokens
 

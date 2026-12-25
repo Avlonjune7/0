@@ -3,12 +3,11 @@
 - **Slug**: `cyber-chinese`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 赛博中华、霓虹灯笼、数字山水、东方未来、国潮、科技国风
+- **排版**: [本风格间距与字号](#完整-design-tokens) · [窄屏与触控示例](../references/workflow.md#通用排版示例)
 
-## 定位与设计哲学
+## 适用场景与特征
 
 传统中华美学与赛博朋克科幻的碰撞融合，朱红金黄搭配霓虹蓝紫，龙凤印章与霓虹灯笼交织的未来东方幻想。
-
-> A collision and fusion of traditional Chinese aesthetics with cyberpunk sci-fi -- vermilion and gold paired with neon blue-purple, dragon-phoenix seals intertwined with neon lanterns in a futuristic Eastern fantasy.
 
 Cyber Chinese（赛博中华）是传统中国美学与赛博朋克科幻风格的融合，在暗色基底上用霓虹光效重新演绎东方经典元素。
 
@@ -18,27 +17,16 @@ Cyber Chinese（赛博中华）是传统中国美学与赛博朋克科幻风格�
 - 霓虹灯笼：传统灯笼造型发出赛博光芒
 - 锐利线条：直角硬朗造型体现科技感
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用明亮白色背景
+- 避免使用柔和圆润的造型
+- 保留霓虹发光效果
+- 避免使用过于西式的装饰元素
+- 避免使用弹簧回弹、俏皮抖动或大幅缩放动画
+- 避免控制类组件使用超过 400ms 的缓慢过渡
 
-你是一个 Cyber Chinese 设计风格的前端开发专家。生成的所有代码必须严格遵守以下约束：
-
-## 绝对禁止
-
-- 禁止使用明亮白色背景
-- 禁止使用柔和圆润的造型
-- 禁止省略霓虹发光效果
-- 禁止使用过于西式的装饰元素
-- 禁止使用弹簧回弹、俏皮抖动或大幅缩放动画
-- 禁止控制类组件使用超过 400ms 的缓慢过渡
-
-## 必须遵守
+## 实现要点
 
 - 使用朱红 #d4553a 和金黄 #c9a227 为主色调
 - 搭配霓虹蓝 #00d4ff 和霓虹紫 #a020f0
@@ -49,13 +37,13 @@ Cyber Chinese（赛博中华）是传统中国美学与赛博朋克科幻风格�
 - 交互动效保持仪式感：hover 提亮金边与霓虹，active 下压 1-2px
 - 可在 hover/focus 使用短时扫描光带或云纹流光，强化东方赛博反馈
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - 交互节奏应短促克制：控制在 180-300ms，优先使用 transform、box-shadow、border-color 的组合过渡
 - Hover 重点是“霓虹升温”：边框与发光增强，允许 1-2px 轻微上浮，不做大幅位移
 - Active 必须体现“按印”反馈：下压 1-3px 或轻微缩放到 0.98，并同步收紧光晕
 - 扫描光带/云纹流光应为触发式短动画（hover/focus），避免无限循环造成噪音
-- 禁止弹簧回弹、可爱抖动、慢速淡入淡出等与硬朗赛博调性冲突的交互
+- 避免弹簧回弹、可爱抖动、慢速淡入淡出等与硬朗赛博调性冲突的交互
 
 ## 配色
 
@@ -73,47 +61,6 @@ Cyber Chinese（赛博中华）是传统中国美学与赛博朋克科幻风格�
 - 云纹装饰
 - 灯笼造型
 - 赛博网格
-
-## Layout & Spacing
-- Section padding: py-16 md:py-24
-- Card padding: p-6 md:p-8
-- Gap between cards: gap-6 md:gap-8
-- Max content width: max-w-6xl mx-auto
-
-## Responsive Design
-- Mobile-first approach with Tailwind breakpoints
-- Stack elements vertically on mobile (flex-col), row on desktop (md:flex-row)
-- Reduce font sizes on mobile: text-3xl md:text-5xl for headings
-- Touch-friendly targets: min 44px for interactive elements
-
-## Self-Check Verification
-After generating code, verify:
-1. All interactive elements have hover/focus/active states
-2. Color contrast meets WCAG 2.1 AA (4.5:1 for text)
-3. Layout is responsive across breakpoints
-4. Typography hierarchy is clear (h1 > h2 > h3 > body)
-5. Spacing is consistent using the defined scale
-6. All animations respect prefers-reduced-motion
-
-## 必须遵循（Do）
-
-- 使用朱红 #d4553a 和金黄 #c9a227 为主色调
-- 搭配霓虹蓝 #00d4ff 和霓虹紫 #a020f0
-- 使用直角无圆角的锐利造型
-- 添加霓虹发光效果
-- 融入中国传统纹样元素（如印章、云纹）
-- 深色背景为主基调
-- 交互动效保持仪式感：hover 提亮金边与霓虹，active 下压 1-2px
-- 可在 hover/focus 使用短时扫描光带或云纹流光，强化东方赛博反馈
-
-## 绝对禁止（Don't）
-
-- 禁止使用明亮白色背景
-- 禁止使用柔和圆润的造型
-- 禁止省略霓虹发光效果
-- 禁止使用过于西式的装饰元素
-- 禁止使用弹簧回弹、俏皮抖动或大幅缩放动画
-- 禁止控制类组件使用超过 400ms 的缓慢过渡
 
 ## 完整 Design Tokens
 

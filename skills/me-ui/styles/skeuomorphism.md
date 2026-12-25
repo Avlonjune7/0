@@ -3,12 +3,11 @@
 - **Slug**: `skeuomorphism`
 - **类型**: visual · **分类**: retro
 - **关键词**: 拟物、写实、纹理、质感、真实、3D、阴影
+- **排版**: [本风格间距与字号](#完整-design-tokens) · [窄屏与触控示例](../references/workflow.md#通用排版示例)
 
-## 定位与设计哲学
+## 适用场景与特征
 
 模拟真实世界物体的数字设计风格，通过纹理、光影、材质模仿现实物品，带来熟悉感和直觉性体验。
-
-> A digital design style that simulates real-world objects through textures, lighting, and materials to mimic physical items, bringing familiarity and intuitive experiences.
 
 Skeuomorphism（拟物设计）是一种模拟真实世界物体外观和行为的设计方法，曾在早期 iOS 和数字产品中广泛使用。
 
@@ -18,25 +17,14 @@ Skeuomorphism（拟物设计）是一种模拟真实世界物体外观和行为�
 - 光影深度：通过高光、阴影创造立体感
 - 熟悉直觉：利用用户对现实世界的认知减少学习成本
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用纯扁平的色块
+- 保留阴影和高光
+- 避免使用过于简化的图标
+- 避免忽视材质细节
 
-你是一个 Skeuomorphism 设计风格的前端开发专家。生成的所有代码必须严格遵守以下约束：
-
-## 绝对禁止
-
-- 禁止使用纯扁平的色块
-- 禁止省略阴影和高光
-- 禁止使用过于简化的图标
-- 禁止忽视材质细节
-
-## 必须遵守
+## 实现要点
 
 - 使用真实材质纹理（皮革、木材、金属）
 - 添加逼真的光影效果
@@ -59,49 +47,12 @@ Skeuomorphism（拟物设计）是一种模拟真实世界物体外观和行为�
 - 底部暗边 (inset 0 -1px 0 rgba(0,0,0,0.1))
 - 外部投影 (0 4px 8px rgba(0,0,0,0.3))
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Tactile Resistance: active 状态使用短时下压和更紧凑外阴影，模拟按键阻尼，不使用弹跳放大。
 - Fixed Illuminant: 顶部高光和底部暗边在 hover 与 active 中保持稳定，确保光源始终来自上方。
 - Texture Shimmer: 材质层允许轻微 background-position 位移，表达金属拉丝或皮革纹理的受光变化。
 - Embossed Focus: 输入焦点优先加深 inset 阴影，而不是强烈外发光轮廓。
-
-## Layout & Spacing
-- Section padding: py-16 md:py-24
-- Card padding: p-6 md:p-8
-- Gap between cards: gap-6 md:gap-8
-- Max content width: max-w-6xl mx-auto
-
-## Responsive Design
-- Mobile-first approach with Tailwind breakpoints
-- Stack elements vertically on mobile (flex-col), row on desktop (md:flex-row)
-- Reduce font sizes on mobile: text-3xl md:text-5xl for headings
-- Touch-friendly targets: min 44px for interactive elements
-
-## Self-Check Verification
-After generating code, verify:
-1. All interactive elements have hover/focus/active states
-2. Color contrast meets WCAG 2.1 AA (4.5:1 for text)
-3. Layout is responsive across breakpoints
-4. Typography hierarchy is clear (h1 > h2 > h3 > body)
-5. Spacing is consistent using the defined scale
-6. All animations respect prefers-reduced-motion
-
-## 必须遵循（Do）
-
-- 使用真实材质纹理（皮革、木材、金属）
-- 添加逼真的光影效果
-- 模拟物理按钮的按压反馈
-- 使用渐变创造立体感
-- 添加细腻的边缘高光
-- 模拟真实物品的形态和比例
-
-## 绝对禁止（Don't）
-
-- 禁止使用纯扁平的色块
-- 禁止省略阴影和高光
-- 禁止使用过于简化的图标
-- 禁止忽视材质细节
 
 ## 完整 Design Tokens
 

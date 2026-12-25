@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: retro
 - **关键词**: 黑色电影、明暗对比、光影、戏剧、复古、神秘、高对比
 
-## 定位与设计哲学
+## 适用场景与特征
 
 源自 1940-50 年代经典黑色电影的戏剧性视觉风格。极致的明暗对比、深沉的灰阶层次、斜线光影和神秘氛围，适合故事驱动的产品、摄影作品集和高端品牌。
-
-> A dramatic visual style drawn from classic 1940-50s film noir. Extreme light-dark contrast, deep grayscale layers, diagonal shadows, and a mysterious atmosphere, suited for story-driven products, photography portfolios, and premium brands.
 
 Film Noir 风格取自 1940-50 年代好莱坞黑色电影的视觉语言。
 
@@ -19,19 +17,7 @@ Film Noir 风格取自 1940-50 年代好莱坞黑色电影的视觉语言。
 - 排版古典：使用衬线标题 + 无衬线正文，呼应老式报刊美学
 - 神秘氛围：信息隐约可见，吸引用户深入探索
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
-
-## 官方设计系统完整规范（aiRules）
-
-风格：Film Noir
-类型：戏剧化的高对比度黑白界面
-
-## 必须遵守
+## 实现要点
 
 - 背景使用深黑 bg-[#0a0a0a] 或 bg-neutral-950
 - 文字使用灰白色 text-neutral-100 text-neutral-300
@@ -46,17 +32,17 @@ Film Noir 风格取自 1940-50 年代好莱坞黑色电影的视觉语言。
 - focus:ring-2 focus:ring-neutral-400 focus:ring-offset-2 focus:ring-offset-neutral-950
 - 猩红色血线：w-12 h-[2px] bg-[#c41e3a]，group-hover:w-full 扩展（duration-700）
 
-## 绝对禁止
+## 注意事项
 
-- 禁止使用彩色背景
-- 禁止使用高饱和度颜色（猩红仅作点缀）
-- 禁止使用圆角过大 rounded-2xl+
-- 禁止使用卡通/可爱元素
-- 禁止使用阴影发光效果
-- 禁止使用渐变按钮
-- 禁止按钮缺少 active:scale-[0.98]（无触觉确认=按钮如同装饰）
-- 禁止 focus:ring 缺少 focus:ring-offset-neutral-950（深色背景上焦点环必须与元素分离才可见）
-- 禁止动画 duration 低于 300ms（Noir 节奏是慢戏剧性的，不是利落的）
+- 避免使用彩色背景
+- 避免使用高饱和度颜色（猩红仅作点缀）
+- 避免使用圆角过大 rounded-2xl+
+- 避免使用卡通/可爱元素
+- 避免使用阴影发光效果
+- 避免使用渐变按钮
+- 避免按钮缺少 active:scale-[0.98]（无触觉确认=按钮如同装饰）
+- 避免 focus:ring 缺少 focus:ring-offset-neutral-950（深色背景上焦点环必须与元素分离才可见）
+- 避免动画 duration 低于 300ms（Noir 节奏是慢戏剧性的，不是利落的）
 
 ## 色彩系统
 - 背景：#0a0a0a（近黑色）
@@ -82,7 +68,6 @@ Film Noir 风格取自 1940-50 年代好莱坞黑色电影的视觉语言。
 
 ## 自检清单
 
-生成代码后逐项确认：
 1. 所有按钮都包在 group 中，且内部包含扫光 div
 2. 所有按钮都有 active:scale-[0.98]
 3. 所有可聚焦元素都有 focus:ring-offset-neutral-950
@@ -90,33 +75,6 @@ Film Noir 风格取自 1940-50 年代好莱坞黑色电影的视觉语言。
 5. 卡片都有深红色延展线（w-12 → group-hover:w-full）
 6. 没有动画时长低于 300ms
 7. 没有使用 rounded-2xl 或更大的圆角
-
-## 必须遵循（Do）
-
-- 背景使用深黑 bg-[#0a0a0a] 或 bg-neutral-950
-- 文字使用灰白色 text-neutral-100 text-neutral-300
-- 使用衬线字体作标题 font-serif italic
-- 卡片使用极微妙的灰色区分层次 bg-neutral-900 bg-neutral-800
-- 强调元素使用猩红色 text-[#c41e3a]（极少量）
-- 使用线性渐变模拟光影效果
-- 边框极细或无边框 border-neutral-800
-- hover 效果使用亮度变化而非颜色变化
-- 按钮使用 group 包裹，内置光束扫射层 (-translate-x-[200%] → group-hover:translate-x-[200%])
-- active:scale-[0.98] 触觉按压确认
-- focus:ring-2 focus:ring-neutral-400 focus:ring-offset-2 focus:ring-offset-neutral-950
-- 猩红色血线：w-12 h-[2px] bg-[#c41e3a]，group-hover:w-full 扩展（duration-700）
-
-## 绝对禁止（Don't）
-
-- 禁止使用彩色背景
-- 禁止使用高饱和度颜色（猩红仅作点缀）
-- 禁止使用圆角过大 rounded-2xl+
-- 禁止使用卡通/可爱元素
-- 禁止使用阴影发光效果
-- 禁止使用渐变按钮
-- 禁止按钮缺少 active:scale-[0.98]（无触觉确认=按钮如同装饰）
-- 禁止 focus:ring 缺少 focus:ring-offset-neutral-950（深色背景上焦点环必须与元素分离才可见）
-- 禁止动画 duration 低于 300ms（Noir 节奏是慢戏剧性的，不是利落的）
 
 ## 完整 Design Tokens
 

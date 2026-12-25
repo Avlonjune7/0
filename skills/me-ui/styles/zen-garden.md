@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: minimal
 - **关键词**: 枯山水、日式、禅、砂纹、石组、苔藓、冥想、庭园、karesansui
 
-## 定位与设计哲学
+## 适用场景与特征
 
 日本枯山水庭园的数字化诠释，以砂纹、石组、苔藓为灵感，追求极致静谧与冥想感。沙白与苔绿的搭配传递出自然之道的宁静力量。
-
-> A digital interpretation of Japanese Karesansui dry landscape gardens, inspired by raked sand patterns, stone arrangements, and moss, pursuing ultimate tranquility and meditative calm. The pairing of sand white and moss green conveys the serene power of nature.
 
 枯山水（Karesansui）是日本禅宗庭园的最高表现形式。
 
@@ -19,16 +17,8 @@
 - 冥想之境：整座庭园是一个供人静观、内省的空间
 - 借景与留白：将周围自然纳入构图，空间本身即是表达
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 实现参考
 
-## 官方设计系统完整规范（aiRules）
-
-You are designing in Zen Garden (Karesansui) style.
 - Sand-white backgrounds: #f5f3ee, #ede9e1
 - Moss-green primary text: #4a5548
 - Muted natural accents: moss #8a9a7b, sand #c4bba8, stone #7a7062
@@ -46,23 +36,14 @@ Animation & Interaction Rules:
 - Ephemeral Fades: 仅使用低对比度的颜色加深、透明度浮现、或极淡阴影淡入淡出，不做弹跳与高对比闪烁。
 - Quiet Focus: 文本可默认半透明（如 `text-[#4a5548]/70`），hover/focus 时缓慢趋于清晰，保持冥想式节奏。
 
-绝对禁止：
+常见误用：
 
-- 禁止使用明亮鲜艳的色彩
-- 禁止使用厚重边框和粗线条
-- 禁止使用快速动画和弹跳效果
-- 禁止密集排列元素，留白是核心
+- 避免使用明亮鲜艳的色彩
+- 避免使用厚重边框和粗线条
+- 避免使用快速动画和弹跳效果
+- 避免密集排列元素，留白是核心
 
-必须遵守：
-
-- 使用沙白色背景 bg-[#f5f3ee]
-- 苔藓绿作为重点色 text-[#8a9a7b]
-- 极致留白，慷慨的垂直间距 py-32
-- 纤细自然的边框 border-[#c4bba8]/30
-- 衬线字体搭配轻字重 font-serif font-light
-- 非常缓慢的过渡动画 transition duration-700
-
-## 必须遵循（Do）
+实现要点：
 
 - 使用沙白色背景 bg-[#f5f3ee]
 - 苔藓绿作为重点色 text-[#8a9a7b]
@@ -70,13 +51,6 @@ Animation & Interaction Rules:
 - 纤细自然的边框 border-[#c4bba8]/30
 - 衬线字体搭配轻字重 font-serif font-light
 - 非常缓慢的过渡动画 transition duration-700
-
-## 绝对禁止（Don't）
-
-- 禁止使用明亮鲜艳的色彩
-- 禁止使用厚重边框和粗线条
-- 禁止使用快速动画和弹跳效果
-- 禁止密集排列元素，留白是核心
 
 ## 完整 Design Tokens
 

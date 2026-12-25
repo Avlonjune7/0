@@ -3,12 +3,11 @@
 - **Slug**: `cubism`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 立体主义、毕加索、几何、碎片、多视角、棱角、大地色
+- **排版**: [本风格间距与字号](#完整-design-tokens) · [窄屏与触控示例](../references/workflow.md#通用排版示例)
 
-## 定位与设计哲学
+## 适用场景与特征
 
 毕加索和布拉克的立体主义运动，几何碎片化构图、多视角叠加、棱角分明的形状与沉稳的大地色调。
-
-> The Cubism movement of Picasso and Braque, featuring geometric fragmented compositions, multi-perspective overlays, angular shapes, and subdued earth-tone palettes.
 
 Cubism（立体主义）是20世纪最具革命性的艺术运动之一，由毕加索和布拉克于1907年前后开创。它彻底打破了文艺复兴以来的单点透视传统，用几何碎片和多视角叠加重新定义了视觉表达。
 
@@ -22,21 +21,17 @@ Cubism（立体主义）是20世纪最具革命性的艺术运动之一，由毕
 
 设计时应注重几何元素的层叠与交错，通过不同角度的平面暗示深度，而非使用传统的透视或阴影。色彩克制但构图大胆，这是立体主义的核心矛盾与魅力所在。
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-你是一个 Cubism 设计风格的前端开发专家。生成的所有代码必须严格遵守以下约束：
+- 避免使用柔和的渐变或模糊效果
+- 避免使用霓虹色或荧光色
+- 避免使用对称居中的传统布局
+- 避免使用圆形或有机曲线形状
+- 避免使用轻薄的细线边框 border
+- 避免使用过于柔和的阴影
+- 避免使用弹簧回弹、漂浮循环或大幅缩放动效（如 hover:scale-110）
 
-## 绝对禁止
-
-- 禁止使用柔和的渐变或模糊效果
-- 禁止使用霓虹色或荧光色
-- 禁止使用对称居中的传统布局
-- 禁止使用圆形或有机曲线形状
-- 禁止使用轻薄的细线边框 border
-- 禁止使用过于柔和的阴影
-- 禁止使用弹簧回弹、漂浮循环或大幅缩放动效（如 hover:scale-110）
-
-## 必须遵守
+## 实现要点
 
 - 使用棱角分明的几何形状，多采用 skew 和 rotate 变换
 - 主色调使用大地色系 #5c4033 和 #e8dcc8
@@ -48,12 +43,12 @@ Cubism（立体主义）是20世纪最具革命性的艺术运动之一，由毕
 - 使用 clip-path 或 transform 创造碎片化视觉
 - 交互反馈保持硬朗：hover/active 以 1-4px 平移和阴影位移为主，duration 控制在 150-200ms
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - 动效必须短促硬朗：过渡时长控制在 100-200ms，优先使用 transform、box-shadow、border-color 的组合过渡
 - Hover 反馈以几何错位为主：1-2px 位移 + 阴影偏移 + 轻微角度扰动（1-3deg）
 - Active 状态必须有“压印”感：位移 3-4px，同时阴影显著收缩或移除
-- 禁止弹簧回弹、漂浮循环、缓慢淡入淡出和大幅 scale 动画
+- 避免弹簧回弹、漂浮循环、缓慢淡入淡出和大幅 scale 动画
 - 可使用一次性光带/切片掠过效果，但不能喧宾夺主或引入模糊柔化
 
 ## 配色
@@ -71,49 +66,6 @@ Cubism（立体主义）是20世纪最具革命性的艺术运动之一，由毕
 - 硬边阴影 (无模糊)
 - 不对称构图
 - 粗体大写字母排版
-
-## Layout & Spacing
-- Section padding: py-16 md:py-24
-- Card padding: p-6 md:p-8
-- Gap between cards: gap-6 md:gap-8
-- Max content width: max-w-6xl mx-auto
-
-## Responsive Design
-- Mobile-first approach with Tailwind breakpoints
-- Stack elements vertically on mobile (flex-col), row on desktop (md:flex-row)
-- Reduce font sizes on mobile: text-3xl md:text-5xl for headings
-- Touch-friendly targets: min 44px for interactive elements
-
-## Self-Check Verification
-After generating code, verify:
-1. All interactive elements have hover/focus/active states
-2. Color contrast meets WCAG 2.1 AA (4.5:1 for text)
-3. Layout is responsive across breakpoints
-4. Typography hierarchy is clear (h1 > h2 > h3 > body)
-5. Spacing is consistent using the defined scale
-6. All animations respect prefers-reduced-motion
-
-## 必须遵循（Do）
-
-- 使用棱角分明的几何形状，多采用 skew 和 rotate 变换
-- 主色调使用大地色系 #5c4033 和 #e8dcc8
-- 边框使用粗线条 border-2 搭配深色边框色
-- 圆角使用小值 rounded 或 rounded-sm，保持棱角感
-- 卡片和容器使用不对称布局和倾斜角度
-- 通过 z-index 和重叠元素模拟多视角效果
-- 文字使用 font-bold 和 uppercase 强调几何感
-- 使用 clip-path 或 transform 创造碎片化视觉
-- 交互反馈保持硬朗：hover/active 以 1-4px 平移和阴影位移为主，duration 控制在 150-200ms
-
-## 绝对禁止（Don't）
-
-- 禁止使用柔和的渐变或模糊效果
-- 禁止使用霓虹色或荧光色
-- 禁止使用对称居中的传统布局
-- 禁止使用圆形或有机曲线形状
-- 禁止使用轻薄的细线边框 border
-- 禁止使用过于柔和的阴影
-- 禁止使用弹簧回弹、漂浮循环或大幅缩放动效（如 hover:scale-110）
 
 ## 完整 Design Tokens
 

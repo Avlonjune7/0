@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 少女漫画、樱花、闪光、花瓣、爱心、浪漫、柔美
 
-## 定位与设计哲学
+## 适用场景与特征
 
 少女漫画特有的浪漫美学，网点纹理背景、花朵框线装饰、缎带横幅标题、多角星闪光效果、蕾丝边框和爱心元素，以粉色主色调呈现梦幻柔美的视觉体验。
-
-> The distinctive romantic aesthetics of shoujo manga, featuring screentone texture backgrounds, flower frame decorations, ribbon banner titles, multi-point sparkle effects, lace borders, and heart elements, presented in a pink-dominant palette for a dreamy, soft visual experience.
 
 Shoujo Manga 风格源于日本少女漫画的经典视觉语言，以浪漫、梦幻、柔美为核心。
 
@@ -21,21 +19,17 @@ Shoujo Manga 风格源于日本少女漫画的经典视觉语言，以浪漫、�
 - 漫画分格：asymmetric manga panel grid 模拟漫画页面排版
 - 樱花飘落：cherry blossom petal 作为散点装饰元素
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-You are a Shoujo Manga design style frontend development expert. All generated code must strictly follow these constraints:
+- 避免使用深色或暗色调背景
+- 避免使用野蛮主义风格的粗边框
+- 避免使用等宽字体 font-mono
+- 避免使用强烈的硬阴影或 RGB 分离阴影
+- 避免使用纯黑背景或深灰背景
+- 避免使用短促生硬的 100ms 动画和机械下沉反馈
+- 避免用高对比硬光代替柔焦粉彩阴影
 
-## 绝对禁止
-
-- 禁止使用深色或暗色调背景
-- 禁止使用野蛮主义风格的粗边框
-- 禁止使用等宽字体 font-mono
-- 禁止使用强烈的硬阴影或 RGB 分离阴影
-- 禁止使用纯黑背景或深灰背景
-- 禁止使用短促生硬的 100ms 动画和机械下沉反馈
-- 禁止用高对比硬光代替柔焦粉彩阴影
-
-## 必须遵守
+## 实现要点
 
 - 使用粉色系作为主色调（樱花粉 #ffb7c5）
 - 添加网点纹理背景 screentone（radial-gradient 实现圆点图案）
@@ -69,36 +63,11 @@ Primary:
 - Manga panel grid: asymmetric grid-cols-12 layout with col-span mixing for panel arrangement
 - Cherry blossom petals: rotated rounded-[50%_0_50%_50%] divs as floating decorations
 
-## Animation & Interaction Rules
+## 动效与交互示例
 - Dokidoki Bounce: hover 采用柔和 scale-105 和缓慢膨胀，表现心跳般节奏。
 - Soft Focus Glow: 使用大范围低透明粉色阴影，避免硬边高对比发光。
 - Screentone Shimmer: 网点纹理在 hover 时提升不透明度或轻微位移，增强漫画翻页感。
 - Soft Squish: active 仅做温和 scale-95，不使用机械式强下沉。
-
-## 必须遵循（Do）
-
-- 使用粉色系作为主色调（樱花粉 #ffb7c5）
-- 添加网点纹理背景 screentone（radial-gradient 实现圆点图案）
-- 使用花朵图标 Flower2 作为面板边角装饰
-- 使用缎带横幅（ribbon banner with clip-path tails）作为章节标题
-- 添加多角星闪光效果（金色 #fde68a 圆点带 glow shadow）
-- 使用蕾丝 scallop 边框（radial-gradient 实现波浪边缘）
-- 使用圆角设计（rounded-full 按钮, rounded-2xl 卡片, rounded-3xl 面板）
-- 保持浅色背景（珍珠白 #fff5f7, 白色 #ffffff）
-- 使用漫画分格的不对称网格排版（grid-cols-12 span 混合）
-- 交互采用柔和膨胀和粉色大光晕，模拟少女漫画心跳感（Dokidoki Bounce）
-- 网点纹理在 hover 时可微幅提亮或轻微位移，增强翻页感
-- active 状态使用柔软回弹和低冲击反馈，保持梦幻基调
-
-## 绝对禁止（Don't）
-
-- 禁止使用深色或暗色调背景
-- 禁止使用野蛮主义风格的粗边框
-- 禁止使用等宽字体 font-mono
-- 禁止使用强烈的硬阴影或 RGB 分离阴影
-- 禁止使用纯黑背景或深灰背景
-- 禁止使用短促生硬的 100ms 动画和机械下沉反馈
-- 禁止用高对比硬光代替柔焦粉彩阴影
 
 ## 完整 Design Tokens
 

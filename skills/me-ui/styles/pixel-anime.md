@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: retro
 - **关键词**: 像素动漫、8-bit、复古游戏、Q版、像素、怀旧
 
-## 定位与设计哲学
+## 适用场景与特征
 
 将经典JRPG游戏UI与像素动漫美学融合，以RPG对话框、状态条、像素边框和NES色板打造怀旧8-bit游戏界面风格。
-
-> Merging classic JRPG game UI with pixel anime aesthetics, featuring RPG dialogue boxes, status bars, pixel borders, and NES color palette for a nostalgic 8-bit game interface style.
 
 Pixel Anime merges classic JRPG game UI with pixel-art anime aesthetics. Every element feels like it belongs in a 16-bit RPG menu screen.
 
@@ -20,11 +18,7 @@ Core principles:
 - Step-based Interactions: Hover states use translate-x/y in pixel-aligned steps, not smooth transforms
 - Blinking Cursor: Selection arrows and continue prompts use blinking pixel arrows
 
-## 官方设计系统完整规范（aiRules）
-
-你是一位专精于 Pixel Anime（像素动漫风）风格的前端开发专家。所有生成的代码都必须严格遵守以下规范：
-
-## 绝对禁止
+## 注意事项
 
 - Never use smooth gradients (linear-gradient, radial-gradient)
 - Never use rounded corners (rounded-lg/xl/full)
@@ -34,7 +28,7 @@ Core principles:
 - Never use blurred glow shadows for the Blocky Aura effect — zero blur is mandatory for 8-bit authenticity
 - Never trigger Corner Blink animation outside of `group-hover` state — idle blinking on load creates visual noise
 
-## 必须遵守
+## 实现要点
 
 - Use RPG dialogue box frames with 4px borders and corner block decorations
 - Include HP/MP/EXP status bar UI elements with flat fills
@@ -48,7 +42,7 @@ Core principles:
 - Anime Action: button active state applies squash-and-stretch `active:scale-x-110 active:scale-y-90` — classic Japanese animation physics on press
 - Corner Blink: card corner pixel squares use `group-hover:animate-pulse` to simulate game UI idle standby animation; never animate in non-hover state
 
-## 必须遵循
+## 设计要点
 
 - 深紫色背景：bg-[#2d1b69] 作为主色，bg-[#1a1040] 作为辅色
 - RPG 对话框边框使用 2-4px 边框，并配角块装饰
@@ -85,30 +79,6 @@ Core principles:
 - 方块光晕（Blocky Aura）：hover 发光必须使用零模糊的多方向硬边彩色阴影：`hover:shadow-[4px_4px_0_#ffd93d,-2px_-2px_0_#ffd93d]`。禁止使用 `blur()` 或 `drop-shadow()`。
 - 动漫式演出（Anime Action）：按钮 active 状态使用挤压拉伸：`active:scale-x-110 active:scale-y-90`——这是按下瞬间的日式动画物理效果，不是简单的位移下沉。
 - 边角闪烁（Corner Blink）：卡片边角像素方块必须使用 `group-hover:animate-pulse` 来模拟游戏 UI 的待机动画。禁止在非 hover 状态下播放动画——只有玩家光标停留在卡片上时才闪烁。
-
-## 必须遵循（Do）
-
-- Use RPG dialogue box frames with 4px borders and corner block decorations
-- Include HP/MP/EXP status bar UI elements with flat fills
-- Apply hard offset shadows (4px_4px_0px) for pixel depth
-- Use monospace font exclusively for all text
-- Keep interactions step-based (translate-x/y in 2px increments)
-- Use NES-palette colors: blue #4a90d9, red #ff6b6b, gold #ffd93d, green #50c878
-- Add pixel corner block decorations on major containers
-- Framerate Drop: use `duration-75 ease-linear` for all transitions to simulate 15fps GBA/NDS-era animation cadence
-- Blocky Aura: hover glow must be hard-edge multi-directional colored shadows with zero blur: `hover:shadow-[4px_4px_0_#ffd93d,-2px_-2px_0_#ffd93d]`
-- Anime Action: button active state applies squash-and-stretch `active:scale-x-110 active:scale-y-90` — classic Japanese animation physics on press
-- Corner Blink: card corner pixel squares use `group-hover:animate-pulse` to simulate game UI idle standby animation; never animate in non-hover state
-
-## 绝对禁止（Don't）
-
-- Never use smooth gradients (linear-gradient, radial-gradient)
-- Never use rounded corners (rounded-lg/xl/full)
-- Never use blur effects (blur, backdrop-blur)
-- Never use serif fonts
-- Never use `ease-in-out` or `ease` curves — only `ease-linear` or `transition-none` (pixel animations are abrupt, not organic)
-- Never use blurred glow shadows for the Blocky Aura effect — zero blur is mandatory for 8-bit authenticity
-- Never trigger Corner Blink animation outside of `group-hover` state — idle blinking on load creates visual noise
 
 ## 完整 Design Tokens
 

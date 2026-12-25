@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 赛璐璐、卡通、轮廓线、平面阴影、动画、游戏、toon、bold
 
-## 定位与设计哲学
+## 适用场景与特征
 
 模拟传统动画赛璐璃片的渲染风格，粗黑轮廓线、平面色块填充、无渐变阴影和鲜艳饱和色彩，充满卡通游戏的活力感。
-
-> A rendering style inspired by traditional cel animation, featuring bold black outlines, flat color fills, hard shadows without gradients, and vivid saturated colors full of cartoon and game energy.
 
 赛璐璐动画风（Cel Shading / Toon Shading）模拟传统手绘动画的视觉效果。
 
@@ -20,33 +18,25 @@
 - 游戏化 UI：按钮、卡片像游戏菜单一样生动有趣
 - 动画抽帧感：交互极短促，模拟关键帧而非丝滑过渡
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 实现参考
 
-## 官方设计系统完整规范（aiRules）
-
-你正在以 Cel Shading (Toon Shading) 风格进行设计。
 - 所有元素必须使用 3px 黑色实线边框：border-[3px] border-[#1a1a2e]
 - 只使用硬边偏移阴影：shadow-[3px_3px_0_#1a1a2e] 或 shadow-[4px_4px_0_#1a1a2e]
-- 禁止渐变、模糊阴影和柔化边缘
+- 避免渐变、模糊阴影和柔化边缘
 - 使用明亮饱和色：#e63946、#4ea8de、#2ecc71、#f1c40f
 - 文字一律使用 bold 或 black 字重，并全部大写
 - 使用浅色背景 #fafaf5，并以深色墨线描边
 - 视觉上可参考“电子游戏菜单”或“卡通 UI”
 
-## 绝对禁止
+## 注意事项
 
-- 禁止使用渐变色（保持平面色块）
-- 禁止使用细边框 border
-- 禁止使用低饱和度或灰色调
-- 禁止使用丝滑的 duration-300 以上过渡（太柔和）
-- 禁止使用 ease-in-out（卡通物理用 linear 或 ease-in）
+- 避免使用渐变色（保持平面色块）
+- 避免使用细边框 border
+- 避免使用低饱和度或灰色调
+- 避免使用丝滑的 duration-300 以上过渡（太柔和）
+- 避免使用 ease-in-out（卡通物理用 linear 或 ease-in）
 
-## 必须遵守
+## 实现要点
 
 - 所有元素使用3px粗黑边框 border-[3px] border-[#1a1a2e]
 - 硬阴影效果 shadow-[3px_3px_0_#1a1a2e]
@@ -65,26 +55,6 @@
 - 零模糊冲击：在 :active 状态，硬阴影（shadow-[4px_4px_0_#1a1a2e]）必须立即归零（active:shadow-none），形成强烈的物理“撞击”感。
 - 卡通高光：悬停时，按钮上的白色斜纹（bg-white/30 -skew-x-12）通过 translate-x 从屏幕外扫至 [200%]，形成赛璐璐硬边高光效果。
 - 悬停抬升：元素可使用 hover:-translate-y-1，并配合扩大的阴影，在点击前营造蓄势感。
-
-## 必须遵循（Do）
-
-- 所有元素使用3px粗黑边框 border-[3px] border-[#1a1a2e]
-- 硬阴影效果 shadow-[3px_3px_0_#1a1a2e]
-- 使用纯色填充，不使用渐变 bg-[#e63946]
-- 字体加粗 font-black uppercase
-- 点击交互：阴影缩小+位移 hover:translate-x-0.5
-- 高饱和度配色：红、蓝、绿、黄
-- 使用极短 duration-75，模拟动画抽帧感
-- active 时 scale-x-110 scale-y-90 Squash & Stretch
-- hover 时白色高光斜条纹扫过按钮
-
-## 绝对禁止（Don't）
-
-- 禁止使用渐变色（保持平面色块）
-- 禁止使用细边框 border
-- 禁止使用低饱和度或灰色调
-- 禁止使用丝滑的 duration-300 以上过渡（太柔和）
-- 禁止使用 ease-in-out（卡通物理用 linear 或 ease-in）
 
 ## 完整 Design Tokens
 

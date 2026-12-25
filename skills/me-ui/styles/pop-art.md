@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 波普艺术、半调网点、大胆色彩、流行文化、漫画风格、沃霍尔
 
-## 定位与设计哲学
+## 适用场景与特征
 
 大胆鲜明的波普艺术风格，灵感来自 Andy Warhol 和 Roy Lichtenstein。粗黑轮廓、半色调网点、漫画式对话泡泡、高饱和度色块。适合创意品牌、潮流文化、艺术展示。
-
-> Bold and vivid Pop Art style inspired by Andy Warhol and Roy Lichtenstein. Thick black outlines, halftone Ben-Day dots, comic-style speech bubbles, and highly saturated color blocks. Ideal for creative brands, pop culture, and art showcases.
 
 Pop Art 风格来源于 20 世纪 60 年代的波普艺术运动，以 Andy Warhol 和 Roy Lichtenstein 为代表，通过大胆色块、粗黑轮廓和半色调网点创造视觉冲击。
 
@@ -18,19 +16,12 @@ Pop Art 风格来源于 20 世纪 60 年代的波普艺术运动，以 Andy Warh
 - 半色调网点：Ben-Day dots 是波普艺术的标志性纹理
 - 漫画风格：对话泡泡、动作线条等漫画元素融入界面
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
-
-## 官方设计系统完整规范（aiRules）
+## 实现参考
 
 风格：波普艺术（Pop Art）
 类型：大胆的漫画风格界面
 
-必须使用：
+样例选型：
 - 粗黑边框：border-4 border-black
 - 硬偏移阴影：shadow-[4px_4px_0_#000]
 - 大胆的纯色平涂：bg-[#ffdd00]、bg-[#ff69b4]、bg-[#00bfff]
@@ -61,18 +52,18 @@ Pop Art 风格来源于 20 世纪 60 年代的波普艺术运动，以 Andy Warh
 - 叠加本戴网点营造波普质感
 - active 状态阴影向内收缩
 
-## 绝对禁止
+## 注意事项
 
-- 禁止使用渐变色（必须是纯色平涂）
-- 禁止使用低饱和度/灰色系颜色
-- 禁止使用细线条 border（必须 border-2 以上）
-- 禁止使用圆角过大 rounded-full（保持 rounded-none 或 rounded-lg）
-- 禁止使用极简/无装饰的设计语言
-- 禁止使用 `duration-200` 或更长的 hover/active 过渡（波普艺术要求 `duration-100 ease-out` 的冲击速度）
-- 禁止 Ben-Day 纹理只用单层（必须双层叠加才有颜色变换的网点效果）
-- 禁止 hover 只使用 `translate-y` 而不配合 `scale` 和 `rotate`（Comic Pow! 三者缺一不可）
+- 避免使用渐变色（必须是纯色平涂）
+- 避免使用低饱和度/灰色系颜色
+- 避免使用细线条 border（必须 border-2 以上）
+- 避免使用圆角过大 rounded-full（保持 rounded-none 或 rounded-lg）
+- 避免使用极简/无装饰的设计语言
+- 避免使用 `duration-200` 或更长的 hover/active 过渡（波普艺术要求 `duration-100 ease-out` 的冲击速度）
+- 避免 Ben-Day 纹理只用单层（必须双层叠加才有颜色变换的网点效果）
+- 避免 hover 只使用 `translate-y` 而不配合 `scale` 和 `rotate`（Comic Pow! 三者缺一不可）
 
-## 必须遵守
+## 实现要点
 
 - 背景使用高饱和纯色 bg-[#ffdd00] 或 bg-white
 - 所有元素使用粗黑边框 border-4 border-black
@@ -92,31 +83,6 @@ Pop Art 风格来源于 20 世纪 60 年代的波普艺术运动，以 Andy Warh
 - 本戴网点动态（Ben-Day Dynamics）：使用双层网点。底层黑色网点：`opacity-10 group-hover:opacity-30`；第二层红色网点错开半格：`opacity-0 group-hover:opacity-20`。两层叠加模拟出 Lichtenstein 版画标志性的网点变色效果。
 - 冲击式动效（Punchy Motion）：所有过渡都使用 `duration-100 ease-out`——像盖章一样快，而不是平滑柔和。hover/active 状态禁止使用 `duration-200` 或更慢的时长。
 - 回压回弹（Active Snap）：`active:scale-95 active:rotate-2 active:translate-x-[4px] active:translate-y-[4px] active:shadow-[2px_2px_0_#000]`——向内按压把阴影推回接近零，制造出干脆有力的点击手感。
-
-## 必须遵循（Do）
-
-- 背景使用高饱和纯色 bg-[#ffdd00] 或 bg-white
-- 所有元素使用粗黑边框 border-4 border-black
-- 使用 Ben-Day 半色调网点作为背景纹理
-- 文字使用粗体 font-black uppercase
-- 按钮和卡片使用硬阴影 shadow-[4px_4px_0_#000]
-- 使用高对比度配色：黄 #ffdd00、粉 #ff69b4、蓝 #00bfff
-- hover 状态增大阴影偏移 hover:shadow-[6px_6px_0_#000]
-- Comic Pow!: `hover:scale-110 hover:-rotate-3` — exaggerated tilt + scale like a comic SFX panel bursting out of the frame
-- Ben-Day Dynamics: use dual dot layers — base black dots deepen `opacity-10 → opacity-30`, and a second red dot layer `opacity-0 → opacity-20` appears offset by half a grid on hover
-- Punchy Motion: `duration-100 ease-out` — rubber-stamp speed, snappy but not instantaneous
-- Active Snap: `active:scale-95 active:rotate-2 active:translate-x-[4px] active:translate-y-[4px] active:shadow-[2px_2px_0_#000]` — inward press pushes shadow back toward zero
-
-## 绝对禁止（Don't）
-
-- 禁止使用渐变色（必须是纯色平涂）
-- 禁止使用低饱和度/灰色系颜色
-- 禁止使用细线条 border（必须 border-2 以上）
-- 禁止使用圆角过大 rounded-full（保持 rounded-none 或 rounded-lg）
-- 禁止使用极简/无装饰的设计语言
-- 禁止使用 `duration-200` 或更长的 hover/active 过渡（波普艺术要求 `duration-100 ease-out` 的冲击速度）
-- 禁止 Ben-Day 纹理只用单层（必须双层叠加才有颜色变换的网点效果）
-- 禁止 hover 只使用 `translate-y` 而不配合 `scale` 和 `rotate`（Comic Pow! 三者缺一不可）
 
 ## 完整 Design Tokens
 

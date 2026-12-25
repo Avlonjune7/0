@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 漫画、manga、网点、对话气泡、分镜、动作线、墨线
 
-## 定位与设计哲学
+## 适用场景与特征
 
 灵感源自漫画书和日式漫画的设计风格，浓重的墨线边框、网点填充、对话气泡、动作线和分镜面板布局，充满故事感和视觉冲击力。
-
-> A design style inspired by comic books and manga, featuring heavy ink-line borders, halftone fills, speech bubbles, action lines, and panel layouts, full of narrative and visual impact.
 
 Comic Style 是一种源自漫画书和日式漫画的设计风格，通过浓重的墨线边框、半调网点、对话气泡和动态线条，将界面变成生动的漫画面板。
 
@@ -19,27 +17,16 @@ Comic Style 是一种源自漫画书和日式漫画的设计风格，通过浓�
 - 叙事性：每个区块都像漫画的一帧，讲述故事
 - 情绪爆发：交互要像 POW! BAM! 一样夸张有力
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用过细的边框 border
+- 避免使用渐变作为主要视觉效果
+- 避免使用过于正式的排版
+- 保持动态感和能量感
+- 避免使用圆角（rounded-lg, rounded-xl），对话气泡除外
+- 避免使用过长的 duration（最长 duration-100）
 
-你是一个 Comic Style 设计风格的前端开发专家。生成的所有代码必须严格遵守以下约束：
-
-## 绝对禁止
-
-- 禁止使用过细的边框 border
-- 禁止使用渐变作为主要视觉效果
-- 禁止使用过于正式的排版
-- 禁止缺少动态感和能量感
-- 禁止使用圆角（rounded-lg, rounded-xl），对话气泡除外
-- 禁止使用过长的 duration（最长 duration-100）
-
-## 必须遵守
+## 实现要点
 
 - 使用粗黑色边框 border-4 border-black 模拟墨线
 - 使用硬边阴影 shadow-[4px_4px_0_#000] 模拟印刷偏移
@@ -52,7 +39,7 @@ Comic Style 是一种源自漫画书和日式漫画的设计风格，通过浓�
 - active 时阴影瞬间归零，制造墨水压迫感
 - hover 时背景网点（radial-gradient）浮现（group-hover:opacity-20）
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Pop-Art Explosion: 悬停时元素夸张弹出（hover:scale-110 hover:-rotate-3），像漫画音效气泡 POW! BAM! 一样爆发。同时颜色翻转（如 hover:bg-[#ffcc00] hover:text-black）强化戏剧感。
 - Halftone Reveal: 按钮/卡片内有隐藏的半调网点背景（radial-gradient），通过 group-hover:opacity-10 浮现（注意：必须用 group-hover 而非 hover，因为该层有 pointer-events-none）。
@@ -81,35 +68,12 @@ Comic Style 是一种源自漫画书和日式漫画的设计风格，通过浓�
 
 ## 自检
 
-每次生成代码后检查：
 1. 所有元素都有粗黑色边框 border-4
 2. 使用硬边阴影而非柔和阴影
 3. 文字大写加粗
 4. 按钮 hover 有 scale-110 + rotate(-3deg) 爆发感
 5. 按钮 active 有 shadow-none 瞬间归零
 6. 卡片内有 group-hover 触发的隐藏元素
-
-## 必须遵循（Do）
-
-- 使用粗黑色边框 border-4 border-black 模拟墨线
-- 使用硬边阴影 shadow-[4px_4px_0_#000] 模拟印刷偏移
-- 使用对话气泡形状展示信息
-- 使用半调网点作为背景纹理
-- 文字使用大写粗体 uppercase font-black
-- 按钮使用夸张的悬停效果
-- hover 时 scale-110 + rotate(-3deg)，像漫画音效气泡弹出
-- group-hover 时隐藏的 NEW! 标签从 scale-0 弹出 scale-100
-- active 时阴影瞬间归零，制造墨水压迫感
-- hover 时背景网点（radial-gradient）浮现（group-hover:opacity-20）
-
-## 绝对禁止（Don't）
-
-- 禁止使用过细的边框 border
-- 禁止使用渐变作为主要视觉效果
-- 禁止使用过于正式的排版
-- 禁止缺少动态感和能量感
-- 禁止使用圆角（rounded-lg, rounded-xl），对话气泡除外
-- 禁止使用过长的 duration（最长 duration-100）
 
 ## 完整 Design Tokens
 

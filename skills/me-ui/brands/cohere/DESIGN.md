@@ -436,13 +436,13 @@ Primary CTAs and pills meet comfortable touch sizing through 12px-24px padding a
 - Form fields collapse from paired rows to a single column.
 - Research rows preserve their rule-separated structure but stack metadata below titles on smaller widths.
 
-## Iteration Guide
+## Design notes
 
-1. Start from a white canvas or a full-width dark green/navy band; avoid mid-tone page backgrounds unless the screenshot shows a specific CTA/form section.
-2. Use `button-primary` for the single highest-priority action and `button-secondary` for the companion action.
-3. Use `hero-photo-card` or `agent-console-card` when a page needs visual energy; avoid invented dashboard data.
-4. For editorial pages, combine `blog-filter-chip`, `button-pill-outline`, and `research-table` instead of generic marketing cards.
-5. Keep component examples structurally honest: placeholder product frames are better than invented product content.
+- Start from a white canvas or a full-width dark green/navy band; avoid mid-tone page backgrounds unless the screenshot shows a specific CTA/form section.
+- Use `button-primary` for the single highest-priority action and `button-secondary` for the companion action.
+- Use `hero-photo-card` or `agent-console-card` when a page needs visual energy; avoid invented dashboard data.
+- For editorial pages, combine `blog-filter-chip`, `button-pill-outline`, and `research-table` instead of generic marketing cards.
+- Keep component examples structurally honest: placeholder product frames are better than invented product content.
 
 ## Known Gaps
 

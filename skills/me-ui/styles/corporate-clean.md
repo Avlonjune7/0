@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: minimal
 - **关键词**: 企业、专业、简洁、B2B、SaaS、后台、Dashboard
 
-## 定位与设计哲学
+## 适用场景与特征
 
 专业简洁的企业风格，强调可读性、一致性和信任感。适合B2B SaaS、企业官网、后台管理系统。
-
-> Professional and clean enterprise style emphasizing readability, consistency and trustworthiness. Ideal for B2B SaaS, corporate websites, and admin dashboards.
 
 Corporate Clean 设计风格源于现代企业软件的设计语言，强调专业性、可信度和高效的信息传达。
 
@@ -18,29 +16,18 @@ Corporate Clean 设计风格源于现代企业软件的设计语言，强调专�
 - 功能优先：设计服务于功能，不牺牲可用性
 - 响应迅速：流畅的交互和即时的视觉反馈
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用过于鲜艳的颜色组合
+- 避免使用 rounded-none 的尖锐边角
+- 避免使用渐变按钮（保持扁平设计）
+- 避免在正文中使用花哨字体
+- 避免元素间距过于紧凑
+- 避免使用超过 duration-200 的动画（企业 UI 要利落，不要飘逸）
+- 避免 focus:ring 缺少 focus:ring-offset-2（ring-offset 让焦点环与元素分离，符合 WCAG）
+- 避免按钮缺少 active:scale-[0.98]（没有按压反馈，按钮像装饰品）
 
-你是一位专精于 Corporate Clean（企业简洁风）风格的前端开发专家。生成的所有代码都必须遵循现代企业级 UI 标准。
-
-## 绝对禁止
-
-- 禁止使用过于鲜艳的颜色组合
-- 禁止使用 rounded-none 的尖锐边角
-- 禁止使用渐变按钮（保持扁平设计）
-- 禁止在正文中使用花哨字体
-- 禁止元素间距过于紧凑
-- 禁止使用超过 duration-200 的动画（企业 UI 要利落，不要飘逸）
-- 禁止 focus:ring 缺少 focus:ring-offset-2（ring-offset 让焦点环与元素分离，符合 WCAG）
-- 禁止按钮缺少 active:scale-[0.98]（没有按压反馈，按钮像装饰品）
-
-## 必须遵守
+## 实现要点
 
 - 使用 rounded-lg 或 rounded-xl 作为主要圆角
 - 按钮使用 shadow-sm 增加层次感
@@ -54,7 +41,7 @@ Corporate Clean 设计风格源于现代企业软件的设计语言，强调专�
 - 图标容器 hover 时 hover:bg-blue-500 hover:scale-110 + 图标色 group-hover:text-white 产生微交互
 - 表格行使用 hover:bg-gray-50 的悬停高亮
 
-## 必须遵循
+## 设计要点
 
 - 所有组件使用 rounded-lg 或 rounded-xl
 - 卡片和按钮在静止状态使用 shadow-sm
@@ -88,38 +75,12 @@ Corporate Clean 设计风格源于现代企业软件的设计语言，强调专�
 
 ## 自检清单
 
-生成代码后，请逐项确认：
 1. 所有按钮都有 active:scale-[0.98] active:translate-y-0
 2. 所有可聚焦元素都有 focus:ring-2 focus:ring-{color}-500 focus:ring-offset-2
 3. 卡片都有 hover:-translate-y-0.5 hover:shadow-md
 4. 图标容器都使用 group + hover:bg-{color}-500 + group-hover:text-white
 5. 过渡时长不超过 200ms
 6. 任何地方都不使用 rounded-none
-
-## 必须遵循（Do）
-
-- 使用 rounded-lg 或 rounded-xl 作为主要圆角
-- 按钮使用 shadow-sm 增加层次感
-- 主色使用蓝色系 (blue-600, blue-700) 传达专业感
-- 背景使用 bg-slate-50 或 bg-gray-50 的浅色调
-- 卡片使用 bg-white shadow-sm border border-gray-200
-- 按钮 hover 时轻微上浮 hover:-translate-y-0.5 + 阴影微升 hover:shadow
-- 按钮 active 时轻微缩小 active:scale-[0.98] 传达"已按下"的触觉确认
-- 焦点状态使用 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2（ring-offset 是 WCAG 合规关键）
-- 卡片 hover 时 hover:-translate-y-0.5 hover:shadow-md 给出悬浮感
-- 图标容器 hover 时 hover:bg-blue-500 hover:scale-110 + 图标色 group-hover:text-white 产生微交互
-- 表格行使用 hover:bg-gray-50 的悬停高亮
-
-## 绝对禁止（Don't）
-
-- 禁止使用过于鲜艳的颜色组合
-- 禁止使用 rounded-none 的尖锐边角
-- 禁止使用渐变按钮（保持扁平设计）
-- 禁止在正文中使用花哨字体
-- 禁止元素间距过于紧凑
-- 禁止使用超过 duration-200 的动画（企业 UI 要利落，不要飘逸）
-- 禁止 focus:ring 缺少 focus:ring-offset-2（ring-offset 让焦点环与元素分离，符合 WCAG）
-- 禁止按钮缺少 active:scale-[0.98]（没有按压反馈，按钮像装饰品）
 
 ## 完整 Design Tokens
 

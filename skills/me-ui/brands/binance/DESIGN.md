@@ -614,15 +614,12 @@ Binance's radius hierarchy is tighter than typical marketing systems — most su
 - Lifestyle photos in the "Trade on the go" section crop responsively — wider at desktop, taller (vertical) at mobile.
 - 3D coin-stack illustrations are fixed-aspect-ratio assets that scale uniformly without cropping.
 
-## Iteration Guide
+## Design notes
 
-1. Focus on ONE component at a time. Reference its YAML key directly (`{component.button-primary}`, `{component.markets-row}`).
-2. When adding a new component, decide first whether it lives in dark mode (marketing / product) or light mode (transactional). The same component appears in both with surface tone flipped.
-3. Variants of an existing component (`-active`, `-disabled`) live as separate entries in `components:` — never as nested state objects.
-4. Use `{token.refs}` everywhere prose mentions a color, a radius, a typography role, or a spacing value.
-5. Never document hover. The system documents Default and Active/Pressed states only.
-6. Numbers always use BinancePlex; copy always uses BinanceNova. Mixing them is a system violation.
-7. Trading green / red are semantic price tokens — never repurpose them for "success" or "error" generic states.
+- When adding a new component, decide first whether it lives in dark mode (marketing / product) or light mode (transactional). The same component appears in both with surface tone flipped.
+- These examples omit hover states.
+- Numbers always use BinancePlex; copy always uses BinanceNova. Mixing them is a system violation.
+- Trading green / red are semantic price tokens — never repurpose them for "success" or "error" generic states.
 
 ## Known Gaps
 

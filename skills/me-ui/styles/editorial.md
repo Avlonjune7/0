@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: minimal
 - **关键词**: 杂志排版、衬线字体、优雅留白、网格系统、极简主义
 
-## 定位与设计哲学
+## 适用场景与特征
 
 优雅的杂志排版风格，衬线标题、无衬线正文、精致的留白和网格系统。灵感来自高端时尚杂志和报纸排版。暖米色背景、柔和黑文字、精细的透明度层次和动画下划线交互。
-
-> Elegant magazine typography style with serif headings, sans-serif body text, refined whitespace and grid systems. Inspired by high-end fashion magazines and newspaper layouts. Warm cream background, soft black text, fine opacity hierarchy and animated underline interactions.
 
 Editorial（编辑杂志风）设计风格源于传统印刷媒体的排版美学，特别是高端时尚杂志和报纸的设计语言。这种风格强调内容的层次结构、精致的字体搭配和大量留白。
 
@@ -19,22 +17,18 @@ Editorial（编辑杂志风）设计风格源于传统印刷媒体的排版美�
 - 单色克制：以 #1C1C1C 与暖米纸为主；唯一例外为陈玫色 #816d70，只用于引文标记和选中态，面积不超过一屏的 2%，禁止其它彩色装饰
 - 微妙动效：hover-underline 动画、clip-path reveal、group-hover:italic 等克制而精致的交互
 
-## 官方设计系统完整规范（aiRules）
-
-You are an Editorial design style frontend development expert. All generated code must strictly follow these constraints:
-
-## 绝对禁止
+## 注意事项
 
 - 以墨黑和暖米纸为主；仅允许陈玫色 #816d70 用于引文标记和选中态，面积不超过一屏的 2%；禁止其它彩色强调
-- 禁止使用粗边框或阴影（shadow-*）
-- 禁止使用 #0a0a0a 纯黑或 #fafafa 冷白作为主色
-- 禁止标题使用无衬线字体
-- 禁止过小的行高，正文至少 leading-relaxed
-- 禁止元素堆积，保持呼吸感
-- 禁止使用渐变、背景图案或装饰性几何元素
-- 禁止使用大圆角 rounded-xl 以上
+- 避免使用粗边框或阴影（shadow-*）
+- 避免使用 #0a0a0a 纯黑或 #fafafa 冷白作为主色
+- 避免标题使用无衬线字体
+- 避免过小的行高，正文至少 leading-relaxed
+- 避免元素堆积，保持呼吸感
+- 避免使用渐变、背景图案或装饰性几何元素
+- 避免使用大圆角 rounded-xl 以上
 
-## 必须遵守
+## 实现要点
 
 - 标题使用衬线字体 font-serif，正文使用无衬线字体 font-sans
 - 背景使用暖米色 bg-[#F9F8F6]，文字使用柔和黑 text-[#1C1C1C]
@@ -91,36 +85,12 @@ You are an Editorial design style frontend development expert. All generated cod
 - Logo: font-serif text-lg tracking-[0.3em] uppercase
 - Links: font-sans text-xs tracking-[0.2em] uppercase text-[#1C1C1C]/60
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Cinematic Image Zoom: 配图区域应使用容器裁切 + 子元素慢速放大（如 `group-hover:scale-105 duration-1000`），保持时装大片式凝视感。
 - Brutal Contrast: 交互对比应果断，但仅在既有调色盘中反转（`#1C1C1C` 与 `#F9F8F6`），禁止回退到纯黑纯白。
 - Text Restraint: 文字本体不位移；hover 提示优先使用细线延展、字色加深等排版型反馈。
 - Layout Lines: 分隔线 hover 时可从 `/10` 加深至 `/40`，用于强调网格骨架，不添加阴影和炫技动画。
-
-## 必须遵循（Do）
-
-- 标题使用衬线字体 font-serif，正文使用无衬线字体 font-sans
-- 背景使用暖米色 bg-[#F9F8F6]，文字使用柔和黑 text-[#1C1C1C]
-- 使用透明度层次构建灰度：text-[#1C1C1C]/60（次要）、/40（辅助）、/10（边框）
-- 标签样式使用 font-sans text-xs tracking-[0.2em] uppercase
-- Section 间距至少 py-24 md:py-40，容器内边距 px-6 md:px-12
-- 链接和按钮使用 hover-underline 动画下划线效果
-- 标题使用 tracking-tighter 紧凑字间距，hero 标题 text-6xl md:text-8xl 起步
-- 斜体用于副标题或装饰性文字：italic text-[#1C1C1C]/60
-- 表单使用底线输入框 + 浮动标签（peer-focus 模式）
-- hover 交互使用 group-hover:italic 和微妙的 transition-all duration-500
-
-## 绝对禁止（Don't）
-
-- 以墨黑和暖米纸为主；仅允许陈玫色 #816d70 用于引文标记和选中态，面积不超过一屏的 2%；禁止其它彩色强调
-- 禁止使用粗边框或阴影（shadow-*）
-- 禁止使用 #0a0a0a 纯黑或 #fafafa 冷白作为主色
-- 禁止标题使用无衬线字体
-- 禁止过小的行高，正文至少 leading-relaxed
-- 禁止元素堆积，保持呼吸感
-- 禁止使用渐变、背景图案或装饰性几何元素
-- 禁止使用大圆角 rounded-xl 以上
 
 ## 完整 Design Tokens
 

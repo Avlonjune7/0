@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: modern
 - **关键词**: 大理石、奢华、金色、高端、纹理、精致、品牌
 
-## 定位与设计哲学
+## 适用场景与特征
 
 大理石纹理与金色装饰的高端设计风格，白色大理石质感背景、金色线条分隔、黑色文字。适合奢侈品牌、酒店、高端地产。
-
-> High-end design style with marble textures and gold accents, featuring white marble-textured backgrounds, gold line separators, and black text. Ideal for luxury brands, hotels, and premium real estate.
 
 大理石奢华（Marble Luxury）设计风格源自高端建筑和室内设计的材质美学。大理石自古罗马时代起便是权力、财富和永恒之美的象征，其天然纹理中的灰色脉络与温暖白色基底形成了独一无二的视觉韵律。
 
@@ -24,21 +22,17 @@
 
 设计关键：克制是奢华的最高表达。金色越少，越显珍贵。空间越多，越显从容。
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-You are a Marble Luxury design style frontend development expert. All generated code must strictly follow these constraints:
+- 避免使用饱和度高的霓虹色或荧光色
+- 避免使用粗边框（border-4 以上）
+- 避免使用硬偏移阴影（shadow-[Npx_Npx_0px]）
+- 避免使用全大写粗体（font-black uppercase）的激进排版
+- 避免使用密集的信息布局或小间距
+- 避免使用卡通、手绘或粗犷的视觉元素
+- 避免使用纯白 bg-white（应使用更温暖的 #f8f6f3）
 
-## 绝对禁止
-
-- 禁止使用饱和度高的霓虹色或荧光色
-- 禁止使用粗边框（border-4 以上）
-- 禁止使用硬偏移阴影（shadow-[Npx_Npx_0px]）
-- 禁止使用全大写粗体（font-black uppercase）的激进排版
-- 禁止使用密集的信息布局或小间距
-- 禁止使用卡通、手绘或粗犷的视觉元素
-- 禁止使用纯白 bg-white（应使用更温暖的 #f8f6f3）
-
-## 必须遵守
+## 实现要点
 
 - 使用大理石白 bg-[#f8f6f3] 作为主背景底色
 - 使用纯黑 text-[#1a1a1a] 作为主要文字颜色
@@ -66,33 +60,12 @@ Primary:
 4. Underline-on-hover: animated gold underlines expanding from center
 5. Frame borders: fine gold border inset from page edges as decorative framing
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Monumental Weight: 元素位置保持稳定，避免 hover 位移和缩放，重量感通过光影层次变化体现。
 - Foil Stamping Shift: 金色/玫瑰金文字在 hover 时可做缓慢流光位移（bg-position），模拟金属抛光反射。
 - Cold & Rigid: active 状态不做弹性形变，使用轻微 inset 阴影表达冷硬材质被按压的触感。
 - Polish Gleam: 卡片仅做低频、低幅度亮度与阴影变化（duration-700），维持大理石抛光质地。
-
-## 必须遵循（Do）
-
-- 使用大理石白 bg-[#f8f6f3] 作为主背景底色
-- 使用纯黑 text-[#1a1a1a] 作为主要文字颜色
-- 使用古金色 border-[#c9a96e] 作为分隔线和细边框装饰
-- 大量留白：py-20 以上的 section 间距，px-12 以上的容器内边距
-- 使用衬线字体 font-serif 并保持较细字重（font-normal 或 font-light 视觉感）
-- 使用 tracking-[0.2em] 以上的字母间距营造奢华排版感
-- 使用 1px 细线分隔：border-t border-[#c9a96e]/30 作为优雅分隔
-- 微妙的 hover 过渡效果 duration-500 以上，缓慢而从容
-
-## 绝对禁止（Don't）
-
-- 禁止使用饱和度高的霓虹色或荧光色
-- 禁止使用粗边框（border-4 以上）
-- 禁止使用硬偏移阴影（shadow-[Npx_Npx_0px]）
-- 禁止使用全大写粗体（font-black uppercase）的激进排版
-- 禁止使用密集的信息布局或小间距
-- 禁止使用卡通、手绘或粗犷的视觉元素
-- 禁止使用纯白 bg-white（应使用更温暖的 #f8f6f3）
 
 ## 完整 Design Tokens
 

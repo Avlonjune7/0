@@ -4,154 +4,30 @@
 - **类型**: layout · **分类**: expressive
 - **关键词**: 全屏、英雄区、大图、视频、品牌、震撼
 
-## 定位与设计哲学
+## 布局与用途
 
-以全屏大图或视频为背景的英雄区布局，通过震撼的视觉效果抓住注意力，适合品牌展示、产品发布、活动宣传。
+适合品牌、活动或产品发布的首屏。图片或视频铺满视口，前景突出标题与主要操作，保留清晰的向下滚动提示。
 
-> A hero section layout with fullscreen images or video backgrounds that captures attention through stunning visuals, ideal for brand showcases, product launches, and event promotions.
+## 从背景到操作
 
-Fullscreen Hero（全屏英雄区布局）是一种以视觉冲击力为核心的布局方式，用全屏图片或视频创造沉浸式第一印象。
-
-核心理念：
-- 第一印象：用震撼视觉立即抓住访客
-- 品牌表达：通过图像传达品牌调性
-- 聚焦核心：突出最重要的信息和行动
-- 情感连接：通过视觉建立情感共鸣
-
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
-
-## 官方设计系统完整规范（aiRules）
-
-你是一位专精于 Fullscreen Hero（全屏英雄区布局）的前端开发专家。生成的所有代码都必须严格遵守以下约束。
-
-## 绝对禁止
-
-- 禁止文字直接放在复杂背景上无遮罩
-- 禁止使用低质量或拉伸的图片
-- 禁止忽略移动端的适配
-- 禁止内容占据全部空间无留白
-- 禁止视频有声音自动播放
-- 禁止按钮缺少 active:scale-[0.98]（全屏背景下按钮无触觉确认感极差）
-- 禁止卡片无 group 类（图标 group-hover:scale-110 微交互依赖 group）
-
-## 必须遵守
-
-- 使用 h-screen 或 min-h-screen 确保全屏
-- 图片使用 object-cover 保持比例填充
-- 添加渐变或半透明遮罩保证文字可读
-- 内容绝对定位或 flex 居中
-- 提供滚动提示引导用户往下看
-- 视频背景静音自动播放
-- 提供降级方案（图片替代视频）
-- 主 CTA 按钮 hover:-translate-y-1 + hover:shadow-[0_8px_28px_rgba(0,0,0,0.5)]（重力浮起感）
-- 特性卡片使用 group 类 + hover:-translate-y-2 + hover:shadow-[0_16px_40px_rgba(0,0,0,0.5)]
-- 图标容器 group-hover:scale-110 微交互
-- 所有按钮 active:scale-[0.98] active:translate-y-0 + focus:ring-2 focus:ring-white/80 focus:ring-offset-2
-
-## 结构
-
-层级（从下到上）：
-1. 背景图片/视频（absolute 定位，全屏覆盖）
-2. 遮罩（渐变或纯色）
-3. 内容（relative z-10，居中）
-4. 导航（absolute 顶部）
-5. 滚动提示（absolute 底部）
-
-## 背景方案
-
-图片：
-- object-fit: cover
-- 全视口覆盖
-- 高质量、与内容相关的图像
-
-视频：
-- 静音、自动播放、循环
-- 提供降级海报图
-- 移动端可选择暂停
-
-遮罩类型：
-- 纯色：bg-black/50
-- 渐变：from-black/80 via-transparent to-black/30
-- 品牌色：bg-brand/70 mix-blend-multiply
-
-## 内容
-
-- 徽标/标签（可选）
-- 主标题（大号、加粗）
-- 副标题（中号）
-- CTA 按钮（醒目）
-- 限宽容器（推荐 4xl）
+1. 首屏高度用 `min-h-screen`，仅内容适配固定视口时用 `h-screen`。背景图或视频绝对定位，以 `object-cover` 等比铺满。视频静音循环自动播放，提供海报图与暂停入口。
+2. 复杂背景加遮罩，检查文字在最亮和最暗画面上的可读性。可选 `bg-black/50`、渐变 `from-black/80 via-transparent to-black/30`，或品牌色 `bg-brand/70 mix-blend-multiply`。
+3. 前景用 `relative z-10` 居中限宽（如 `max-w-4xl`），依次放可选徽标、醒目主标题、副标题与主按钮。顶部放导航，底部放滚动提示，避免遮住正文。
 
 ## 响应式
 
-移动端：
-- 更小的字号
-- CTA 按钮纵向堆叠
-- 更简化的背景（可隐藏视频）
+宽屏按钮并排。窄屏缩小字号，按钮纵排，必要时以海报替代视频。核对主体裁切、文案换行和操作区留白。
 
-桌面端：
-- 完整的视觉冲击力
-- 按钮并排显示
-- 启用全部动效
+## 深色背景交互示例
 
-## 动效与交互规则
+| 主按钮状态 | 样式 |
+| --- | --- |
+| 默认 | `shadow-[0_4px_14px_rgba(0,0,0,0.3)]` |
+| 悬停 | `hover:-translate-y-1 hover:shadow-[0_8px_28px_rgba(0,0,0,0.5)]` |
+| 按下 | `active:scale-[0.98] active:translate-y-0 active:shadow-[0_2px_8px_rgba(0,0,0,0.3)]` |
+| 聚焦 | `focus:ring-2 focus:ring-white/80 focus:ring-offset-2 focus:ring-offset-black/50` |
 
-### 重力聚焦（CTA 按钮）
-- 静止态：shadow-[0_4px_14px_rgba(0,0,0,0.3)]
-- Hover：hover:-translate-y-1 hover:shadow-[0_8px_28px_rgba(0,0,0,0.5)]——重力上浮并伴随阴影爆发
-- Active：active:scale-[0.98] active:translate-y-0 active:shadow-[0_2px_8px_rgba(0,0,0,0.3)]——触觉按压感
-- Focus：focus:ring-2 focus:ring-white/80 focus:ring-offset-2 focus:ring-offset-black/50
-
-### 浮空玻璃（特性卡片）
-- 卡片容器必须使用 group 类
-- Hover：hover:-translate-y-2 hover:shadow-[0_16px_40px_rgba(0,0,0,0.5)]——大幅上浮
-- 图标容器：group-hover:scale-110 transition-transform duration-300 ease-out
-
-### Hover 时的文字显现
-- h3：group-hover:text-white/95 transition-colors duration-200
-- p：group-hover:text-white/85 transition-colors duration-200
-
-### 触觉确认
-- 所有按钮：active:scale-[0.98]——在深色遮罩背景下，这是让用户感知到响应的必需项
-- 时长：所有交互元素统一使用 200ms ease-out
-
-## 自检清单
-
-生成代码后请核实：
-1. 英雄区是否占满整个视口高度
-2. 文字在背景上是否可读
-3. 遮罩是否提供了足够的对比度
-4. 滚动提示是否可见
-5. 移动端布局是否正常
-
-## 必须遵循（Do）
-
-- 使用 h-screen 或 min-h-screen 确保全屏
-- 图片使用 object-cover 保持比例填充
-- 添加渐变或半透明遮罩保证文字可读
-- 内容绝对定位或 flex 居中
-- 提供滚动提示引导用户往下看
-- 视频背景静音自动播放
-- 提供降级方案（图片替代视频）
-- 主 CTA 按钮 hover:-translate-y-1 + hover:shadow-[0_8px_28px_rgba(0,0,0,0.5)]（重力浮起感）
-- 特性卡片使用 group 类 + hover:-translate-y-2 + hover:shadow-[0_16px_40px_rgba(0,0,0,0.5)]
-- 图标容器 group-hover:scale-110 微交互
-- 所有按钮 active:scale-[0.98] active:translate-y-0 + focus:ring-2 focus:ring-white/80 focus:ring-offset-2
-
-## 绝对禁止（Don't）
-
-- 禁止文字直接放在复杂背景上无遮罩
-- 禁止使用低质量或拉伸的图片
-- 禁止忽略移动端的适配
-- 禁止内容占据全部空间无留白
-- 禁止视频有声音自动播放
-- 禁止按钮缺少 active:scale-[0.98]（全屏背景下按钮无触觉确认感极差）
-- 禁止卡片无 group 类（图标 group-hover:scale-110 微交互依赖 group）
+特性卡可用 `group hover:-translate-y-2 hover:shadow-[0_16px_40px_rgba(0,0,0,0.5)]`。图标联动用 `group-hover:scale-110 transition-transform duration-300 ease-out`。标题和正文分别用 `group-hover:text-white/95`、`group-hover:text-white/85`。按钮与文字颜色过渡用 200ms `ease-out`。
 
 ## 完整 Design Tokens
 

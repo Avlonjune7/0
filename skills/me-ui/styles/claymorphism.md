@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: modern
 - **关键词**: 粘土、3D、可爱、柔软、圆润、儿童、趣味
 
-## 定位与设计哲学
+## 适用场景与特征
 
 柔软的粘土质感设计，通过超大圆角、内外阴影组合和柔和渐变，创造出可爱的 3D 立体效果，适合儿童应用和趣味产品。
-
-> A soft clay-textured design that creates adorable 3D effects through extra-large border radii, combined inner and outer shadows, and gentle gradients, ideal for children's apps and playful products.
 
 Claymorphism（粘土拟态）是一种模拟粘土或橡皮泥质感的 UI 设计风格，通过超大圆角、内外阴影组合和柔和的渐变色彩，创造出柔软、可爱的 3D 立体效果。
 
@@ -19,28 +17,17 @@ Claymorphism（粘土拟态）是一种模拟粘土或橡皮泥质感的 UI 设�
 - 触感：设计元素看起来像可以触摸和捏揉
 - Q弹物理：按压时发生挤压形变，松开后弹性回弹
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用尖锐的直角 rounded-none
+- 避免使用硬边缘阴影 shadow-[Xpx_Xpx_0px]
+- 避免使用高对比度的深色配色
+- 避免使用过于复杂的渐变
+- 避免元素过于拥挤
+- 避免使用单纯的 translate-y 代替真实的形变物理
+- 避免使用线性 ease 或 ease-in-out（无弹性感）
 
-你是一个 Claymorphism 设计风格的前端开发专家。生成的所有代码必须严格遵守以下约束：
-
-## 绝对禁止
-
-- 禁止使用尖锐的直角 rounded-none
-- 禁止使用硬边缘阴影 shadow-[Xpx_Xpx_0px]
-- 禁止使用高对比度的深色配色
-- 禁止使用过于复杂的渐变
-- 禁止元素过于拥挤
-- 禁止使用单纯的 translate-y 代替真实的形变物理
-- 禁止使用线性 ease 或 ease-in-out（无弹性感）
-
-## 必须遵守
+## 实现要点
 
 - 使用超大圆角 rounded-3xl 或 rounded-full
 - 组合内阴影和外阴影创造立体感
@@ -52,7 +39,7 @@ Claymorphism（粘土拟态）是一种模拟粘土或橡皮泥质感的 UI 设�
 - 使用弹簧缓动 ease-[cubic-bezier(0.34,1.56,0.64,1)] duration-300
 - 按压时加深内阴影、减小外阴影，模拟凹陷
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Squishy Physics: 点击时（:active）使用 Squash & Stretch 形变——active:scale-x-105 active:scale-y-90，模拟粘土被按压变形。
 - Deep Impression: 按下时大幅增加内阴影（inset shadow 从 4px 升至 8px），同时减小外阴影，模拟手指将粘土按凹进去。
@@ -81,34 +68,11 @@ shadow-[2px_2px_4px_rgba(0,0,0,0.05),inset_8px_8px_16px_rgba(0,0,0,0.15),inset_-
 
 ## 自检
 
-每次生成代码后检查：
 1. 圆角足够大（至少 rounded-2xl）
 2. 有内外阴影组合
 3. 使用柔和的渐变色
 4. 按压时有 scale-x-105 scale-y-90 形变
 5. 使用弹簧缓动而非线性缓动
-
-## 必须遵循（Do）
-
-- 使用超大圆角 rounded-3xl 或 rounded-full
-- 组合内阴影和外阴影创造立体感
-- 使用柔和的糖果色系配色
-- 添加微妙的渐变背景模拟光照
-- 保持元素之间足够的间距
-- 使用圆润的图标和字体
-- 按下时使用 Squash & Stretch：active:scale-x-105 active:scale-y-90
-- 使用弹簧缓动 ease-[cubic-bezier(0.34,1.56,0.64,1)] duration-300
-- 按压时加深内阴影、减小外阴影，模拟凹陷
-
-## 绝对禁止（Don't）
-
-- 禁止使用尖锐的直角 rounded-none
-- 禁止使用硬边缘阴影 shadow-[Xpx_Xpx_0px]
-- 禁止使用高对比度的深色配色
-- 禁止使用过于复杂的渐变
-- 禁止元素过于拥挤
-- 禁止使用单纯的 translate-y 代替真实的形变物理
-- 禁止使用线性 ease 或 ease-in-out（无弹性感）
 
 ## 完整 Design Tokens
 

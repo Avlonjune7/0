@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: modern
 - **关键词**: particles、network、connections、floating、tech、nodes、constellation
 
-## 定位与设计哲学
+## 适用场景与特征
 
 深色科技背景上漂浮的粒子网络，以连线、脉冲和轨迹营造数据流动感。适合科技公司、数据可视化、创意作品集。
-
-> A floating particle network on deep dark tech backgrounds, using connection lines, pulses, and trails to create a sense of data flow. Ideal for tech companies, data visualization, and creative portfolios.
 
 A living network of floating particles and connection lines creates a sense of data flowing through space — tech-forward yet organic and mesmerizing.
 
@@ -19,12 +17,7 @@ Core principles:
 - Foreground content stays clean, readable, and unobstructed
 - Cool-toned accents (blue, teal, violet) reinforce the tech atmosphere
 
-## 官方设计系统完整规范（aiRules）
-
-STYLE: Particle System
-TYPE: Deep dark tech aesthetic with floating particle network
-
-## 必须遵守
+## 实现要点
 
 - Use deep dark backgrounds (blue-black #0a0e1a or #0f1419)
 - Add floating particle elements as background decoration
@@ -37,7 +30,7 @@ TYPE: Deep dark tech aesthetic with floating particle network
 - 阴影保持低不透明度大范围扩散，营造星云式幽灵光晕
 - 前景组件响应要快（duration-150~200），与背景慢速粒子形成反差
 
-## 绝对禁止
+## 注意事项
 
 - Don't let particles obscure content readability
 - Don't use warm or earthy colors for primary palette
@@ -62,35 +55,11 @@ PARTICLE LAYER:
 - Slow random drift animation
 - Connection lines at very low opacity
 
-## Animation & Interaction Rules
+## 动效与交互示例
 - Node Excitation: hover 时用细边框高光和角落微亮点表现节点激活与能量注入。
 - Nebula Glow: 阴影采用低不透明度大范围蓝青扩散，避免厚重实体阴影。
 - Quantum Snap: 前景控件交互用 duration-150~200，保持精确快速反馈。
 - Text Illumination: 卡片 hover 时次要文本可从 white/50 提升到 white/70 或亮蓝色。
-
-## 必须遵循（Do）
-
-- Use deep dark backgrounds (blue-black #0a0e1a or #0f1419)
-- Add floating particle elements as background decoration
-- Show connection lines between nearby particles at low opacity
-- Keep foreground content clean and highly readable
-- Use cool-toned accent colors (blue, teal, violet)
-- Apply subtle glow effects to particles and key UI elements
-- Use backdrop-blur for glass-like card surfaces
-- Hover 时强化节点激活感（角落亮点、细边框高光、局部电流光）
-- 阴影保持低不透明度大范围扩散，营造星云式幽灵光晕
-- 前景组件响应要快（duration-150~200），与背景慢速粒子形成反差
-
-## 绝对禁止（Don't）
-
-- Don't let particles obscure content readability
-- Don't use warm or earthy colors for primary palette
-- Don't use heavy borders or thick outlines
-- Don't use patterns that compete with particle animation
-- Don't use light backgrounds
-- Don't use conventional box shadows (use glow effects instead)
-- Don't let hover glow become solid opaque blocks (must stay airy and translucent)
-- Don't apply long bouncy easing to controls (particle UI should feel precise)
 
 ## 完整 Design Tokens
 

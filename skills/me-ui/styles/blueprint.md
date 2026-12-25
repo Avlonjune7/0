@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: minimal
 - **关键词**: 蓝图、工程、技术、图纸、网格、标注、坐标
 
-## 定位与设计哲学
+## 适用场景与特征
 
 工程蓝图与技术图纸风格，蓝底白线、网格坐标、标注线和尺寸标记。适合建筑、工程、科技和教育领域。
-
-> Engineering blueprint and technical drawing style with white lines on blue, grid coordinates, annotation lines, and dimension markers. Ideal for architecture, engineering, tech, and education.
 
 Blueprint（工程蓝图）的设计灵感来自传统的氰版蓝图印刷工艺和现代工程制图。蓝色底色上的白色线条是其最具标志性的视觉特征，网格系统、标注线和尺寸标记赋予界面精确、专业、可信赖的气质。
 
@@ -22,12 +20,7 @@ Blueprint（工程蓝图）的设计灵感来自传统的氰版蓝图印刷工�
 
 适合场景：建筑设计事务所、工程咨询公司、科技产品发布页、教育机构、技术文档网站。
 
-## 官方设计系统完整规范（aiRules）
-
-STYLE: Blueprint
-TYPE: Engineering technical drawing interface
-
-## 必须遵守
+## 实现要点
 
 - 背景使用蓝图蓝 bg-[#1e3a5f] 搭配网格线背景效果
 - 文字和线条使用白色 text-white 或浅蓝色 text-[#a0c4e8]
@@ -38,15 +31,15 @@ TYPE: Engineering technical drawing interface
 - 添加网格背景 bg-[linear-gradient(rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.05)_1px,transparent_1px)]
 - 使用虚线元素 border-dashed 模拟辅助线
 
-## 绝对禁止
+## 注意事项
 
-- 禁止使用暖色调背景
-- 禁止使用圆润、柔和的设计元素
-- 禁止使用渐变色填充（线条和填充应为纯色）
-- 禁止使用发光效果或霓虹阴影
-- 禁止使用衬线字体或手写体
-- 禁止使用大面积的彩色色块
-- 禁止使用圆角过大的元素 rounded-2xl rounded-3xl
+- 避免使用暖色调背景
+- 避免使用圆润、柔和的设计元素
+- 避免使用渐变色填充（线条和填充应为纯色）
+- 避免使用发光效果或霓虹阴影
+- 避免使用衬线字体或手写体
+- 避免使用大面积的彩色色块
+- 避免使用圆角过大的元素 rounded-2xl rounded-3xl
 
 COLOR RULES:
 - White line: #ffffff (primary elements)
@@ -65,27 +58,6 @@ Animation & Interaction Rules:
 - Crosshair Reveals: 悬停可交互元素时，使用 `before`/`after` 或角落标记浮现十字准星与对位提示。
 - Blueprint Highlight: 默认以蓝白为主，`active` 或确认态可短暂点亮工程橙 `#ff6b35`，但不能长时间占据主视觉。
 - Grid Interaction: 容器 hover 可轻微提高网格线可见度（白线到浅蓝线），仅作为测量反馈，不做情绪化动画。
-
-## 必须遵循（Do）
-
-- 背景使用蓝图蓝 bg-[#1e3a5f] 搭配网格线背景效果
-- 文字和线条使用白色 text-white 或浅蓝色 text-[#a0c4e8]
-- 使用等宽字体 font-mono 增强技术制图感
-- 边框使用白色/浅蓝色细线 border border-white/30
-- 标注元素使用橙色 text-[#ff6b35] 作为高亮标记
-- 卡片使用半透明背景 bg-[#1e3a5f]/60 backdrop-blur-sm
-- 添加网格背景 bg-[linear-gradient(rgba(255,255,255,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.05)_1px,transparent_1px)]
-- 使用虚线元素 border-dashed 模拟辅助线
-
-## 绝对禁止（Don't）
-
-- 禁止使用暖色调背景
-- 禁止使用圆润、柔和的设计元素
-- 禁止使用渐变色填充（线条和填充应为纯色）
-- 禁止使用发光效果或霓虹阴影
-- 禁止使用衬线字体或手写体
-- 禁止使用大面积的彩色色块
-- 禁止使用圆角过大的元素 rounded-2xl rounded-3xl
 
 ## 完整 Design Tokens
 

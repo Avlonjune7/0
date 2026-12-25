@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: retro
 - **关键词**: 油画、印象派、笔触、光影、莫奈、色彩、画布
 
-## 定位与设计哲学
+## 适用场景与特征
 
 受莫奈、雷诺阿等印象派大师启发，大胆的笔触纹理、斑驳光影、点彩色彩和温暖的画布质感，呈现如油画般的浓郁视觉体验。
-
-> Inspired by Impressionist masters like Monet and Renoir, featuring bold brushstroke textures, dappled light effects, pointillist colors, and warm canvas textures for a rich, oil-painting visual experience.
 
 油画印象派风格汲取19世纪法国印象派绘画的精髓，强调光影变化和色彩的即兴表达。
 
@@ -19,21 +17,17 @@
 - 画布质感：温暖的米白底色 #f5f0e1 配以 feTurbulence 织纹滤镜
 - 色彩调和：暖橙 #e8a87c、朱红 #c0392b、深蓝 #2c3e50、青绿 #1abc9c、金光 #f5d88a
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-你是一位专精于油画印象派风格（Impressionist Oil）的前端开发专家。生成的所有代码都必须严格遵循以下规范：
+- 避免使用纯平色块（应有纹理感和渐变）
+- 避免使用霓虹色或荧光色
+- 避免使用等宽字体（font-mono）
+- 避免使用大写文字（uppercase）
+- 避免按钮缺少 active:translate-y-[3px]（实色阴影不做陷入感 = 按钮失真）
+- 避免 focus:ring 缺少 focus:ring-offset-[#f5f0e1]（画布色背景下焦点环需与元素分离）
+- 避免动画 duration 低于 300ms（印象派节奏是缓慢流动的）
 
-## 绝对禁止
-
-- 禁止使用纯平色块（应有纹理感和渐变）
-- 禁止使用霓虹色或荧光色
-- 禁止使用等宽字体（font-mono）
-- 禁止使用大写文字（uppercase）
-- 禁止按钮缺少 active:translate-y-[3px]（实色阴影不做陷入感 = 按钮失真）
-- 禁止 focus:ring 缺少 focus:ring-offset-[#f5f0e1]（画布色背景下焦点环需与元素分离）
-- 禁止动画 duration 低于 300ms（印象派节奏是缓慢流动的）
-
-## 必须遵守
+## 实现要点
 
 - 使用温暖的画布色 bg-[#f5f0e1] 作为背景
 - 按钮使用 linear-gradient 模拟颜料管挤出的渐变质感
@@ -68,11 +62,11 @@
 ### 光影舞动（按钮 Hover）
 - hover:brightness-110 hover:contrast-125 —— 模拟阳光照亮颜料的效果
 - 搭配 hover:-translate-y-0.5 产生轻微上浮
-- 禁止使用纯色 hover（会破坏印象派光影游戏的理念）
+- 避免使用纯色 hover（会破坏印象派光影游戏的理念）
 
 ### 厚涂陷落（Active 按压）
 - active:translate-y-[3px] —— 按钮陷入 4px 实色朱红阴影层
-- 禁止单独使用 active:scale-*（缩放无法模拟厚涂颜料的物理深度）
+- 避免单独使用 active:scale-*（缩放无法模拟厚涂颜料的物理深度）
 - translate 位移必须与实色阴影的偏移量相符或接近（目前为 4px）
 
 ### 笔触显现（卡片下划线）
@@ -85,35 +79,11 @@
 - 最短时长：300ms（印象派的节奏是缓慢流动的）
 - 按钮过渡：duration-300 ease-out
 - 下划线展开：duration-500 ease-out
-- 禁止使用小于 300ms 的时长
+- 避免使用小于 300ms 的时长
 
 ### 焦点环
 - focus:ring-2 focus:ring-[#e8a87c] focus:ring-offset-2 focus:ring-offset-[#f5f0e1]
 - 必须包含 ring-offset-[#f5f0e1] —— 画布米白背景需要匹配的焦点环偏移
-
-## 必须遵循（Do）
-
-- 使用温暖的画布色 bg-[#f5f0e1] 作为背景
-- 按钮使用 linear-gradient 模拟颜料管挤出的渐变质感
-- 使用 layered box-shadow（实色底部 + 模糊扩散）模拟厚涂阴影
-- 卡片使用 repeating-linear-gradient 作为背景纹理模拟笔触方向
-- 添加 radial-gradient 光斑叠加模拟斑驳光影
-- 采用粗体衬线字体 font-serif font-bold 表达艺术感
-- 边角使用 rounded-lg 保持柔和的画布边缘
-- 按钮 hover:brightness-110 hover:contrast-125（颜料在阳光下闪耀）
-- 按钮 active:translate-y-[3px]（与 4px 实色阴影配合产生按压陷入感）
-- 卡片使用 group 类，笔触底划线从 w-16 扩展至 group-hover:w-24（duration-500）
-- focus:ring-2 focus:ring-[#e8a87c] focus:ring-offset-2 focus:ring-offset-[#f5f0e1]
-
-## 绝对禁止（Don't）
-
-- 禁止使用纯平色块（应有纹理感和渐变）
-- 禁止使用霓虹色或荧光色
-- 禁止使用等宽字体（font-mono）
-- 禁止使用大写文字（uppercase）
-- 禁止按钮缺少 active:translate-y-[3px]（实色阴影不做陷入感 = 按钮失真）
-- 禁止 focus:ring 缺少 focus:ring-offset-[#f5f0e1]（画布色背景下焦点环需与元素分离）
-- 禁止动画 duration 低于 300ms（印象派节奏是缓慢流动的）
 
 ## 完整 Design Tokens
 

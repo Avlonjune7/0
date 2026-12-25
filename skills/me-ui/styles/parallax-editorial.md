@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 视差、杂志、编辑排版、景深、滚动、首字下沉
 
-## 定位与设计哲学
+## 适用场景与特征
 
 有物理纵深的杂志排版。暖纸底色上，前景文字与背景层以不同速率滚动，制造真实的层叠景深；sticky 图文交错、章节编号、首字下沉，把长内容读成一场有节奏的翻页。
-
-> Editorial layout with physical depth. On warm paper, foreground and background scroll at different rates to build parallax; sticky interlock, chapter numbers and drop caps pace long-form like a magazine.
 
 视差杂志的信条：滚动是翻页，深度是版面的第四维。当前景与背景以不同速率移动，平面的网页第一次有了纸张的厚度——读者不是划过屏幕，而是穿过一叠正在错位滑动的版面。
 
@@ -26,23 +24,17 @@
 - 景深纪律：一屏最多 3 个视差速率层级，超过就浑浊
 - 响应式：移动端大幅削弱或关闭视差（性能 + 眩晕），保留排版与 sticky 结构
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-# 视差杂志（Parallax Editorial）设计系统
+- 避免在 scroll 事件里直接改 top / margin / height（触发重排卡顿）——视差只用 transform
+- 避免一屏超过 3 个视差速率层级（景深浑浊）
+- 避免让视差压过可读性：正文永远不做视差主体，测度不超 75 字符
+- 避免移动端保留强视差（性能差 + 眩晕），应削弱或关闭
+- 避免多个强调色，禁止把砖红铺成大面积底色
+- 保留 prefers-reduced-motion 降级
+- 避免用冷色/纯白背景（失去暖纸质感）
 
-你是一个专精视差杂志（Parallax Editorial）风格的前端开发专家，生成的所有代码都必须严格遵循以下规范。
-
-## 绝对禁止
-
-- 禁止在 scroll 事件里直接改 top / margin / height（触发重排卡顿）——视差只用 transform
-- 禁止一屏超过 3 个视差速率层级（景深浑浊）
-- 禁止让视差压过可读性：正文永远不做视差主体，测度不超 75 字符
-- 禁止移动端保留强视差（性能差 + 眩晕），应削弱或关闭
-- 禁止多个强调色，禁止把砖红铺成大面积底色
-- 禁止省略 prefers-reduced-motion 降级
-- 禁止用冷色/纯白背景（失去暖纸质感）
-
-## 必须遵守
+## 实现要点
 
 - 暖纸底色 #F5F0E6，正文近黑墨 #1A1712，营造印刷纸感
 - 衬线展示字体做大标题（如 Fraunces / Playfair），无衬线或同族做正文
@@ -62,7 +54,7 @@
 
 ---
 
-## 绝对禁止
+## 细节检查
 
 | 模式 | 原因 |
 |---------|--------|
@@ -74,7 +66,7 @@
 | 冷色调或纯白背景 | 会破坏暖纸质感 |
 | 缺少 prefers-reduced-motion 降级 | 无障碍体验没有商量余地 |
 
-## 必须遵守
+## 实现细节
 
 ### 纸面与油墨
 - 背景 #F5F0E6（暖纸色），深纸色 #EBE3D3
@@ -145,28 +137,6 @@ gsap.utils.toArray("[data-parallax]").forEach((el) => {
 - [ ] 有 sticky 图文交错
 - [ ] 有 prefers-reduced-motion 归零降级
 - [ ] 移动端削弱或关闭了视差
-
-## 必须遵循（Do）
-
-- 暖纸底色 #F5F0E6，正文近黑墨 #1A1712，营造印刷纸感
-- 衬线展示字体做大标题（如 Fraunces / Playfair），无衬线或同族做正文
-- 视差层用 transform: translate3d(0, scrollProgress * rate, 0)，背景 rate 小、前景 rate 大
-- sticky 图文交错：position: sticky 钉住图像层，文字在侧栏继续滚动
-- 章节以大号衬线编号 + 顶部细横线分隔，建立杂志式结构
-- 首字下沉 drop cap：段落首字母 float、放大 3-4 行高、砖红 #B3401F
-- 正文测度控制在 65-75 字符/行，行高 1.6-1.75
-- 砖红 #B3401F 只用于首字、章节号、引文、链接；其余保持墨黑
-- 所有视差用 rAF 节流，写 prefers-reduced-motion 归零降级
-
-## 绝对禁止（Don't）
-
-- 禁止在 scroll 事件里直接改 top / margin / height（触发重排卡顿）——视差只用 transform
-- 禁止一屏超过 3 个视差速率层级（景深浑浊）
-- 禁止让视差压过可读性：正文永远不做视差主体，测度不超 75 字符
-- 禁止移动端保留强视差（性能差 + 眩晕），应削弱或关闭
-- 禁止多个强调色，禁止把砖红铺成大面积底色
-- 禁止省略 prefers-reduced-motion 降级
-- 禁止用冷色/纯白背景（失去暖纸质感）
 
 ## 完整 Design Tokens
 

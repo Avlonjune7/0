@@ -521,15 +521,12 @@ Avatar photos use `{rounded.full}` (perfect circles) at 36px or 40px. Product UI
 - Avatar photos crop to circles at every breakpoint.
 - Hero app-mockup card scales proportionally on mobile — the calendar grid stays legible.
 
-## Iteration Guide
+## Design notes
 
-1. Focus on ONE component at a time. Reference its YAML key directly (`{component.feature-card}`, `{component.pricing-tier-card-featured}`).
-2. Variants of an existing component (`-active`, `-disabled`, `-focused`) live as separate entries in `components:`.
-3. Use `{token.refs}` everywhere — never inline hex.
-4. Never document hover. Default and Active/Pressed states only.
-5. Display headlines stay Cal Sans 600 with negative letter-spacing. Body stays Inter 400. The trinity does not blur.
-6. The dark footer is the only dark surface on most pages. Don't add other dark cards casually.
-7. When in doubt about emphasis: bigger Cal Sans before bolder Cal Sans.
+- These examples omit hover states.
+- Display headlines stay Cal Sans 600 with negative letter-spacing. Body stays Inter 400. The trinity does not blur.
+- The dark footer is the only dark surface on most pages. Don't add other dark cards casually.
+- When in doubt about emphasis: bigger Cal Sans before bolder Cal Sans.
 
 ## Known Gaps
 

@@ -3,12 +3,11 @@
 - **Slug**: `soft-ui`
 - **类型**: visual · **分类**: modern
 - **关键词**: 柔和、圆润、友好、消费类、App、社交、生活服务
+- **排版**: [本风格间距与字号](#完整-design-tokens) · [窄屏与触控示例](../references/workflow.md#通用排版示例)
 
-## 定位与设计哲学
+## 适用场景与特征
 
 温和友好的界面风格，柔和的阴影、圆润的边角、低饱和度的配色。适合消费类应用、社交产品、生活服务类 App。
-
-> Gentle and friendly interface style with soft shadows, rounded corners, and low-saturation colors. Ideal for consumer apps, social products, and lifestyle service apps.
 
 Soft UI 设计风格强调友好、亲和、舒适的视觉体验，让用户感到放松和愉悦。
 
@@ -18,19 +17,7 @@ Soft UI 设计风格强调友好、亲和、舒适的视觉体验，让用户感
 - 触感设计：让界面元素看起来可以触摸
 - 情感连接：通过设计传达温暖和关怀
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
-
-## 官方设计系统完整规范（aiRules）
-
-STYLE: Soft UI
-TYPE: Friendly, approachable interface design
-
-## 必须遵守
+## 实现要点
 
 - 使用 rounded-2xl 或 rounded-3xl 作为主要圆角
 - 使用 shadow-lg 或 shadow-xl 配合透明度 shadow-[accent]/20
@@ -40,14 +27,14 @@ TYPE: Friendly, approachable interface design
 - 卡片间使用 gap-6 或 gap-8 的宽松间距
 - 图标使用圆形背景 rounded-full bg-[color]/10
 
-## 绝对禁止
+## 注意事项
 
-- 禁止使用尖锐边角 rounded-none
-- 禁止使用纯黑色 #000000
-- 禁止使用高饱和度的纯色
-- 禁止使用硬边框 border-black
-- 禁止使用硬阴影（无模糊的阴影）
-- 禁止元素间距过于紧凑
+- 避免使用尖锐边角 rounded-none
+- 避免使用纯黑色 #000000
+- 避免使用高饱和度的纯色
+- 避免使用硬边框 border-black
+- 避免使用硬阴影（无模糊的阴影）
+- 避免元素间距过于紧凑
 
 COLOR RULES:
 - Primary: Indigo/Purple tones (indigo-500)
@@ -60,52 +47,12 @@ SPACING:
 - Section padding: py-16 md:py-24
 - Gap: gap-6 md:gap-8
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Cloud Float: hover 以上浮加阴影扩散为主，阴影保持彩色且柔和，避免脏灰硬影。
 - Pillow Press: active 状态用轻微缩放和内阴影，呈现按入枕面的柔软反馈。
 - Friendly Viscosity: 交互节奏推荐 duration-300 和 ease-in-out，避免突兀速度变化。
 - Halo Focus: 表单 focus 使用大半径低不透明度 ring 与柔光阴影，不依赖硬边框。
-
-## Layout & Spacing
-- Section padding: py-16 md:py-24
-- Card padding: p-6 md:p-8
-- Gap between cards: gap-6 md:gap-8
-- Max content width: max-w-6xl mx-auto
-
-## Responsive Design
-- Mobile-first approach with Tailwind breakpoints
-- Stack elements vertically on mobile (flex-col), row on desktop (md:flex-row)
-- Reduce font sizes on mobile: text-3xl md:text-5xl for headings
-- Touch-friendly targets: min 44px for interactive elements
-
-## Self-Check Verification
-After generating code, verify:
-1. All interactive elements have hover/focus/active states
-2. Color contrast meets WCAG 2.1 AA (4.5:1 for text)
-3. Layout is responsive across breakpoints
-4. Typography hierarchy is clear (h1 > h2 > h3 > body)
-5. Spacing is consistent using the defined scale
-6. All animations respect prefers-reduced-motion
-
-## 必须遵循（Do）
-
-- 使用 rounded-2xl 或 rounded-3xl 作为主要圆角
-- 使用 shadow-lg 或 shadow-xl 配合透明度 shadow-[accent]/20
-- 背景使用浅色调 bg-slate-50, bg-gray-50
-- 使用低饱和度的主色调
-- 按钮使用 hover:shadow-xl hover:-translate-y-0.5 的悬浮效果
-- 卡片间使用 gap-6 或 gap-8 的宽松间距
-- 图标使用圆形背景 rounded-full bg-[color]/10
-
-## 绝对禁止（Don't）
-
-- 禁止使用尖锐边角 rounded-none
-- 禁止使用纯黑色 #000000
-- 禁止使用高饱和度的纯色
-- 禁止使用硬边框 border-black
-- 禁止使用硬阴影（无模糊的阴影）
-- 禁止元素间距过于紧凑
 
 ## 完整 Design Tokens
 

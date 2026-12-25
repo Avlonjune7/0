@@ -511,16 +511,13 @@ The radius vocabulary is **sharp by default**. Sharp 0px corners are the brand b
 - Feature card grid: 4-up → 3-up → 2-up → 1-up.
 - F1 driver cards: 2-up at desktop, 1-up at mobile.
 
-## Iteration Guide
+## Design notes
 
-1. Focus on a single component at a time.
-2. CTAs default to `{rounded.none}` (0px sharp). Cards use `{rounded.none}` too. Pill is reserved for badges.
-3. Variants live as separate entries inside `components:`.
-4. Use `{token.refs}` everywhere — never inline hex.
-5. Hover state never documented.
-6. FerrariSans 500 for display, 400/700 for body. Uppercase + tracking on CTAs and nav.
-7. Rosso Corsa stays scarce — primary CTAs, Cavallino, race-position highlights only.
-8. Use the explicit 8px named spacing ladder.
+- CTAs default to `{rounded.none}` (0px sharp). Cards use `{rounded.none}` too. Pill is reserved for badges.
+- These examples omit hover states.
+- FerrariSans 500 for display, 400/700 for body. Uppercase + tracking on CTAs and nav.
+- Rosso Corsa stays scarce — primary CTAs, Cavallino, race-position highlights only.
+- Use the explicit 8px named spacing ladder.
 
 ## Known Gaps
 

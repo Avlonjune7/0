@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: minimal
 - **关键词**: 学术、论文、LaTeX、排版、定理环境、编号公式、booktabs、参考文献
 
-## 定位与设计哲学
+## 适用场景与特征
 
 把 LaTeX 学术论文的排版语言搬到网页：Computer Modern 字感、居中标题与 Abstract、层级编号小节、定理环境、编号公式、booktabs 表格与悬挂缩进参考文献。适合研究主页、课程讲义与学术型作品集。
-
-> The typographic language of LaTeX academic papers, brought to the web: Computer Modern feel, centered title and abstract, hierarchically numbered sections, theorem environments, numbered equations, booktabs tables, and hanging-indent references. Built for research homepages, lecture notes, and scholarly portfolios.
 
 LaTeX Paper（论文排版风）把学术论文的排版系统当作一种视觉语言：一切都有编号，一切都可引用。秩序感本身就是学术可信度的外观。
 
@@ -25,20 +23,20 @@ LaTeX Paper（论文排版风）把学术论文的排版系统当作一种视觉
 - 悬挂缩进参考文献：[1] 标号突出于左侧，第二行起对齐正文
 - 页面即纸张：窄栏（65ch 左右）、充足行距、页码感页脚，读起来像一份可打印的 PDF
 
-## 官方设计系统完整规范（aiRules）
+## 实现参考
 
-你是一位 LaTeX Paper 风格设计专家。所有内容都要编号，并且都可以引用。
+所有内容编号，可交叉引用。
 
-## 绝对禁止
+## 注意事项
 
-- 禁止表格出现竖线或斑马纹底色——booktabs 只允许横线
-- 禁止彩色大按钮和渐变——操作元素只能是墨黑实底、细边框或 hyperref 蓝链接
-- 禁止正文使用无衬线字体——sans 破坏论文字感，代码请用等宽
-- 禁止圆角——一律 rounded-none，纸上没有圆角
-- 禁止阴影 shadow-*——纸张是平的，层次靠横线与留白
-- 禁止装饰性图形、emoji、插画——图形只能以带编号图注的 Figure 形式出现
+- 避免表格出现竖线或斑马纹底色——booktabs 只允许横线
+- 避免彩色大按钮和渐变——操作元素只能是墨黑实底、细边框或 hyperref 蓝链接
+- 避免正文使用无衬线字体——sans 破坏论文字感，代码请用等宽
+- 避免圆角——一律 rounded-none，纸上没有圆角
+- 避免阴影 shadow-*——纸张是平的，层次靠横线与留白
+- 避免装饰性图形、emoji、插画——图形只能以带编号图注的 Figure 形式出现
 
-## 必须遵守
+## 实现要点
 
 - 全文使用衬线字体 font-serif，标题加 tracking-tight 模拟 Computer Modern 字感
 - 文档头部居中：标题 text-3xl md:text-4xl、作者行 text-sm、日期 italic，依次垂直排列
@@ -90,28 +88,6 @@ LaTeX Paper（论文排版风）把学术论文的排版系统当作一种视觉
 3. 所有转角是否为直角，所有表面是否平整无阴影？
 4. 表格是否只使用横线？
 5. 页面读起来是否像一份适合打印的 PDF？
-
-## 必须遵循（Do）
-
-- 全文使用衬线字体 font-serif，标题加 tracking-tight 模拟 Computer Modern 字感
-- 文档头部居中：标题 text-3xl md:text-4xl、作者行 text-sm、日期 italic，依次垂直排列
-- Abstract 使用两侧缩进窄块 max-w-xl mx-auto px-8，顶部居中小标题 font-bold text-sm
-- 小节标题使用层级编号：1 / 1.1 / 1.2，编号与标题之间留双空格感 gap-3
-- 定理环境使用浅底 bg-[#F5F5F0] 或左线 border-l-2 border-[#111111]，标签粗体 + 正文斜体
-- 公式独立成行居中，右侧放 (n) 编号：flex justify-between 或 relative + absolute right-0
-- 表格使用 booktabs 三线表：border-t-2 border-b-2 border-[#111111] 粗线 + 表头下 border-b 细线
-- 链接与交叉引用统一 hyperref 蓝 text-[#0B5394]，hover 加下划线
-- 参考文献使用悬挂缩进：pl-8 -indent-8 或 grid grid-cols-[2rem_1fr]，[n] 标号在左
-- 正文栏宽控制在 max-w-2xl 或 max-w-3xl，行距 leading-relaxed
-
-## 绝对禁止（Don't）
-
-- 禁止表格出现竖线或斑马纹底色——booktabs 只允许横线
-- 禁止彩色大按钮和渐变——操作元素只能是墨黑实底、细边框或 hyperref 蓝链接
-- 禁止正文使用无衬线字体——sans 破坏论文字感，代码请用等宽
-- 禁止圆角——一律 rounded-none，纸上没有圆角
-- 禁止阴影 shadow-*——纸张是平的，层次靠横线与留白
-- 禁止装饰性图形、emoji、插画——图形只能以带编号图注的 Figure 形式出现
 
 ## 完整 Design Tokens
 

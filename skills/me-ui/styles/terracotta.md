@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: minimal
 - **关键词**: 赤陶、大地色、地中海、暖调、手工、陶土、自然、温暖
 
-## 定位与设计哲学
+## 适用场景与特征
 
 地中海赤陶与暖色大地的设计风格，温暖的陶土色调、粗糙手工质感和自然纹理。适合生活方式品牌、餐饮、旅行和手工艺品展示。
-
-> A Mediterranean terracotta and warm earth design style with warm clay tones, rough handcrafted textures, and natural patterns. Ideal for lifestyle brands, dining, travel, and artisan product showcases.
 
 赤陶暖调（Terracotta）源自地中海沿岸数千年的陶艺传统，将烧制泥土的温暖色泽融入数字设计。
 
@@ -19,16 +17,8 @@
 - 生命气息：橄榄绿（#8b9d77）作为植物色彩点缀，赋予设计生机
 - 朴素之美：拒绝过度装饰，让材质与色彩本身说话
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 实现参考
 
-## 官方设计系统完整规范（aiRules）
-
-You are designing in Terracotta style inspired by Mediterranean clay craftsmanship.
 - Use warm earth tones: cream #faf5ef, terracotta #b5654a, sand #d4a373, earth #7a6350
 - Accent with olive green #8b9d77 for natural vitality
 - Rounded corners (rounded-lg, rounded-xl) to evoke handcrafted ceramics
@@ -39,15 +29,15 @@ You are designing in Terracotta style inspired by Mediterranean clay craftsmansh
 - Font weights: medium and semibold for headings, regular for body
 - Think sun-baked clay, olive groves, and warm Mediterranean light
 
-## 绝对禁止
+## 注意事项
 
-- 禁止使用冷色调如蓝色、紫色 bg-blue-* bg-purple-*
-- 禁止使用霓虹色或高饱和度荧光色
-- 禁止使用厚重的纯黑色 text-black bg-black
-- 禁止使用 bounce/spring 等轻飘弹性动画
-- 禁止使用刺眼的冷色 focus ring
+- 避免使用冷色调如蓝色、紫色 bg-blue-* bg-purple-*
+- 避免使用霓虹色或高饱和度荧光色
+- 避免使用厚重的纯黑色 text-black bg-black
+- 避免使用 bounce/spring 等轻飘弹性动画
+- 避免使用刺眼的冷色 focus ring
 
-## 必须遵守
+## 实现要点
 
 - 使用温暖的奶油色背景 bg-[#faf5ef]
 - 用赤陶色作为主要强调色 text-[#b5654a]
@@ -59,32 +49,12 @@ You are designing in Terracotta style inspired by Mediterranean clay craftsmansh
 - 点击反馈使用下沉压印（active:translate-y）而非弹性缩放
 - 表单焦点边框使用赤陶或橄榄绿，避免冷色高亮外圈
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Sun-Baked Glow: 悬停时使用暖色光晕与背景加深，模拟陶土被阳光加热后的温润光感。
 - Clay Press: active 禁止弹性缩放，使用 translate-y 与 inset shadow 呈现坚硬材质下压阻力。
 - Handcrafted Slowness: 交互使用 duration-300 ease-out，避免现代感过强的弹跳反馈。
 - Earthy Focus: 表单 focus 以赤陶或橄榄绿边框强化状态，避免刺眼蓝色外圈。
-
-## 必须遵循（Do）
-
-- 使用温暖的奶油色背景 bg-[#faf5ef]
-- 用赤陶色作为主要强调色 text-[#b5654a]
-- 圆润的边角营造手工质感 rounded-lg rounded-xl
-- 温暖柔和的阴影 shadow-md shadow-[#b5654a]/10
-- 自然舒适的间距 py-20 px-6
-- 使用大地色系的渐变层次 #d4a373 #7a6350
-- 交互加入暖色光晕和稳重过渡，模拟日晒陶土的温热触感
-- 点击反馈使用下沉压印（active:translate-y）而非弹性缩放
-- 表单焦点边框使用赤陶或橄榄绿，避免冷色高亮外圈
-
-## 绝对禁止（Don't）
-
-- 禁止使用冷色调如蓝色、紫色 bg-blue-* bg-purple-*
-- 禁止使用霓虹色或高饱和度荧光色
-- 禁止使用厚重的纯黑色 text-black bg-black
-- 禁止使用 bounce/spring 等轻飘弹性动画
-- 禁止使用刺眼的冷色 focus ring
 
 ## 完整 Design Tokens
 

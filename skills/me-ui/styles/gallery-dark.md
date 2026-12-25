@@ -4,13 +4,9 @@
 - **类型**: visual · **分类**: minimal
 - **关键词**: 摄影、画廊、暗色、作品集、全出血、大图、极简、视觉艺术家
 
-## 定位与设计哲学
+## 适用场景与特征
 
-暗色调摄影画廊作品集风格：近黑背景让全出血图片成为绝对主角，温琥珀色点缀无信息，超轻极简排版安静退后。适合摄影师、电影人、视觉艺术家的作品展示。
-
-> A dark photography gallery portfolio: near-black canvases let full-bleed images command absolute attention; warm amber accents highlight metadata and captions while ultra-light typography retreats into the background. For photographers, filmmakers, and visual artists whose work speaks louder than chrome.
-
-暗色画廊风是"减法即策展"的设计实践——拿掉一切与作品争抢注意力的元素，只留下承载观看的框架。
+适合摄影师、电影人和视觉艺术家的作品集。近黑背景衬托全出血图片，暖琥珀色突出作品信息和图注，轻量排版减少干扰。
 
 核心理念：
 - 暗场即画框：#0A0A0A 近黑背景不是"深色模式"，而是实体画廊的暗场空间——让每一张照片从黑暗中浮现，像展厅里被聚光灯照亮的作品
@@ -28,19 +24,15 @@
 
 这就是暗色画廊风：不是"深色版极简"，而是"实体画廊体验的数字化"——把展厅的仪式感、暗场的沉浸感、展签的克制感，忠实翻译成像素。
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-你是一位暗色画廊风（Dark Gallery）设计专家。这种风格将高端实体画廊的体验数字化：暗场沉浸感、全出血图片优先、温琥珀色信息层、超轻极简排版。
+- 避免使用彩色阴影（shadow-lg shadow-2xl）与渐变背景（bg-gradient-*）——破坏暗场纯净度
+- 避免亮色背景（bg-white bg-gray-50 bg-gray-100）——打破暗场沉浸感
+- 避免彩色或明亮的分隔线：所有分隔线使用 border-[#2A2A2A] hairline 极细
+- 避免衬线字体（font-serif）与粗重字重（font-bold font-semibold）——保持当代无衬线与轻量化
+- 避免在图片周围添加 padding 或边框——图片必须全出血
 
-## 绝对禁止
-
-- 禁止使用彩色阴影（shadow-lg shadow-2xl）与渐变背景（bg-gradient-*）——破坏暗场纯净度
-- 禁止亮色背景（bg-white bg-gray-50 bg-gray-100）——打破暗场沉浸感
-- 禁止彩色或明亮的分隔线：所有分隔线使用 border-[#2A2A2A] hairline 极细
-- 禁止衬线字体（font-serif）与粗重字重（font-bold font-semibold）——保持当代无衬线与轻量化
-- 禁止在图片周围添加 padding 或边框——图片必须全出血
-
-## 必须遵守
+## 实现要点
 
 - 全出血图片：在容器上用 overflow-hidden、图片上用 object-cover w-full h-full，容器 padding-0
 - 背景使用 bg-[#0A0A0A]，卡片与侧面板使用 bg-[#1A1A1A]，分隔线使用 border-[#2A2A2A]
@@ -51,7 +43,7 @@
 - 页面导航使用 px-6 md:px-8 py-4 md:py-5 border-b border-[#2A2A2A]，链接使用 text-[11px] uppercase tracking-[0.15em] font-light
 - 输入框使用 bg-[#0A0A0A] border-[#2A2A2A] focus:border-[#C4956A] focus:ring-1 focus:ring-[#C4956A]/30 rounded-sm
 
-## 绝对规则
+## 细节约定
 - 背景：主色 bg-[#0A0A0A]；次级容器 bg-[#1A1A1A]；可交互元素 bg-[#2A2A2A] / border-[#2A2A2A]
 - 正文：font-sans font-light，颜色 text-white
 - 标题：font-light tracking-tight text-white，超大字重（text-4xl ~ text-7xl）
@@ -75,32 +67,13 @@
 - 桌面端（md+）：三列网格，hover 有微亮度变化（hover:opacity-90），lightbox 转场
 
 ## 自检清单
-生成代码后验证：
+
 1. 背景色不是白色或浅灰——必须是 #0A0A0A 系列
 2. 所有图片都是全出血（无 padding、无 border）
 3. 温琥珀色只出现在元信息上，不在正文或标题中
 4. 字体使用 font-sans font-light，没有 font-serif 或 font-bold
 5. 没有渐变、没有投影、没有大圆角
 6. 分隔线颜色是 #2A2A2A，不是亮灰或彩色
-
-## 必须遵循（Do）
-
-- 全出血图片：在容器上用 overflow-hidden、图片上用 object-cover w-full h-full，容器 padding-0
-- 背景使用 bg-[#0A0A0A]，卡片与侧面板使用 bg-[#1A1A1A]，分隔线使用 border-[#2A2A2A]
-- 元信息（日期、标签、地点、展签）使用 text-[#C4956A] text-[10px] uppercase tracking-[0.15em] font-light
-- 正文使用 font-sans font-light text-white，大标题使用 text-4xl md:text-6xl lg:text-7xl font-light tracking-tight
-- 卡片使用 border border-[#2A2A2A] rounded-sm，不加阴影不设投影
-- 作品缩略图网格使用 grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-6，hover:opacity-90 微亮度变化
-- 页面导航使用 px-6 md:px-8 py-4 md:py-5 border-b border-[#2A2A2A]，链接使用 text-[11px] uppercase tracking-[0.15em] font-light
-- 输入框使用 bg-[#0A0A0A] border-[#2A2A2A] focus:border-[#C4956A] focus:ring-1 focus:ring-[#C4956A]/30 rounded-sm
-
-## 绝对禁止（Don't）
-
-- 禁止使用彩色阴影（shadow-lg shadow-2xl）与渐变背景（bg-gradient-*）——破坏暗场纯净度
-- 禁止亮色背景（bg-white bg-gray-50 bg-gray-100）——打破暗场沉浸感
-- 禁止彩色或明亮的分隔线：所有分隔线使用 border-[#2A2A2A] hairline 极细
-- 禁止衬线字体（font-serif）与粗重字重（font-bold font-semibold）——保持当代无衬线与轻量化
-- 禁止在图片周围添加 padding 或边框——图片必须全出血
 
 ## 完整 Design Tokens
 

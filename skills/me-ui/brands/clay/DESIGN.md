@@ -521,15 +521,12 @@ The system uses no heavy shadows. Depth comes from the saturated color contrast 
 - Saturated feature cards retain their colored fill at every breakpoint.
 - Pricing tier cards collapse 4 → 2 → 1.
 
-## Iteration Guide
+## Design notes
 
-1. Focus on ONE component at a time. Reference its YAML key (`{component.feature-card-pink}`, `{component.pricing-tier-card-featured}`).
-2. Pick the right brand-color card for the feature: pink for outbound/sequencer, teal for enterprise/featured, lavender for AI-agent products, peach for general SaaS warmth, ochre for community / experts.
-3. Variants of an existing component (`-active`, `-disabled`) live as separate entries.
-4. Use `{token.refs}` everywhere — never inline hex.
-5. Never document hover.
-6. Display headlines stay Plain Black 500 with negative letter-spacing. Body stays Inter 400.
-7. The cream-throughout palette is a system contract — don't add a dark footer.
+- Pick the right brand-color card for the feature: pink for outbound/sequencer, teal for enterprise/featured, lavender for AI-agent products, peach for general SaaS warmth, ochre for community / experts.
+- These examples omit hover states.
+- Display headlines stay Plain Black 500 with negative letter-spacing. Body stays Inter 400.
+- The cream-throughout palette is a system contract — don't add a dark footer.
 
 ## Known Gaps
 

@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: minimal
 - **关键词**: 水墨、国画、留白、意境、东方、书法、文化、气韵
 
-## 定位与设计哲学
+## 适用场景与特征
 
 源自中国传统水墨画的设计风格，以墨色浓淡干湿变化营造空灵意境，大量留白表达'气韵生动'，适合文化品牌、茶道、书法和东方美学项目。
-
-> A design style rooted in traditional Chinese ink wash painting, creating ethereal moods through variations in ink density and moisture, with generous whitespace expressing 'vivid spirit resonance'. Ideal for cultural brands, tea ceremony, calligraphy, and Eastern aesthetics projects.
 
 水墨画风（Ink Wash）源自中国传统绘画的千年美学体系，以"墨分五色"诠释万象。
 
@@ -19,16 +17,8 @@
 - 以形写神：不求形似，但求神韵，超越表象触及本质
 - 气韵贯通：笔断意连，形散神聚，整体气韵一脉相承
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 实现参考
 
-## 官方设计系统完整规范（aiRules）
-
-You are designing in Ink Wash (Chinese ink painting) style.
 - Warm xuan-paper backgrounds: #f8f5f0, #f3efe8
 - Ink-black text color: #2c2c2c
 - Muted natural accents: moss green #6b7b6e, tea brown #a89279, sand #c4b9a8
@@ -40,15 +30,15 @@ You are designing in Ink Wash (Chinese ink painting) style.
 - Embrace generous emptiness -- whitespace IS the design
 - Think "ink on xuan paper" and "mountain mist landscape"
 
-## 绝对禁止
+## 注意事项
 
-- 禁止使用鲜艳饱和色彩，水墨以灰调为主
-- 禁止使用厚重阴影，破坏空灵意境
-- 禁止使用粗边框，水墨线条应如毛笔般纤细
-- 禁止使用装饰性动画和弹跳效果，保持静谧
-- 禁止 spring 或 bounce 交互曲线，避免机械弹性
+- 避免使用鲜艳饱和色彩，水墨以灰调为主
+- 避免使用厚重阴影，破坏空灵意境
+- 避免使用粗边框，水墨线条应如毛笔般纤细
+- 避免使用装饰性动画和弹跳效果，保持静谧
+- 避免 spring 或 bounce 交互曲线，避免机械弹性
 
-## 必须遵守
+## 实现要点
 
 - 使用宣纸色温暖背景 bg-[#f8f5f0]
 - 墨色为主要文字色 text-[#2c2c2c]
@@ -58,30 +48,12 @@ You are designing in Ink Wash (Chinese ink painting) style.
 - 缓慢过渡动画模拟墨色晕染 transition-all duration-700
 - 交互反馈以墨色渐深和边界渗透为主，避免明显位移动画
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Ink Bleed: 悬停时使用颜色渐深和微弱扩散阴影，模拟墨迹晕染，不做明显位移。
 - Calligraphic Press: active 状态优先使用深色内阴影，模拟落笔压纸，不使用机械缩放。
 - Flow of Qi: 交互节奏使用 duration-700 到 1000，配合 ease-in-out 保持空灵呼吸感。
 - Whispering Text: 文本可从低对比缓慢过渡到清晰墨色，避免跳变式强化。
-
-## 必须遵循（Do）
-
-- 使用宣纸色温暖背景 bg-[#f8f5f0]
-- 墨色为主要文字色 text-[#2c2c2c]
-- 慷慨的留白营造意境 py-32 px-8
-- 使用衬线字体呼应书法质感 font-serif
-- 水墨感的细边框分隔 border-[#2c2c2c]/20
-- 缓慢过渡动画模拟墨色晕染 transition-all duration-700
-- 交互反馈以墨色渐深和边界渗透为主，避免明显位移动画
-
-## 绝对禁止（Don't）
-
-- 禁止使用鲜艳饱和色彩，水墨以灰调为主
-- 禁止使用厚重阴影，破坏空灵意境
-- 禁止使用粗边框，水墨线条应如毛笔般纤细
-- 禁止使用装饰性动画和弹跳效果，保持静谧
-- 禁止 spring 或 bounce 交互曲线，避免机械弹性
 
 ## 完整 Design Tokens
 

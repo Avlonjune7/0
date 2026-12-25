@@ -518,16 +518,13 @@ The system uses **hairline-only depth**. No drop shadows, no elevation tiers. Ca
 - IDE mockup multi-pane collapses to a single primary pane preview on mobile.
 - Feature grid: 3-up → 2-up → 1-up.
 
-## Iteration Guide
+## Design notes
 
-1. Focus on a single component at a time.
-2. CTAs default to `{rounded.md}` (8px). Cards use `{rounded.lg}` (12px).
-3. Variants live as separate entries inside `components:`.
-4. Use `{token.refs}` everywhere — never inline hex.
-5. Hover state never documented.
-6. CursorGothic 400 for display, 400/500/600 for body. JetBrains Mono on every code surface.
-7. Cursor Orange stays scarce.
-8. Timeline pastels stay scoped to in-product agent visualizations.
+- CTAs default to `{rounded.md}` (8px). Cards use `{rounded.lg}` (12px).
+- These examples omit hover states.
+- CursorGothic 400 for display, 400/500/600 for body. JetBrains Mono on every code surface.
+- Cursor Orange stays scarce.
+- Timeline pastels stay scoped to in-product agent visualizations.
 
 ## Known Gaps
 

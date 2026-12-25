@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: minimal
 - **关键词**: Notion、文档、极简、清爽、工具、协作、笔记
 
-## 定位与设计哲学
+## 适用场景与特征
 
 极简清爽的文档工具风格，强调内容可读性和功能性，使用微妙的边框、柔和的悬停效果和清晰的文字层级。
-
-> A minimalist and clean document tool style emphasizing content readability and functionality, using subtle borders, gentle hover effects, and clear typographic hierarchy.
 
 Notion Style 是一种源于 Notion 应用的极简设计风格，强调内容的可读性和功能的直观性。通过微妙的视觉元素和清晰的层级结构，让用户专注于内容本身。
 
@@ -18,29 +16,18 @@ Notion Style 是一种源于 Notion 应用的极简设计风格，强调内容�
 - 微妙交互：悬停和点击反馈轻柔自然
 - 层级分明：通过字体大小和颜色区分信息层级
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用大圆角 rounded-2xl 或更大
+- 避免使用渐变背景
+- 避免使用重阴影
+- 避免使用过于鲜艳的颜色
+- 避免过度装饰
+- 避免任何 translate 或 scale 动画（破坏文档工具的阅读稳定性）
+- 避免 hover 时出现边框变化或阴影跳变（信噪比过高，干扰用户专注内容）
+- 避免按钮使用 hover:-translate-y-* 上浮效果（Notion 是平铺文档，无漂浮感）
 
-你是一个 Notion Style 设计风格的前端开发专家。生成的所有代码必须严格遵守以下约束：
-
-## 绝对禁止
-
-- 禁止使用大圆角 rounded-2xl 或更大
-- 禁止使用渐变背景
-- 禁止使用重阴影
-- 禁止使用过于鲜艳的颜色
-- 禁止过度装饰
-- 禁止任何 translate 或 scale 动画（破坏文档工具的阅读稳定性）
-- 禁止 hover 时出现边框变化或阴影跳变（信噪比过高，干扰用户专注内容）
-- 禁止按钮使用 hover:-translate-y-* 上浮效果（Notion 是平铺文档，无漂浮感）
-
-## 必须遵守
+## 实现要点
 
 - 使用 Notion 标志性的米色背景 #f7f6f3
 - 使用微妙的边框 border-gray-200
@@ -73,7 +60,7 @@ Notion Style 是一种源于 Notion 应用的极简设计风格，强调内容�
 - 选中: bg-[#e3e1db]（Micro-click，仅加深背景）
 - 聚焦: focus:ring-2 focus:ring-blue-500/30
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Ultimate Restraint: 严格禁止任何 translate 或 scale 动画，文档工具要求绝对的视觉稳定性。
 - Block Highlighting: hover 背景从 #f7f6f3 变为 #efedea（约 5% 亮度变化），transition-colors duration-150，信噪比刻意保持极低。
@@ -82,36 +69,10 @@ Notion Style 是一种源于 Notion 应用的极简设计风格，强调内容�
 
 ## 自检
 
-每次生成代码后检查：
 1. 没有使用渐变
 2. 圆角适中（rounded-md 或 rounded-lg）
 3. 阴影轻柔（shadow-sm 或 shadow-md）
 4. 整体感觉简洁清爽
-
-## 必须遵循（Do）
-
-- 使用 Notion 标志性的米色背景 #f7f6f3
-- 使用微妙的边框 border-gray-200
-- 悬停效果使用浅灰背景 hover:bg-gray-100
-- 保持清晰的文字层级
-- 使用系统字体栈确保可读性
-- 图标使用简洁的线性风格
-- 卡片使用 group 类，hover 时左侧拖拽手柄 ⋮⋮ 从 opacity-0 变为 opacity-100（Drag Handle Illusion，Notion 标志性 UX 模式）
-- 悬停背景仅从 #f7f6f3 变为 #efedea（Block Highlighting，极低信噪比反馈）
-- active 状态仅加深背景色至 #e3e1db，禁止任何位移或缩放（Micro-click，文档工具的克制触感）
-- 所有过渡 duration-150，保持效率工具的即时响应感
-- 按钮使用透明底色 bg-transparent，hover:bg-[#efedea] active:bg-[#e3e1db]（Ultimate Restraint，无浮起无缩放）
-
-## 绝对禁止（Don't）
-
-- 禁止使用大圆角 rounded-2xl 或更大
-- 禁止使用渐变背景
-- 禁止使用重阴影
-- 禁止使用过于鲜艳的颜色
-- 禁止过度装饰
-- 禁止任何 translate 或 scale 动画（破坏文档工具的阅读稳定性）
-- 禁止 hover 时出现边框变化或阴影跳变（信噪比过高，干扰用户专注内容）
-- 禁止按钮使用 hover:-translate-y-* 上浮效果（Notion 是平铺文档，无漂浮感）
 
 ## 完整 Design Tokens
 

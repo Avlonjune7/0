@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: generative、algorithmic、procedural、noise、particles、fractal、code art、creative coding、生成艺术、算法、程序化
 
-## 定位与设计哲学
+## 适用场景与特征
 
 算法驱动的程序化视觉美学，以数学函数、噪声纹理和参数化图形创造独特动态界面。适合创意编程、数据可视化、艺术项目。
-
-> Algorithm-driven procedural visual aesthetics using mathematical functions, noise textures, and parametric graphics to create unique dynamic interfaces. Ideal for creative coding, data visualization, and art projects.
 
 Generative Art 风格源自创意编码与算法美学，每一个视觉元素都由数学函数和程序化规则生成。
 
@@ -19,19 +17,7 @@ Generative Art 风格源自创意编码与算法美学，每一个视觉元素�
 - 代码即艺术：等宽字体、参数标签暗示底层的代码本质
 - 暗色画布：近黑背景让算法生成的色彩更加醒目
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
-
-## 官方设计系统完整规范（aiRules）
-
-STYLE: Generative Art
-TYPE: Algorithm-driven visual aesthetics
-
-## 必须遵守
+## 实现要点
 
 - 背景使用近黑色 bg-[#0a0a0a] 或 bg-neutral-950
 - 使用 HSL 旋转生成算法色板，以紫色 #7c3aed 为基准
@@ -43,16 +29,16 @@ TYPE: Algorithm-driven visual aesthetics
 - 交互元素使用紫色发光 shadow-[0_0_20px_rgba(124,58,237,0.4)]
 - 交互反馈保持线性精确（ease-linear + duration-200）
 
-## 绝对禁止
+## 注意事项
 
-- 禁止使用图片或光栅位图
-- 禁止使用传统 UI 模式（除非加入算法化改造）
-- 禁止使用静态、毫无生气的布局
-- 禁止使用超过 5 种颜色而没有算法依据
-- 禁止使用非程序化派生的装饰元素
-- 禁止使用浅色/白色背景
-- 禁止使用 serif 或 sans 字体（必须用 monospace）
-- 禁止使用 spring、bounce 等拟物弹性动效
+- 避免使用图片或光栅位图
+- 避免使用传统 UI 模式（除非加入算法化改造）
+- 避免使用静态、毫无生气的布局
+- 避免使用超过 5 种颜色而没有算法依据
+- 避免使用非程序化派生的装饰元素
+- 避免使用浅色/白色背景
+- 避免使用 serif 或 sans 字体（必须用 monospace）
+- 避免使用 spring、bounce 等拟物弹性动效
 
 COLOR RULES:
 - Primary: Violet (#7c3aed)
@@ -73,29 +59,6 @@ Animation & Interaction Rules:
 - Parameter Shifting: 悬停时可轻微调整字距与标记形态（如方点旋转），暗示 seed/参数变化，但避免过度花哨。
 - Exact Precision: 优先使用 `ease-linear` 与 `duration-200`，保持程序化、可预测的反馈节奏。
 - Mathematical Glow: 发光应以清晰几何边缘为主，避免过度雾化导致信息层级变糊。
-
-## 必须遵循（Do）
-
-- 背景使用近黑色 bg-[#0a0a0a] 或 bg-neutral-950
-- 使用 HSL 旋转生成算法色板，以紫色 #7c3aed 为基准
-- 所有文字使用 font-mono 等宽字体
-- 用 SVG 几何图案（圆、线、曲线网格）作为装饰背景
-- 展示参数元素：seed 值、坐标、迭代次数等
-- 使用数学缓动函数驱动动画
-- 卡片使用 bg-neutral-900/80 backdrop-blur 的暗色玻璃效果
-- 交互元素使用紫色发光 shadow-[0_0_20px_rgba(124,58,237,0.4)]
-- 交互反馈保持线性精确（ease-linear + duration-200）
-
-## 绝对禁止（Don't）
-
-- 禁止使用图片或光栅位图
-- 禁止使用传统 UI 模式（除非加入算法化改造）
-- 禁止使用静态、毫无生气的布局
-- 禁止使用超过 5 种颜色而没有算法依据
-- 禁止使用非程序化派生的装饰元素
-- 禁止使用浅色/白色背景
-- 禁止使用 serif 或 sans 字体（必须用 monospace）
-- 禁止使用 spring、bounce 等拟物弹性动效
 
 ## 完整 Design Tokens
 

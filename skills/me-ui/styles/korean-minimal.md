@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: minimal
 - **关键词**: 韩式、极简、K-beauty、留白、粉彩、克制、精致
 
-## 定位与设计哲学
+## 适用场景与特征
 
 韩国极简设计美学，受K-beauty和韩国建筑影响。柔和的粉彩色调、大量留白、精致的圆角和克制的装饰。
-
-> Korean minimalist design aesthetic influenced by K-beauty and Korean architecture. Soft pastel tones, generous whitespace, refined rounded corners, and restrained ornamentation.
 
 Korean Minimal（韩式极简）源自韩国当代设计美学中对"留白"与"克制"的深度追求，融合了K-beauty的柔和质感和韩国现代建筑的简洁线条。
 
@@ -22,20 +20,16 @@ Korean Minimal（韩式极简）源自韩国当代设计美学中对"留白"与"
 
 适用场景包括美妆品牌、生活方式电商、个人博客、摄影作品集以及任何追求精致宁静氛围的数字产品。
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-You are a Korean Minimal design style frontend development expert. All generated code must strictly follow these constraints:
+- 避免使用高饱和度的纯色 bg-red-500, bg-blue-600
+- 避免使用粗重边框 border-2, border-4
+- 避免使用 uppercase 和 tracking-widest（过于强势）
+- 避免使用深色/黑色背景 bg-black, bg-[#0a0a0a]
+- 避免过度装饰和元素堆叠
+- 避免使用霓虹色或荧光色
 
-## 绝对禁止
-
-- 禁止使用高饱和度的纯色 bg-red-500, bg-blue-600
-- 禁止使用粗重边框 border-2, border-4
-- 禁止使用 uppercase 和 tracking-widest（过于强势）
-- 禁止使用深色/黑色背景 bg-black, bg-[#0a0a0a]
-- 禁止过度装饰和元素堆叠
-- 禁止使用霓虹色或荧光色
-
-## 必须遵守
+## 实现要点
 
 - 使用大量留白 p-8 md:p-12 lg:p-16 营造呼吸感
 - 使用温暖白 bg-[#faf9f7] 作为主背景色
@@ -63,32 +57,12 @@ Primary:
 - Every element must have room to breathe
 - Decorations should be minimal (thin lines, small dots)
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Lazy Breathing: 过渡建议使用 duration-700 以上与 ease-in-out，保持慵懒平稳，不做短促反馈。
 - Micro Lift: hover 位移保持在 -translate-y-0.5 量级，通过超浅暖色阴影扩散表达层次。
 - Muted Whisper: 文字与边框只做同色系微差过渡，避免高对比跳色破坏安静氛围。
 - Soft Press: active 反馈优先使用背景轻微加深，不依赖明显缩放与弹跳。
-
-## 必须遵循（Do）
-
-- 使用大量留白 p-8 md:p-12 lg:p-16 营造呼吸感
-- 使用温暖白 bg-[#faf9f7] 作为主背景色
-- 使用石板蓝 text-[#3d4a5c] 作为主要文本色
-- 使用粉彩色做微妙的点缀 text-[#d4a5a5], bg-[#a8c5b8]/10
-- 使用精致的大圆角 rounded-2xl 或 rounded-3xl
-- 采用极细边框 border border-[#3d4a5c]/10
-- 使用柔和的阴影 shadow-sm 或自定义浅阴影
-- 字体轻盈干净 font-light 或 font-normal, tracking-wide
-
-## 绝对禁止（Don't）
-
-- 禁止使用高饱和度的纯色 bg-red-500, bg-blue-600
-- 禁止使用粗重边框 border-2, border-4
-- 禁止使用 uppercase 和 tracking-widest（过于强势）
-- 禁止使用深色/黑色背景 bg-black, bg-[#0a0a0a]
-- 禁止过度装饰和元素堆叠
-- 禁止使用霓虹色或荧光色
 
 ## 完整 Design Tokens
 

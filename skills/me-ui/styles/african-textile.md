@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 非洲、Kente、编织、扎染、纺织、大地、手工
 
-## 定位与设计哲学
+## 适用场景与特征
 
 西非Kente布和Adire扎染为灵感的设计风格，大胆的几何编织图案、大地色与鲜明色彩的碰撞、手工质感。
-
-> Design style inspired by West African Kente cloth and Adire tie-dye, featuring bold geometric weave patterns, earth tones clashing with vivid colors, and handcrafted textures.
 
 African Textile（非洲纺织）以西非的Kente编织布和Adire靛蓝扎染为灵感源泉，将数百年的纺织工艺传统转化为充满生命力的数字设计语言。
 
@@ -22,20 +20,16 @@ Kente布在阿坎族文化中被称为"国王之布"（nwentoma），其编织�
 
 适用场景包括文化品牌、手工艺品电商、教育平台以及任何希望传达力量、传统与大地联结感的项目。
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-你是一位 African Textile（非洲纺织）设计风格的前端开发专家。所有生成的代码都必须严格遵守以下约束：
+- 避免使用霓虹色或高饱和荧光色 text-[#00ffff]
+- 避免使用柔和粉彩色调 bg-pink-100, bg-purple-100
+- 避免使用纯白背景 bg-white
+- 避免使用玻璃拟态或模糊效果 backdrop-blur
+- 保留几何装饰元素
+- 避免使用轻飘快速交互（duration-75 + 大幅位移）
 
-## 绝对禁止
-
-- 禁止使用霓虹色或高饱和荧光色 text-[#00ffff]
-- 禁止使用柔和粉彩色调 bg-pink-100, bg-purple-100
-- 禁止使用纯白背景 bg-white
-- 禁止使用玻璃拟态或模糊效果 backdrop-blur
-- 禁止省略几何装饰元素
-- 禁止使用轻飘快速交互（duration-75 + 大幅位移）
-
-## 必须遵守
+## 实现要点
 
 - 使用Kente橙 bg-[#c4501f] 和金色 bg-[#f0c75e] 做强调元素
 - 使用深木色 bg-[#2c1810] 做主背景传达厚重感
@@ -73,29 +67,6 @@ Kente布在阿坎族文化中被称为"国王之布"（nwentoma），其编织�
 - 编织质感叠层
 - 醒目的色块分隔带
 - 大地色渐变
-
-## 必须遵循（Do）
-
-- 使用Kente橙 bg-[#c4501f] 和金色 bg-[#f0c75e] 做强调元素
-- 使用深木色 bg-[#2c1810] 做主背景传达厚重感
-- 使用沙色 bg-[#e8d5b5] 做辅助背景和卡片底色
-- 使用森林绿 text-[#1a5632] 做文本和装饰色
-- 采用几何条纹、色块等装饰模拟编织图案
-- 使用粗边框 border-2 或 border-4 传达织物的结构感
-- 组件使用小圆角 rounded-lg 保持手工但不粗糙
-- 标题使用 font-bold uppercase tracking-widest 传达庄重感
-- 交互节奏保持沉稳，优先使用 duration-300
-- 点击态加入按压阻尼（active:scale-[0.98] + active:brightness-90）
-- 悬停时允许局部织纹块轻微错位，模拟织物拉扯
-
-## 绝对禁止（Don't）
-
-- 禁止使用霓虹色或高饱和荧光色 text-[#00ffff]
-- 禁止使用柔和粉彩色调 bg-pink-100, bg-purple-100
-- 禁止使用纯白背景 bg-white
-- 禁止使用玻璃拟态或模糊效果 backdrop-blur
-- 禁止省略几何装饰元素
-- 禁止使用轻飘快速交互（duration-75 + 大幅位移）
 
 ## 完整 Design Tokens
 

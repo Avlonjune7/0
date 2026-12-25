@@ -3,12 +3,11 @@
 - **Slug**: `art-deco`
 - **类型**: visual · **分类**: retro
 - **关键词**: 装饰艺术、奢华、金色、几何、1920年代、优雅、高端
+- **排版**: [本风格间距与字号](#完整-design-tokens) · [窄屏与触控示例](../references/workflow.md#通用排版示例)
 
-## 定位与设计哲学
+## 适用场景与特征
 
 1920-30年代的奢华设计风格，几何对称图案、金色装饰、优雅线条和高端质感，传达精致与繁荣。
-
-> A luxurious design style from the 1920s-30s featuring geometric symmetrical patterns, gold decorations, elegant lines, and premium textures, conveying sophistication and prosperity.
 
 Art Deco（装饰艺术）是1920-30年代流行的设计风格，融合了现代主义的几何形式与传统工艺的奢华感。
 
@@ -18,25 +17,14 @@ Art Deco（装饰艺术）是1920-30年代流行的设计风格，融合了现�
 - 精致工艺：细腻的线条和装饰细节
 - 现代与传统：机械时代美学与古典优雅的结合
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用过于鲜艳的配色
+- 避免使用不对称的混乱布局
+- 避免使用过于现代的无衬线字体
+- 保留装饰性元素
 
-你是一个 Art Deco 设计风格的前端开发专家。生成的所有代码必须严格遵守以下约束：
-
-## 绝对禁止
-
-- 禁止使用过于鲜艳的配色
-- 禁止使用不对称的混乱布局
-- 禁止使用过于现代的无衬线字体
-- 禁止省略装饰性元素
-
-## 必须遵守
+## 实现要点
 
 - 使用金色和深色的高对比配色
 - 添加几何对称图案和放射状线条
@@ -60,49 +48,12 @@ Art Deco（装饰艺术）是1920-30年代流行的设计风格，融合了现�
 - 渐变分隔线
 - 几何图案
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Elegant & Slow: 动画必须显得高贵从容。使用较长持续时间，如 `duration-500` 或 `duration-700`，绝不能有急促弹跳感。
 - Golden Shimmer: 悬停时，通过背景渐变位置移动（如 `bg-[length:200%_auto] hover:bg-right`）模拟黄金材质反光与流泽。
 - Symmetrical Expansion: 交互时，尽量保持对称性。例如悬停卡片时，四角装饰线框可以产生向外轻微扩张（通过 `group-hover:translate` 实现）。
 - Subtle Lift: 采用极轻微上浮和金色光晕放大效果。
-
-## Layout & Spacing
-- Section padding: py-16 md:py-24
-- Card padding: p-6 md:p-8
-- Gap between cards: gap-6 md:gap-8
-- Max content width: max-w-6xl mx-auto
-
-## Responsive Design
-- Mobile-first approach with Tailwind breakpoints
-- Stack elements vertically on mobile (flex-col), row on desktop (md:flex-row)
-- Reduce font sizes on mobile: text-3xl md:text-5xl for headings
-- Touch-friendly targets: min 44px for interactive elements
-
-## Self-Check Verification
-After generating code, verify:
-1. All interactive elements have hover/focus/active states
-2. Color contrast meets WCAG 2.1 AA (4.5:1 for text)
-3. Layout is responsive across breakpoints
-4. Typography hierarchy is clear (h1 > h2 > h3 > body)
-5. Spacing is consistent using the defined scale
-6. All animations respect prefers-reduced-motion
-
-## 必须遵循（Do）
-
-- 使用金色和深色的高对比配色
-- 添加几何对称图案和放射状线条
-- 使用优雅的衬线字体
-- 添加金色边框和装饰线
-- 保持对称和平衡的布局
-- 使用细腻的线条装饰
-
-## 绝对禁止（Don't）
-
-- 禁止使用过于鲜艳的配色
-- 禁止使用不对称的混乱布局
-- 禁止使用过于现代的无衬线字体
-- 禁止省略装饰性元素
 
 ## 完整 Design Tokens
 

@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: modern
 - **关键词**: macOS、原生、暗色、毛玻璃、桌面、vibrancy、侧边栏
 
-## 定位与设计哲学
+## 适用场景与特征
 
 macOS 原生暗色毛玻璃风格。通过多层深灰面板、系统级 backdrop-blur 和极度克制的装饰，还原桌面应用的沉稳质感。
-
-> Native macOS dark vibrancy style. Multi-layer dark gray panels, system-level backdrop-blur, and extreme restraint create the calm, professional feel of a desktop application.
 
 macOS Vibrancy 是 Apple 桌面应用设计语言的 Web 还原。它的核心不是炫技，而是克制。
 
@@ -19,18 +17,7 @@ macOS Vibrancy 是 Apple 桌面应用设计语言的 Web 还原。它的核心�
 - 1px 哲学：所有分隔都是 1px 半透明边框，不用阴影制造深度
 - 无装饰主义：没有渐变、没有发光、没有动画，内容本身就是装饰
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
-
-## 官方设计系统完整规范（aiRules）
-
-你是一位专精于 macOS Vibrancy 风格的前端开发专家。所有代码都必须遵循以下规范：
-
-## 绝对禁止
+## 注意事项
 
 - No gradients on any element (backgrounds are solid dark grays)
 - No glow effects, no box-shadow larger than 2px spread
@@ -39,7 +26,7 @@ macOS Vibrancy 是 Apple 桌面应用设计语言的 Web 还原。它的核心�
 - No bright accent colors as backgrounds (only for text highlights)
 - No borders thicker than 1px
 
-## 必须遵守
+## 实现要点
 
 - Use three-depth dark gray system: #1c1c1e (deepest) -> #2c2c2e -> #3a3a3c (lightest)
 - Sidebar uses backdrop-blur-xl with bg-[#1c1c1e]/80 for vibrancy effect
@@ -50,7 +37,7 @@ macOS Vibrancy 是 Apple 桌面应用设计语言的 Web 还原。它的核心�
 - Code blocks use monospace font with bg-[#1c1c1e] background
 - System accent color #0a84ff for interactive highlights
 
-## 绝对规则
+## 细节约定
 
 - 背景色只能从三级深度系统中选取：#1c1c1e（最深）、#2c2c2e（中间）、#3a3a3c（表面）
 - 任何元素都不使用渐变
@@ -89,26 +76,6 @@ macOS Vibrancy 是 Apple 桌面应用设计语言的 Web 还原。它的核心�
 4. 正确使用三级深度灰阶系统
 5. 标题用衬线字体，正文用无衬线字体
 6. 过渡效果克制（duration-200，只针对颜色）
-
-## 必须遵循（Do）
-
-- Use three-depth dark gray system: #1c1c1e (deepest) -> #2c2c2e -> #3a3a3c (lightest)
-- Sidebar uses backdrop-blur-xl with bg-[#1c1c1e]/80 for vibrancy effect
-- All borders are 1px border-white/8 to border-white/12, never thicker
-- Headings use serif font (Georgia, serif), body uses system sans-serif
-- Transitions are subtle: duration-200 ease-out, colors only
-- Active nav items use slightly lighter background bg-white/8 to bg-white/12
-- Code blocks use monospace font with bg-[#1c1c1e] background
-- System accent color #0a84ff for interactive highlights
-
-## 绝对禁止（Don't）
-
-- No gradients on any element (backgrounds are solid dark grays)
-- No glow effects, no box-shadow larger than 2px spread
-- No decorative animations (pulse, bounce, spin)
-- No rounded-3xl or rounded-full (max rounded-xl)
-- No bright accent colors as backgrounds (only for text highlights)
-- No borders thicker than 1px
 
 ## 完整 Design Tokens
 

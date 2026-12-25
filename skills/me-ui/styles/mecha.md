@@ -3,12 +3,11 @@
 - **Slug**: `mecha`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 机甲、高达、军事、钢铁、机械、工业
+- **排版**: [本风格间距与字号](#完整-design-tokens) · [窄屏与触控示例](../references/workflow.md#通用排版示例)
 
-## 定位与设计哲学
+## 适用场景与特征
 
 灵感源自高达/EVA等机甲动画的设计风格，科技面板、警告标识、机械质感，军绿和深蓝底色搭配警告黄和危险红，充满工业力量感。
-
-> Design style inspired by mecha anime like Gundam/EVA -- tech panels, warning signs, mechanical textures, military green and navy blue base with warning yellow and danger red, brimming with industrial power.
 
 Mecha（机甲风）是源自日本机甲动画（高达、EVA等）的设计美学，融合军事工业风和科幻面板界面。
 
@@ -18,25 +17,14 @@ Mecha（机甲风）是源自日本机甲动画（高达、EVA等）的设计美
 - 军事工业：军绿、深蓝海军色的工业配色
 - 技术标注：等宽字体的技术参数和编号标识
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用柔和的圆角设计
+- 避免使用柔和的粉色或浅色调
+- 避免使用花哨的渐变或毛玻璃效果
+- 避免使用手写体或花体字
 
-You are a Mecha design style frontend development expert. All generated code must strictly follow these constraints:
-
-## 绝对禁止
-
-- 禁止使用柔和的圆角设计
-- 禁止使用柔和的粉色或浅色调
-- 禁止使用花哨的渐变或毛玻璃效果
-- 禁止使用手写体或花体字
-
-## 必须遵守
+## 实现要点
 
 - 使用军绿、深蓝海军色为底色
 - 添加警告黄和危险红的强调色
@@ -61,49 +49,12 @@ Primary:
 - Technical annotations and unit numbers
 - Panel borders with offset outlines
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Hydraulic Rigidness: 交互应使用 duration-100~150 + ease-linear 的机械硬切，不使用柔软弹簧缓动。
 - Armor Shifting: hover 可通过 clip-path 缺角变化与边框厚度突变，模拟装甲板咬合滑动。
 - Hazard Flashing: 关键控件在 hover 需要出现警告色脉冲（红/黄）与斜纹提示，强化工业警戒感。
 - Tactical Lock-on: active 使用干脆的直线位移与阴影回落，像扣动重型扳机后的锁定反馈。
-
-## Layout & Spacing
-- Section padding: py-16 md:py-24
-- Card padding: p-6 md:p-8
-- Gap between cards: gap-6 md:gap-8
-- Max content width: max-w-6xl mx-auto
-
-## Responsive Design
-- Mobile-first approach with Tailwind breakpoints
-- Stack elements vertically on mobile (flex-col), row on desktop (md:flex-row)
-- Reduce font sizes on mobile: text-3xl md:text-5xl for headings
-- Touch-friendly targets: min 44px for interactive elements
-
-## Self-Check Verification
-After generating code, verify:
-1. All interactive elements have hover/focus/active states
-2. Color contrast meets WCAG 2.1 AA (4.5:1 for text)
-3. Layout is responsive across breakpoints
-4. Typography hierarchy is clear (h1 > h2 > h3 > body)
-5. Spacing is consistent using the defined scale
-6. All animations respect prefers-reduced-motion
-
-## 必须遵循（Do）
-
-- 使用军绿、深蓝海军色为底色
-- 添加警告黄和危险红的强调色
-- 使用等宽字体和大写字母
-- 设计直角无圆角的面板元素
-- 添加技术标注和编号装饰
-- 使用硬边阴影和边框线条
-
-## 绝对禁止（Don't）
-
-- 禁止使用柔和的圆角设计
-- 禁止使用柔和的粉色或浅色调
-- 禁止使用花哨的渐变或毛玻璃效果
-- 禁止使用手写体或花体字
 
 ## 完整 Design Tokens
 

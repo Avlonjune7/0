@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 超现实、梦境、潜意识、达利、马格里特、奇幻
 
-## 定位与设计哲学
+## 适用场景与特征
 
 灵感源自Dali等超现实主义大师，梦境般的场景构成、不合逻辑的空间关系、融化变形的形态和意想不到的色彩组合，营造神秘而引人入胜的视觉体验。
-
-> Inspired by surrealist masters like Dali -- dreamlike scene compositions, illogical spatial relationships, melting and morphing forms, and unexpected color combinations create a mysterious and captivating visual experience.
 
 Surrealism（超现实主义）是20世纪初的艺术运动，致力于释放潜意识的创造力，打破理性与非理性的界限。
 
@@ -18,29 +16,18 @@ Surrealism（超现实主义）是20世纪初的艺术运动，致力于释放�
 - 变形流动：融化、扭曲的形态
 - 潜意识探索：深层心理的视觉表达
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用过于明亮的纯色
+- 避免使用严格对称的网格布局
+- 避免使用现代简约的无装饰设计
+- 避免使用刺眼的霓虹色彩
+- 避免使用 `hover:scale-105`（超现实主义使用 `skew` 和 `rotate` 扭曲现实，不是放大）
+- 避免使用黑色投影（Abyssal Glow 使用玫瑰/金色漫射光晕，黑色阴影会破坏梦境感）
+- 避免使用 `duration-200` 或更短的过渡（Timeless Easing 要求 `duration-700` 以上——梦境时间是弹性的）
+- 避免在卡片装饰光球上使用 `transition-none`（Color Melting 需要缓慢的 `duration-[2000ms]` 扩散）
 
-你是一个 Surrealism 设计风格的前端开发专家。生成的所有代码必须严格遵守以下约束：
-
-## 绝对禁止
-
-- 禁止使用过于明亮的纯色
-- 禁止使用严格对称的网格布局
-- 禁止使用现代简约的无装饰设计
-- 禁止使用刺眼的霓虹色彩
-- 禁止使用 `hover:scale-105`（超现实主义使用 `skew` 和 `rotate` 扭曲现实，不是放大）
-- 禁止使用黑色投影（Abyssal Glow 使用玫瑰/金色漫射光晕，黑色阴影会破坏梦境感）
-- 禁止使用 `duration-200` 或更短的过渡（Timeless Easing 要求 `duration-700` 以上——梦境时间是弹性的）
-- 禁止在卡片装饰光球上使用 `transition-none`（Color Melting 需要缓慢的 `duration-[2000ms]` 扩散）
-
-## 必须遵守
+## 实现要点
 
 - 使用午夜蓝和沙漠金的配色
 - 创造梦境般的柔和渐变
@@ -68,36 +55,12 @@ Surrealism（超现实主义）是20世纪初的艺术运动，致力于释放�
 - 柔和的过渡动画 (duration-500)
 - 意想不到的颜色渐变组合
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Dream-like Distortion: Hover applies geometric reality-bending `hover:skew-x-2 hover:-rotate-1` — as if the element is being pulled through a dream portal. Never use `hover:scale-105` alone; distortion (skew/rotate) is how surrealism deforms reality.
 - Timeless Easing: All transitions use `duration-700 ease-in-out` minimum, preferring `duration-1000 ease-in-out` — surrealist time is elastic. Never use `duration-200` or faster; urgency is a rational concept.
 - Abyssal Glow: Hover shadow uses large diffuse rose/gold `hover:shadow-[0_0_50px_rgba(195,141,148,0.3)]` — light wells up from within the dream. Never use black drop shadows; they belong to the rational world.
 - Color Melting: Blurred orb decorations slowly expand `group-hover:scale-150 transition-transform duration-[2000ms] ease-in-out` — colors bleed across the canvas over 2 full seconds. The expanding underline `group-hover:w-full transition-all duration-1000` and heading `group-hover:tracking-widest transition-all duration-1000` melt together.
-
-## 必须遵循（Do）
-
-- 使用午夜蓝和沙漠金的配色
-- 创造梦境般的柔和渐变
-- 使用意想不到的元素组合
-- 添加柔和的阴影营造深度
-- 使用衬线字体和斜体
-- 保持神秘而优雅的氛围
-- Dream-like Distortion: hover applies subtle geometric reality-bending `hover:skew-x-2 hover:-rotate-1` — as if the element is being pulled through a dream portal
-- Timeless Easing: all transitions use `duration-700 ease-in-out` or `duration-1000 ease-in-out` — surrealist time is elastic, never hurried
-- Abyssal Glow: hover shadow uses large diffuse rose/gold `hover:shadow-[0_0_50px_rgba(195,141,148,0.3)]` — light emerges from deep within, never black drop shadows
-- Color Melting: blurred orb decorations expand on hover `group-hover:scale-150 transition-transform duration-[2000ms]` — colors slowly bleed and melt across the canvas
-
-## 绝对禁止（Don't）
-
-- 禁止使用过于明亮的纯色
-- 禁止使用严格对称的网格布局
-- 禁止使用现代简约的无装饰设计
-- 禁止使用刺眼的霓虹色彩
-- 禁止使用 `hover:scale-105`（超现实主义使用 `skew` 和 `rotate` 扭曲现实，不是放大）
-- 禁止使用黑色投影（Abyssal Glow 使用玫瑰/金色漫射光晕，黑色阴影会破坏梦境感）
-- 禁止使用 `duration-200` 或更短的过渡（Timeless Easing 要求 `duration-700` 以上——梦境时间是弹性的）
-- 禁止在卡片装饰光球上使用 `transition-none`（Color Melting 需要缓慢的 `duration-[2000ms]` 扩散）
 
 ## 完整 Design Tokens
 

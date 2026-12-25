@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 涂鸦、街头、喷漆、撞色、都市、反叛、标签
 
-## 定位与设计哲学
+## 适用场景与特征
 
 街头涂鸦艺术风格，喷漆质感、大胆的撞色、手写体标签、砖墙背景。都市文化与反叛精神的视觉表达。
-
-> Street graffiti art style with spray-paint textures, bold clashing colors, hand-lettered tags, and brick-wall backgrounds. A visual expression of urban culture and rebellious spirit.
 
 涂鸦街头（Graffiti Street）风格源自20世纪60年代纽约地铁和费城街头的涂鸦文化，是嘻哈文化四大元素之一。从早期的简单"tag"签名到后来的"wildstyle"和"piece"（masterpiece），涂鸦始终是城市青年自我表达和反叛精神的象征。
 
@@ -24,20 +22,16 @@
 
 关键原则：涂鸦从不对齐，从不温和，从不请求许可。每一个元素都应该有"直接喷上去"的即兴感和力量感。
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-You are a Graffiti Street design style frontend development expert. All generated code must strictly follow these constraints:
+- 避免使用柔和的粉彩色（pastel colors）
+- 避免使用纤细字体（font-light, font-thin）
+- 避免使用对称整齐的网格布局
+- 避免使用圆润可爱的元素（rounded-full on cards）
+- 避免使用毛玻璃效果（backdrop-blur）
+- 避免使用温暖舒适的配色方案
 
-## 绝对禁止
-
-- 禁止使用柔和的粉彩色（pastel colors）
-- 禁止使用纤细字体（font-light, font-thin）
-- 禁止使用对称整齐的网格布局
-- 禁止使用圆润可爱的元素（rounded-full on cards）
-- 禁止使用毛玻璃效果（backdrop-blur）
-- 禁止使用温暖舒适的配色方案
-
-## 必须遵守
+## 实现要点
 
 - 使用深灰/近黑 bg-[#1c1c1e] 作为主背景模拟砖墙/沥青
 - 使用高饱和度撞色：text-[#ff2d55], text-[#00e5ff], text-[#ffea00], text-[#b620e0]
@@ -66,32 +60,12 @@ Primary:
 4. Stencil text: font-black uppercase with letter-spacing and optional stroke
 5. Color tag badges: inline colored spans with font-black uppercase labels
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Paint Drip: hover 时让滴落装饰沿 Y 轴拉伸，模拟新喷漆的流淌感。
 - Vandalism Snap: 交互允许更激进的旋转/倾斜切换，强调未经许可的街头破坏感。
 - Hard Contrast: active 需瞬间移除硬阴影并大幅位移，制造“盖章撞墙”式冲击。
 - Zero Polish: 动画保持短促硬切（duration-100/150 + ease-linear），避免优雅顺滑风格。
-
-## 必须遵循（Do）
-
-- 使用深灰/近黑 bg-[#1c1c1e] 作为主背景模拟砖墙/沥青
-- 使用高饱和度撞色：text-[#ff2d55], text-[#00e5ff], text-[#ffea00], text-[#b620e0]
-- 文字使用 font-black uppercase 并添加随机旋转 -rotate-[N deg]
-- 使用 text-shadow 或 drop-shadow 模拟喷漆扩散效果
-- 按钮和标签使用粗边框 border-4 和硬偏移阴影 shadow-[Npx_Npx_0px]
-- 元素添加 skew-x 或 skew-y 变换增加街头动态感
-- 使用不同颜色的下划线 underline decoration 模拟喷漆划线
-- 混用超大字号（text-7xl+）和超小字号（text-xs）形成对比
-
-## 绝对禁止（Don't）
-
-- 禁止使用柔和的粉彩色（pastel colors）
-- 禁止使用纤细字体（font-light, font-thin）
-- 禁止使用对称整齐的网格布局
-- 禁止使用圆润可爱的元素（rounded-full on cards）
-- 禁止使用毛玻璃效果（backdrop-blur）
-- 禁止使用温暖舒适的配色方案
 
 ## 完整 Design Tokens
 

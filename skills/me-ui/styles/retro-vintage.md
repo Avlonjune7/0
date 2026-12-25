@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: retro
 - **关键词**: 复古、怀旧、老式、手工、咖啡馆、独立、文艺
 
-## 定位与设计哲学
+## 适用场景与特征
 
 怀旧复古的设计风格，老式排版、复古色调、手工质感元素。适合咖啡馆、复古品牌、独立杂志、音乐厂牌。
-
-> Nostalgic retro design style with vintage typography, retro color tones, and handcrafted texture elements. Ideal for cafes, vintage brands, indie magazines, and music labels.
 
 Retro Vintage 风格从20世纪中期的设计美学中汲取灵感，通过复古排版、做旧纹理和怀旧色调创造温暖的时光感。
 
@@ -18,19 +16,12 @@ Retro Vintage 风格从20世纪中期的设计美学中汲取灵感，通过复�
 - 经典永恒：使用经过时间检验的设计元素
 - 文化底蕴：传达历史感和文化认同
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
-
-## 官方设计系统完整规范（aiRules）
+## 实现参考
 
 风格：Retro Vintage（复古怀旧风）
 类型：怀旧经典的设计美学
 
-必须使用：
+样例选型：
 - 复古配色：棕褐色、琥珀色、棕色调
 - 背景使用纸张纹理或做旧效果
 - 衬线字体或复古无衬线字体
@@ -57,19 +48,19 @@ Retro Vintage 风格从20世纪中期的设计美学中汲取灵感，通过复�
 - 标签：text-xs uppercase tracking-[0.2em]
 - 正文：font-serif，宽松行距
 
-## 绝对禁止
+## 注意事项
 
-- 禁止使用现代渐变效果
-- 禁止使用霓虹/高饱和度颜色
-- 禁止使用极简/扁平的现代设计语言
-- 禁止使用过于圆润的圆角
-- 禁止使用玻璃态效果
-- 禁止使用动效过多的交互
-- 禁止使用任何 `scale` 或 `translate-y` 动画（Antique Stillness — 旧纸张不会浮起或弹跳）
-- 禁止使用 `duration-150` 或更快的过渡（Slow Passage — 氧化是地质过程，不是点击事件）
-- 禁止 hover 时引入新的饱和颜色（只能加深现有的复古色调，不能替换为现代色）
+- 避免使用现代渐变效果
+- 避免使用霓虹/高饱和度颜色
+- 避免使用极简/扁平的现代设计语言
+- 避免使用过于圆润的圆角
+- 避免使用玻璃态效果
+- 避免使用动效过多的交互
+- 避免使用任何 `scale` 或 `translate-y` 动画（Antique Stillness — 旧纸张不会浮起或弹跳）
+- 避免使用 `duration-150` 或更快的过渡（Slow Passage — 氧化是地质过程，不是点击事件）
+- 避免 hover 时引入新的饱和颜色（只能加深现有的复古色调，不能替换为现代色）
 
-## 必须遵守
+## 实现要点
 
 - 使用复古色调 sepia, amber, brown 系列
 - 背景添加纸张纹理或做旧效果
@@ -89,32 +80,6 @@ Retro Vintage 风格从20世纪中期的设计美学中汲取灵感，通过复�
 - 墨迹与氧化：hover 时背景微妙地变暗（`hover:bg-[#eedbc2]`），文字颜色随之加深（`group-hover:text-[#5c2e0a]`）。这模拟的是纸张随时间泛黄、墨迹随时间加深的过程，而不是现代式的色彩切换。
 - 缓慢的时间流逝：所有过渡效果必须使用 `duration-700 ease-in-out` 或更长时长。历史材质的变化是缓慢的，切勿使用 `duration-150` 或更快的时长。
 - 边角显现：装饰性边角元素使用 `opacity-30 group-hover:opacity-100 transition-opacity duration-700`——仿佛读者需要凑近细看，才能发现隐藏的细节。
-
-## 必须遵循（Do）
-
-- 使用复古色调 sepia, amber, brown 系列
-- 背景添加纸张纹理或做旧效果
-- 使用 serif 字体或复古无衬线字体
-- 边框使用 border-2 或 border-4 的粗边框
-- 添加装饰性边框元素（角花、分隔线）
-- 使用老式排版风格（大写标题、字间距）
-- 图片添加做旧滤镜 sepia brightness-90
-- Antique Stillness: zero `scale` or `translate-y` — old paper lies flat, it does not float or bounce
-- Ink & Oxidation: hover slightly darkens background (`hover:bg-[#eedbc2]`) and deepens text (`group-hover:text-[#5c2e0a]`) — simulating paper yellowing and ink settling over decades
-- Slow Passage of Time: all transitions use `duration-700 ease-in-out` — historical materials change slowly, never use `duration-150` or faster
-- Corner Reveal: decorative corner ornaments use `opacity-30 group-hover:opacity-100 transition-opacity duration-700` — historical details emerge slowly as readers lean in
-
-## 绝对禁止（Don't）
-
-- 禁止使用现代渐变效果
-- 禁止使用霓虹/高饱和度颜色
-- 禁止使用极简/扁平的现代设计语言
-- 禁止使用过于圆润的圆角
-- 禁止使用玻璃态效果
-- 禁止使用动效过多的交互
-- 禁止使用任何 `scale` 或 `translate-y` 动画（Antique Stillness — 旧纸张不会浮起或弹跳）
-- 禁止使用 `duration-150` 或更快的过渡（Slow Passage — 氧化是地质过程，不是点击事件）
-- 禁止 hover 时引入新的饱和颜色（只能加深现有的复古色调，不能替换为现代色）
 
 ## 完整 Design Tokens
 

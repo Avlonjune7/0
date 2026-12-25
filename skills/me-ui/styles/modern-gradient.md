@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 渐变、现代、活力、创业、数字、动态、科技感
 
-## 定位与设计哲学
+## 适用场景与特征
 
 充满活力的现代渐变风格，多彩渐变背景、玻璃质感卡片、动态光影效果。适合创业公司、数字产品、活动页面。
-
-> Vibrant modern gradient style with colorful gradient backgrounds, glass-textured cards, and dynamic lighting effects. Ideal for startups, digital products, and event pages.
 
 Modern Gradient 风格通过丰富的渐变色彩和光影效果创造视觉冲击力和活力感。
 
@@ -18,19 +16,7 @@ Modern Gradient 风格通过丰富的渐变色彩和光影效果创造视觉冲�
 - 现代科技：传达创新和前沿的品牌形象
 - 情感共鸣：色彩激发积极的情感反应
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
-
-## 官方设计系统完整规范（aiRules）
-
-STYLE: Modern Gradient
-TYPE: Vibrant, energetic gradient design
-
-## 必须遵守
+## 实现要点
 
 - 使用 bg-gradient-to-r from-violet-500 via-purple-500 to-fuchsia-500 等渐变
 - 卡片使用 backdrop-blur-xl bg-white/10 的玻璃效果
@@ -40,14 +26,14 @@ TYPE: Vibrant, energetic gradient design
 - 使用 rounded-2xl 或 rounded-3xl 圆角
 - 添加光晕效果 blur-3xl opacity-30 作为装饰
 
-## 绝对禁止
+## 注意事项
 
-- 禁止使用纯色背景（主要区域）
-- 禁止使用单调的灰色调
-- 禁止使用尖锐边角 rounded-none
-- 禁止使用老式渐变（如垂直渐变的按钮）
-- 禁止过度使用渐变导致视觉混乱
-- 禁止在深色渐变上使用深色文字
+- 避免使用纯色背景（主要区域）
+- 避免使用单调的灰色调
+- 避免使用尖锐边角 rounded-none
+- 避免使用老式渐变（如垂直渐变的按钮）
+- 避免过度使用渐变导致视觉混乱
+- 避免在深色渐变上使用深色文字
 
 COLOR COMBOS:
 - Violet to Fuchsia: from-violet-500 to-fuchsia-500
@@ -60,31 +46,12 @@ TYPOGRAPHY:
 - Body: text-white/70 or text-white/80
 - Font weight: font-medium to font-semibold
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Gradient Flow: 渐变交互应包含色带位移（如 bg-[length:200%_auto] + hover:bg-right），避免静态变亮/变暗。
 - Neon Dispersion: hover 时彩色阴影扩散半径显著增加，强化未来感光晕。
 - Zero-Gravity Float: 卡片与按钮可轻微上浮并微缩放，建议 duration-500 + ease-out。
 - Luminous Borders: 半透明边框在 hover 时提亮到品牌色透明度，形成被内部光线点亮的边缘。
-
-## 必须遵循（Do）
-
-- 使用 bg-gradient-to-r from-violet-500 via-purple-500 to-fuchsia-500 等渐变
-- 卡片使用 backdrop-blur-xl bg-white/10 的玻璃效果
-- 按钮使用渐变 + hover 时渐变位移效果
-- 深色背景 bg-slate-950 或 bg-[#1e1b4b]
-- 文字使用 bg-gradient-to-r bg-clip-text text-transparent 渐变效果
-- 使用 rounded-2xl 或 rounded-3xl 圆角
-- 添加光晕效果 blur-3xl opacity-30 作为装饰
-
-## 绝对禁止（Don't）
-
-- 禁止使用纯色背景（主要区域）
-- 禁止使用单调的灰色调
-- 禁止使用尖锐边角 rounded-none
-- 禁止使用老式渐变（如垂直渐变的按钮）
-- 禁止过度使用渐变导致视觉混乱
-- 禁止在深色渐变上使用深色文字
 
 ## 完整 Design Tokens
 

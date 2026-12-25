@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: modern
 - **关键词**: 工作室、创意、作品集、代理、品牌、项目展示、大胆、现代
 
-## 定位与设计哲学
+## 适用场景与特征
 
 一种大胆、自信的作品集风格，适合设计工作室、创意机构与自由职业者。超大标题、色彩碰撞、丰富悬停态、客户徽标墙与团队网格——专业但不刻板，充满个性。
-
-> A bold, confident portfolio style for design studios, agencies, and freelancers. Oversized typography, bold color blocking, rich hover states, client logo walls, and team grids — professional but never corporate, with personality built in.
 
 创意工作室风是"设计师为自己做的网站"：把 agency 网站的所有表达欲都放出来，但用克制兜底。
 
@@ -26,19 +24,19 @@
 - 留白是奢侈品：section 间距 py-24 起步，让每个色块有充分的呼吸感再换到下一个
 - 字体只用无衬线：Inter 或同类，字重用 400-700-900 三个档，不做多层字重混搭
 
-## 官方设计系统完整规范（aiRules）
+## 实现参考
 
-你是一位 Creative Studio（创意工作室风格）设计专家。这是一种大胆、自信的作品集风格，适用于设计工作室、代理机构和自由职业者，灵感来自 Pentagram、IDEO 等顶尖设计机构的网站。
+适用于设计工作室、代理机构和自由职业者的作品集，灵感来自 Pentagram、IDEO 等设计机构。
 
-## 绝对禁止
+## 注意事项
 
-- 禁止用小号或标准字号做 hero 标题（< text-5xl）：创意工作室的 hero 必须自带冲击力
-- 禁止圆角 rounded-lg 及以上（除非头像）：project card 应当直角干净，圆角会软化自信感
-- 禁止衬线字体：所有文本必须无衬线，正文用 font-light 或 font-normal，标题用 font-bold 或 font-black
-- 禁止细边框分割：section 切换靠 bg 色块而非 border，色块的切换本身就是分隔符
-- 禁止纯白色背景 bg-white：深色区用 #1A1A1A，浅色区用 #F5F5F0，白色只出现在文字上
+- 避免用小号或标准字号做 hero 标题（< text-5xl）：创意工作室的 hero 必须自带冲击力
+- 避免圆角 rounded-lg 及以上（除非头像）：project card 应当直角干净，圆角会软化自信感
+- 避免衬线字体：所有文本必须无衬线，正文用 font-light 或 font-normal，标题用 font-bold 或 font-black
+- 避免细边框分割：section 切换靠 bg 色块而非 border，色块的切换本身就是分隔符
+- 避免纯白色背景 bg-white：深色区用 #1A1A1A，浅色区用 #F5F5F0，白色只出现在文字上
 
-## 必须遵守
+## 实现要点
 
 - 深色背景区 bg-[#1A1A1A] 搭配 text-white，浅色区 bg-[#F5F5F0] 搭配 text-[#1A1A1A]
 - 超大 hero 标题 text-6xl md:text-7xl lg:text-8xl font-bold leading-[0.95] tracking-tight text-white，其中部分文字用 text-[#FF6B6B] 高亮
@@ -49,7 +47,7 @@
 - 导航吸顶：fixed top-0 w-full z-50 bg-[#1A1A1A]/95 backdrop-blur-sm border-b border-white/10，hover 项用 text-[#FF6B6B]
 - 引用语块 testimonial：max-w-4xl mx-auto text-center italic text-2xl md:text-3xl leading-relaxed text-[#1A1A1A] px-12 py-16
 
-## 绝对规则
+## 细节约定
 - 背景：hero 和页脚使用深色 #1A1A1A；内容区块使用暖沙色 #F5F5F0；页脚底部使用更深的 #0D0D0D
 - 正文：使用 font-sans 与 font-light 或 font-normal，颜色继承所在区块的背景设定
 - 标题：使用 font-bold 或 font-black，字号至少从 text-5xl 起
@@ -80,7 +78,7 @@
 - 桌面端：3 列网格，显示完整导航和 CTA 按钮
 
 ## 自检
-生成代码后，逐项核对：
+
 1. 结构元素中是否完全没有使用 bg-white？
 2. 每个可悬停卡片是否都同时具有缩放、阴影和颜色过渡？
 3. 珊瑚色（#FF6B6B）是否为唯一使用的强调色？
@@ -88,25 +86,6 @@
 5. 区块是否按深色 → 浅色 → 深色（或其子序列）过渡？
 6. 所有可交互元素是否都有清晰可见的悬停和焦点状态？
 7. Hero 标题是否至少为 text-5xl？
-
-## 必须遵循（Do）
-
-- 深色背景区 bg-[#1A1A1A] 搭配 text-white，浅色区 bg-[#F5F5F0] 搭配 text-[#1A1A1A]
-- 超大 hero 标题 text-6xl md:text-7xl lg:text-8xl font-bold leading-[0.95] tracking-tight text-white，其中部分文字用 text-[#FF6B6B] 高亮
-- project card 使用 bg-[#F5F5F0] rounded-none overflow-hidden group，悬停时 group-hover:scale-[1.02] group-hover:shadow-2xl transition-all duration-300
-- CTA 按钮使用 bg-[#FF6B6B] text-white font-bold px-8 py-4 text-lg hover:bg-[#E55A5A] hover:shadow-xl hover:-translate-y-0.5 transition-all duration-300
-- 客户徽标行：flex flex-wrap justify-center gap-12 py-12 opacity-60 grayscale hover:grayscale-0 transition-all duration-300
-- 分割用有色块：两个 section 之间不依赖 border，而是 bg 切换——深色区起、浅色区落、再深色区收尾
-- 导航吸顶：fixed top-0 w-full z-50 bg-[#1A1A1A]/95 backdrop-blur-sm border-b border-white/10，hover 项用 text-[#FF6B6B]
-- 引用语块 testimonial：max-w-4xl mx-auto text-center italic text-2xl md:text-3xl leading-relaxed text-[#1A1A1A] px-12 py-16
-
-## 绝对禁止（Don't）
-
-- 禁止用小号或标准字号做 hero 标题（< text-5xl）：创意工作室的 hero 必须自带冲击力
-- 禁止圆角 rounded-lg 及以上（除非头像）：project card 应当直角干净，圆角会软化自信感
-- 禁止衬线字体：所有文本必须无衬线，正文用 font-light 或 font-normal，标题用 font-bold 或 font-black
-- 禁止细边框分割：section 切换靠 bg 色块而非 border，色块的切换本身就是分隔符
-- 禁止纯白色背景 bg-white：深色区用 #1A1A1A，浅色区用 #F5F5F0，白色只出现在文字上
 
 ## 完整 Design Tokens
 

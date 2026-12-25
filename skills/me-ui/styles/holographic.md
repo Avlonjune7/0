@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: holographic、iridescent、rainbow、prismatic、gradient、spectrum、foil、全息、虹彩、棱镜
 
-## 定位与设计哲学
+## 适用场景与特征
 
 彩虹光谱虹彩渐变美学，模拟全息投影的棱镜折射与动态光效，营造超凡脱俗的虹彩体验。
-
-> Rainbow spectrum iridescent gradient aesthetics simulating holographic prismatic refraction and dynamic light effects for an otherworldly iridescent experience.
 
 Holographic（全息渐变）模拟全息箔片的棱镜之美——彩虹光谱渐变随视角变化而流转，营造超凡脱俗的虹彩体验。
 
@@ -18,16 +16,7 @@ Holographic（全息渐变）模拟全息箔片的棱镜之美——彩虹光谱
 - 动态光效：渐变位移动画模拟全息箔片的角度变化
 - 半透明层叠：玻璃质感卡片配合背景模糊
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
-
-## 官方设计系统完整规范（aiRules）
-
-## 绝对禁止
+## 注意事项
 
 - Don't use flat solid colors without gradient
 - Don't use light/white backgrounds (kills the holographic effect)
@@ -37,7 +26,7 @@ Holographic（全息渐变）模拟全息箔片的棱镜之美——彩虹光谱
 - Don't omit active:scale-95 from buttons (no tactile confirmation)
 - Don't use focus:ring without focus:ring-offset-[#0a0a1f] (ring invisible on dark cosmic background)
 
-## 必须遵守
+## 实现要点
 
 - Use multi-color gradient backgrounds (linear-gradient with 3+ color stops)
 - Apply background-size animation for moving gradient effects
@@ -60,9 +49,9 @@ Holographic（全息渐变）模拟全息箔片的棱镜之美——彩虹光谱
 - 渐变动画：使用 background-size: 200% 并对 background-position 做动画
 - 全息徽章：使用完整彩虹渐变 + 微光叠加层的小型元素
 - 所有可交互元素在 hover 时都应有棱镜 box-shadow
-- 禁止使用浅色/白色背景
-- 禁止使用未经渐变处理的纯色
-- 禁止使用低饱和或去饱和配色
+- 避免使用浅色/白色背景
+- 避免使用未经渐变处理的纯色
+- 避免使用低饱和或去饱和配色
 
 ## 动效与交互规则
 
@@ -90,29 +79,6 @@ Holographic（全息渐变）模拟全息箔片的棱镜之美——彩虹光谱
 ### 时长
 - 按钮过渡：duration-500 ease-out（缓慢 = 奢华的全息质感）
 - 卡片过渡：duration-300 ease-out
-
-## 必须遵循（Do）
-
-- Use multi-color gradient backgrounds (linear-gradient with 3+ color stops)
-- Apply background-size animation for moving gradient effects
-- Use semi-transparent cards over dark cosmic backgrounds
-- Add prismatic box-shadow with multiple colored glows
-- Include holographic sticker badges with full spectrum gradients
-- Use dark purple/navy backgrounds (#0a0a1f, #1a0b2e) to make holographic elements pop
-- Spectrum Shift: use bg-[length:200%_auto] on gradient buttons + hover:bg-right for lateral color flow (simulates angle-dependent holographic foil)
-- Prismatic Glow: buttons hover to multi-color shadow hover:shadow-[0_0_40px_rgba(0,212,255,0.6),0_0_20px_rgba(255,0,128,0.4)]
-- Buttons must have active:scale-95 + focus:ring-2 focus:ring-purple-400 focus:ring-offset-2 focus:ring-offset-[#0a0a1f]
-- Card gradient text uses bg-[length:200%_auto] + group-hover:bg-right for synchronized color shift
-
-## 绝对禁止（Don't）
-
-- Don't use flat solid colors without gradient
-- Don't use light/white backgrounds (kills the holographic effect)
-- Don't use muted or desaturated colors
-- Don't use sharp corners without any glow
-- Don't use more than 2 non-gradient elements in a row
-- Don't omit active:scale-95 from buttons (no tactile confirmation)
-- Don't use focus:ring without focus:ring-offset-[#0a0a1f] (ring invisible on dark cosmic background)
 
 ## 完整 Design Tokens
 

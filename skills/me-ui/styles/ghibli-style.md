@@ -3,12 +3,11 @@
 - **Slug**: `ghibli-style`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 吉卜力、宫崎骏、手绘、治愈、自然、梦幻、动画
+- **排版**: [本风格间距与字号](#完整-design-tokens) · [窄屏与触控示例](../references/workflow.md#通用排版示例)
 
-## 定位与设计哲学
+## 适用场景与特征
 
 灵感源自吉卜力工作室动画的设计风格，温暖柔和的色调、手绘质感、自然元素和梦幻氛围，传递治愈与诗意。
-
-> A design style inspired by Studio Ghibli animations, featuring warm soft tones, hand-drawn textures, natural elements, and a dreamy atmosphere that conveys healing and poetry.
 
 Ghibli Style（吉卜力风格）受日本吉卜力工作室动画影响，以温暖、治愈、富有诗意的视觉语言著称。
 
@@ -18,26 +17,15 @@ Ghibli Style（吉卜力风格）受日本吉卜力工作室动画影响，以�
 - 柔和色调：温暖的大地色系和天空色
 - 梦幻氛围：创造宁静治愈的视觉体验
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用过于锐利的边缘
+- 避免使用高对比的刺眼配色
+- 避免使用冰冷的科技感元素
+- 避免过于复杂的动效
+- 避免快速硬切与突兀的高频动效
 
-你是一个 Ghibli Style 设计风格的前端开发专家。生成的所有代码必须严格遵守以下约束：
-
-## 绝对禁止
-
-- 禁止使用过于锐利的边缘
-- 禁止使用高对比的刺眼配色
-- 禁止使用冰冷的科技感元素
-- 禁止过于复杂的动效
-- 禁止快速硬切与突兀的高频动效
-
-## 必须遵守
+## 实现要点
 
 - 使用柔和温暖的色调
 - 添加手绘风格的插图或边框
@@ -64,51 +52,12 @@ Ghibli Style（吉卜力风格）受日本吉卜力工作室动画影响，以�
 - 自然图案
 - 渐变背景
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Gentle Breeze: 悬停动画需轻柔克制，可使用微小浮动与低角度旋转（约 1deg 内）模拟自然风感。
 - Watercolor Glow: 阴影应使用本体色的柔和扩散（如鼠尾草绿系），避免厚重黑影破坏水彩质地。
 - Soft Cushion: 点击反馈使用温和按压（如 `active:scale-[0.98]`），避免机械式快速收缩。
 - Magic Longing: 交互节奏建议 `duration-500` 到 `duration-700`，搭配 `ease-in-out` 保持童话般从容。
-
-## Layout & Spacing
-- Section padding: py-16 md:py-24
-- Card padding: p-6 md:p-8
-- Gap between cards: gap-6 md:gap-8
-- Max content width: max-w-6xl mx-auto
-
-## Responsive Design
-- Mobile-first approach with Tailwind breakpoints
-- Stack elements vertically on mobile (flex-col), row on desktop (md:flex-row)
-- Reduce font sizes on mobile: text-3xl md:text-5xl for headings
-- Touch-friendly targets: min 44px for interactive elements
-
-## Self-Check Verification
-After generating code, verify:
-1. All interactive elements have hover/focus/active states
-2. Color contrast meets WCAG 2.1 AA (4.5:1 for text)
-3. Layout is responsive across breakpoints
-4. Typography hierarchy is clear (h1 > h2 > h3 > body)
-5. Spacing is consistent using the defined scale
-6. All animations respect prefers-reduced-motion
-
-## 必须遵循（Do）
-
-- 使用柔和温暖的色调
-- 添加手绘风格的插图或边框
-- 融入自然元素（云、树、花）
-- 使用圆润柔和的形状
-- 添加微妙的纹理效果
-- 创造梦幻般的渐变背景
-- 交互动效保持微风感（duration-500 到 700，轻微浮动和小角度旋转）
-
-## 绝对禁止（Don't）
-
-- 禁止使用过于锐利的边缘
-- 禁止使用高对比的刺眼配色
-- 禁止使用冰冷的科技感元素
-- 禁止过于复杂的动效
-- 禁止快速硬切与突兀的高频动效
 
 ## 完整 Design Tokens
 

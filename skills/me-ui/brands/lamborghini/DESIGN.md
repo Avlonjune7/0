@@ -260,7 +260,7 @@ Lamborghini achieves depth through surface color layering rather than shadows. O
 - Event photography crops to viewport width on narrow screens
 - Background images darken at edges to maintain text contrast on all viewports
 
-## 9. Agent Prompt Guide
+## 9. Quick reference and examples
 
 ### Quick Color Reference
 - Primary CTA: "Lamborghini Gold (#FFC000)"
@@ -272,17 +272,14 @@ Lamborghini achieves depth through surface color layering rather than shadows. O
 - Accent: "Cyan Pulse (#29ABE2)"
 - Border: "Pure White (#FFFFFF) at 50% opacity"
 
-### Example Component Prompts
+### Component examples
 - "Create a hero section with a full-viewport black background, the model name 'TEMERARIO' in LamboType at 120px uppercase weight 400 white text with 0.92 line-height, centered vertically, with a Lamborghini Gold (#FFC000) 'Discover More' button below — sharp corners, 0px radius, 24px padding, black text"
 - "Design a transparent ghost button with 1px solid white border at 50% opacity, white text at 14.4px uppercase with 0.2px letter-spacing, padding 16px, on a black background — hover state changes to Teal Action (#1EAEDB) background with 70% opacity"
 - "Build a navigation bar with zero visible background on absolute black, a centered bull logo, 'MENU' text label with hamburger icon on the left, and search + bookmark icons on the right — all in white, sticky position"
 - "Create a news card grid on charcoal (#202020) background with white headlines at 27px uppercase, body text in #7D7D7D at 16px, and a white underlined 'Read More' link that turns #3860BE on hover"
 - "Design a section divider using a 1px solid bottom border in #202020 on a black canvas — the elevation difference is purely through surface color shift, not shadow"
 
-### Iteration Guide
-When refining existing screens generated with this design system:
-1. Focus on ONE component at a time — Lamborghini's system is extreme and every element must feel aggressive
-2. Reference specific color names and hex codes from this document — the palette has only about 5 active colors
-3. Use natural language descriptions, not CSS values — "sharp-cut golden rectangle" not "border-radius: 0px; background: #FFC000"
-4. Describe the desired "feel" alongside specific measurements — "floating in total darkness" communicates the black canvas better than "background: #000000"
-5. Remember that UPPERCASE IS THE DEFAULT — if text isn't uppercase at display sizes, it probably should be
+### Design notes
+
+- Describe the desired "feel" alongside specific measurements — "floating in total darkness" communicates the black canvas better than "background: #000000"
+- Remember that UPPERCASE IS THE DEFAULT — if text isn't uppercase at display sizes, it probably should be

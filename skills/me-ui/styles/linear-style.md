@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: minimal
 - **关键词**: Linear、极简、暗色、开发者、精确、工具
 
-## 定位与设计哲学
+## 适用场景与特征
 
 受 Linear 应用启发的极简暗色设计风格。精确的排版、克制的动效、开发者审美的极致表达。深色背景配合微妙的渐变和精细的边框。
-
-> A restrained dark interface inspired by Linear, combining precise typography, subtle motion, fine borders, and a polished developer-tool aesthetic.
 
 Linear Style 源自备受开发者推崇的项目管理工具 Linear。其设计理念是"每一个像素都有目的"。
 
@@ -19,26 +17,15 @@ Linear Style 源自备受开发者推崇的项目管理工具 Linear。其设计
 - 微妙边框：1px 的半透明白色边框划分层级
 - 无多余装饰：没有阴影、没有圆角过大的元素、没有花哨的效果
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用白色/浅色背景（暗色是根基）
+- 避免使用彩色阴影或大面积阴影
+- 避免使用多种字体（只用 Inter）
+- 避免使用饱和度过高的颜色（除品牌紫色外）
+- 避免装饰性元素（渐变背景、blob、噪点纹理等）
 
-你是 Linear Style 设计专家。这种风格借鉴项目管理工具 Linear 的设计语言：精准、克制，并面向开发者。
-
-## 绝对禁止
-
-- 禁止使用白色/浅色背景（暗色是根基）
-- 禁止使用彩色阴影或大面积阴影
-- 禁止使用多种字体（只用 Inter）
-- 禁止使用饱和度过高的颜色（除品牌紫色外）
-- 禁止装饰性元素（渐变背景、blob、噪点纹理等）
-
-## 必须遵守
+## 实现要点
 
 - 背景使用近黑 bg-[#0a0a0b] 或 bg-zinc-950
 - 文字使用 text-white 和 text-zinc-400 双层级
@@ -49,7 +36,7 @@ Linear Style 源自备受开发者推崇的项目管理工具 Linear。其设计
 - 圆角克制 rounded-lg 为最大值
 - 使用 backdrop-blur-sm 为浮层增加质感
 
-## 绝对规则
+## 细节约定
 - 背景始终使用深色：#0a0a0b 或 bg-zinc-950
 - 正文颜色：主要文字使用 text-white，次要文字使用 text-zinc-400，三级文字使用 text-zinc-500/600
 - 边框使用 border border-white/10，始终为 1px 且半透明
@@ -68,25 +55,6 @@ Linear Style 源自备受开发者推崇的项目管理工具 Linear。其设计
 - 区块标题：text-2xl font-semibold tracking-tight
 - 正文：text-sm text-zinc-400
 - 标签：text-xs text-zinc-500 font-medium uppercase tracking-wider
-
-## 必须遵循（Do）
-
-- 背景使用近黑 bg-[#0a0a0b] 或 bg-zinc-950
-- 文字使用 text-white 和 text-zinc-400 双层级
-- 边框使用 border border-white/10
-- 按钮渐变 bg-gradient-to-r from-[#5e6ad2] to-[#8b5cf6]
-- 字体使用 Inter，tracking-tight 或 -tracking-[0.01em]
-- 交互使用 opacity 变化而非颜色变化 hover:text-white
-- 圆角克制 rounded-lg 为最大值
-- 使用 backdrop-blur-sm 为浮层增加质感
-
-## 绝对禁止（Don't）
-
-- 禁止使用白色/浅色背景（暗色是根基）
-- 禁止使用彩色阴影或大面积阴影
-- 禁止使用多种字体（只用 Inter）
-- 禁止使用饱和度过高的颜色（除品牌紫色外）
-- 禁止装饰性元素（渐变背景、blob、噪点纹理等）
 
 ## 完整 Design Tokens
 

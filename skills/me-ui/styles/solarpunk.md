@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: modern
 - **关键词**: 太阳朋克、生态未来、可持续、绿色科技、乌托邦、自然
 
-## 定位与设计哲学
+## 适用场景与特征
 
 乐观的生态未来主义风格，融合自然与科技的和谐美学。有机曲线、植物元素、温暖渐变、柔和圆角。适合环保、可持续发展、绿色科技产品。
-
-> An optimistic eco-futurism style blending nature and technology in harmonious aesthetics. Organic curves, plant elements, warm gradients, and soft rounded corners. Ideal for eco-friendly, sustainable development, and green tech products.
 
 Solarpunk 风格源自对未来的乐观想象，描绘人与自然和谐共存的世界。通过有机曲线、植物元素和温暖色调传递希望与生机。
 
@@ -18,19 +16,7 @@ Solarpunk 风格源自对未来的乐观想象，描绘人与自然和谐共存�
 - 有机曲线：使用柔和圆角和流动线条
 - 乐观情感：明亮、清新、充满生命力的视觉语言
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
-
-## 官方设计系统完整规范（aiRules）
-
-STYLE: Solarpunk
-TYPE: Eco-futurism organic interface
-
-## 必须遵守
+## 实现要点
 
 - 背景使用温暖浅色 bg-[#fef3c7] 或 bg-green-50
 - 主色调使用叶绿 text-green-400 或 bg-green-400
@@ -40,14 +26,14 @@ TYPE: Eco-futurism organic interface
 - 卡片添加植物主题装饰元素
 - 使用柔和阴影 shadow-lg shadow-green-200/50
 
-## 绝对禁止
+## 注意事项
 
-- 禁止使用纯黑背景或暗色主题
-- 禁止使用尖锐直角 rounded-none
-- 禁止使用冷酷工业风元素
-- 禁止使用高对比度霓虹发光效果
-- 禁止使用反乌托邦、废土元素
-- 禁止使用灰暗压抑的配色方案
+- 避免使用纯黑背景或暗色主题
+- 避免使用尖锐直角 rounded-none
+- 避免使用冷酷工业风元素
+- 避免使用高对比度霓虹发光效果
+- 避免使用反乌托邦、废土元素
+- 避免使用灰暗压抑的配色方案
 
 COLOR RULES:
 - Primary: Leaf Green (#4ade80)
@@ -63,31 +49,12 @@ SPECIAL EFFECTS:
 - Hover lift with shadow enhancement
 - Smooth transitions duration-300
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Phototropic Lift: 元素悬停时以上浮加微倾斜模拟向光生长，幅度保持轻微避免失稳。
 - Solar Flare: 主按钮 hover 时从绿色向暖金提亮，并释放更大暖色光晕。
 - Organic Unfolding: 装饰斑块和叶形元素用较长时长展开，推荐 duration-700 与 ease-in-out。
 - Soft Glass Resonance: active 状态优先通过透明度和阴影密度变化反馈，不使用机械硬压感。
-
-## 必须遵循（Do）
-
-- 背景使用温暖浅色 bg-[#fef3c7] 或 bg-green-50
-- 主色调使用叶绿 text-green-400 或 bg-green-400
-- 强调色使用金黄 text-amber-400 或 bg-amber-400
-- 使用大圆角 rounded-2xl 或 rounded-3xl 体现有机感
-- 使用温暖渐变 bg-gradient-to-br from-green-400 to-amber-400
-- 卡片添加植物主题装饰元素
-- 使用柔和阴影 shadow-lg shadow-green-200/50
-
-## 绝对禁止（Don't）
-
-- 禁止使用纯黑背景或暗色主题
-- 禁止使用尖锐直角 rounded-none
-- 禁止使用冷酷工业风元素
-- 禁止使用高对比度霓虹发光效果
-- 禁止使用反乌托邦、废土元素
-- 禁止使用灰暗压抑的配色方案
 
 ## 完整 Design Tokens
 

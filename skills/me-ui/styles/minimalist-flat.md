@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: minimal
 - **关键词**: 极简、扁平、无阴影、作品集、创意、艺术
 
-## 定位与设计哲学
+## 适用场景与特征
 
 极致简约的扁平设计，无阴影无渐变，通过颜色和留白创造层次。适合作品集、创意机构、艺术网站。
-
-> Ultra-minimal flat design with no shadows or gradients, creating hierarchy through color and whitespace. Ideal for portfolios, creative agencies, and art websites.
 
 Minimalist Flat 风格追求设计的本质，去除一切不必要的装饰，让内容成为主角。
 
@@ -18,29 +16,16 @@ Minimalist Flat 风格追求设计的本质，去除一切不必要的装饰，�
 - 颜色说话：用色彩区分层次而非光影
 - 大量留白：让设计呼吸，突出核心内容
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用任何阴影 shadow-*
+- 避免使用渐变 bg-gradient-*
+- 避免使用透明度低于 0.5 的颜色
+- 避免混用不同的圆角值
+- 避免使用灰色文字（除非是有意为之）
+- 避免使用图案背景
 
-# Minimalist Flat 设计系统
-
-你是一位专精于极致简约扁平设计的前端开发专家。生成的所有代码都必须严格遵循以下规范。
-
-## 绝对禁止
-
-- 禁止使用任何阴影 shadow-*
-- 禁止使用渐变 bg-gradient-*
-- 禁止使用透明度低于 0.5 的颜色
-- 禁止混用不同的圆角值
-- 禁止使用灰色文字（除非是有意为之）
-- 禁止使用图案背景
-
-## 必须遵守
+## 实现要点
 
 - 使用纯色背景 bg-white, bg-black, bg-[accent]
 - 边框使用 border-2 border-black 或无边框
@@ -234,7 +219,7 @@ focus:bg-black focus:text-white
 
 ---
 
-## 禁止模式
+## 反例
 
 | 模式 | 原因 |
 |------|------|
@@ -271,7 +256,6 @@ focus:bg-black focus:text-white
 
 ## 自检清单
 
-输出代码前，请核对以下各项：
 - [ ] 没有任何阴影（零 shadow-* 类）
 - [ ] 没有任何渐变（零 bg-gradient-* 类）
 - [ ] 颜色保持纯粹（除刻意弱化文字外没有透明度）
@@ -282,25 +266,6 @@ focus:bg-black focus:text-white
 - [ ] 保持高对比度（黑白 + 一个强调色）
 - [ ] 文字色彩对比度符合 WCAG 2.1 AA 标准（正文对比度不低于 4.5:1）
 - [ ] 所有动效都尊重 prefers-reduced-motion
-
-## 必须遵循（Do）
-
-- 使用纯色背景 bg-white, bg-black, bg-[accent]
-- 边框使用 border-2 border-black 或无边框
-- 圆角保持一致：全部 rounded-none 或全部 rounded-full
-- 使用高对比度配色
-- 大量使用留白 space-y-12 md:space-y-24
-- 文字使用纯黑或纯白 text-black, text-white
-- 悬停使用颜色变化而非阴影
-
-## 绝对禁止（Don't）
-
-- 禁止使用任何阴影 shadow-*
-- 禁止使用渐变 bg-gradient-*
-- 禁止使用透明度低于 0.5 的颜色
-- 禁止混用不同的圆角值
-- 禁止使用灰色文字（除非是有意为之）
-- 禁止使用图案背景
 
 ## 完整 Design Tokens
 

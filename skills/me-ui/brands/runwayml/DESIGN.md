@@ -216,7 +216,7 @@ What makes Runway distinctive is its complete commitment to visual content as de
 - Image grids reflow to fewer columns
 - Video content maintains aspect ratio
 
-## 9. Agent Prompt Guide
+## 9. Quick reference and examples
 
 ### Quick Color Reference
 - Background Dark: "Runway Black (#000000)"
@@ -228,17 +228,18 @@ What makes Runway distinctive is its complete commitment to visual content as de
 - Dark Border: "Border Dark (#27272a)"
 - Card Surface: "Dark Surface (#1a1a1a)"
 
-### Example Component Prompts
+### Component examples
 - "Create a cinematic hero section: full-bleed dark background with a cinematic image overlay. Headline at 48px abcNormal weight 400, line-height 1.0, letter-spacing -1.2px in white. Minimal text below in Cool Slate (#767d88) at 16px."
 - "Design a research article grid: one large card (50% width) with a cinematic image and 24px title, next to two smaller cards stacked. All images with 8px border-radius. Titles in white (dark bg) or Charcoal (#404040, light bg)."
 - "Build a section label: 14px abcNormal weight 500, uppercase, letter-spacing 0.35px in Cool Slate (#767d88). No border, no background."
 - "Create a trust bar: company logos in monochrome, horizontal layout with generous spacing. On dark background with white/gray logo treatments."
 - "Design a mission statement section: Runway Black background, white text at 36px abcNormal, line-height 1.0, letter-spacing -0.9px. Centered, with generous vertical padding."
 
-### Iteration Guide
-1. Visual content first — always include cinematic photography
-2. Use abcNormal for everything — specify size and weight, never change the font
-3. Keep the interface invisible — no heavy borders, no shadows, no bright colors
-4. Use the cool slate grays (#767d88, #7d848e) for secondary text — not warm grays
-5. Uppercase labels need letter-spacing (0.35px) — never tight uppercase
-6. Dark sections should be truly dark (#000000 or #1a1a1a) — no medium grays as surfaces
+### Design notes
+
+- Visual content first — always include cinematic photography
+- Use abcNormal for everything — specify size and weight, never change the font
+- Keep the interface invisible — no heavy borders, no shadows, no bright colors
+- Use the cool slate grays (#767d88, #7d848e) for secondary text — not warm grays
+- Uppercase labels need letter-spacing (0.35px) — never tight uppercase
+- Dark sections should be truly dark (#000000 or #1a1a1a) — no medium grays as surfaces

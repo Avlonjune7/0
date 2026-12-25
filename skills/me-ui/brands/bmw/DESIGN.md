@@ -524,15 +524,14 @@ The radius hierarchy is binary: **rectangular for everything, circular only for 
 - Hero photography may shift to a more vertical crop on mobile (art direction).
 - Inventory vehicle photos may move from 16:9 to 4:3 on mobile.
 
-## Iteration Guide
+## Design notes
 
-1. Focus on a single component. Reference its YAML key directly (`{component.model-card}`, `{component.button-primary}`).
-2. New components default to `{rounded.none}` (0px). Use `{rounded.full}` only for circular icon buttons.
-3. Variants (`-active`, `-disabled`, `-selected`) live as separate entries inside the `components:` block.
-4. `{token.refs}` everywhere — never inline hex.
-5. Hover state is never documented. Only Default and Active/Pressed states.
-6. Display headlines stay BMW Type Next Latin 700; body stays Light 300; the trio is fixed.
-7. Keep UI strings in a single language — match the locale of the page.
+- Focus on a single component. Reference its YAML key directly (`{component.model-card}`, `{component.button-primary}`).
+- New components default to `{rounded.none}` (0px). Use `{rounded.full}` only for circular icon buttons.
+- `{token.refs}` everywhere — never inline hex.
+- Hover state is never documented. Only Default and Active/Pressed states.
+- Display headlines stay BMW Type Next Latin 700; body stays Light 300; the trio is fixed.
+- Keep UI strings in a single language — match the locale of the page.
 
 ## Known Gaps
 

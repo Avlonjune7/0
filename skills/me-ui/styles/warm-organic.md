@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: minimal
 - **关键词**: 有机、温暖、自然、大地色、陶土、作品集、手工、建筑师
 
-## 定位与设计哲学
+## 适用场景与特征
 
 温暖的自然主义作品集风格：陶土与黏土色系、天然质感、柔和阴影与有机曲线。为建筑师、室内设计师、产品设计师、陶瓷艺术家与景观设计师而设计。设计本身像手工制作——仿佛印在了纹理纸上。
-
-> A warm, naturalist portfolio style for architects, interior designers, product designers, ceramic artists, and landscape architects. Think warm-toned minimalism: terracotta and clay colors, natural textures, soft shadows, organic curves, and a palpable sense of craft. The design itself feels handmade — like it was printed on textured paper.
 
 暖感有机风是"大地色系的呼吸感"：把陶土、黏土、沙粒与橄榄枝的颜色织进数字界面，让网页像一件手捏的陶器一样温暖而有触感。
 
@@ -25,18 +23,14 @@
 - 纹理是底色：纯色块保留一点肌理暗示（通过 background pattern 或噪点），不让数字表面过于冰冷
 - 绿色代表生长：橄榄绿 #7A8B5E 作为自然隐喻出现在植物插图、生态数据或二级强调中，衬在陶土旁就像一株盆栽立在陶罐边
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-你是一位暖调自然（大地色作品集）设计专家，专注于自然、手作感的视觉语言。所有生成的代码都必须严格遵循以下约束：
+- 避免使用冷灰色 #999 / #6B7280 作为文字或背景中性色——所有中性色必须偏暖
+- 避免高饱和霓虹色或冷调蓝——#C86A4A 陶土红和 #7A8B5E 橄榄绿是唯二的强调色
+- 避免玻璃拟态（backdrop-blur + 半透明白）——有机质感来自暖色分层与软阴影，不是毛玻璃
+- 避免正文使用纯黑 #000000，#2D2A24 深褐是正文颜色的上限
 
-## 绝对禁止
-
-- 禁止使用冷灰色 #999 / #6B7280 作为文字或背景中性色——所有中性色必须偏暖
-- 禁止高饱和霓虹色或冷调蓝——#C86A4A 陶土红和 #7A8B5E 橄榄绿是唯二的强调色
-- 禁止玻璃拟态（backdrop-blur + 半透明白）——有机质感来自暖色分层与软阴影，不是毛玻璃
-- 禁止正文使用纯黑 #000000，#2D2A24 深褐是正文颜色的上限
-
-## 必须遵守
+## 实现要点
 
 - 背景使用 bg-[#F5F0EB] 暖白底色，卡片和面板用 bg-[#E8DED1] 或 bg-white/60 半透明白叠加
 - 圆角统一为 rounded-lg，粗看是圆角但曲率自然，像水流打磨过的鹅卵石
@@ -47,7 +41,7 @@
 - 输入框用 bg-[#E8DED1]/40 暖灰底、border-[#D4BFA5] 边线、focus 时切换陶土色 border-[#C86A4A] ring-1 ring-[#C86A4A]/20
 - 装饰分隔元素用圆形或有机形状：w-12 h-12 rounded-full bg-[#D4BFA5]/30 配合极细橄榄绿点
 
-## 绝对规则
+## 细节约定
 
 - 页面背景使用 bg-[#F5F0EB]（未漂白纸张）；卡片背景使用 bg-[#E8DED1]（沙色）或半透明的 bg-white/60
 - 主文字使用 text-[#2D2A24]（深暖棕色）；绝不使用纯黑 #000000
@@ -77,31 +71,12 @@
 
 ## 自检
 
-生成代码后，逐项核对：
 1. 使用的每种颜色是否都属于暖调自然配色（无冷灰、无霓虹色）？
 2. 所有圆角是否为 rounded-lg 或 rounded-md（绝不使用 rounded-none 或 rounded-sm）？
 3. 阴影是否使用暖棕色 rgba(45,42,36,*)，而非 #000 或冷灰？
 4. 正文颜色是否为 #2D2A24，而非 #000000？
 5. 使用的强调色是否只有陶土色 #C86A4A 和橄榄绿 #7A8B5E？
 6. 所有中性色是否都偏暖（沙色、陶土色、纸张色）？
-
-## 必须遵循（Do）
-
-- 背景使用 bg-[#F5F0EB] 暖白底色，卡片和面板用 bg-[#E8DED1] 或 bg-white/60 半透明白叠加
-- 圆角统一为 rounded-lg，粗看是圆角但曲率自然，像水流打磨过的鹅卵石
-- 卡片阴影用 warm shadow：shadow-[0_4px_20px_-4px_rgba(45,42,36,0.12)] 暖褐半透，不用冷灰
-- 正文使用 font-sans text-[#2D2A24] leading-relaxed，标题用 font-serif font-medium 或 font-sans font-light tracking-wide
-- 强调色用 text-[#C86A4A] 陶土红做链接与 CTA，bg-[#C86A4A] 做按钮；橄榄绿 text-[#7A8B5E] 做二级标签与自然元素
-- 分割线用 warm hairline：border-t border-[#D4BFA5] opacity-60，像纸张叠放留下的自然阴影
-- 输入框用 bg-[#E8DED1]/40 暖灰底、border-[#D4BFA5] 边线、focus 时切换陶土色 border-[#C86A4A] ring-1 ring-[#C86A4A]/20
-- 装饰分隔元素用圆形或有机形状：w-12 h-12 rounded-full bg-[#D4BFA5]/30 配合极细橄榄绿点
-
-## 绝对禁止（Don't）
-
-- 禁止使用冷灰色 #999 / #6B7280 作为文字或背景中性色——所有中性色必须偏暖
-- 禁止高饱和霓虹色或冷调蓝——#C86A4A 陶土红和 #7A8B5E 橄榄绿是唯二的强调色
-- 禁止玻璃拟态（backdrop-blur + 半透明白）——有机质感来自暖色分层与软阴影，不是毛玻璃
-- 禁止正文使用纯黑 #000000，#2D2A24 深褐是正文颜色的上限
 
 ## 完整 Design Tokens
 

@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 印度、排灯节、色彩节、曼荼罗、金色、宝石色、节庆
 
-## 定位与设计哲学
+## 适用场景与特征
 
 印度排灯节与色彩节的绚丽美学，丰富的金色装饰、宝石色调、曼荼罗纹饰。适合庆典、活动、生活方式品牌。
-
-> The dazzling aesthetics of Indian Diwali and Holi festivals, with rich gold ornamentation, jewel-tone palettes, and mandala motifs. Ideal for celebrations, events, and lifestyle brands.
 
 Indian Festive（印度节庆）汲取排灯节（Diwali）和色彩节（Holi）的绚烂视觉语言，将南亚次大陆数千年的色彩传统转化为现代数字界面。
 
@@ -22,23 +20,19 @@ Indian Festive（印度节庆）汲取排灯节（Diwali）和色彩节（Holi�
 
 适用场景包括庆典活动页面、生活方式品牌、文化教育平台以及任何需要传达热情、多元与丰饶感的数字产品。
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-你是一位 Indian Festive（印度节庆）设计风格的前端开发专家。所有生成的代码都必须严格遵守以下约束：
+- 避免使用冰冷的蓝灰色调 bg-gray-100, bg-slate-50
+- 避免使用纯黑背景 bg-black, bg-[#000]
+- 避免使用直角无圆角造型 rounded-none
+- 避免使用低饱和度或灰暗色彩
+- 避免使用过于科技感的霓虹蓝绿 text-[#00ffff]
+- 保留金色装饰元素
+- 避免使用单色方案，应当多色叠加
+- 避免按钮缺少 active:scale-95（节日按钮必须有欢腾的弹跳感）
+- 避免 focus:ring 缺少 focus:ring-offset-[#fff8e7]（象牙白背景上焦点环需与元素分离）
 
-## 绝对禁止
-
-- 禁止使用冰冷的蓝灰色调 bg-gray-100, bg-slate-50
-- 禁止使用纯黑背景 bg-black, bg-[#000]
-- 禁止使用直角无圆角造型 rounded-none
-- 禁止使用低饱和度或灰暗色彩
-- 禁止使用过于科技感的霓虹蓝绿 text-[#00ffff]
-- 禁止省略金色装饰元素
-- 禁止使用单色方案，应当多色叠加
-- 禁止按钮缺少 active:scale-95（节日按钮必须有欢腾的弹跳感）
-- 禁止 focus:ring 缺少 focus:ring-offset-[#fff8e7]（象牙白背景上焦点环需与元素分离）
-
-## 必须遵守
+## 实现要点
 
 - 使用朱红 bg-[#e63946] 和藏红花橙 bg-[#ff9f1c] 作为主要强调色
 - 大量使用金色 text-[#d4af37] 和 border-[#d4af37] 做装饰线和光晕
@@ -98,34 +92,6 @@ Indian Festive（印度节庆）汲取排灯节（Diwali）和色彩节（Holi�
 - hover:-translate-y-2 hover:scale-[1.02] ——像节庆般上扬
 - hover:shadow-[0_15px_40px_rgba(230,57,70,0.2),0_0_30px_rgba(212,175,55,0.3)] ——同时呈现宝石红与金色的双重光晕
 - 标题：group-hover:text-[#e63946] transition-colors duration-300，让标题从紫色转为朱红色
-
-## 必须遵循（Do）
-
-- 使用朱红 bg-[#e63946] 和藏红花橙 bg-[#ff9f1c] 作为主要强调色
-- 大量使用金色 text-[#d4af37] 和 border-[#d4af37] 做装饰线和光晕
-- 采用温暖的象牙白 bg-[#fff8e7] 为基底背景
-- 使用皇家紫 text-[#7b2d8e] 和孔雀绿 text-[#2a9d8f] 做辅助色
-- 组件使用中等圆角 rounded-xl 传达柔和的节庆氛围
-- 添加金色 box-shadow 光晕效果 shadow-[0_0_20px_rgba(212,175,55,0.3)]
-- 使用渐变背景 bg-gradient-to-r 增强色彩表现力
-- 标题使用粗体和较宽字距 font-bold tracking-wide
-- 按钮 hover 时金色光晕爆破：hover:shadow-[0_0_35px_rgba(212,175,55,0.8)]
-- 按钮 hover:-translate-y-1 hover:scale-[1.03]（节日活跃的向上欢腾感）
-- 按钮 active:scale-95 active:translate-y-0 active:shadow-[0_0_16px_rgba(212,175,55,0.4)]
-- 卡片使用 group 类，颜色横线从 w-12 扩展至 group-hover:w-full（duration-500，礼带展开）
-- focus:ring-2 focus:ring-[#d4af37] focus:ring-offset-2 focus:ring-offset-[#fff8e7]
-
-## 绝对禁止（Don't）
-
-- 禁止使用冰冷的蓝灰色调 bg-gray-100, bg-slate-50
-- 禁止使用纯黑背景 bg-black, bg-[#000]
-- 禁止使用直角无圆角造型 rounded-none
-- 禁止使用低饱和度或灰暗色彩
-- 禁止使用过于科技感的霓虹蓝绿 text-[#00ffff]
-- 禁止省略金色装饰元素
-- 禁止使用单色方案，应当多色叠加
-- 禁止按钮缺少 active:scale-95（节日按钮必须有欢腾的弹跳感）
-- 禁止 focus:ring 缺少 focus:ring-offset-[#fff8e7]（象牙白背景上焦点环需与元素分离）
 
 ## 完整 Design Tokens
 

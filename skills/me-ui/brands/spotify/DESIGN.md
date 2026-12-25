@@ -219,7 +219,7 @@ What distinguishes Spotify is its pill-and-circle geometry. Primary buttons use 
 - Search: pill input maintained, width adjusts
 - Navigation: sidebar → bottom bar on mobile
 
-## 9. Agent Prompt Guide
+## 9. Quick reference and examples
 
 ### Quick Color Reference
 - Background: Near Black (`#121212`)
@@ -230,17 +230,18 @@ What distinguishes Spotify is its pill-and-circle geometry. Primary buttons use 
 - Border: `#4d4d4d`
 - Error: Negative Red (`#f3727f`)
 
-### Example Component Prompts
+### Component examples
 - "Create a dark card: #181818 background, 8px radius. Title at 16px SpotifyMixUI weight 700, white text. Subtitle at 14px weight 400, #b3b3b3. Shadow rgba(0,0,0,0.3) 0px 8px 8px on hover."
 - "Design a pill button: #1f1f1f background, white text, 9999px radius, 8px 16px padding. 14px SpotifyMixUI weight 700, uppercase, letter-spacing 1.4px."
 - "Build a circular play button: Spotify Green (#1ed760) background, #000000 icon, 50% radius, 12px padding."
 - "Create search input: #1f1f1f background, white text, 500px radius, 12px 48px padding. Inset border: rgb(124,124,124) 0px 0px 0px 1px inset."
 - "Design navigation sidebar: #121212 background. Active items: 14px weight 700, white. Inactive: 14px weight 400, #b3b3b3."
 
-### Iteration Guide
-1. Start with #121212 — everything lives in near-black darkness
-2. Spotify Green for functional highlights only (play, active, CTA)
-3. Pill everything — 500px for large, 9999px for small, 50% for circular
-4. Uppercase + wide tracking on buttons — the systematic label voice
-5. Heavy shadows (0.3–0.5 opacity) for elevation — light shadows are invisible on dark
-6. Album art provides all the color — the UI stays achromatic
+### Design notes
+
+- Start with #121212 — everything lives in near-black darkness
+- Spotify Green for functional highlights only (play, active, CTA)
+- Pill everything — 500px for large, 9999px for small, 50% for circular
+- Uppercase + wide tracking on buttons — the systematic label voice
+- Heavy shadows (0.3–0.5 opacity) for elevation — light shadows are invisible on dark
+- Album art provides all the color — the UI stays achromatic

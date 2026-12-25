@@ -4,133 +4,29 @@
 - **类型**: layout · **分类**: modern
 - **关键词**: F型、眼动、内容优先、扫描、阅读、博客、新闻
 
-## 定位与设计哲学
+## 布局与用途
 
-基于眼动追踪研究的F型扫描布局，用户视线从左上角开始，沿顶部水平扫描后向下移动，适合内容密集型页面、博客文章和新闻列表。
+适合文字密集的文章或新闻列表。按 F 型扫描路径布置内容，顶部放最重要的信息，第二条横向区域较短，左侧用小标题和列表支持快速扫读。
 
-> An F-pattern scanning layout based on eye-tracking research, where the user's gaze starts from the top-left, scans horizontally across the top, then moves downward, ideal for content-heavy pages, blog posts, and news listings.
+## 内容分区
 
-F-Pattern Layout 基于尼尔森·诺曼集团的眼动追踪研究，用户浏览网页时视线呈 F 形移动：先水平扫描顶部内容，再向下移动后进行第二次水平扫描（较短），最后垂直向下浏览左侧。
+| 区域 | 信息与操作 |
+| --- | --- |
+| 顶部全宽 | 品牌、导航和头条 |
+| 第二条横向区域 | 分类和搜索 |
+| 左侧主列 | 文章列表或带缩略图的卡片 |
+| 右侧辅助栏 | 热门推荐、标签或广告，不放必读信息 |
 
-核心理念：
-- 内容优先级：最重要的内容放在顶部和左侧
-- 视觉引导：通过层次和权重引导用户阅读路径
-- 信息密度：适合文字密集型内容的高效排列
-- 可扫描性：标题、摘要和正文形成清晰的层级
+标题按 `h1`、`h2`、`h3` 递进。正文左对齐（`text-left`），用 `max-w-prose` 控制行宽，长文分段，左侧留白不要挤占主列。
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 响应式与间距
 
-## 官方设计系统完整规范（aiRules）
+- 示例 CSS 在宽度大于 768px 时左右并排，不超过 768px 时上下堆叠。平板需要全宽正文时，可另设侧栏折叠交互。使用 Tailwind 的 `flex-col md:flex-row` 时注意项目断点与示例的等号归属。
+- 容器 `max-w-6xl mx-auto`，区块 `py-16 md:py-24`，卡片 `p-6 md:p-8`，间距 `gap-6 md:gap-8`，标题 `text-3xl md:text-5xl`。触控目标至少 44px。
 
-你是一个 F-Pattern Layout 布局专家。生成的所有代码必须严格遵守以下约束：
+## 扫读反馈
 
-## 绝对禁止
-
-- 禁止将重要内容放在右下角
-- 禁止居中对齐大段文字
-- 禁止忽视内容的优先级排列
-- 禁止使用过长的无分段文字
-- 禁止在左侧留白过多
-
-## 必须遵守
-
-- 将最重要的内容放在页面顶部（第一条水平线）
-- 在左侧放置导航或关键信息（垂直线）
-- 使用清晰的标题层级 h1 > h2 > h3
-- 使用列表和分段增加可扫描性
-- 保持左对齐 text-left 符合阅读习惯
-- 使用 max-w-prose 限制行宽提升可读性
-
-## 布局规则
-
-- 页面顶部放置最重要的信息（logo、导航、特色内容）
-- 第二行放置次重要的信息（分类、搜索）
-- 左侧放置主内容区（文章列表）
-- 右侧放置辅助内容（侧边栏）
-- 所有文字左对齐 text-left
-
-## 内容层级
-
-第一层（顶部全宽）：
-- 导航栏
-- 特色文章/头条
-
-第二层（次要水平区）：
-- 分类标签
-- 搜索栏
-
-第三层（左侧垂直列表）：
-- 文章列表
-- 带缩略图的内容卡片
-
-辅助区（右侧）：
-- 热门推荐
-- 标签云
-- 广告位
-
-## 响应式
-
-桌面端：左主内容 + 右侧边栏
-平板端：全宽主内容 + 折叠侧边栏
-手机端：单列堆叠
-
-## 自检
-
-1. 最重要的内容在顶部和左上
-2. 有清晰的标题层级
-3. 文字左对齐
-4. 内容可快速扫描
-5. 响应式适配完善
-
-## Animation & Interaction Rules
-
-- Eye-Tracking Guides: 列表项 hover 时，主标题可轻微右移（如 `translate-x-1`）或下划线浮现，帮助扫描阶段快速锁定。
-- Fast Feedback: 资讯类交互建议 `duration-150` 到 `duration-200`，避免冗长过渡打断阅读。
-- Contrast Pop: 当前 hover 项可通过轻微阴影或边框对比强化，从信息流中短暂剥离。
-- Image Focus: 缩略图 hover 时可提升对比度或亮度，作为可点击反馈，但幅度必须克制。
-
-## Layout & Spacing
-- Section padding: py-16 md:py-24
-- Card padding: p-6 md:p-8
-- Gap between cards: gap-6 md:gap-8
-- Max content width: max-w-6xl mx-auto
-
-## Responsive Design
-- Mobile-first approach with Tailwind breakpoints
-- Stack elements vertically on mobile (flex-col), row on desktop (md:flex-row)
-- Reduce font sizes on mobile: text-3xl md:text-5xl for headings
-- Touch-friendly targets: min 44px for interactive elements
-
-## Self-Check Verification
-After generating code, verify:
-1. All interactive elements have hover/focus/active states
-2. Color contrast meets WCAG 2.1 AA (4.5:1 for text)
-3. Layout is responsive across breakpoints
-4. Typography hierarchy is clear (h1 > h2 > h3 > body)
-5. Spacing is consistent using the defined scale
-6. All animations respect prefers-reduced-motion
-
-## 必须遵循（Do）
-
-- 将最重要的内容放在页面顶部（第一条水平线）
-- 在左侧放置导航或关键信息（垂直线）
-- 使用清晰的标题层级 h1 > h2 > h3
-- 使用列表和分段增加可扫描性
-- 保持左对齐 text-left 符合阅读习惯
-- 使用 max-w-prose 限制行宽提升可读性
-
-## 绝对禁止（Don't）
-
-- 禁止将重要内容放在右下角
-- 禁止居中对齐大段文字
-- 禁止忽视内容的优先级排列
-- 禁止使用过长的无分段文字
-- 禁止在左侧留白过多
+悬停时给标题加下划线或轻微右移（`translate-x-1`），可轻调缩略图亮度、边框或阴影，过渡 150–200ms。减少动态效果时关闭位移，保留焦点提示。
 
 ## 完整 Design Tokens
 

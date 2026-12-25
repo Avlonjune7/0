@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: minimal
 - **关键词**: 侘寂、日式、禅、不完美、留白、Ma、纸张、自然、东方
 
-## 定位与设计哲学
+## 适用场景与特征
 
 日本侘寂美学的数字化呈现，崇尚不完美之美、自然衰老之雅和极致留白之禅，以墨色、茶色和纸张质感传递东方诗意。
-
-> A digital expression of Japanese Wabi-Sabi aesthetics, celebrating the beauty of imperfection, the elegance of natural aging, and the zen of extreme whitespace, conveyed through ink tones, tea hues, and paper textures.
 
 侘寂（Wabi-Sabi）是日本传统美学中最深层的哲学概念。
 
@@ -19,16 +17,8 @@
 - 朴素之深：在极致的简约中发现深邃
 - 一期一会：此刻即是唯一，不可再现
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 实现参考
 
-## 官方设计系统完整规范（aiRules）
-
-You are designing in Wabi-Sabi style.
 - Warm paper-toned backgrounds: #f7f3ec, #f2ede4
 - Ink-like text color: #3a3a3a
 - Muted natural accents: moss green #8a9a7b, tea brown #b5a78c
@@ -40,14 +30,14 @@ You are designing in Wabi-Sabi style.
 - Embrace asymmetry and imperfection
 - Think "zen garden" and "ceramic pottery"
 
-## 绝对禁止
+## 注意事项
 
-- 禁止使用鲜艳色彩和高饱和度
-- 禁止使用厚重阴影和粗边框
-- 禁止密集排列元素
-- 禁止使用装饰性动画和弹跳效果
+- 避免使用鲜艳色彩和高饱和度
+- 避免使用厚重阴影和粗边框
+- 避免密集排列元素
+- 避免使用装饰性动画和弹跳效果
 
-## 必须遵守
+## 实现要点
 
 - 使用温暖的纸张色背景 bg-[#f7f3ec] bg-[#f2ede4]
 - 墨色为主要文字色 text-[#3a3a3a]
@@ -56,27 +46,11 @@ You are designing in Wabi-Sabi style.
 - 极细的分隔线 border-[#d4cdc5]/30
 - 缓慢的渐入动画 transition-opacity duration-1000
 
-## Animation & Interaction Rules
+## 动效与交互示例
 - Absolute Stillness: 侘寂的核心是静谧。绝对禁止使用任何 `translate`（位移）、`scale`（缩放）或弹簧动画。元素必须像石头一样静静待在原处。
 - Shadowless Void: 放弃所有营造现代立体感的 `box-shadow`。界面的层次仅通过大量留白和非常微弱的边框线来表达。
 - Dust Breathing: 所有交互必须极其极其缓慢。强制使用 `duration-1000` 甚至更长的过渡时间（如 `duration-[1500ms]`），配合 `ease-in-out`。让背景颜色的加深看起来像自然光线缓慢变暗。
 - Ink Fading: 悬停（Hover）时，文本的颜色不要发生突变，而是通过改变透明度（如从 `opacity-60` 缓慢过渡到 `opacity-100`），模拟墨迹在时间中的显现。
-
-## 必须遵循（Do）
-
-- 使用温暖的纸张色背景 bg-[#f7f3ec] bg-[#f2ede4]
-- 墨色为主要文字色 text-[#3a3a3a]
-- 极大的留白和间距 py-32 px-8
-- 使用衬线字体 font-serif
-- 极细的分隔线 border-[#d4cdc5]/30
-- 缓慢的渐入动画 transition-opacity duration-1000
-
-## 绝对禁止（Don't）
-
-- 禁止使用鲜艳色彩和高饱和度
-- 禁止使用厚重阴影和粗边框
-- 禁止密集排列元素
-- 禁止使用装饰性动画和弹跳效果
 
 ## 完整 Design Tokens
 

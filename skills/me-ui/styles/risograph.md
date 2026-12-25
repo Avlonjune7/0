@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: Risograph、孔版印刷、专色、叠印、半色调、网点
 
-## 定位与设计哲学
+## 适用场景与特征
 
 Risograph 印刷机的独特美学，2-3色套印效果、半调网点、套印错位和有限色彩，呈现独特的印刷质感和手工批量感。
-
-> The distinctive aesthetics of Risograph printing -- 2-3 color overprint effects, halftone dots, registration misalignment, and limited palette, presenting a unique print texture and handmade batch feel.
 
 Risograph 是一种源于日本的快速印刷技术，因其独特的视觉效果而被艺术家和设计师广泛采用。
 
@@ -18,29 +16,18 @@ Risograph 是一种源于日本的快速印刷技术，因其独特的视觉效�
 - 半调网点：可见的网点纹理和颗粒感
 - 印刷美学：拥抱印刷的不完美和独特性
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用复杂的渐变效果
+- 避免使用太多颜色（最多3-4种）
+- 避免使用写实阴影或光照效果
+- 避免使用圆滑的圆角设计
+- 避免使用单方向阴影（Riso 总是两个墨版，阴影必须双向）
+- 避免使用 `ease-in-out` 或 `ease`（印刷机是机械的，必须 `ease-linear`）
+- 避免在阴影中使用 blur（所有偏移必须是零模糊的硬边）
+- 避免用 opacity 过渡实现 hover 颜色变化（必须是印刷机瞬间切换）
 
-你是一位专精于 Risograph 印刷风格的前端开发专家。生成的所有代码都必须严格遵守以下约束。
-
-## 绝对禁止
-
-- 禁止使用复杂的渐变效果
-- 禁止使用太多颜色（最多3-4种）
-- 禁止使用写实阴影或光照效果
-- 禁止使用圆滑的圆角设计
-- 禁止使用单方向阴影（Riso 总是两个墨版，阴影必须双向）
-- 禁止使用 `ease-in-out` 或 `ease`（印刷机是机械的，必须 `ease-linear`）
-- 禁止在阴影中使用 blur（所有偏移必须是零模糊的硬边）
-- 禁止用 opacity 过渡实现 hover 颜色变化（必须是印刷机瞬间切换）
-
-## 必须遵守
+## 实现要点
 
 - 限制使用2-3种主色调
 - 添加套印错位效果（offset shadow）
@@ -75,30 +62,6 @@ Risograph 是一种源于日本的快速印刷技术，因其独特的视觉效�
 - 瞬时印刷：所有过渡都使用 `duration-100 ease-linear`——机械印刷机的速度感。禁止使用 `ease-in-out` 等有机曲线缓动。
 - 套印错觉：active 状态下背景切换为第二种油墨色 `active:bg-[#2563eb]`，模拟两层 Riso 油墨在接触点完全重叠的瞬间。
 - 定位归位：绿色角标静止时使用 `translate-x-2 -translate-y-2`，hover 时使用 `group-hover:translate-x-0 group-hover:translate-y-0 transition-transform duration-100 ease-linear`——仿佛印刷机完成一次循环后，套印规线归位对齐。
-
-## 必须遵循（Do）
-
-- 限制使用2-3种主色调
-- 添加套印错位效果（offset shadow）
-- 使用粗体等宽或无衬线字体
-- 保持扁平色块无渐变
-- 添加颗粒/网点纹理感
-- 使用米白/奶白色纸张背景
-- Misregistration Offset: hover must use dual-direction shadows simulating two Riso ink plates out of register: `hover:shadow-[6px_6px_0_#2563eb,-4px_-4px_0_#ff8a00]` — one shadow goes bottom-right (blue plate), the other top-left (orange plate)
-- Instant Print: all transitions use `duration-100 ease-linear` — mechanical printing press speed, not organic motion
-- Overprint Illusion: active state switches background to the secondary ink color `active:bg-[#2563eb]`, simulating two Riso ink layers fully overlapping at the press point
-- Registration Shift: green corner element uses `translate-x-2 -translate-y-2` at rest and `group-hover:translate-x-0 group-hover:translate-y-0` on hover — the registration mark locks into place as the press completes its cycle
-
-## 绝对禁止（Don't）
-
-- 禁止使用复杂的渐变效果
-- 禁止使用太多颜色（最多3-4种）
-- 禁止使用写实阴影或光照效果
-- 禁止使用圆滑的圆角设计
-- 禁止使用单方向阴影（Riso 总是两个墨版，阴影必须双向）
-- 禁止使用 `ease-in-out` 或 `ease`（印刷机是机械的，必须 `ease-linear`）
-- 禁止在阴影中使用 blur（所有偏移必须是零模糊的硬边）
-- 禁止用 opacity 过渡实现 hover 颜色变化（必须是印刷机瞬间切换）
 
 ## 完整 Design Tokens
 

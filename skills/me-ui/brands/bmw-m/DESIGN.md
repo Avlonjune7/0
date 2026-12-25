@@ -481,16 +481,13 @@ Hero photography fills full-width with no rounding. Photo cards inside grids ret
 - Lifestyle and motorsport photos retain native aspect ratios; the system never letterboxes or pillarboxes.
 - The M wordmark + tricolor logo scales proportionally with viewport width.
 
-## Iteration Guide
+## Design notes
 
-1. Focus on ONE component at a time. Reference its YAML key (`{component.hero-photo-band}`, `{component.spec-cell}`).
-2. New components default to `{rounded.none}` (0px). Only use `{rounded.full}` if it's a circular icon button.
-3. Variants (`-active`, `-disabled`) live as separate entries in `components:`.
-4. Use `{token.refs}` everywhere — never inline hex.
-5. Never document hover states. Default and Active/Pressed only.
-6. Display headlines stay UPPERCASE 700; body stays sentence-case 300. Never blur the contrast.
-7. The M tricolor is brand-identity-only — never extend it to system tokens for "primary action."
-8. When in doubt about emphasis: bigger photography before bigger type.
+- New components default to `{rounded.none}` (0px). Only use `{rounded.full}` if it's a circular icon button.
+- These examples omit hover states.
+- Display headlines stay UPPERCASE 700; body stays sentence-case 300. Never blur the contrast.
+- The M tricolor is brand-identity-only — never extend it to system tokens for "primary action."
+- When in doubt about emphasis: bigger photography before bigger type.
 
 ## Known Gaps
 

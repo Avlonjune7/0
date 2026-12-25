@@ -316,7 +316,7 @@ Border-based containment (1px solid `#212121` or `#353535`) serves as the primar
 - Heading letter-spacing relaxes slightly at mobile sizes (less aggressive negative tracking)
 - Image containers switch from fixed aspect ratios to full-width with auto height
 
-## 9. Agent Prompt Guide
+## 9. Quick reference and examples
 
 ### Quick Color Reference
 ```
@@ -333,7 +333,7 @@ Error:           #dd0000 (pure red)
 Light Surface:   #ededed / #ffffff (inverted sections)
 ```
 
-### Example Prompts
+### Examples
 
 **Landing page section:**
 "Create a feature section with a near-black (#0b0b0b) background. Use a 48px heading in Inter with -1.68px letter-spacing, white text. Below it, 16px body text in #b9b9b9 with 1.50 line-height. Include a coral-red (#f36458) pill button with white text and a secondary dark (#0b0b0b) pill button with #b9b9b9 text. Both buttons hover to #0052ef blue."
@@ -347,11 +347,12 @@ Light Surface:   #ededed / #ffffff (inverted sections)
 **Navigation bar:**
 "Create a sticky top navigation on #0b0b0b with backdrop blur. Left: brand text in 15px white. Center/right: nav links in 16px #b9b9b9 that hover to blue. Far right: a coral-red (#f36458) pill CTA button. Bottom border: 1px solid #212121."
 
-### Iteration Guide
-1. **Start dark**: Begin with `#0b0b0b` background, `#ffffff` primary text, `#b9b9b9` secondary text
-2. **Add structure**: Use `#212121` surfaces and `#353535` borders for containment -- no shadows
-3. **Apply typography**: Inter (or Space Grotesk) with tight letter-spacing on headings, 1.50 line-height on body
-4. **Color punctuation**: Add `#f36458` for CTAs and `#0052ef` for all hover/interactive states
-5. **Refine spacing**: 8px base unit, 24-32px within sections, 64-120px between sections
-6. **Technical details**: Add IBM Plex Mono uppercase labels for tags and metadata
-7. **Polish**: Ensure all interactive elements hover to `#0052ef`, all buttons are pills or subtle 5px radius, borders are hairline (1px)
+### Design notes
+
+- **Start dark**: Begin with `#0b0b0b` background, `#ffffff` primary text, `#b9b9b9` secondary text
+- **Add structure**: Use `#212121` surfaces and `#353535` borders for containment -- no shadows
+- **Apply typography**: Inter (or Space Grotesk) with tight letter-spacing on headings, 1.50 line-height on body
+- **Color punctuation**: Add `#f36458` for CTAs and `#0052ef` for all hover/interactive states
+- **Refine spacing**: 8px base unit, 24-32px within sections, 64-120px between sections
+- **Technical details**: Add IBM Plex Mono uppercase labels for tags and metadata
+- **Polish**: Ensure all interactive elements hover to `#0052ef`, all buttons are pills or subtle 5px radius, borders are hairline (1px)

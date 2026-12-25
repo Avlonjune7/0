@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 动态排印、可变字体、文字动画、跑马灯、动效
 
-## 定位与设计哲学
+## 适用场景与特征
 
 文字即界面的动态排印风格。墨黑舞台上，可变字体的字重与字宽成为动画本体：逐字登场、字重呼吸、滚动速度拉伸字宽。一切动效只属于文字，唯一的信号橙负责指路。
-
-> Type is the interface. On an ink-black stage the variable font itself becomes the animation: staggered mask entrances, breathing weights, scroll-stretched widths — and one signal orange.
 
 动力学排印的信条：文字不是排上去的，是登场的。当文字本身成为唯一主角，动效就不再是装饰，而是语气——字重是音量，字宽是呼吸，入场节奏是断句。
 
@@ -26,23 +24,17 @@
 - 交互反馈：hover 字重加粗或下划线扫入，active 缩放 0.98，focus 有可见轮廓
 - 响应式：标题用 clamp() 流式缩放，移动端 stagger 间隔减半保持利落
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-# 动力学排印（Kinetic Typography）设计系统
+- 避免动画 top/left/width/height 等布局属性（重排卡顿）——只许 transform/opacity/font-variation-settings
+- 避免一屏同时跑多个主导动效（编舞规则：一次一个主角）
+- 避免用图片或插画抢文字的戏（本风格里图像最多是背景纹理）
+- 避免超过一个强调色，禁止把信号橙铺成大面积底色
+- 避免平淡的 opacity-only 淡入代替遮罩上升
+- 避免离散入场或交互过渡超过 1.2s，或对这些一次性过渡使用 linear；连续装饰循环不受此时长限制，呼吸可用 2.4s ease-in-out，跑马灯可用 24s linear 保持匀速
+- 尊重 prefers-reduced-motion
 
-你是一个专精动力学排印（Kinetic Typography）风格的前端开发专家，生成的所有代码都必须严格遵循以下规范。
-
-## 绝对禁止
-
-- 禁止动画 top/left/width/height 等布局属性（重排卡顿）——只许 transform/opacity/font-variation-settings
-- 禁止一屏同时跑多个主导动效（编舞规则：一次一个主角）
-- 禁止用图片或插画抢文字的戏（本风格里图像最多是背景纹理）
-- 禁止超过一个强调色，禁止把信号橙铺成大面积底色
-- 禁止平淡的 opacity-only 淡入代替遮罩上升
-- 禁止离散入场或交互过渡超过 1.2s，或对这些一次性过渡使用 linear；连续装饰循环不受此时长限制，呼吸可用 2.4s ease-in-out，跑马灯可用 24s linear 保持匀速
-- 禁止忽略 prefers-reduced-motion
-
-## 必须遵守
+## 实现要点
 
 - 背景用近黑墨色 #0B0B0C，文字用暖骨白 #F4F1EB，制造高对比舞台感
 - 加载可变字体（如 Anybody，wght 100-900 + wdth 50-150 双轴）作为展示字体
@@ -62,7 +54,7 @@
 
 ---
 
-## 绝对禁止
+## 细节检查
 
 | 模式 | 原因 |
 |---------|--------|
@@ -74,7 +66,7 @@
 | 离散入场或交互过渡超过 1.2s，或对这些过渡使用 linear | 会失去干脆的节奏感；入场使用 0.7-0.9s 的 expo-out。连续装饰循环不受该时长限制，跑马灯用 linear 保持匀速 |
 | 缺少 prefers-reduced-motion 降级 | 无障碍体验没有商量余地 |
 
-## 必须遵守
+## 实现细节
 
 ### 舞台
 - 背景 #0B0B0C（近黑墨色），抬升面 #141416
@@ -158,28 +150,6 @@ gsap.from(split.chars, {
 - [ ] 一屏只有一个主导动效
 - [ ] 存在 prefers-reduced-motion 降级
 - [ ] 离散入场与交互过渡使用 expo-out；连续装饰循环使用适合其运动方式的时长和缓动
-
-## 必须遵循（Do）
-
-- 背景用近黑墨色 #0B0B0C，文字用暖骨白 #F4F1EB，制造高对比舞台感
-- 加载可变字体（如 Anybody，wght 100-900 + wdth 50-150 双轴）作为展示字体
-- 标题入场用遮罩上升：外层 overflow-hidden，内层 translateY(110%) 动画到 0，逐字/逐词 stagger 30-50ms
-- 离散入场和交互过渡使用 expo-out：cubic-bezier(0.22,1,0.36,1)，入场 0.7-0.9s、hover 反馈 0.3-0.5s；连续装饰循环单独设定节奏
-- 用 font-variation-settings 动画字重（呼吸 300-800）与字宽（滚动速度联动 100-150）
-- 字号反差拉满：标签 11-12px 大写宽字距 + 标题 clamp(3rem,10vw,9rem) tracking-tight
-- 跑马灯用 CSS 无缝循环（内容复制两份 + translateX -50%），hover 暂停；自动播放且超过 5 秒并与其他内容并列的滚动信息，还要提供可持续使用的暂停／停止／隐藏机制
-- 信号橙 #FF4D00 只出现在主 CTA、关键词与悬停态
-- 所有动画都写 prefers-reduced-motion 降级到静态终态
-
-## 绝对禁止（Don't）
-
-- 禁止动画 top/left/width/height 等布局属性（重排卡顿）——只许 transform/opacity/font-variation-settings
-- 禁止一屏同时跑多个主导动效（编舞规则：一次一个主角）
-- 禁止用图片或插画抢文字的戏（本风格里图像最多是背景纹理）
-- 禁止超过一个强调色，禁止把信号橙铺成大面积底色
-- 禁止平淡的 opacity-only 淡入代替遮罩上升
-- 禁止离散入场或交互过渡超过 1.2s，或对这些一次性过渡使用 linear；连续装饰循环不受此时长限制，呼吸可用 2.4s ease-in-out，跑马灯可用 24s linear 保持匀速
-- 禁止忽略 prefers-reduced-motion
 
 ## 完整 Design Tokens
 

@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: modern
 - **关键词**: 科幻、HUD、全息、雷达、指挥中心、太空、发光边框、数据流
 
-## 定位与设计哲学
+## 适用场景与特征
 
 源自星际飞船驾驶舱和战术指挥中心的全息显示界面。深空背景、青色发光边框、半透明玻璃面板、雷达扫描动效，营造'正在操作高科技设备'的沉浸体验。
-
-> A holographic display interface inspired by starship cockpits and tactical command centers. Deep space backgrounds, cyan glowing borders, translucent glass panels, and radar sweep animations create an immersive experience of operating high-tech equipment.
 
 Sci-Fi HUD 风格源自电影、游戏中的未来科技界面，核心在于"信息即界面"。
 
@@ -19,19 +17,7 @@ Sci-Fi HUD 风格源自电影、游戏中的未来科技界面，核心在于"�
 - 实时动态：雷达扫描、数据流滚动、状态脉冲传递"系统运行中"的感觉
 - 半透明材质：面板使用玻璃态效果 + 模糊背景
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
-
-## 官方设计系统完整规范（aiRules）
-
-STYLE: Sci-Fi HUD
-TYPE: Futuristic command center interface
-
-## 必须遵守
+## 实现要点
 
 - 背景使用深空色 bg-[#020617] 或 bg-slate-950
 - 面板使用半透明 bg-slate-900/85 backdrop-blur-xl
@@ -45,15 +31,15 @@ TYPE: Futuristic command center interface
 - 扫描线在 hover 时提升对比或位移，模拟数据过载
 - active 状态使用高亮内发光反馈全息点击而非重力下沉
 
-## 绝对禁止
+## 注意事项
 
-- 禁止使用浅色/白色背景
-- 禁止使用暖色调（橙、粉等暖色仅限警告状态）
-- 禁止使用衬线字体
-- 禁止使用圆润可爱的设计语言
-- 禁止大圆角 rounded-2xl+
-- 禁止面板交互只有普通阴影加深（缺少系统激活感）
-- 禁止状态灯静止不动（HUD 需持续脉冲或闪烁）
+- 避免使用浅色/白色背景
+- 避免使用暖色调（橙、粉等暖色仅限警告状态）
+- 避免使用衬线字体
+- 避免使用圆润可爱的设计语言
+- 避免大圆角 rounded-2xl+
+- 避免面板交互只有普通阴影加深（缺少系统激活感）
+- 避免状态灯静止不动（HUD 需持续脉冲或闪烁）
 
 COLOR SYSTEM:
 - Background: #020617 (deep navy)
@@ -74,35 +60,11 @@ SPECIAL EFFECTS:
 - Progress bar shine sweep
 - Scanline repeating gradient overlay
 
-## Animation & Interaction Rules
+## 动效与交互示例
 - Tactical Lock: hover 时四角 L 型角标需进行短促锁定位移（duration-150）。
 - Data Overload: 悬停时提升扫描线可见度与发光强度，模拟数据过载。
 - Holographic Pierce: active 状态优先高亮内发光反馈，不做重力式下沉。
 - Terminal Blinking: 状态灯和关键提示保持脉冲或闪烁，维持系统在线感。
-
-## 必须遵循（Do）
-
-- 背景使用深空色 bg-[#020617] 或 bg-slate-950
-- 面板使用半透明 bg-slate-900/85 backdrop-blur-xl
-- 边框使用发光效果 border-cyan-500/30 shadow-[0_0_20px_rgba(6,182,212,0.5)]
-- 文字使用冷色调 text-[#E5F2FF] 或 text-slate-300
-- 使用 font-mono uppercase tracking-wider 营造科技感
-- 角标装饰使用 L 型边框 border-t-2 border-l-2
-- 状态指示器使用发光脉冲动画
-- 进度条使用渐变填充 + 发光扫描效果
-- 交互时角标做锁定位移（收缩/外扩）以体现 Tactical Lock
-- 扫描线在 hover 时提升对比或位移，模拟数据过载
-- active 状态使用高亮内发光反馈全息点击而非重力下沉
-
-## 绝对禁止（Don't）
-
-- 禁止使用浅色/白色背景
-- 禁止使用暖色调（橙、粉等暖色仅限警告状态）
-- 禁止使用衬线字体
-- 禁止使用圆润可爱的设计语言
-- 禁止大圆角 rounded-2xl+
-- 禁止面板交互只有普通阴影加深（缺少系统激活感）
-- 禁止状态灯静止不动（HUD 需持续脉冲或闪烁）
 
 ## 完整 Design Tokens
 

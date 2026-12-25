@@ -438,11 +438,8 @@ The hero uses **half-bleed portrait subjects** — a person photographed at twil
 ### Image Behavior
 Hero portrait uses `srcset` with desktop / mobile crops — desktop favors the full half-bleed composition; mobile crops to head-and-shoulders.
 
-## Iteration Guide
+## Design notes
 
-1. Focus on ONE component at a time.
-2. Reference component names and tokens directly.
-3. Run `npx @google/design.md lint DESIGN.md` after edits.
-4. Default body to `{typography.body-md}`; reserve `{typography.body-lg}` for marketing leads.
-5. Keep the three-canvas rhythm (indigo / white / teal) — adding a fourth canvas color breaks the system.
-6. The closing teal band is non-negotiable — every marketing page resolves there.
+- Default body to `{typography.body-md}`; reserve `{typography.body-lg}` for marketing leads.
+- Keep the three-canvas rhythm (indigo / white / teal) — adding a fourth canvas color breaks the system.
+- The closing teal band is non-negotiable — every marketing page resolves there.

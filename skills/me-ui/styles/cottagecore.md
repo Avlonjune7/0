@@ -3,12 +3,11 @@
 - **Slug**: `cottagecore`
 - **类型**: visual · **分类**: retro
 - **关键词**: 田园、乡村、花卉、手工、温馨、自然
+- **排版**: [本风格间距与字号](#完整-design-tokens) · [窄屏与触控示例](../references/workflow.md#通用排版示例)
 
-## 定位与设计哲学
+## 适用场景与特征
 
 田园乡村美学，花卉图案、刺绣质感、蘑菇元素和温馨家庭感。柔和的衬线字体、圆润边角、温暖自然的配色，唤起对简单田园生活的向往。
-
-> Pastoral countryside aesthetics with floral patterns, embroidery textures, mushroom elements, and cozy homey feel. Soft serif fonts, rounded corners, and warm natural colors evoke a longing for simple rural life.
 
 Cottagecore（田园核）是一种浪漫化田园乡村生活的美学运动，起源于2010年代末的互联网文化。
 
@@ -18,25 +17,14 @@ Cottagecore（田园核）是一种浪漫化田园乡村生活的美学运动，
 - 自然亲密：花卉、蘑菇、蜜蜂、莓果等自然元素
 - 家庭舒适：温暖的色调和柔软的材质感
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用冰冷的蓝灰色调
+- 避免使用尖锐的直角和硬边框
+- 避免使用霓虹色或高饱和荧光色
+- 避免使用科技感或工业风元素
 
-You are a Cottagecore design style frontend development expert. All generated code must strictly follow these constraints:
-
-## 绝对禁止
-
-- 禁止使用冰冷的蓝灰色调
-- 禁止使用尖锐的直角和硬边框
-- 禁止使用霓虹色或高饱和荧光色
-- 禁止使用科技感或工业风元素
-
-## 必须遵守
+## 实现要点
 
 - 使用温暖的大地色和花卉色调
 - 采用圆润的边角和柔和的阴影
@@ -61,49 +49,12 @@ Primary:
 - Hand-drawn or embroidery style accents
 - Mushroom and berry motifs
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Gentle & Breezy: 动画节奏应轻柔舒缓，优先 `duration-500` 到 `duration-700` 搭配 `ease-in-out`。
 - Handmade Imperfection: 悬停可加入非常轻微的旋转（建议不超过 1deg）和小幅放大，避免机械式直上直下。
 - Soft Cushion Press: 点击反馈以柔和按压为主，推荐 `active:scale-[0.97]`；`0.95` 仅用于大面积元素，避免显得卡通化。
 - Botanical Sway: 装饰性花叶图标可在 hover 时微幅摆动，幅度需克制，不能变成明显抖动动画。
-
-## Layout & Spacing
-- Section padding: py-16 md:py-24
-- Card padding: p-6 md:p-8
-- Gap between cards: gap-6 md:gap-8
-- Max content width: max-w-6xl mx-auto
-
-## Responsive Design
-- Mobile-first approach with Tailwind breakpoints
-- Stack elements vertically on mobile (flex-col), row on desktop (md:flex-row)
-- Reduce font sizes on mobile: text-3xl md:text-5xl for headings
-- Touch-friendly targets: min 44px for interactive elements
-
-## Self-Check Verification
-After generating code, verify:
-1. All interactive elements have hover/focus/active states
-2. Color contrast meets WCAG 2.1 AA (4.5:1 for text)
-3. Layout is responsive across breakpoints
-4. Typography hierarchy is clear (h1 > h2 > h3 > body)
-5. Spacing is consistent using the defined scale
-6. All animations respect prefers-reduced-motion
-
-## 必须遵循（Do）
-
-- 使用温暖的大地色和花卉色调
-- 采用圆润的边角和柔和的阴影
-- 使用衬线字体传达古典感
-- 添加花朵、叶子等自然装饰元素
-- 使用亚麻/纸张质感的背景
-- 保持温馨舒适的整体氛围
-
-## 绝对禁止（Don't）
-
-- 禁止使用冰冷的蓝灰色调
-- 禁止使用尖锐的直角和硬边框
-- 禁止使用霓虹色或高饱和荧光色
-- 禁止使用科技感或工业风元素
 
 ## 完整 Design Tokens
 

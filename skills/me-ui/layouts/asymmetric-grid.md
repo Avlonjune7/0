@@ -4,106 +4,19 @@
 - **类型**: layout · **分类**: modern
 - **关键词**: 非对称、网格、不规则、动态、张力、重叠、创意
 
-## 定位与设计哲学
+## 布局与用途
 
-打破传统对称网格的布局方式，通过不规则的列宽、重叠元素和视觉张力创造动态有趣的页面结构，适合创意作品集、艺术展览和品牌展示。
+适合创意作品集、展览和品牌展示。用不等宽的行列、跨格内容和留白形成主次，让图片局部越界。缩窄时先保证内容可读，重叠元素仍可操作。
 
-> A layout approach that breaks traditional symmetric grids, creating dynamic and engaging page structures through irregular column widths, overlapping elements, and visual tension. Ideal for creative portfolios, art exhibitions, and brand showcases.
+## 排布与响应式
 
-Asymmetric Grid 打破传统网格的均匀分布，通过不等宽列、元素重叠和留白对比创造视觉张力。
+- 用 `grid-template-columns` 定义不等宽轨道。可从 12 列起步，重点内容跨格（`col-span-2 row-span-3`），局部用负位移和 `z-index` 形成重叠。用字号和留白区分主次。
+- 窄屏纵排，较宽时横排（`flex-col md:flex-row`）。示例标题用 `text-3xl md:text-5xl`，交互目标至少 44px。逐档检查文字遮挡、焦点与触控范围。
+- 内容限宽 `max-w-6xl mx-auto`，区块 `py-16 md:py-24`，卡片 `p-6 md:p-8`，间距 `gap-6 md:gap-8`。
 
-核心理念：
-- 打破对称：故意使用不等宽的列和行
-- 视觉张力：通过大小对比和位置偏移创造动感
-- 留白即内容：大面积留白与密集区域形成对比
-- 层次重叠：允许元素相互重叠产生深度感
-- 空间突围：交互时元素从杂乱网格中"跳"到最前面
+## 动效示例
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
-
-## 官方设计系统完整规范（aiRules）
-
-你是 Asymmetric Grid 布局专家。生成代码必须遵守：
-
-## 绝对禁止
-
-- 禁止所有列宽完全相等
-- 禁止元素整齐对齐毫无变化
-- 禁止忽略移动端的响应式调整
-- 禁止过度杂乱失去可读性
-- 禁止所有元素大小相近
-- 禁止使用过长的 duration（不超过 300ms）
-
-## 必须遵守
-
-- 使用 CSS Grid 的 grid-template-columns 定义不等宽列
-- 允许元素跨越多列多行 col-span-2 row-span-3
-- 使用 -translate 和 z-index 创造重叠效果
-- 保持足够的留白与密集区域对比
-- 使用大小差异明显的字体层级
-- 让图片和内容块突破网格边界
-- 悬停时大幅提升 z-index 和 scale，让元素从网格中弹出
-- 使用硬边阴影（shadow-[Xpx_Ypx_0px_color]）强化物理剥离感
-- 卡片内部标题/标签以不同 delay 位移，创造视差错位
-
-## 布局规则
-- 使用 CSS Grid 12列系统，但列宽必须不相等
-- 允许元素重叠，使用 z-index 控制层级
-- 使用 -translate 创造偏移效果
-- 保持视觉张力：大面积留白与密集区域对比
-
-## Animation & Interaction Rules
-- Spatial Tension: 悬停时大幅提升 z-index（z-50）并使用 scale-105，让元素从杂乱网格中"跳"到最前面。
-- Hard Popping: 使用干脆的 ease-out 配合 duration-200 到 duration-300，配合高对比度硬阴影（shadow-[8px_8px_0px_color]）。
-- Parallax Content: 卡片内部的标题、标签和描述在悬停时以不同的 delay（delay-75, delay-100）和 translate 距离位移，造成排版错位。
-- Physical Feedback: active 状态归零 translate 和 shadow，模拟按压弹回。
-
-## Layout & Spacing
-- Section padding: py-16 md:py-24
-- Card padding: p-6 md:p-8
-- Gap between cards: gap-6 md:gap-8
-- Max content width: max-w-6xl mx-auto
-
-## Responsive Design
-- Mobile-first approach with Tailwind breakpoints
-- Stack elements vertically on mobile (flex-col), row on desktop (md:flex-row)
-- Reduce font sizes on mobile: text-3xl md:text-5xl for headings
-- Touch-friendly targets: min 44px for interactive elements
-
-## Self-Check Verification
-After generating code, verify:
-1. All interactive elements have hover/focus/active states
-2. Color contrast meets WCAG 2.1 AA (4.5:1 for text)
-3. Layout is responsive across breakpoints
-4. Typography hierarchy is clear (h1 > h2 > h3 > body)
-5. Spacing is consistent using the defined scale
-6. All animations respect prefers-reduced-motion
-
-## 必须遵循（Do）
-
-- 使用 CSS Grid 的 grid-template-columns 定义不等宽列
-- 允许元素跨越多列多行 col-span-2 row-span-3
-- 使用 -translate 和 z-index 创造重叠效果
-- 保持足够的留白与密集区域对比
-- 使用大小差异明显的字体层级
-- 让图片和内容块突破网格边界
-- 悬停时大幅提升 z-index 和 scale，让元素从网格中弹出
-- 使用硬边阴影（shadow-[Xpx_Ypx_0px_color]）强化物理剥离感
-- 卡片内部标题/标签以不同 delay 位移，创造视差错位
-
-## 绝对禁止（Don't）
-
-- 禁止所有列宽完全相等
-- 禁止元素整齐对齐毫无变化
-- 禁止忽略移动端的响应式调整
-- 禁止过度杂乱失去可读性
-- 禁止所有元素大小相近
-- 禁止使用过长的 duration（不超过 300ms）
+悬停时将卡片置顶并放大（`z-50 scale-105`），配硬边阴影 `shadow-[8px_8px_0px_color]`。标题、标签和描述可用不同位移和 `delay-75`、`delay-100` 错开。过渡用 `ease-out`，控制在 200–300ms。按下时取消位移和阴影，减少动态效果时关闭位移和缩放。
 
 ## 完整 Design Tokens
 

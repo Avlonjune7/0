@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: modern
 - **关键词**: 终端、命令行、CLI、开发者、等宽字体、terminal
 
-## 定位与设计哲学
+## 适用场景与特征
 
 把网站做成一场终端会话：荧光绿 mono 文字、prompt 前缀、命令与输出的成对结构、tmux 状态栏，用工具的真实感表达开发者身份。
-
-> Turn a website into a terminal session: phosphor-green mono text, prompt prefixes, paired command-and-output blocks, and a tmux status bar. Tool authenticity as developer identity.
 
 Developer Terminal 不是在模仿终端的样子，而是在借用终端的语言。对开发者来说，终端是每天生活的地方——最诚实、最高效、零装饰的工具。把个人网站做成一场终端会话，等于宣告：我的身份不需要营销页面来证明，工具本身就是我的名片。
 
@@ -22,20 +20,16 @@ Developer Terminal 不是在模仿终端的样子，而是在借用终端的语�
 
 终端美学的悖论在于：它看起来最"不设计"，却要求最严格的设计纪律——一旦出现一个 sans-serif 字符或一块渐变，整个幻觉就崩塌了。
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-你是一位专精于 Developer Terminal（终端风）的设计专家。生成的所有代码都必须严格遵守以下约束：
+- 避免任何 sans-serif 或衬线字体（font-sans、font-serif）
+- 避免白色或浅色背景（bg-white、bg-gray-50）
+- 避免渐变（bg-gradient-*）与玻璃拟态（backdrop-blur）
+- 避免摄影图像与插画装饰（终端里只有字符）
+- 避免超过 4 种终端强调色（青/品红/琥珀/蓝灰之外不再加色）
+- 避免厚阴影 shadow-md 及以上（终端是平面的）
 
-## 绝对禁止
-
-- 禁止任何 sans-serif 或衬线字体（font-sans、font-serif）
-- 禁止白色或浅色背景（bg-white、bg-gray-50）
-- 禁止渐变（bg-gradient-*）与玻璃拟态（backdrop-blur）
-- 禁止摄影图像与插画装饰（终端里只有字符）
-- 禁止超过 4 种终端强调色（青/品红/琥珀/蓝灰之外不再加色）
-- 禁止厚阴影 shadow-md 及以上（终端是平面的）
-
-## 必须遵守
+## 实现要点
 
 - 全站使用等宽字体 font-mono，无一例外
 - 近黑背景 bg-[#0A0E12] 搭配荧光绿主文字 text-[#4AF626]
@@ -70,27 +64,6 @@ Developer Terminal 不是在模仿终端的样子，而是在借用终端的语�
 3. 每个区块都能读成一条命令的输出
 4. 颜色只承担语义，不做装饰
 5. 底部有 tmux 状态栏，且至少存在一个闪烁光标
-
-## 必须遵循（Do）
-
-- 全站使用等宽字体 font-mono，无一例外
-- 近黑背景 bg-[#0A0E12] 搭配荧光绿主文字 text-[#4AF626]
-- 章节标题用 prompt 前缀开头：visitor@stylekit:~$ 命令名
-- 标题或输入位使用闪烁光标块 w-2 h-4 bg-[#4AF626]
-- 内容组织为命令 + 输出的成对结构，注释行用 # 开头并使用 text-[#6272A4]
-- 列表使用 ls -la 式对齐输出，数据表使用 ps aux 式表头
-- 状态用 exit code 徽标表达：[0] OK 绿色 / [1] ERR 品红
-- 面板使用 border border-[#1F2937] rounded-sm，底部放 tmux 式状态栏
-- 分隔使用 ASCII 线（──────）而非装饰性 divider
-
-## 绝对禁止（Don't）
-
-- 禁止任何 sans-serif 或衬线字体（font-sans、font-serif）
-- 禁止白色或浅色背景（bg-white、bg-gray-50）
-- 禁止渐变（bg-gradient-*）与玻璃拟态（backdrop-blur）
-- 禁止摄影图像与插画装饰（终端里只有字符）
-- 禁止超过 4 种终端强调色（青/品红/琥珀/蓝灰之外不再加色）
-- 禁止厚阴影 shadow-md 及以上（终端是平面的）
 
 ## 完整 Design Tokens
 

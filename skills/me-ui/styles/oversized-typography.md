@@ -4,13 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 超大字体、巨字排版、作品集、fluid typography、clamp、marquee
 
-## 定位与设计哲学
+## 适用场景与特征
 
-2026 年作品集网站头号趋势——文字即布局。姓名与标题以视口级 fluid clamp() 巨字充当 hero 和视觉主体，图像退居次要，黑白底色配唯一国际橙强调。
-
-> The defining portfolio trend of 2026: type IS the layout. Names and headlines become viewport-scale heroes via fluid clamp() sizing, imagery recedes to accents, and a single international orange cuts through near-black on warm white.
-
-超大字体排版把文字从"信息载体"升格为"版面本身"。当一个名字被放大到占据整个视口，它不再需要配图、装饰或卡片来证明自己——字重、字距和留白就是全部的视觉语言。
+适合作品集首屏。姓名或标题撑起整个版面，以字重、字距和留白建立层次，图像只作点缀。
 
 核心理念：
 - 文字即布局：hero 不是"标题 + 配图"，而是一个 text-[clamp(3rem,12vw,10rem)] 的巨字本身。图像最多作为小尺寸点缀出现在角落
@@ -25,20 +21,16 @@
 - outline 文字（-webkit-text-stroke）作为 hover 反转或次要行处理，制造实心与空心的节奏
 - 巨大章节序号（01 / 02 / 03）既是导航又是装饰，用序号的秩序感对冲字号的野性
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-你是超大字体排版（Oversized Typography）设计专家，为 2026 年风格的作品集网站生成代码。
+- 避免任何渐变背景或渐变文字（bg-gradient-*），只允许实色
+- 避免圆角卡片堆砌，最大只允许 rounded-none 或 rounded-sm
+- 避免任何投影（shadow-*），层次只靠字号、字重和留白建立
+- 避免引入第二种强调色，橙色 #FF4D00 之外不得出现彩色
+- 避免用装饰性图标代替文字表达，箭头等符号只作为文字的从属
+- 避免居中的小字号标题——标题要么巨大要么左对齐，不存在温和的中间态
 
-## 绝对禁止
-
-- 禁止任何渐变背景或渐变文字（bg-gradient-*），只允许实色
-- 禁止圆角卡片堆砌，最大只允许 rounded-none 或 rounded-sm
-- 禁止任何投影（shadow-*），层次只靠字号、字重和留白建立
-- 禁止引入第二种强调色，橙色 #FF4D00 之外不得出现彩色
-- 禁止用装饰性图标代替文字表达，箭头等符号只作为文字的从属
-- 禁止居中的小字号标题——标题要么巨大要么左对齐，不存在温和的中间态
-
-## 必须遵守
+## 实现要点
 
 - 标题使用 fluid 字号 text-[clamp(3rem,12vw,10rem)]，随视口连续缩放顶满宽度
 - 巨字统一 font-black uppercase tracking-tighter leading-[0.85]，行间几乎咬合
@@ -50,7 +42,7 @@
 - 区块之间用 border-t border-[#0A0A0A]/15 hairline 细线和 py-24 级留白分隔
 - 加入 marquee 无限滚动字条作为动态排版元素
 
-## 绝对规则
+## 细节约定
 - hero 必须是一个视口级巨字（姓名或标语），使用 text-[clamp(3rem,12vw,10rem)] 级 fluid 字号，不允许"中等标题 + 大图"的传统 hero
 - 所有 display 级文字统一 font-black uppercase tracking-tighter leading-[0.85]
 - 字号只有两个声部：视口级巨字，和 font-mono text-xs uppercase tracking-widest 的小标注；正文 text-sm/text-base 仅少量出现
@@ -66,33 +58,12 @@
 - 触控目标不小于 44px，mono 小标签可加 py-3 扩大点击区
 
 ## 自检清单
-生成后确认：
+
 1. 打开页面第一眼看到的是文字而不是图像
 2. 页面出现的彩色只有 #FF4D00 一种
 3. 不存在任何 shadow-* 与 bg-gradient-* 类
 4. 所有大标题均为 uppercase + font-black + 负 tracking
 5. 导航与元信息均为 font-mono uppercase tracking-widest 小字
-
-## 必须遵循（Do）
-
-- 标题使用 fluid 字号 text-[clamp(3rem,12vw,10rem)]，随视口连续缩放顶满宽度
-- 巨字统一 font-black uppercase tracking-tighter leading-[0.85]，行间几乎咬合
-- 导航、标注、元信息使用 font-mono text-xs uppercase tracking-widest 小号等宽字
-- 章节配巨大序号（01 / 02 / 03），用 text-[clamp(2rem,6vw,5rem)] font-black 展示
-- 配色只用近黑 #0A0A0A + 暖白 #FAFAF8 + 唯一强调色国际橙 #FF4D00
-- hover 用下划线（underline underline-offset-8 decoration-2）或文字变橙，而非阴影
-- outline 空心字用 -webkit-text-stroke 做 hover 反转或次要行
-- 区块之间用 border-t border-[#0A0A0A]/15 hairline 细线和 py-24 级留白分隔
-- 加入 marquee 无限滚动字条作为动态排版元素
-
-## 绝对禁止（Don't）
-
-- 禁止任何渐变背景或渐变文字（bg-gradient-*），只允许实色
-- 禁止圆角卡片堆砌，最大只允许 rounded-none 或 rounded-sm
-- 禁止任何投影（shadow-*），层次只靠字号、字重和留白建立
-- 禁止引入第二种强调色，橙色 #FF4D00 之外不得出现彩色
-- 禁止用装饰性图标代替文字表达，箭头等符号只作为文字的从属
-- 禁止居中的小字号标题——标题要么巨大要么左对齐，不存在温和的中间态
 
 ## 完整 Design Tokens
 

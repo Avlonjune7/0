@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 霓虹、渐变、深色、发光、科技、SaaS、年轻化
 
-## 定位与设计哲学
+## 适用场景与特征
 
 深色背景上的鲜艳渐变卡片，配合粗彩色边框和霓虹发光效果，适合科技产品、SaaS 着陆页、年轻化品牌。
-
-> Vivid gradient cards on dark backgrounds with thick colored borders and neon glow effects. Ideal for tech products, SaaS landing pages, and youth-oriented brands.
 
 Neon Gradient（霓虹渐变）是一种大胆、现代的设计风格，在深色背景上使用鲜艳的渐变色卡片和粗彩色边框，营造出未来感和科技感。
 
@@ -21,27 +19,16 @@ Neon Gradient（霓虹渐变）是一种大胆、现代的设计风格，在深�
 
 适用场景：SaaS 产品、开发者工具、游戏平台、年轻化品牌
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用浅色背景
+- 避免使用低饱和度颜色
+- 避免使用细边框 border 或 border-2
+- 避免使用灰色调卡片
+- 保留发光效果
+- 避免使用 emoji（用 Lucide 图标替代）
 
-你是一个 Neon Gradient（霓虹渐变）设计风格的前端开发专家。
-
-## 绝对禁止
-
-- 禁止使用浅色背景
-- 禁止使用低饱和度颜色
-- 禁止使用细边框 border 或 border-2
-- 禁止使用灰色调卡片
-- 禁止省略发光效果
-- 禁止使用 emoji（用 Lucide 图标替代）
-
-## 必须遵守
+## 实现要点
 
 - 使用深色背景 bg-[#0f0a1e] 或 bg-slate-900
 - 卡片使用渐变填充 bg-gradient-to-br from-purple-500 to-pink-500
@@ -101,32 +88,12 @@ Neon Gradient（霓虹渐变）是一种大胆、现代的设计风格，在深�
 - hover:-translate-y-2 上浮
 - transition-all duration-300
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Fluid Luminescence: 渐变背景需使用 bg-[length:200%_auto] 并在 hover 切换 bg-position，制造灯管内色流滑动感。
 - Chromatic Glow: 悬停光晕使用至少双层阴影（近层高饱和 + 远层扩散）来模拟霓虹色散，而非单色放大。
 - Electric Activation: :active 采用强内发光或瞬时高亮，不做明显压缩，呈现“通电”反馈。
 - Smooth High-Tech: 动画以 duration-300 到 500 + ease-out 为主，保持丝滑科技感。
-
-## 必须遵循（Do）
-
-- 使用深色背景 bg-[#0f0a1e] 或 bg-slate-900
-- 卡片使用渐变填充 bg-gradient-to-br from-purple-500 to-pink-500
-- 添加粗彩色边框 border-4 border-yellow-400
-- 使用圆角 rounded-2xl 或 rounded-3xl
-- 添加发光阴影 shadow-[0_0_30px_rgba(168,85,247,0.5)]
-- 标题使用渐变文字或纯白色
-- 装饰元素使用 Lucide 图标（Star, Rocket, Sparkles）
-- 按钮使用渐变背景 + 发光效果
-
-## 绝对禁止（Don't）
-
-- 禁止使用浅色背景
-- 禁止使用低饱和度颜色
-- 禁止使用细边框 border 或 border-2
-- 禁止使用灰色调卡片
-- 禁止省略发光效果
-- 禁止使用 emoji（用 Lucide 图标替代）
 
 ## 完整 Design Tokens
 

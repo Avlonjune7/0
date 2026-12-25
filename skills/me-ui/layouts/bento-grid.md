@@ -4,121 +4,32 @@
 - **类型**: layout · **分类**: modern
 - **关键词**: 网格、卡片、不规则、作品集、现代
 
-## 定位与设计哲学
+## 布局与用途
 
-灵感源于日式便当盒的不规则网格布局，通过大小不一的卡片组合创造视觉层次，常用于作品集和产品展示。
+适合产品功能和作品集。以统一网格和间距组织不同尺寸的卡片，重点内容跨行或跨列，窄屏按优先级重排。
 
-> Irregular grid layout inspired by Japanese bento boxes, creating visual hierarchy through varied card sizes. Commonly used for portfolios and product showcases.
+## 响应式
 
-Bento Grid（便当盒布局）是一种源于日式便当盒分隔设计的现代布局风格。通过不同尺寸的卡片在网格中的组合排列，创造出既有秩序又富有变化的视觉效果。
+示例 CSS 默认四列，宽度不超过 1024px 时两列，不超过 640px 时声明一列。若 `.bento-lg` 等卡片仍跨两列，浏览器会生成隐式列。要让窄屏真正单列，需同时取消跨列，放入大卡片后检查实际列数。
 
-核心理念：
-- 模块化：每个区块独立但相互关联
-- 层次感：通过尺寸差异突出重点内容
-- 留白：适当间隙让布局呼吸
-- 响应式：在不同屏幕上优雅适配
-- Widget 把玩感：每张卡片如独立的 iOS 小组件
+## 卡片分配
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+| 大小 | 用途 | 示例 |
+| --- | --- | --- |
+| 大 | 主要内容或特色功能 | `col-span-2 row-span-2`，可用渐变，通常 1–2 张 |
+| 中 | 次要内容 | `col-span-2` 或 `row-span-2`，通常 2–3 张 |
+| 小 | 图标、数字或标签 | 1×1，填余下空间 |
 
-## 官方设计系统完整规范（aiRules）
+用 CSS Grid（`grid grid-cols-4`）和 `aspect-ratio` 控制比例。统一间隙（`gap-4` 或 `gap-6`）和圆角（`rounded-xl` 或 `rounded-2xl`），卡片内保留留白。
 
-你是一个 Bento Grid 设计风格的前端开发专家。生成的所有代码必须严格遵守以下约束：
+## 配色示例
 
-## 绝对禁止
+- 浅背景用 `bg-zinc-50` 或 `bg-zinc-100`，局部可用 `bg-orange-50`、`bg-green-50`、`bg-blue-50`。主文字用 `text-zinc-900`，次要文字可选 `text-zinc-500`、`text-zinc-600`，实测对比度。
+- 渐变示例为 `bg-gradient-to-br from-blue-500 to-purple-600`，深色区域可用 `text-white`。
 
-- 禁止所有卡片大小相同（失去 Bento 特色）
-- 禁止间隙不一致
-- 禁止卡片过于拥挤无留白
-- 禁止忽略响应式适配
-- 禁止在卡片内堆砌过多内容
-- 禁止使用直角（需要圆角）
+## 交互示例
 
-## 必须遵守
-
-- 使用 CSS Grid 布局 grid grid-cols-4
-- 卡片跨越多行或多列 col-span-2, row-span-2
-- 保持一致的间隙 gap-4 或 gap-6
-- 使用圆角 rounded-xl 或 rounded-2xl
-- 大卡片放置主要内容，小卡片放置次要信息
-- 使用 aspect-ratio 保持卡片比例
-- 悬停时平滑上浮 + 微放大 hover:-translate-y-1 hover:scale-[1.01]
-- 悬停时阴影从紧凑变宽广（shadow-sm -> shadow-xl）
-- 卡片内图标在 group-hover 时独立变色或 scale-110
-- 使用类弹簧缓动 ease-out，duration-200 到 300
-
-## Animation & Interaction Rules
-
-- Widget Feel: 每个卡片如独立 iOS 小组件。悬停时平滑上浮 + 微放大（hover:-translate-y-1 hover:scale-[1.01]），配合柔和宽广阴影（hover:shadow-[0_8px_30px_rgba(0,0,0,0.08)]）。
-- Micro-interactions: 卡片内图标在 group-hover 时独立响应：变色（bg swap）、放大（scale-110）。
-- Snappy Easing: 使用 ease-out 配合 duration-200 到 duration-300，让交互灵敏且现代。
-- Active Feedback: 按下时 active:scale-95 或 active:scale-98，模拟物理按压。
-- Smooth Focus: 输入框聚焦时 ring 过渡极度平滑（transition-all duration-200）。
-
-## 布局规则
-
-大卡片 (col-span-2 row-span-2):
-- 放置主要内容或特色功能
-- 可使用渐变背景
-- 建议 1-2 个
-
-中卡片 (col-span-2 或 row-span-2):
-- 次要重要内容
-- 建议 2-3 个
-
-小卡片 (1x1):
-- 图标、数字、标签等简短内容
-- 填充剩余空间
-
-## 配色建议
-
-背景:
-- 渐变: bg-gradient-to-br from-blue-500 to-purple-600
-- 浅色: bg-zinc-50, bg-zinc-100
-- 彩色: bg-orange-50, bg-green-50, bg-blue-50
-
-文字:
-- 主要: text-zinc-900
-- 次要: text-zinc-500, text-zinc-600
-- 白色: text-white (在深色背景上)
-
-## 自检
-
-每次生成代码后检查：
-1. 有大小不一的卡片
-2. 使用了 CSS Grid
-3. 间隙一致
-4. 有响应式处理
-5. 圆角统一
-6. 卡片有 hover 上浮 + 微放大效果
-7. 内部图标有 group-hover 联动
-
-## 必须遵循（Do）
-
-- 使用 CSS Grid 布局 grid grid-cols-4
-- 卡片跨越多行或多列 col-span-2, row-span-2
-- 保持一致的间隙 gap-4 或 gap-6
-- 使用圆角 rounded-xl 或 rounded-2xl
-- 大卡片放置主要内容，小卡片放置次要信息
-- 使用 aspect-ratio 保持卡片比例
-- 悬停时平滑上浮 + 微放大 hover:-translate-y-1 hover:scale-[1.01]
-- 悬停时阴影从紧凑变宽广（shadow-sm -> shadow-xl）
-- 卡片内图标在 group-hover 时独立变色或 scale-110
-- 使用类弹簧缓动 ease-out，duration-200 到 300
-
-## 绝对禁止（Don't）
-
-- 禁止所有卡片大小相同（失去 Bento 特色）
-- 禁止间隙不一致
-- 禁止卡片过于拥挤无留白
-- 禁止忽略响应式适配
-- 禁止在卡片内堆砌过多内容
-- 禁止使用直角（需要圆角）
+悬停卡片时上浮并微放大（`hover:-translate-y-1 hover:scale-[1.01]`）。阴影从 `shadow-sm` 过渡到 `shadow-xl` 或 `hover:shadow-[0_8px_30px_rgba(0,0,0,0.08)]`。图标可用 `group-hover` 联动变色或放大至 `scale-110`。按下时用 `active:scale-95` 或 `active:scale-98`。过渡用 200–300ms `ease-out`，输入框的聚焦环可用 `transition-all duration-200`。
 
 ## 完整 Design Tokens
 

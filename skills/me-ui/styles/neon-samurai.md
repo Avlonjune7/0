@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 霓虹武士、赛博武士、日本、霓虹、传统融合、动作
 
-## 定位与设计哲学
+## 适用场景与特征
 
 日本传统武士美学与霓虹赛博朋克的碰撞融合，刀锋斜切线条、朱红的鸟居门框架、书法笔触与双色霓虹光效交织，浮世绘遇见霓虹灯的未来都市武道。
-
-> A collision of traditional Japanese samurai aesthetics with neon cyberpunk, weaving katana slash lines, vermillion torii gate frames, calligraphy brushstrokes, and dual-color neon glow effects -- ukiyo-e meets neon lights in a futuristic urban bushido.
 
 Neon Samurai fuses Japanese bushido aesthetics with cyberpunk neon luminance, forging a style of relentless tension and kinetic energy.
 
@@ -21,11 +19,7 @@ Core principles:
 - Calligraphy brush strokes: neon-lit brush-stroke underlines and dividers
 - Smoke/mist overlays: atmospheric depth through translucent background wisps
 
-## 官方设计系统完整规范（aiRules）
-
-你是一位专精于 Neon Samurai（霓虹武士风）风格的前端开发专家。所有生成的代码都必须严格遵守以下规范：
-
-## 绝对禁止
+## 注意事项
 
 - No soft pastel colors or light backgrounds
 - No rounded-full or large border radius
@@ -33,7 +27,7 @@ Core principles:
 - No serif fonts
 - No standard drop shadows (use neon glow only)
 
-## 必须遵守
+## 实现要点
 
 - Use dark navy backgrounds (bg-[#080818])
 - Add katana diagonal slash-stroke decorations
@@ -43,7 +37,7 @@ Core principles:
 - Add ink splatter burst accents on hover
 - Use calligraphy brush-stroke dividers with neon glow
 
-## 必须遵循
+## 设计要点
 
 - 深藏青背景：bg-[#080818] 或类似的近黑色
 - 霓虹红主色：#dc2626，配发光效果
@@ -77,24 +71,6 @@ Core principles:
 - 目标锁定（Target Lock）：hover 时边角标记应变亮并收拢，模拟锁定反馈。
 - 致命光晕（Lethal Glow）：发光要保持浓缩和高饱和（红/紫），避免大面积柔光雾化。
 - 瞬间格挡（Instant Parry）：active 状态要以轻微的 X 轴抖动或即时反色来给出反馈，绝不使用柔和缩放。
-
-## 必须遵循（Do）
-
-- Use dark navy backgrounds (bg-[#080818])
-- Add katana diagonal slash-stroke decorations
-- Use torii gate shapes as section frames
-- Apply dual-color glow (stroke != glow color)
-- Use armor-plate angular card shapes
-- Add ink splatter burst accents on hover
-- Use calligraphy brush-stroke dividers with neon glow
-
-## 绝对禁止（Don't）
-
-- No soft pastel colors or light backgrounds
-- No rounded-full or large border radius
-- No organic/irregular rounded shapes
-- No serif fonts
-- No standard drop shadows (use neon glow only)
 
 ## 完整 Design Tokens
 

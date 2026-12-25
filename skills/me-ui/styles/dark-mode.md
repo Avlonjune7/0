@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: modern
 - **关键词**: 暗黑、深色、夜间、开发、专业、护眼
 
-## 定位与设计哲学
+## 适用场景与特征
 
 优雅的深色界面设计，低对比度层次、微妙的边框和高亮。适合开发工具、专业应用、深夜阅读模式。
-
-> Elegant dark interface design with low-contrast layering, subtle borders and highlights. Ideal for developer tools, professional applications, and night reading mode.
 
 Dark Mode 设计强调在深色背景上创造舒适的阅读体验和清晰的信息层次。
 
@@ -18,19 +16,12 @@ Dark Mode 设计强调在深色背景上创造舒适的阅读体验和清晰的�
 - 高亮聚焦：使用高亮色引导用户注意力
 - 专业氛围：传达技术感和专业感
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
-
-## 官方设计系统完整规范（aiRules）
+## 实现参考
 
 风格：Dark Mode（暗色模式）
 类型：专业的暗色界面设计
 
-必须使用：
+样例选型：
 - 深色背景：bg-slate-900、bg-gray-900、bg-[#0f172a]
 - 卡片背景：静止时 bg-slate-800/50（半透明），hover 时 bg-slate-800
 - 低对比度边框：静止时 border-slate-700，hover 时 border-slate-500（边框点亮效果）
@@ -43,7 +34,7 @@ Dark Mode 设计强调在深色背景上创造舒适的阅读体验和清晰的�
 必须避免：
 - 纯白色文字（过于刺眼）
 - 高对比度边框
-- 禁止纯黑色背景（#000000）
+- 避免纯黑色背景（#000000）
 - 深色背景上使用深色文字
 - 过多的高亮颜色
 - 浅色阴影（浅色阴影在深色背景上不可见）
@@ -62,18 +53,18 @@ Dark Mode 设计强调在深色背景上创造舒适的阅读体验和清晰的�
 - 标题：font-semibold text-slate-100
 - 正文：text-slate-300 或 text-slate-400
 
-## 绝对禁止
+## 注意事项
 
-- 禁止使用纯白文字 text-white（过于刺眼）
-- 禁止使用高对比度边框
-- 禁止使用纯黑背景 #000000（过于沉闷）
-- 禁止在深色背景上使用深色文字
-- 禁止高亮色使用过多
-- 禁止阴影使用浅色（深色背景上用浅色阴影无法体现层次）
-- 禁止按钮缺少 active:scale-[0.98]（按钮需要触觉确认，否则如同装饰）
-- 禁止 focus:ring 缺少 focus:ring-offset-slate-900（暗色背景上焦点环必须与元素分离才可见）
+- 避免使用纯白文字 text-white（过于刺眼）
+- 避免使用高对比度边框
+- 避免使用纯黑背景 #000000（过于沉闷）
+- 避免在深色背景上使用深色文字
+- 避免高亮色使用过多
+- 避免阴影使用浅色（深色背景上用浅色阴影无法体现层次）
+- 避免按钮缺少 active:scale-[0.98]（按钮需要触觉确认，否则如同装饰）
+- 避免 focus:ring 缺少 focus:ring-offset-slate-900（暗色背景上焦点环必须与元素分离才可见）
 
-## 必须遵守
+## 实现要点
 
 - 使用深色背景 bg-slate-900, bg-gray-900, bg-[#0f172a]
 - 卡片使用略浅的背景 bg-slate-800/50，hover 时提亮 hover:bg-slate-800
@@ -98,37 +89,12 @@ Dark Mode 设计强调在深色背景上创造舒适的阅读体验和清晰的�
 
 ## 自检清单
 
-生成代码后，请逐项确认：
 1. 所有按钮都有 active:scale-[0.98]
 2. 所有可聚焦元素都有 focus:ring-2 focus:ring-{color}-500 focus:ring-offset-2 focus:ring-offset-slate-900
 3. 卡片使用 group 类；文字使用 group-hover:text-* 实现点亮效果
 4. 卡片 hover 时：边框提亮（hover:border-slate-500）+ 背景变亮（hover:bg-slate-800）+ hover:-translate-y-0.5
 5. 按钮阴影：内嵌阴影表现光晕，深色阴影表现抬升
 6. 任何地方都不使用浅色阴影
-
-## 必须遵循（Do）
-
-- 使用深色背景 bg-slate-900, bg-gray-900, bg-[#0f172a]
-- 卡片使用略浅的背景 bg-slate-800/50，hover 时提亮 hover:bg-slate-800
-- 边框使用低对比度 border-slate-700，hover 时照亮 hover:border-slate-500
-- 文字使用 text-slate-100 主要, text-slate-400 次要，group-hover 时次要文字提亮 group-hover:text-slate-300
-- 高亮色保持高饱和度 blue-500, green-500
-- 按钮使用内发光 shadow-[inset_0_1px_0_rgba(255,255,255,0.15)] 模拟暗色光源
-- 按钮必须有 active:scale-[0.98] 触觉按压确认
-- 所有可交互元素必须有 focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-900
-- 卡片 hover 时 hover:-translate-y-0.5 + 深色外阴影上浮
-- 使用 rounded-lg 或 rounded-xl 圆角
-
-## 绝对禁止（Don't）
-
-- 禁止使用纯白文字 text-white（过于刺眼）
-- 禁止使用高对比度边框
-- 禁止使用纯黑背景 #000000（过于沉闷）
-- 禁止在深色背景上使用深色文字
-- 禁止高亮色使用过多
-- 禁止阴影使用浅色（深色背景上用浅色阴影无法体现层次）
-- 禁止按钮缺少 active:scale-[0.98]（按钮需要触觉确认，否则如同装饰）
-- 禁止 focus:ring 缺少 focus:ring-offset-slate-900（暗色背景上焦点环必须与元素分离才可见）
 
 ## 完整 Design Tokens
 

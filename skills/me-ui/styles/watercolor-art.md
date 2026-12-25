@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 水彩、晕染、透明、纸张、艺术、笔触、留白
 
-## 定位与设计哲学
+## 适用场景与特征
 
 真实水彩画美学，有机的晕染边缘、颜料池化效果、纸张纹理叠加和植物水彩装饰，营造如同手绘水彩画般的自然有机视觉体验。
-
-> Authentic watercolor aesthetics with organic bleeding edges, pigment pooling effects, paper texture overlays, and botanical watercolor accents, creating a natural and organic visual experience reminiscent of hand-painted watercolors.
 
 水彩艺术风格追求真实水彩画的自然有机美学，强调颜料在湿纸上的流动、渗透和池化效果。
 
@@ -19,26 +17,15 @@
 - 植物装饰：叶片和花朵形态的水彩点缀增添自然气息
 - 湿染技法：色彩在湿润表面自然扩散、融合、产生意外之美
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用硬边偏移阴影（shadow-[Npx_Npx_0px]）
+- 避免使用粗边框（border-2 以上）
+- 避免使用纯黑背景或高饱和度霓虹色
+- 避免使用等宽字体（font-mono）
+- 避免使用大写文字（uppercase）
 
-你是一位专精于水彩艺术风（Watercolor Art）的前端开发专家。生成的所有代码都必须严格遵循以下规范：
-
-## 绝对禁止
-
-- 禁止使用硬边偏移阴影（shadow-[Npx_Npx_0px]）
-- 禁止使用粗边框（border-2 以上）
-- 禁止使用纯黑背景或高饱和度霓虹色
-- 禁止使用等宽字体（font-mono）
-- 禁止使用大写文字（uppercase）
-
-## 必须遵守
+## 实现要点
 
 - 使用超柔和的阴影和极低透明度（0.08-0.18）的边框
 - 背景使用纸张纹理叠加（feTurbulence grain overlay）
@@ -73,24 +60,6 @@
 - 湿纸效果（Damp Paper Effect）：卡片 hover 时轻微改变背景透明度或色调（例如 `bg-[#faf6f0]/80` → `bg-[#faf6f0]/95`），模拟纸张吸收水分的过程。
 - 液态迟缓（Liquid Slowness）：水彩流动缓慢，过渡必须足够长：使用 `duration-500` 或 `duration-700` 配合 `ease-in-out`。
 - 轻柔按压（Soft Press）：`:active` 状态下不要使用激进的缩小效果，改为添加细微的内阴影（`active:shadow-[inset_0_2px_4px_rgba(90,62,62,0.1)]`），模拟画笔轻轻压在湿润纸面上的触感。
-
-## 必须遵循（Do）
-
-- 使用超柔和的阴影和极低透明度（0.08-0.18）的边框
-- 背景使用纸张纹理叠加（feTurbulence grain overlay）
-- 按钮使用 radial-gradient 模拟颜料从中心向边缘池化
-- 卡片使用有机边角 rounded-3xl 和极淡的边框
-- 采用衬线字体（font-serif）配合宽松字距
-- 大量留白，让水彩元素有呼吸空间
-- 色彩始终保持透明感，避免实色填充
-
-## 绝对禁止（Don't）
-
-- 禁止使用硬边偏移阴影（shadow-[Npx_Npx_0px]）
-- 禁止使用粗边框（border-2 以上）
-- 禁止使用纯黑背景或高饱和度霓虹色
-- 禁止使用等宽字体（font-mono）
-- 禁止使用大写文字（uppercase）
 
 ## 完整 Design Tokens
 

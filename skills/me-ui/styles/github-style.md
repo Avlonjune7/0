@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: modern
 - **关键词**: GitHub、开发者、代码、简洁、灰度、蓝色、设计系统
 
-## 定位与设计哲学
+## 适用场景与特征
 
 GitHub设计语言风格，简洁的界面层次、柔和的灰度系统、蓝色交互色、等宽代码字体与开发者友好的信息架构。
-
-> GitHub design language style with clean interface hierarchy, a refined grayscale system, blue interactive color, monospace code fonts, and developer-friendly information architecture.
 
 GitHub Style 是一种源于 GitHub 平台的设计语言，为全球数以千万计的开发者提供清晰、高效、无干扰的工作界面。它的设计哲学是"让内容说话"。
 
@@ -22,20 +20,16 @@ GitHub Style 是一种源于 GitHub 平台的设计语言，为全球数以千�
 
 GitHub 的设计证明了一个道理：在信息密集的场景中，克制的视觉设计反而能创造最好的用户体验。每一个像素的装饰都必须有明确的功能理由，否则就不应该存在。
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-你是一名专精 GitHub Style 设计风格的前端开发专家。生成的所有代码都必须严格遵守以下约束：
+- 避免使用渐变背景或彩色装饰
+- 避免使用重阴影 shadow-lg, shadow-xl
+- 避免使用非语义化的装饰色彩
+- 避免使用衬线字体
+- 避免使用过大的字体或过宽的间距
+- 避免使用动感十足的动画效果
 
-## 绝对禁止
-
-- 禁止使用渐变背景或彩色装饰
-- 禁止使用重阴影 shadow-lg, shadow-xl
-- 禁止使用非语义化的装饰色彩
-- 禁止使用衬线字体
-- 禁止使用过大的字体或过宽的间距
-- 禁止使用动感十足的动画效果
-
-## 必须遵守
+## 实现要点
 
 - 使用 GitHub 蓝 #0969da 作为主交互色
 - 背景使用白色 #ffffff 和浅灰 bg-[#f6f8fa]
@@ -73,32 +67,11 @@ GitHub 的设计证明了一个道理：在信息密集的场景中，克制的�
 
 ## 自检清单
 
-每次生成代码后请检查：
 1. 没有使用渐变
 2. 圆角统一为 rounded-md
 3. 阴影极轻或无阴影
 4. 颜色使用符合语义
 5. 整体观感简洁专业
-
-## 必须遵循（Do）
-
-- 使用 GitHub 蓝 #0969da 作为主交互色
-- 背景使用白色 #ffffff 和浅灰 bg-[#f6f8fa]
-- 文字使用 #1f2328（深灰）和 #656d76（次要灰）
-- 边框统一使用 border-[#d0d7de]
-- 圆角使用 rounded-md（6px），保持一致性
-- 代码块使用等宽字体 font-mono 和 bg-[#f6f8fa]
-- 使用功能色语义：green #1f883d, yellow #9a6700, red #cf222e
-- 保持紧凑但清晰的间距
-
-## 绝对禁止（Don't）
-
-- 禁止使用渐变背景或彩色装饰
-- 禁止使用重阴影 shadow-lg, shadow-xl
-- 禁止使用非语义化的装饰色彩
-- 禁止使用衬线字体
-- 禁止使用过大的字体或过宽的间距
-- 禁止使用动感十足的动画效果
 
 ## 完整 Design Tokens
 

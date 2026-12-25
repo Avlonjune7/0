@@ -488,15 +488,12 @@ Compact developer-ergonomic radii — 8px CTAs, 12-16px cards. Signals "develope
 - Toolkit grid: 4-up → 2-up → 1-up.
 - Hero spotlight glow stays at every breakpoint.
 
-## Iteration Guide
+## Design notes
 
-1. Focus on a single component at a time.
-2. CTAs default to `{rounded.md}` (8px). Cards use `{rounded.lg}` or `{rounded.xl}`.
-3. Variants live as separate entries inside `components:`.
-4. Use `{token.refs}` everywhere — never inline hex.
-5. Hover state never documented.
-6. abcDiatype 500 for display, 400/600 for body. JetBrains Mono on every code surface.
-7. Composio Blue stays scarce.
+- CTAs default to `{rounded.md}` (8px). Cards use `{rounded.lg}` or `{rounded.xl}`.
+- These examples omit hover states.
+- abcDiatype 500 for display, 400/600 for body. JetBrains Mono on every code surface.
+- Composio Blue stays scarce.
 
 ## Known Gaps
 

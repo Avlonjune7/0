@@ -1,19 +1,20 @@
 ---
 name: me-tools
-description: Git 接入、Windows 本机验收入口不明、构建与 CLI 排障、dev 临时目录、提交快照与 WSL2 验收、跨平台打包、进程资源测量、GitHub Releases、Debian 私有服务安装与更新。日常运行已有命令可跳过。
+description: Windows 验收入口不明、隔离或旧结果复用判断，WSL2、Git 接入、构建与 CLI 排障、打包测量、GitHub Releases、Debian 私有服务安装与更新。项目有命令的日常验收直接执行。普通推送跳过，通过 Releases 更新的项目仅推分支也适用。
 ---
 
 # me-tools
 
-按任务查对应参考；安装新工具、改已装技能与变更生产须获授权（私有服务默认由用户操作生产）。
+按任务定位所需章节。安装新工具、改已装技能或变更生产须有对应授权。私有服务默认由用户操作生产。
 
-沿用工具原生目录和兼容缓存。能直接复用的产物不重建，能在内存核对的结果不另存副本。临时产物自动回收，只按需留存交付物和验收证据，堆积时优先修生成脚本。
-
-| 任务 | 参考 |
+| 条件 | 入口 |
 | --- | --- |
-| Windows 本机验收、`dev` 排障、提交快照与 WSL2 | [本机验收](references/local-verify.md) |
-| 初始化 Git、仓库边界与忽略规则 | [Git 接入](references/git-setup.md) |
-| 仅推送、正式发版、Debian 私有服务部署与更新 | [交付范围与发布规范](references/server-deploy.md) |
-| `get.ktkk.net` 模板契约与签名安装器工具 | [安装工具与管理命令](references/installer.md) |
-| 本机 PATH、PowerShell、打包、测量与自更新 | [Windows 和 CLI](references/windows-and-cli.md) |
-| Go + SQLite、便携 Zig、Android 便携构建 | [构建排障](references/build-quirks.md) |
+| Windows 验收入口与覆盖、证据复用、`dev` 排障、提交快照、WSL2 运行态 | [本机验收](references/local-verify.md) |
+| 初始化仓库、核对上级仓或忽略规则 | [Git 接入](references/git-setup.md) |
+| 通过 Releases 更新的项目仅推分支，或正式发版 | [交付范围与发版](references/server-deploy.md#交付范围与发版) |
+| 确认发布的版本与附件 | [GitHub Release 校验](references/server-deploy.md#github-release-校验) |
+| Debian 私有服务首装、升级、恢复或交付说明 | [部署约定](references/server-deploy.md)，涉及 `get.ktkk.net` 模板或管理命令再查[安装工具](references/installer.md) |
+| PATH、PowerShell、打包、测量与自更新 | [Windows 和 CLI](references/windows-and-cli.md) |
+| Go + SQLite、便携 Zig 或 Android 构建 | [构建排障](references/build-quirks.md) |
+
+沿用原生目录和兼容缓存。有效产物不重建，能在内存核对就不留副本。临时产物自动回收，按需保留交付物与验收证据，反复堆积优先修生成脚本。

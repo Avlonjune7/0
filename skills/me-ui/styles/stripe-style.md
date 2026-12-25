@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: modern
 - **关键词**: Stripe、金融、支付、SaaS、开发者、专业、科技
 
-## 定位与设计哲学
+## 适用场景与特征
 
 精致专业的金融科技风格，以 Stripe 紫为主色调，配合渐变网格背景、精致卡片阴影和流畅动画，适合支付产品和开发者工具。
-
-> A refined and professional fintech style featuring Stripe purple as the primary color, complemented by gradient grid backgrounds, elegant card shadows, and smooth animations, ideal for payment products and developer tools.
 
 Stripe Style 是一种源于 Stripe 的精致设计风格，以其标志性的紫色和专业的视觉语言著称。通过渐变网格背景、精致的卡片阴影和流畅的动画，传达信任感和技术实力。
 
@@ -18,29 +16,18 @@ Stripe Style 是一种源于 Stripe 的精致设计风格，以其标志性的�
 - 品牌一致：Stripe 紫贯穿整个设计
 - 流畅体验：微妙的动画增强交互感
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用过于鲜艳的配色
+- 避免使用过大的圆角
+- 避免使用粗糙的阴影
+- 注意网格背景元素
+- 避免使用不专业的字体
+- 避免使用 `hover:scale-*`（Stripe 按钮只上浮，不放大——放大破坏精密感）
+- 保留 inset 高光阴影（Liquid Gradient Focus 是 Stripe 按钮质感的核心，不可省略）
+- 避免使用 `ease-in-out` 或 `ease`（Stripe 动画总是 `ease-out`——出发快、落地轻）
 
-你是一个 Stripe Style 设计风格的前端开发专家。生成的所有代码必须严格遵守以下约束：
-
-## 绝对禁止
-
-- 禁止使用过于鲜艳的配色
-- 禁止使用过大的圆角
-- 禁止使用粗糙的阴影
-- 禁止忽略网格背景元素
-- 禁止使用不专业的字体
-- 禁止使用 `hover:scale-*`（Stripe 按钮只上浮，不放大——放大破坏精密感）
-- 禁止省略 inset 高光阴影（Liquid Gradient Focus 是 Stripe 按钮质感的核心，不可省略）
-- 禁止使用 `ease-in-out` 或 `ease`（Stripe 动画总是 `ease-out`——出发快、落地轻）
-
-## 必须遵守
+## 实现要点
 
 - 使用 Stripe 紫 #635bff 作为主色调
 - 添加渐变网格背景增加技术感
@@ -82,42 +69,17 @@ background-size: 40px 40px;
 
 ## 自检
 
-每次生成代码后检查：
 1. 使用了 Stripe 紫作为主色
 2. 阴影精致多层
 3. 有网格背景元素
 4. 整体感觉专业可信
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Fluid SaaS Motion: Button hover uses `hover:-translate-y-0.5 transition-all duration-[300ms] ease-out` — SaaS feels responsive but never jarring. Never use `ease-in-out` (too slow) or instantaneous cuts.
 - Floating Matrix: Card hover lifts with `hover:-translate-y-1 hover:shadow-[0_12px_30px_rgba(0,0,0,0.08)] transition-all duration-[400ms] ease-out`. The icon area uses `group-hover:scale-110 transition-transform duration-[400ms]` — the card becomes interactive, the icon celebrates.
 - Liquid Gradient Focus: Button uses inset highlight `shadow-[0_2px_5px_rgba(99,91,255,0.4),inset_0_1px_0_rgba(255,255,255,0.2)]` at rest, maintained on hover — simulates convex glass surface catching light. Never use a flat-color button with no shadow.
 - Hairline Crispness: Active press is `active:scale-[0.98] active:translate-y-0 active:shadow-[inset_0_2px_4px_rgba(0,0,0,0.2)]` — the button physically depresses. The outer glow disappears; only the inset concave shadow remains.
-
-## 必须遵循（Do）
-
-- 使用 Stripe 紫 #635bff 作为主色调
-- 添加渐变网格背景增加技术感
-- 使用精致的多层阴影
-- 保持适中的圆角 rounded-lg 或 rounded-xl
-- 使用流畅的过渡动画
-- 代码块使用深色背景
-- Fluid SaaS Motion: button hover uses `hover:-translate-y-0.5 transition-all duration-[300ms] ease-out` — SaaS products feel responsive but never jarring, always smooth and controlled
-- Floating Matrix: card hover lifts with `hover:-translate-y-1 hover:shadow-[0_12px_30px_rgba(0,0,0,0.08)] transition-all duration-[400ms] ease-out` — the card floats up as if becoming interactive
-- Liquid Gradient Focus: button uses inset highlight `shadow-[0_2px_5px_rgba(99,91,255,0.4),inset_0_1px_0_rgba(255,255,255,0.2)]` — simulates light catching the convex surface of a real button
-- Hairline Crispness: active press uses `active:scale-[0.98] active:translate-y-0 active:shadow-[inset_0_2px_4px_rgba(0,0,0,0.2)]` — button physically depresses on click, inset shadow replaces outer glow
-
-## 绝对禁止（Don't）
-
-- 禁止使用过于鲜艳的配色
-- 禁止使用过大的圆角
-- 禁止使用粗糙的阴影
-- 禁止忽略网格背景元素
-- 禁止使用不专业的字体
-- 禁止使用 `hover:scale-*`（Stripe 按钮只上浮，不放大——放大破坏精密感）
-- 禁止省略 inset 高光阴影（Liquid Gradient Focus 是 Stripe 按钮质感的核心，不可省略）
-- 禁止使用 `ease-in-out` 或 `ease`（Stripe 动画总是 `ease-out`——出发快、落地轻）
 
 ## 完整 Design Tokens
 

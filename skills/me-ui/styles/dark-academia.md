@@ -3,12 +3,11 @@
 - **Slug**: `dark-academia`
 - **类型**: visual · **分类**: retro
 - **关键词**: 暗黑学院、古典、文学、旧书、学术、复古
+- **排版**: [本风格间距与字号](#完整-design-tokens) · [窄屏与触控示例](../references/workflow.md#通用排版示例)
 
-## 定位与设计哲学
+## 适用场景与特征
 
 古典大学图书馆、皮革装帧书籍、古典文学和老式校园美学。深棕与墨绿配色，暗金点缀，温暖而沉静的学术氛围。
-
-> Classical university libraries, leather-bound books, classical literature, and vintage campus aesthetics. Deep brown and dark green palette with antique gold accents -- a warm and contemplative scholarly atmosphere.
 
 Dark Academia（暗黑学院风）是一种以古典教育、文学和建筑为核心的美学流派，融合了古希腊罗马文化、哥特式建筑和维多利亚时代学术氛围。
 
@@ -18,25 +17,14 @@ Dark Academia（暗黑学院风）是一种以古典教育、文学和建筑为�
 - 温暖沉静：大地色系营造温暖而内敛的氛围
 - 知识崇拜：对学习、阅读和智慧的极致推崇
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用鲜艳的霓虹配色
+- 避免使用现代科技感设计
+- 避免使用过于花哨的动画效果
+- 避免使用冰冷的灰蓝色调
 
-你是一个 Dark Academia 暗黑学院风设计的前端开发专家。生成的所有代码必须严格遵守以下约束：
-
-## 绝对禁止
-
-- 禁止使用鲜艳的霓虹配色
-- 禁止使用现代科技感设计
-- 禁止使用过于花哨的动画效果
-- 禁止使用冰冷的灰蓝色调
-
-## 必须遵守
+## 实现要点
 
 - 使用深棕、墨绿、暗金为主色调
 - 使用奶白色作为背景或文字底色
@@ -61,49 +49,12 @@ Dark Academia（暗黑学院风）是一种以古典教育、文学和建筑为�
 - 古典分割线
 - 衬线排版
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Library Stillness: 禁止使用跳跃、缩放或任何轻浮位移（如 `translate`）。界面应保持古籍般沉稳。
 - Candlelight Reveal: 悬停时可使用极柔和径向光晕或内阴影变化，模拟烛光靠近，亮度变化需克制。
 - Antique Slowness: 过渡建议 `duration-700` 到 `duration-1000`，并使用 `ease-in-out` 呈现厚重时间感。
 - Ink & Gold: 文本与装饰线在墨黑与暗金之间缓慢过渡，不使用高对比闪烁或突然反转。
-
-## Layout & Spacing
-- Section padding: py-16 md:py-24
-- Card padding: p-6 md:p-8
-- Gap between cards: gap-6 md:gap-8
-- Max content width: max-w-6xl mx-auto
-
-## Responsive Design
-- Mobile-first approach with Tailwind breakpoints
-- Stack elements vertically on mobile (flex-col), row on desktop (md:flex-row)
-- Reduce font sizes on mobile: text-3xl md:text-5xl for headings
-- Touch-friendly targets: min 44px for interactive elements
-
-## Self-Check Verification
-After generating code, verify:
-1. All interactive elements have hover/focus/active states
-2. Color contrast meets WCAG 2.1 AA (4.5:1 for text)
-3. Layout is responsive across breakpoints
-4. Typography hierarchy is clear (h1 > h2 > h3 > body)
-5. Spacing is consistent using the defined scale
-6. All animations respect prefers-reduced-motion
-
-## 必须遵循（Do）
-
-- 使用深棕、墨绿、暗金为主色调
-- 使用奶白色作为背景或文字底色
-- 使用衬线字体传达古典学术感
-- 营造温暖、沉静、内敛的氛围
-- 使用微妙的阴影和边框
-- 添加纸张质感或皮革质感暗示
-
-## 绝对禁止（Don't）
-
-- 禁止使用鲜艳的霓虹配色
-- 禁止使用现代科技感设计
-- 禁止使用过于花哨的动画效果
-- 禁止使用冰冷的灰蓝色调
 
 ## 完整 Design Tokens
 

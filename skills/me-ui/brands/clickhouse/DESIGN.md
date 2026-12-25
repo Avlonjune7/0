@@ -524,15 +524,12 @@ The system uses no drop shadows. Depth comes from the contrast between black can
 - Code blocks inside dark mockups stay at fixed font-size; horizontal scroll on mobile rather than wrapping.
 - Customer logos in monochrome strip retain native widths; row wraps on mobile.
 
-## Iteration Guide
+## Design notes
 
-1. Focus on ONE component at a time. Reference its YAML key (`{component.code-window-card}`, `{component.pricing-tier-card-featured}`).
-2. Variants of an existing component (`-active`, `-disabled`, `-focused`) live as separate entries.
-3. Use `{token.refs}` everywhere — never inline hex.
-4. Never document hover. Default and Active/Pressed states only.
-5. Display headlines stay Inter 700 with negative letter-spacing. Body stays Inter 400.
-6. The yellow + black pairing is the brand contract. Don't soften with secondary accents.
-7. When in doubt about emphasis: bigger Inter 700 before adding color.
+- These examples omit hover states.
+- Display headlines stay Inter 700 with negative letter-spacing. Body stays Inter 400.
+- The yellow + black pairing is the brand contract. Don't soften with secondary accents.
+- When in doubt about emphasis: bigger Inter 700 before adding color.
 
 ## Known Gaps
 

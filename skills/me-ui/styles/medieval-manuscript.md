@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: retro
 - **关键词**: 中世纪、手抄本、泥金、花体、羊皮纸、哥特字体、装饰
 
-## 定位与设计哲学
+## 适用场景与特征
 
 中世纪泥金手抄本风格，花体首字母、羊皮纸质感、金色与深红装饰性边框。哥特式黑体字与插画元素相结合。
-
-> Medieval illuminated manuscript style with ornate drop-cap initials, parchment textures, gold and deep-red decorative borders. Gothic blackletter combined with illustrative elements.
 
 中世纪泥金手抄本（Illuminated Manuscript）是西方书籍艺术的巅峰形态，诞生于修道院的缮写室中。每一页都是信仰与美学的结合——金箔装饰的首字母、精细的藤蔓纹样、深红与深绿的矿物颜料，以及羊皮纸特有的温暖质感。
 
@@ -24,24 +22,20 @@
 
 字体选择至关重要：衬线字体（font-serif）贯穿始终，标题使用粗体大写以模拟哥特式黑体字的视觉重量，正文使用常规字重保证可读性。
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-You are a Medieval Manuscript design style frontend development expert. All generated code must strictly follow these constraints:
+- 避免使用无衬线字体 font-sans 作为主字体
+- 避免使用现代渐变（bg-gradient-to-r 等现代配色渐变）
+- 避免使用霓虹色、荧光色或高饱和度现代色彩
+- 避免使用毛玻璃效果（backdrop-blur）
+- 避免使用纯黑 bg-black 或纯白 bg-white 背景
+- 避免使用圆角 rounded-xl 以上的现代圆角
+- 避免使用科技感或未来感的设计元素
+- 避免按钮使用 hover:-translate-y-*（羊皮纸是平铺的，无悬浮感）
+- 避免按钮缺少 active:translate-x-[3px] active:translate-y-[3px]（Wax Seal Impact 是核心交互特征）
+- 避免动画 duration < 300ms（手抄本的庄重感需要缓慢、从容的过渡）
 
-## 绝对禁止
-
-- 禁止使用无衬线字体 font-sans 作为主字体
-- 禁止使用现代渐变（bg-gradient-to-r 等现代配色渐变）
-- 禁止使用霓虹色、荧光色或高饱和度现代色彩
-- 禁止使用毛玻璃效果（backdrop-blur）
-- 禁止使用纯黑 bg-black 或纯白 bg-white 背景
-- 禁止使用圆角 rounded-xl 以上的现代圆角
-- 禁止使用科技感或未来感的设计元素
-- 禁止按钮使用 hover:-translate-y-*（羊皮纸是平铺的，无悬浮感）
-- 禁止按钮缺少 active:translate-x-[3px] active:translate-y-[3px]（Wax Seal Impact 是核心交互特征）
-- 禁止动画 duration < 300ms（手抄本的庄重感需要缓慢、从容的过渡）
-
-## 必须遵守
+## 实现要点
 
 - 使用羊皮纸色 bg-[#f0e6d0] 作为主背景底色
 - 使用金色 border-[#c9a74e] 和 text-[#c9a74e] 作为装饰和高亮
@@ -73,40 +67,12 @@ Primary:
 4. Parchment texture: radial-gradient overlays simulating skin variation
 5. Gold dividers: border-t-2 border-[#c9a74e] horizontal separators
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Parchment Stillness: 禁止轻浮上浮和弹性缩放，保持羊皮纸平面上的庄重静止。
 - Wax Seal Impact: active 反馈用硬阴影+右下位移，模拟火漆印章下压。
 - Gold Leaf Shimmer: 金色边框与首字母在 hover 时缓慢提亮，建议 duration-700 ease-in-out。
 - Ink Saturation: 红褐文字与装饰线条应渐进加深，避免突兀跳变。
-
-## 必须遵循（Do）
-
-- 使用羊皮纸色 bg-[#f0e6d0] 作为主背景底色
-- 使用金色 border-[#c9a74e] 和 text-[#c9a74e] 作为装饰和高亮
-- 使用深红 text-[#8b1a1a] 作为标题和重要文字颜色
-- 使用 border-double border-4 或 border-[3px] 模拟手抄本双线边框
-- 标题首字使用 text-5xl 以上的放大效果（Drop Cap）
-- 全页使用衬线字体 font-serif 保持古典一致性
-- 使用深棕 #3d2b1f 作为正文文字色和辅助边框色
-- 添加角落装饰暗示：伪元素或小图标模拟藤蔓纹样
-- 按钮 :active 向右下偏移：active:translate-x-[3px] active:translate-y-[3px] active:shadow-[1px_1px_0px_#3d2b1f]（Wax Seal Impact，火漆印章按压感）
-- 金色边框 hover 时缓慢提亮：hover:border-[#dfbf66] transition-all duration-700 ease-in-out（Gold Leaf Shimmer，烛光映照金箔）
-- 卡片使用 group 类，角落装饰 group-hover:opacity-100，首字母 group-hover:drop-shadow-[0_0_8px_rgba(201,167,78,0.6)] 金箔浮现
-- 按钮悬停：hover:shadow-[5px_5px_0px_#3d2b1f]（阴影加重，压印加深预告）
-
-## 绝对禁止（Don't）
-
-- 禁止使用无衬线字体 font-sans 作为主字体
-- 禁止使用现代渐变（bg-gradient-to-r 等现代配色渐变）
-- 禁止使用霓虹色、荧光色或高饱和度现代色彩
-- 禁止使用毛玻璃效果（backdrop-blur）
-- 禁止使用纯黑 bg-black 或纯白 bg-white 背景
-- 禁止使用圆角 rounded-xl 以上的现代圆角
-- 禁止使用科技感或未来感的设计元素
-- 禁止按钮使用 hover:-translate-y-*（羊皮纸是平铺的，无悬浮感）
-- 禁止按钮缺少 active:translate-x-[3px] active:translate-y-[3px]（Wax Seal Impact 是核心交互特征）
-- 禁止动画 duration < 300ms（手抄本的庄重感需要缓慢、从容的过渡）
 
 ## 完整 Design Tokens
 

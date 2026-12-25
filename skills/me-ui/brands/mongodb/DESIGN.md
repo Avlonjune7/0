@@ -748,16 +748,12 @@ Marketing surfaces give content generous breathing room — `{spacing.hero}` (12
 - Code mockup card content remains readable across breakpoints
 - Customer logo wall: wordmarks at consistent 60–80px height
 
-## Iteration Guide
+## Design notes
 
-1. Focus on ONE component at a time
-2. Reference component names and tokens directly
-3. Run `npx @google/design.md lint DESIGN.md` after edits
-4. Add new variants as separate `components:` entries
-5. Default to `{typography.body-md}` for body
-6. Keep `{colors.brand-green}` as the primary CTA across all surfaces
-7. Pill-shaped buttons (`{rounded.full}`) always
-8. Dark-teal hero bands frame primary CTAs
+- Default to `{typography.body-md}` for body
+- Keep `{colors.brand-green}` as the primary CTA across all surfaces
+- Pill-shaped buttons (`{rounded.full}`) always
+- Dark-teal hero bands frame primary CTAs
 
 ## Known Gaps
 

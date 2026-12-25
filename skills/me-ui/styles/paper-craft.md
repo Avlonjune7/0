@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 纸艺、剪纸、手作、层叠、阴影、创意、质感
 
-## 定位与设计哲学
+## 适用场景与特征
 
 纸艺与剪纸风格，层叠纸张效果、柔和阴影暗示深度、手作质感边缘。适合儿童品牌、教育产品、创意工作室。
-
-> Paper craft and paper-cut style with layered paper effects, soft shadows suggesting depth, and handmade textured edges. Ideal for children's brands, educational products, and creative studios.
 
 Paper Craft（纸艺手作）的设计灵感来自剪纸艺术、折纸和手工拼贴。通过层叠的纸张效果、柔和的投影和不规则的手作边缘，创造出温暖、有触感的视觉体验。
 
@@ -22,12 +20,7 @@ Paper Craft（纸艺手作）的设计灵感来自剪纸艺术、折纸和手工
 
 适合场景：儿童教育应用、手工创意商店、幼儿园网站、创意工作室作品集、DIY 教程平台。
 
-## 官方设计系统完整规范（aiRules）
-
-STYLE: Paper Craft
-TYPE: Handmade paper art interface
-
-## 必须遵守
+## 实现要点
 
 - 背景使用纸白色 bg-[#fdf6ee] 或柔和暖白
 - 卡片使用纸张阴影 shadow-[4px_4px_0px_rgba(0,0,0,0.08)] 模拟凸起效果
@@ -41,16 +34,16 @@ TYPE: Handmade paper art interface
 - 按钮和卡片位移时，阴影偏移距离同步增大，强调纸片离开桌面的厚度
 - 输入框 focus 使用更深 inset 阴影模拟纸板切口（Cutout Depth）
 
-## 绝对禁止
+## 注意事项
 
-- 禁止使用深色/黑色背景
-- 禁止使用发光效果或霓虹阴影
-- 禁止使用金属质感或玻璃拟态
-- 禁止使用过于精确的直角边缘（看起来太数字化）
-- 禁止使用高饱和度的荧光色
-- 禁止使用渐变发光效果
-- 禁止使用弹簧回弹曲线（纸片轻但不橡胶）
-- 禁止层叠纸片在 hover 时完全同向运动（会丢失手工剥离感）
+- 避免使用深色/黑色背景
+- 避免使用发光效果或霓虹阴影
+- 避免使用金属质感或玻璃拟态
+- 避免使用过于精确的直角边缘（看起来太数字化）
+- 避免使用高饱和度的荧光色
+- 避免使用渐变发光效果
+- 避免使用弹簧回弹曲线（纸片轻但不橡胶）
+- 避免层叠纸片在 hover 时完全同向运动（会丢失手工剥离感）
 
 COLOR RULES:
 - Craft Red: #e85d75 (primary)
@@ -66,37 +59,12 @@ SPECIAL EFFECTS:
 - Active press-down: active:translate-y-0.5
 - Paper texture overlay for authenticity
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Layer Separation: 多层纸片 hover 时需向不同方向轻微散开，并放大层间阴影偏移。
 - Crisp Cutouts: input focus 或 active 反馈可加深 inset 阴影，模拟纸板切口深度。
 - Stiff Paper Feel: 交互用 duration-200/300 + ease-out，避免 spring 弹性。
 - Offset Lift: 元素位移时阴影偏移应同步增加，保持纸片离面物理一致性。
-
-## 必须遵循（Do）
-
-- 背景使用纸白色 bg-[#fdf6ee] 或柔和暖白
-- 卡片使用纸张阴影 shadow-[4px_4px_0px_rgba(0,0,0,0.08)] 模拟凸起效果
-- 按钮使用偏移阴影 shadow-[3px_3px_0px_rgba(0,0,0,0.1)] 模拟纸片凸起
-- 使用圆润但不完美的圆角 rounded-xl 搭配微旋转 rotate-[1deg]
-- 色块使用明快的纸艺色 bg-[#e85d75]、bg-[#5cb8a5]、bg-[#f5c040]
-- 文字使用深色 text-[#2d2d2d] 搭配手写感字体或圆润无衬线字体
-- 层叠效果使用多个 div 带 absolute 定位和不同阴影深度
-- 悬停时微微抬起 hover:-translate-y-1 hover:shadow-[5px_5px_0px_rgba(0,0,0,0.12)]
-- 多层卡片在 hover 时让底层纸片向不同角度散开（Layer Separation）
-- 按钮和卡片位移时，阴影偏移距离同步增大，强调纸片离开桌面的厚度
-- 输入框 focus 使用更深 inset 阴影模拟纸板切口（Cutout Depth）
-
-## 绝对禁止（Don't）
-
-- 禁止使用深色/黑色背景
-- 禁止使用发光效果或霓虹阴影
-- 禁止使用金属质感或玻璃拟态
-- 禁止使用过于精确的直角边缘（看起来太数字化）
-- 禁止使用高饱和度的荧光色
-- 禁止使用渐变发光效果
-- 禁止使用弹簧回弹曲线（纸片轻但不橡胶）
-- 禁止层叠纸片在 hover 时完全同向运动（会丢失手工剥离感）
 
 ## 完整 Design Tokens
 

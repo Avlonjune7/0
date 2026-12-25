@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 电影感、视频背景、首屏、循环、海报帧、预告片
 
-## 定位与设计哲学
+## 适用场景与特征
 
 以短循环视频开场的电影级首屏。海报帧先出作 LCP，视频进视口才静音自动播、无缝循环；文字压在可读性遮罩上，暗场调色与缓慢运动营造预告片般的沉浸开场。
-
-> A cinematic opener led by a short looping video. A poster frame paints first as the LCP; the muted video autoplays and loops only in view; dark grading builds a trailer-like immersive entrance.
 
 电影视频首屏的信条：开场是一部预告片，不是一张幻灯片。视频给静态页面注入时间感——光在流动、雾在飘、色在呼吸——但它必须先让位于性能：海报帧秒开，视频悄悄补上。
 
@@ -26,23 +24,17 @@
 - 格式：优先 webm(VP9/AV1) + mp4(H.264) 双 source；始终配 poster
 - 无障碍：视频纯装饰要 aria-hidden；有信息的配 <track> 字幕；给用户暂停入口
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-# 电影视频首屏设计系统
+- 避免视频作 LCP 依赖 / 省略 poster（首屏白屏、LCP 爆炸）
+- 避免 preload="auto" 或自动加载大视频（流量与性能灾难）
+- 避免把关键信息放进视频（视频可能不播 / 被降级）
+- 避免有声自动播（浏览器会拦，且打扰用户）
+- 避免文字直接压视频不加遮罩
+- 避免快速/跳变运动或不无缝的循环
+- 尊重 prefers-reduced-motion，移动端支持降级
 
-你是一位专精于电影感视频首屏（Cinematic Video Hero）界面的前端开发专家。生成的所有代码都必须严格遵守以下规范。
-
-## 绝对禁止
-
-- 禁止视频作 LCP 依赖 / 省略 poster（首屏白屏、LCP 爆炸）
-- 禁止 preload="auto" 或自动加载大视频（流量与性能灾难）
-- 禁止把关键信息放进视频（视频可能不播 / 被降级）
-- 禁止有声自动播（浏览器会拦，且打扰用户）
-- 禁止文字直接压视频不加遮罩
-- 禁止快速/跳变运动或不无缝的循环
-- 禁止忽略 prefers-reduced-motion 与移动端降级
-
-## 必须遵守
+## 实现要点
 
 - 海报帧作 LCP：poster 属性 + AVIF/WebP，小而清晰，秒开
 - 视频 muted + autoplay + loop + playsInline，无声无缝短循环（6-10s）
@@ -62,7 +54,7 @@
 
 ---
 
-## 绝对禁止
+## 细节检查
 
 | 模式 | 原因 |
 |---------|--------|
@@ -74,7 +66,7 @@
 | 快速 / 跳变运动，或不无缝的循环 | 破坏电影感 |
 | 忽略 prefers-reduced-motion 或移动端降级 | 无障碍与流量双双失守 |
 
-## 必须遵守
+## 实现细节
 
 ### 海报优先（poster = LCP）
 视频必须携带 poster 属性，指向一张小而清晰的 AVIF/WebP 首帧图。poster 瞬间绘制、作为 LCP；视频只是渐进增强。设置显式 aspect-ratio（如 h-screen 或 aspect-video）防止 CLS。
@@ -118,28 +110,6 @@ io.observe(v);
 - [ ] 关键信息是否都在文字层，而不是视频里？
 - [ ] 是否具备 prefers-reduced-motion / Save-Data 降级方案？
 - [ ] 是否暗场调色 + 唯一暖金强调色 + 已防 CLS？
-
-## 必须遵循（Do）
-
-- 海报帧作 LCP：poster 属性 + AVIF/WebP，小而清晰，秒开
-- 视频 muted + autoplay + loop + playsInline，无声无缝短循环（6-10s）
-- video preload="none"，用 IntersectionObserver 进视口才 load()/play()
-- 文字压视频必铺渐变可读性遮罩，保证 4.5:1 对比
-- 暗场电影调色：近黑 #05060A 底 + 一支暖金 #E4C063 强调
-- 显式 aspect-ratio 或固定容器高度防 CLS
-- 双格式 source：webm(VP9) + mp4(H.264)，始终配 poster
-- 缓慢镜头感运动，关键信息全在文字层不在视频里
-- prefers-reduced-motion / Save-Data 下不自动播、显 poster 静帧
-
-## 绝对禁止（Don't）
-
-- 禁止视频作 LCP 依赖 / 省略 poster（首屏白屏、LCP 爆炸）
-- 禁止 preload="auto" 或自动加载大视频（流量与性能灾难）
-- 禁止把关键信息放进视频（视频可能不播 / 被降级）
-- 禁止有声自动播（浏览器会拦，且打扰用户）
-- 禁止文字直接压视频不加遮罩
-- 禁止快速/跳变运动或不无缝的循环
-- 禁止忽略 prefers-reduced-motion 与移动端降级
 
 ## 完整 Design Tokens
 

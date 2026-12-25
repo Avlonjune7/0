@@ -4,136 +4,22 @@
 - **类型**: layout · **分类**: minimal
 - **关键词**: 时间线、历程、里程碑、流程、步骤、进度
 
-## 定位与设计哲学
+## 布局与用途
 
-垂直时间轴布局，通过连接线串联时间节点，适合展示历史进程、项目里程碑、工作经历、流程步骤。
+适合历史进程、项目里程碑、经历或流程。连接线串起有时间或序号的节点，宽屏可左右交替，窄屏单侧排列。
 
-> Vertical timeline layout connecting time nodes through a connecting line. Ideal for displaying historical progress, project milestones, work experience, and process steps.
+## 响应式
 
-Vertical Timeline（垂直时间线布局）是一种用于展示时间序列或流程步骤的布局方式，通过视觉连接线引导阅读。
+默认单侧排列，左侧连线，卡片占满内容区。示例 CSS 在宽度达到 768px 且启用 `timeline-alternating` 时将连线移到中间，两侧卡片各占一半，按顺序交替排列。
 
-核心理念：
-- 线性叙事：清晰的时间或流程顺序
-- 节点突出：每个重要时刻都有明确标记
-- 连接关系：视觉线条串联所有事件
-- 渐进展示：支持滚动触发动画
+## 节点与连线
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+- 容器相对定位，窄屏左侧留出连线空间。用绝对定位的伪元素或独立元素绘制 2px 浅色线。圆点统一尺寸（`w-4 h-4`），白色描边，圆心对齐连线。检查不同内容高度下连线不断开。
+- 卡片依次放日期或序号、标题、简述和可选操作。时间与序号格式统一，长内容按需展开。用文字配合颜色标识状态。
 
-## 官方设计系统完整规范（aiRules）
+## 交互示例
 
-You are a frontend expert specializing in Vertical Timeline layout. All generated code must strictly follow these constraints:
-
-## 必须遵守
-
-- 使用伪元素或 div 创建中央连接线
-- 节点圆点与连接线对齐
-- 左右交替布局增加视觉变化
-- 移动端改为单侧布局
-- 添加滚动触发的入场动画
-- 节点使用统一的时间/序号格式
-- 连接线使用柔和颜色不喧宾夺主
-- 卡片 hover 时节点需同步高亮或放大，建立轴线联动感
-- 卡片 hover 可轻微沿水平轴外移，表达历史节点被拉出审视
-- 交互过渡使用 duration-200 ease-out，保障快速时间浏览
-
-## 绝对禁止
-
-- 禁止连接线断裂或不对齐
-- 禁止节点大小不一致
-- 禁止移动端保持双侧布局
-- 禁止忽略时间/序号标识
-- 禁止内容过长导致连接线过长
-- 禁止节点与卡片交互脱节（仅卡片变化）
-- 禁止使用迟缓或拖泥带水的过渡时序
-
-## Absolute Prohibitions
-
-- Do NOT break the connecting line
-- Do NOT use inconsistent node sizes
-- Do NOT keep alternating layout on mobile
-- Do NOT omit time/date labels
-- Do NOT make content too long per node
-
-## Structure
-
-Container:
-- relative positioning
-- padding-left for line space (mobile)
-- centered line (desktop alternating)
-
-Central Line:
-- Pseudo-element or div
-- Absolute positioned
-- 2px width, subtle color
-
-Node:
-- Circular dot (w-4 h-4)
-- Aligned with line center
-- Different colors for status
-- White border for contrast
-
-Content Card:
-- Connected visually to node
-- Date/time label
-- Title and description
-- Optional action button
-
-## Responsive
-
-Mobile:
-- All items on one side
-- Line on left
-- Full-width cards
-
-Desktop:
-- Optional alternating sides
-- Line in center
-- Cards 50% width
-
-## Animation
-
-Scroll-triggered:
-- Items fade in on scroll
-- Stagger animation
-- Node pulse on current
-
-## Animation & Interaction Rules
-
-- Node Synchronization: hover 某卡片时，时间轴节点必须同步高亮、放大或发光，建立强连接。
-- Pull-out Effect: 卡片 hover 可轻微上浮并沿水平轴外移（translate-x），模拟节点被拉出审视。
-- Sequential Smoothness: 过渡使用 duration-200 ease-out，支持快速滑动浏览时的稳定反馈。
-- Connected Focus: 聚焦卡片边框颜色需和时间轴主线一致，确保叙事连贯性。
-
-## Self-Check
-
-## 必须遵循（Do）
-
-- 使用伪元素或 div 创建中央连接线
-- 节点圆点与连接线对齐
-- 左右交替布局增加视觉变化
-- 移动端改为单侧布局
-- 添加滚动触发的入场动画
-- 节点使用统一的时间/序号格式
-- 连接线使用柔和颜色不喧宾夺主
-- 卡片 hover 时节点需同步高亮或放大，建立轴线联动感
-- 卡片 hover 可轻微沿水平轴外移，表达历史节点被拉出审视
-- 交互过渡使用 duration-200 ease-out，保障快速时间浏览
-
-## 绝对禁止（Don't）
-
-- 禁止连接线断裂或不对齐
-- 禁止节点大小不一致
-- 禁止移动端保持双侧布局
-- 禁止忽略时间/序号标识
-- 禁止内容过长导致连接线过长
-- 禁止节点与卡片交互脱节（仅卡片变化）
-- 禁止使用迟缓或拖泥带水的过渡时序
+滚动时节点可依次淡入，当前节点可轻微脉动。悬停卡片时同步突出对应圆点，卡片可微抬升或沿水平轴向外移动（`translate-x`）。过渡用 `duration-200 ease-out`，焦点边框呼应主线颜色并保持清晰。
 
 ## 完整 Design Tokens
 

@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 魔法阵、符文、神秘、奇幻、光效、几何、魔法
 
-## 定位与设计哲学
+## 适用场景与特征
 
 同心圆环嵌套体系、六芒星几何核心、符文铭文沿圆路径排列、生命之花神圣几何、金色辉光辐射与炼金术符号交织的奇幻视觉风格。
-
-> A fantasy visual style featuring concentric nested ring systems, hexagram geometric cores, runic inscriptions along circular paths, Flower of Life sacred geometry, golden radiant glow, and interwoven alchemical symbols.
 
 Magic Circle draws from the arcane tradition of geometric summoning circles, weaving precision geometry with radiant light effects.
 
@@ -21,22 +19,18 @@ Core principles:
 - Golden center radiation: warm glow emanating from the center of compositions
 - Alchemical symbols: fire, water, air, earth triangles at intersection points
 
-## 官方设计系统完整规范（aiRules）
-
-You are a Magic Circle design style frontend development expert. All generated code must strictly follow these constraints:
-
-## 绝对禁止
+## 注意事项
 
 - No bright neon colors (use warm gold and cool indigo only)
 - No brutalist style elements
 - No pixel art aesthetics
 - No heavy/thick borders
 - No informal/handwritten fonts
-- 禁止按钮缺少 active:scale-95（魔法施放必须有能量聚焦感）
-- 禁止环形装饰在 group-hover 时静止不动（法阵启动的核心视觉语言）
-- 禁止 focus:ring 缺少 focus:ring-offset-[#0a0920]（深色背景下焦点环必须有偏移分离）
+- 避免按钮缺少 active:scale-95（魔法施放必须有能量聚焦感）
+- 避免环形装饰在 group-hover 时静止不动（法阵启动的核心视觉语言）
+- 避免 focus:ring 缺少 focus:ring-offset-[#0a0920]（深色背景下焦点环必须有偏移分离）
 
-## 必须遵守
+## 实现要点
 
 - Use deep dark navy backgrounds (bg-[#0a0920])
 - Add concentric ring decorations around focal elements
@@ -66,36 +60,12 @@ Primary:
 - Alchemical symbols at geometric intersection points
 - Rotating ring animation suggesting arcane machinery
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Arcane Rotation: hover 时环形装饰使用 group-hover:rotate-90 / rotate-180 或线性长时旋转，营造法阵启动。
 - Rune Pulsing: 金色标题、符文描边在交互时可加入 animate-pulse 或发光强化，表现魔力流转。
 - Energy Focus: active 状态优先使用内发光或 active:scale-95，模拟能量向中心收束。
 - Ethereal Delay: 关键过渡使用 duration-700 到 1000，旋转层可使用 2000ms+ 线性节奏。
-
-## 必须遵循（Do）
-
-- Use deep dark navy backgrounds (bg-[#0a0920])
-- Add concentric ring decorations around focal elements
-- Use hexagonal or circular card layouts
-- Apply runic inscription marks along borders
-- Add golden glow radiation from center of elements
-- Use sacred geometry patterns as subtle backgrounds
-- Place alchemical symbols at geometric intersection points
-- 卡片使用 group 类，hover 时内部虚线同心圆环触发旋转：group-hover:rotate-180 transition-all duration-[3000ms] ease-linear（Arcane Rotation，法阵启动）
-- 按钮 active:scale-95 active:shadow-[inset_0_0_30px_rgba(251,191,36,0.6)]（Energy Convergence，能量聚焦内爆）
-- focus:ring-2 focus:ring-[#fbbf24]/50 focus:ring-offset-2 focus:ring-offset-[#0a0920]
-
-## 绝对禁止（Don't）
-
-- No bright neon colors (use warm gold and cool indigo only)
-- No brutalist style elements
-- No pixel art aesthetics
-- No heavy/thick borders
-- No informal/handwritten fonts
-- 禁止按钮缺少 active:scale-95（魔法施放必须有能量聚焦感）
-- 禁止环形装饰在 group-hover 时静止不动（法阵启动的核心视觉语言）
-- 禁止 focus:ring 缺少 focus:ring-offset-[#0a0920]（深色背景下焦点环必须有偏移分离）
 
 ## 完整 Design Tokens
 

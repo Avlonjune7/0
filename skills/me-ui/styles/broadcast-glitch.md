@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: retro
 - **关键词**: 故障艺术、故障广播、CRT、扫描线、MG动画
 
-## 定位与设计哲学
+## 适用场景与特征
 
 老电视信号的动态包装。CRT 黑底上，扫描线缓缓滚动、RGB 通道红青错位抖动、SMPTE 测试卡彩条横扫、画面偶尔像信号不良般跳帧位移。这是 90 年代电视台呼号与 VHS 故障艺术的复兴——不是合成波日落，是坏掉的信号本身在发光。
-
-> The motion packaging of a dying broadcast signal. On CRT black: crawling scanlines, red-cyan channel jitter, SMPTE color bars and stepped glitch jumps. A revival of 90s TV idents and VHS glitch, not a synthwave sunset.
 
 故障广播的信条：把"信号不良"当成美学。当一台老 CRT 电视信号出错时，它会漏出扫描线、把颜色错位成红青重影、让画面抽搐跳帧——这些"缺陷"恰恰是最有生命力的动态语言。它复兴的是 90 年代电视台呼号（ident）、测试卡、VHS 磁带的质感，而不是合成波那种浪漫的霓虹日落。
 
@@ -26,23 +24,17 @@
 - 克制红线：故障是"点睛"，不是满屏癫痫——抖动幅度小、频率低，关键时刻才撕裂一下
 - 可读红线：正文层不做通道分离（只在标题/装饰上做），保证正文清晰
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-# 故障广播（Broadcast Glitch）设计系统
+- 避免合成波/outrun 的紫粉橙日落渐变与地平线网格——那是另一个风格
+- 避免圆角、柔光、柔和阴影——这是硬电子信号不是柔 UI
+- 避免第四种颜色，禁止把三原信号色调浑或降饱和
+- 避免满屏持续癫痫式抖动——故障是点睛，幅度小频率低
+- 避免在正文层做通道分离（只在标题/装饰做），否则正文不可读
+- 避免动画 top/left/width/height——扫描线/故障用 transform/clip-path
+- 尊重 prefers-reduced-motion（抖动闪烁有眩晕风险）
 
-你是一个专精故障广播（Broadcast Glitch）风格的前端开发专家，生成的所有代码都必须严格遵循以下规范。
-
-## 绝对禁止
-
-- 禁止合成波/outrun 的紫粉橙日落渐变与地平线网格——那是另一个风格
-- 禁止圆角、柔光、柔和阴影——这是硬电子信号不是柔 UI
-- 禁止第四种颜色，禁止把三原信号色调浑或降饱和
-- 禁止满屏持续癫痫式抖动——故障是点睛，幅度小频率低
-- 禁止在正文层做通道分离（只在标题/装饰做），否则正文不可读
-- 禁止动画 top/left/width/height——扫描线/故障用 transform/clip-path
-- 禁止忽略 prefers-reduced-motion（抖动闪烁有眩晕风险）
-
-## 必须遵守
+## 实现要点
 
 - 背景用 CRT 近黑 #0B0B0E，永远覆一层缓缓滚动的扫描线（repeating-linear-gradient + transform 滚动）
 - 只用三原信号色：故障红 #FF2E4C、CRT 青 #00E5D8、测试卡黄 #F5E000，取自电视/测试卡
@@ -63,7 +55,7 @@
 
 ---
 
-## 绝对禁止
+## 细节检查
 
 | 模式 | 原因 |
 |---------|--------|
@@ -75,7 +67,7 @@
 | 动画 top/left/width/height | 触发重排；扫描线/故障用 transform/clip-path |
 | 缺少 prefers-reduced-motion 降级 | 抖动闪烁有眩晕风险，无障碍没有商量余地 |
 
-## 必须遵守
+## 实现细节
 
 ### 信号舞台
 - 背景 CRT 近黑 #0B0B0E，面板 #101014，永远覆一层滚动扫描线
@@ -137,27 +129,6 @@ h1 { text-shadow: 3px 0 #00E5D8, -3px 0 #FF2E4C; }
 - [ ] 有 SMPTE 测试卡彩条元素
 - [ ] 参与动画的只有 transform/opacity/clip-path
 - [ ] 存在 prefers-reduced-motion 降级（防眩晕）
-
-## 必须遵循（Do）
-
-- 背景用 CRT 近黑 #0B0B0E，永远覆一层缓缓滚动的扫描线（repeating-linear-gradient + transform 滚动）
-- 只用三原信号色：故障红 #FF2E4C、CRT 青 #00E5D8、测试卡黄 #F5E000，取自电视/测试卡
-- 标题做 RGB 通道分离：红青双影 text-shadow + 轻微随机抖动，制造信号错位感
-- 故障动效用 steps() 硬切：跳帧位移、VHS 横向撕裂、信号条横扫，绝不平滑过渡
-- 硬边方角、实色平涂、粗边框、等宽/压缩粗体字，一切都硬
-- 用 SMPTE 测试卡彩条作为标志性装饰（白黄青绿品红红蓝七条）
-- 开场用 CRT 开机白闪 + 收缩（scaleY 0→1）
-- 所有故障/闪烁/抖动写 prefers-reduced-motion 关闭，停在清晰测试卡终态防眩晕
-
-## 绝对禁止（Don't）
-
-- 禁止合成波/outrun 的紫粉橙日落渐变与地平线网格——那是另一个风格
-- 禁止圆角、柔光、柔和阴影——这是硬电子信号不是柔 UI
-- 禁止第四种颜色，禁止把三原信号色调浑或降饱和
-- 禁止满屏持续癫痫式抖动——故障是点睛，幅度小频率低
-- 禁止在正文层做通道分离（只在标题/装饰做），否则正文不可读
-- 禁止动画 top/left/width/height——扫描线/故障用 transform/clip-path
-- 禁止忽略 prefers-reduced-motion（抖动闪烁有眩晕风险）
 
 ## 完整 Design Tokens
 

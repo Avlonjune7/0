@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: modern
 - **关键词**: keynote、apple、product launch、scroll scrub、frame sequence、发布会、产品发布、滚动逐帧、揭幕、纯黑舞台
 
-## 定位与设计哲学
+## 适用场景与特征
 
 苹果发布会式的产品揭幕美学：纯黑舞台、发光产品、超大紧字距标题、唯一电蓝强调。招牌技法是滚动逐帧序列——一个 sticky 画布随滚动播放预渲染的产品动画，一屏一产品一句话，像万亿市值的产品页。
-
-> An Apple-keynote product-reveal aesthetic: a pitch-black stage, luminous product imagery, huge tight-tracking headlines and one electric-blue accent. The signature is a scroll-scrubbed frame sequence - a sticky canvas plays a pre-rendered product animation as you scroll, one product and one message per viewport, like a trillion-dollar product page.
 
 发布会主题的信条：页面是一场产品揭幕，不是一份传单。整块屏幕是漆黑的舞台，光只打在产品上，观众的注意力被逐屏牵引——一屏只讲一件事，一屏只揭一次幕。
 
@@ -26,22 +24,16 @@
 - 降级：prefers-reduced-motion 下跳过滚动绑定，静态渲染最终帧、callout 全部可见
 - 无障碍：装饰 canvas 给 aria-hidden；关键信息永远在文字层，不烘焙进帧里
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-# 发布会主题设计系统
+- 避免多彩渐变或第二支强调色（唯一电蓝之外全是黑白灰）
+- 避免在滚动处理器里逐帧读 offsetTop / getBoundingClientRect（layout thrash）
+- 避免页面一载就预载全部 96 帧（必须 IO 懒加载，否则流量灾难）
+- 避免把关键信息烘焙进帧图里（帧可能没加载、reduced-motion 只显一帧）
+- 避免卡片边框、圆角装饰堆砌破坏纯黑舞台的无限深
+- 尊重 prefers-reduced-motion，并为 devicePixelRatio 设上限
 
-你是一位专精于苹果发布会式产品揭幕界面的前端开发专家。生成的所有代码都必须严格遵守以下规范。
-
-## 绝对禁止
-
-- 禁止多彩渐变或第二支强调色（唯一电蓝之外全是黑白灰）
-- 禁止在滚动处理器里逐帧读 offsetTop / getBoundingClientRect（layout thrash）
-- 禁止页面一载就预载全部 96 帧（必须 IO 懒加载，否则流量灾难）
-- 禁止把关键信息烘焙进帧图里（帧可能没加载、reduced-motion 只显一帧）
-- 禁止卡片边框、圆角装饰堆砌破坏纯黑舞台的无限深
-- 禁止忽略 prefers-reduced-motion 与 devicePixelRatio 封顶
-
-## 必须遵守
+## 实现要点
 
 - 纯黑 #000000 舞台，无边框无纹理，产品自己发光，留白即张力
 - 一屏一产品一句话：每个视口只承载一个主张，滚动是叙事节拍
@@ -60,7 +52,7 @@
 
 ---
 
-## 绝对禁止
+## 细节检查
 
 | 模式 | 原因 |
 |---------|--------|
@@ -71,7 +63,7 @@
 | 堆砌卡片边框和圆角装饰 | 破坏纯黑舞台的无限深邃感 |
 | 忽略 prefers-reduced-motion 或 devicePixelRatio 封顶 | 无障碍失效、内存爆炸 |
 
-## 必须遵守
+## 实现细节
 
 ### 纯黑舞台 + 唯一电蓝
 - 背景恒为 #000000，抬升面 #1D1D1F，文字近白 #F5F5F7，次要文字中灰 #86868B
@@ -144,26 +136,6 @@ ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 - [ ] devicePixelRatio 是否封顶 2、有显式 aspect-ratio 防止 CLS？
 - [ ] prefers-reduced-motion 下是否静态渲染最终帧、所有 callout 可见？
 - [ ] 关键信息是否都在文字层，而不是帧图里？
-
-## 必须遵循（Do）
-
-- 纯黑 #000000 舞台，无边框无纹理，产品自己发光，留白即张力
-- 一屏一产品一句话：每个视口只承载一个主张，滚动是叙事节拍
-- 逐帧揭幕：sticky 满屏 canvas 随滚动播放 webp 帧序列，滚动条即播放头
-- 帧序列进视口才懒加载（IntersectionObserver），poster 先画防白屏
-- 巨字紧字距 hero：系统 SF 级无衬线，clamp ~7rem，tracking -0.03em
-- 唯一电蓝 #2997FF 强调：链接/CTA/关键数字；其余黑、近白 #F5F5F7、中灰 #86868B
-- 规格用大数字网格呈现，冷静克制可信；显式 aspect-ratio 防 CLS
-- prefers-reduced-motion 下静态渲染最终帧、callout 全可见
-
-## 绝对禁止（Don't）
-
-- 禁止多彩渐变或第二支强调色（唯一电蓝之外全是黑白灰）
-- 禁止在滚动处理器里逐帧读 offsetTop / getBoundingClientRect（layout thrash）
-- 禁止页面一载就预载全部 96 帧（必须 IO 懒加载，否则流量灾难）
-- 禁止把关键信息烘焙进帧图里（帧可能没加载、reduced-motion 只显一帧）
-- 禁止卡片边框、圆角装饰堆砌破坏纯黑舞台的无限深
-- 禁止忽略 prefers-reduced-motion 与 devicePixelRatio 封顶
 
 ## 完整 Design Tokens
 

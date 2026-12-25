@@ -3,12 +3,11 @@
 - **Slug**: `sketch-style`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 手绘、铅笔、素描、纸张、手写、涂鸦、不规则
+- **排版**: [本风格间距与字号](#完整-design-tokens) · [窄屏与触控示例](../references/workflow.md#通用排版示例)
 
-## 定位与设计哲学
+## 适用场景与特征
 
 模拟铅笔手绘的设计风格，不规则线条边框、纸张纹理背景、手写字体感、素描阴影和涂鸦装饰，传达亲切温暖的手工质感。
-
-> A design style simulating pencil hand-drawing, with irregular line borders, paper texture backgrounds, handwritten font feel, sketch shadows, and doodle decorations, conveying a warm and approachable handcrafted texture.
 
 Sketch Style 是一种模拟手绘铅笔素描的设计风格，通过不规则的线条、纸张纹理和手写感元素，为数字界面注入温暖的手工质感。
 
@@ -18,28 +17,17 @@ Sketch Style 是一种模拟手绘铅笔素描的设计风格，通过不规则�
 - 铅笔线条：边框使用不均匀的手绘风格线条
 - 素描阴影：使用交叉线条（cross-hatching）模拟阴影效果
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免使用完美的直线和圆角
+- 避免使用纯白背景（应使用纸张色）
+- 避免使用渐变效果
+- 避免使用玻璃模糊效果
+- 避免使用过于饱和的颜色
+- 避免长时间平滑动画（手绘反馈应短促直接）
+- 避免过度规则的 hover 变化（需保留笔触粗糙感）
 
-你是一个 Sketch Style 设计风格的前端开发专家。生成的所有代码必须严格遵守以下约束：
-
-## 绝对禁止
-
-- 禁止使用完美的直线和圆角
-- 禁止使用纯白背景（应使用纸张色）
-- 禁止使用渐变效果
-- 禁止使用玻璃模糊效果
-- 禁止使用过于饱和的颜色
-- 禁止长时间平滑动画（手绘反馈应短促直接）
-- 禁止过度规则的 hover 变化（需保留笔触粗糙感）
-
-## 必须遵守
+## 实现要点
 
 - 使用纸张色背景 bg-[#f5f0e8]
 - 边框使用不规则风格 border-2 border-dashed 或 wavy
@@ -72,62 +60,18 @@ Sketch Style 是一种模拟手绘铅笔素描的设计风格，通过不规则�
 
 ## 自检
 
-每次生成代码后检查：
 1. 使用纸张色背景而非纯白
 2. 边框为虚线或不规则风格
 3. 文字使用衬线斜体
 4. 元素有轻微倾斜
 5. 整体感觉像手绘素描本
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Pencil Shading: hover 时可将线框元素快速涂黑并反白文字，模拟铅笔涂抹。
 - Stroke Jitter: 交互允许轻微旋转和位移抖动，保留手绘笔触不稳定感。
 - Scribble Reveal: 文本强调优先使用虚线/波浪下划线或手绘轨迹样式。
 - Paper Press: active 状态应减少阴影并增强倾斜，表现笔尖压纸阻尼感。
-
-## Layout & Spacing
-- Section padding: py-16 md:py-24
-- Card padding: p-6 md:p-8
-- Gap between cards: gap-6 md:gap-8
-- Max content width: max-w-6xl mx-auto
-
-## Responsive Design
-- Mobile-first approach with Tailwind breakpoints
-- Stack elements vertically on mobile (flex-col), row on desktop (md:flex-row)
-- Reduce font sizes on mobile: text-3xl md:text-5xl for headings
-- Touch-friendly targets: min 44px for interactive elements
-
-## Self-Check Verification
-After generating code, verify:
-1. All interactive elements have hover/focus/active states
-2. Color contrast meets WCAG 2.1 AA (4.5:1 for text)
-3. Layout is responsive across breakpoints
-4. Typography hierarchy is clear (h1 > h2 > h3 > body)
-5. Spacing is consistent using the defined scale
-6. All animations respect prefers-reduced-motion
-
-## 必须遵循（Do）
-
-- 使用纸张色背景 bg-[#f5f0e8]
-- 边框使用不规则风格 border-2 border-dashed 或 wavy
-- 使用手写风格字体或 serif 字体
-- 阴影使用交叉线条效果而非纯色
-- 元素保留轻微倾斜 rotate-[-1deg] 增加手绘感
-- 使用铅笔灰色 #2c2c2c 作为主色调
-- hover 时可模拟铅笔涂黑：从透明底迅速过渡到铅笔灰背景并反白文字
-- 标题和链接的强调线使用虚线/波浪式手绘下划线而非完美直线
-- active 状态强化按压感：减少阴影并增加轻微倾斜抖动
-
-## 绝对禁止（Don't）
-
-- 禁止使用完美的直线和圆角
-- 禁止使用纯白背景（应使用纸张色）
-- 禁止使用渐变效果
-- 禁止使用玻璃模糊效果
-- 禁止使用过于饱和的颜色
-- 禁止长时间平滑动画（手绘反馈应短促直接）
-- 禁止过度规则的 hover 变化（需保留笔触粗糙感）
 
 ## 完整 Design Tokens
 

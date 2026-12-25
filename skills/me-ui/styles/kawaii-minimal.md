@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: minimal
 - **关键词**: 可爱、极简、粉彩、圆润、温柔、日系、卡哇伊
 
-## 定位与设计哲学
+## 适用场景与特征
 
 融合日系可爱文化与极简设计的温柔风格。柔和的粉彩色系、圆润形状、轻盈留白和细腻的微交互，适合生活方式应用、儿童产品和创意工具。
-
-> A gentle style blending Japanese kawaii culture with minimalist design. Soft pastel palettes, rounded shapes, airy whitespace, and delicate micro-interactions, ideal for lifestyle apps, children's products, and creative tools.
 
 Kawaii Minimal 风格融合日本可爱文化的温暖感与北欧极简主义的克制感。
 
@@ -19,19 +17,7 @@ Kawaii Minimal 风格融合日本可爱文化的温暖感与北欧极简主义�
 - 微交互：细腻的弹跳、摇摆动效增加趣味性
 - 功能优先：可爱但不杂乱，保持信息清晰
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
-
-## 官方设计系统完整规范（aiRules）
-
-STYLE: Kawaii Minimal
-TYPE: Cute minimalist pastel interface
-
-## 必须遵守
+## 实现要点
 
 - 背景使用暖白 bg-[#FFF7ED] 或 bg-orange-50
 - 使用大圆角 rounded-2xl rounded-3xl rounded-full
@@ -43,14 +29,14 @@ TYPE: Cute minimalist pastel interface
 - 间距宽松 p-6 p-8 gap-6 gap-8
 - 交互加入果冻式挤压回弹（squash and stretch）增强软糯触感
 
-## 绝对禁止
+## 注意事项
 
-- 禁止使用深色/黑色背景
-- 禁止使用发光/霓虹效果
-- 禁止使用高饱和度荧光色
-- 禁止使用粗体黑色边框
-- 禁止信息过密，保持留白
-- 禁止生硬线性过渡，优先使用带回弹感的缓动曲线
+- 避免使用深色/黑色背景
+- 避免使用发光/霓虹效果
+- 避免使用高饱和度荧光色
+- 避免使用粗体黑色边框
+- 避免信息过密，保持留白
+- 避免生硬线性过渡，优先使用带回弹感的缓动曲线
 
 COLOR SYSTEM:
 - Background: #FFF7ED (warm white)
@@ -73,27 +59,6 @@ Animation & Interaction Rules:
 - Cloud Lift: 卡片可轻微上浮并增强粉彩阴影，保持轻盈愉悦的漂浮感。
 - Squishy Press: active 使用更明显按压（0.90-0.95）并收紧阴影，模拟软糯触感。
 - Spring Easing: 优先使用 cubic-bezier(0.34,1.56,0.64,1) 的回弹节奏，避免僵硬线性过渡。
-
-## 必须遵循（Do）
-
-- 背景使用暖白 bg-[#FFF7ED] 或 bg-orange-50
-- 使用大圆角 rounded-2xl rounded-3xl rounded-full
-- 使用柔和阴影 shadow-sm shadow-md（避免深色强阴影）
-- 文字使用圆润无衬线字体 font-sans font-medium
-- 按钮使用粉彩渐变或柔和纯色
-- 卡片使用浅色边框 border-pink-200 或无边框
-- 交互使用弹跳缩放 hover:scale-105 active:scale-95
-- 间距宽松 p-6 p-8 gap-6 gap-8
-- 交互加入果冻式挤压回弹（squash and stretch）增强软糯触感
-
-## 绝对禁止（Don't）
-
-- 禁止使用深色/黑色背景
-- 禁止使用发光/霓虹效果
-- 禁止使用高饱和度荧光色
-- 禁止使用粗体黑色边框
-- 禁止信息过密，保持留白
-- 禁止生硬线性过渡，优先使用带回弹感的缓动曲线
 
 ## 完整 Design Tokens
 

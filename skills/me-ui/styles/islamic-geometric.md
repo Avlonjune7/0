@@ -3,12 +3,11 @@
 - **Slug**: `islamic-geometric`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 伊斯兰、几何、镶嵌、阿拉伯、花纹、纹理
+- **排版**: [本风格间距与字号](#完整-design-tokens) · [窄屏与触控示例](../references/workflow.md#通用排版示例)
 
-## 定位与设计哲学
+## 适用场景与特征
 
 伊斯兰几何纹理设计风格，精密的几何镶嵌图案、阿拉伯式花纹、金色与深蓝的经典配色。
-
-> Islamic geometric pattern design style with precise tessellation patterns, arabesque motifs, and the classic pairing of gold and deep blue.
 
 伊斯兰几何艺术是人类文明中最精密的装饰体系之一，跨越千年仍令人叹服。它基于严格的数学原理——正多边形的镶嵌（tessellation）、星形多角图案、阿拉伯式卷草纹——构建出无限延展的视觉宇宙。
 
@@ -20,21 +19,17 @@
 
 界面设计中，几何镶嵌图案通常作为边框装饰、分隔线或背景纹理出现，而非覆盖整个画面。核心是"框架感"——精美的几何边框围绕内容区域，如同清真寺穹顶的马赛克镶嵌围绕中央空间。
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-你是一个 Islamic Geometric 伊斯兰几何设计风格的前端开发专家。生成的所有代码必须严格遵守以下约束：
+- 避免使用荧光色或霓虹色 bg-pink-500 text-cyan-400
+- 避免使用不对称的混乱布局
+- 避免使用极简无装饰的设计——适度装饰是核心
+- 避免使用手写或卡通字体
+- 避免使用纯黑背景 bg-black（使用深蓝代替）
+- 避免密集堆叠内容，缺乏结构分隔
+- 避免弹跳式 spring 动效，保持庄重稳定
 
-## 绝对禁止
-
-- 禁止使用荧光色或霓虹色 bg-pink-500 text-cyan-400
-- 禁止使用不对称的混乱布局
-- 禁止使用极简无装饰的设计——适度装饰是核心
-- 禁止使用手写或卡通字体
-- 禁止使用纯黑背景 bg-black（使用深蓝代替）
-- 禁止密集堆叠内容，缺乏结构分隔
-- 禁止弹跳式 spring 动效，保持庄重稳定
-
-## 必须遵守
+## 实现要点
 
 - 使用深蓝金色经典配色 bg-[#1a3a5c] text-[#c9a74e] 搭配象牙白 bg-[#f5ecd7]
 - 使用几何镶嵌图案作为边框和装饰元素
@@ -65,55 +60,12 @@
 - 金色渐变分隔线
 - 拱形容器
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Sacred Symmetry: 交互动效保持严格对称，角落装饰在 hover 时同步轻微外扩。
 - Divine Illumination: 金色边框和分隔线可缓慢增强辉光，避免突兀闪烁。
 - Tessellation Reveal: 几何纹样在 hover/focus 时提升可见度，体现秩序被揭示的层次感。
 - Elegant Easing: 推荐 duration-500 + ease-out，保持庄重且优雅的节奏。
-
-## Layout & Spacing
-- Section padding: py-16 md:py-24
-- Card padding: p-6 md:p-8
-- Gap between cards: gap-6 md:gap-8
-- Max content width: max-w-6xl mx-auto
-
-## Responsive Design
-- Mobile-first approach with Tailwind breakpoints
-- Stack elements vertically on mobile (flex-col), row on desktop (md:flex-row)
-- Reduce font sizes on mobile: text-3xl md:text-5xl for headings
-- Touch-friendly targets: min 44px for interactive elements
-
-## Self-Check Verification
-After generating code, verify:
-1. All interactive elements have hover/focus/active states
-2. Color contrast meets WCAG 2.1 AA (4.5:1 for text)
-3. Layout is responsive across breakpoints
-4. Typography hierarchy is clear (h1 > h2 > h3 > body)
-5. Spacing is consistent using the defined scale
-6. All animations respect prefers-reduced-motion
-
-## 必须遵循（Do）
-
-- 使用深蓝金色经典配色 bg-[#1a3a5c] text-[#c9a74e] 搭配象牙白 bg-[#f5ecd7]
-- 使用几何镶嵌图案作为边框和装饰元素
-- 使用对称布局 text-center items-center justify-center
-- 使用优雅的边框装饰 border-2 border-[#c9a74e]
-- 保持庄重的字体风格 font-sans font-semibold tracking-wide
-- 使用微妙的金色阴影 shadow-[0_4px_12px_rgba(201,167,78,0.2)]
-- 利用 rounded-lg 或 rounded-xl 营造拱形感
-- 保持充足留白让几何装饰呼吸
-- 交互动效保持对称扩张与金色辉光，避免无序位移
-
-## 绝对禁止（Don't）
-
-- 禁止使用荧光色或霓虹色 bg-pink-500 text-cyan-400
-- 禁止使用不对称的混乱布局
-- 禁止使用极简无装饰的设计——适度装饰是核心
-- 禁止使用手写或卡通字体
-- 禁止使用纯黑背景 bg-black（使用深蓝代替）
-- 禁止密集堆叠内容，缺乏结构分隔
-- 禁止弹跳式 spring 动效，保持庄重稳定
 
 ## 完整 Design Tokens
 

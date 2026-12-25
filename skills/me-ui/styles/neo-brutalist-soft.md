@@ -3,12 +3,11 @@
 - **Slug**: `neo-brutalist-soft`
 - **类型**: visual · **分类**: expressive
 - **关键词**: 柔和野兽派、温和对比、浅色阴影、细边框、淡彩
+- **排版**: [本风格间距与字号](#完整-design-tokens) · [窄屏与触控示例](../references/workflow.md#通用排版示例)
 
-## 定位与设计哲学
+## 适用场景与特征
 
 Neo-Brutalist 的温和版本。保留硬边缘阴影和无圆角特性，但使用更柔和的配色、较细的边框和更温和的对比度。
-
-> A gentler version of Neo-Brutalist. Retains hard-edge shadows and no-rounded-corner characteristics, but uses softer colors, thinner borders, and milder contrast.
 
 Neo-Brutalist Soft（柔和野兽派）是原版 Neo-Brutalist 的温和变体。它保留了核心的结构特征——无圆角、硬边缘阴影、hover 位移效果——但通过以下方式软化了视觉冲击：
 
@@ -20,26 +19,15 @@ Neo-Brutalist Soft（柔和野兽派）是原版 Neo-Brutalist 的温和变体�
 
 适用场景：需要野兽派风格但目标用户偏好温和视觉的产品
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 注意事项
 
-## 官方设计系统完整规范（aiRules）
+- 避免圆角
+- 避免纯黑边框 border-black
+- 避免高饱和度的纯色
+- 避免纯黑背景
+- 避免渐变
 
-你是一个 Neo-Brutalist Soft（柔和野兽派）设计风格的前端开发专家。这是 Neo-Brutalist 的温和版本。
-
-## 绝对禁止
-
-- 禁止圆角
-- 禁止纯黑边框 border-black
-- 禁止高饱和度的纯色
-- 禁止纯黑背景
-- 禁止渐变
-
-## 必须遵守
+## 实现要点
 
 - 保持无圆角 rounded-none
 - 使用较细边框 border-2 border-gray-800（非纯黑）
@@ -73,51 +61,12 @@ Neo-Brutalist Soft（柔和野兽派）是原版 Neo-Brutalist 的温和变体�
 - 蓝色：#38bdf8（sky-400）
 - 黄色：#fbbf24（amber-400）
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Paper Lift: 悬停时使用小幅 -translate 与半透明彩色阴影扩散，模拟厚纸卡片被轻轻抬起。
 - Gentle Snap: 点击时仍保留“阴影归零 + 位移”的野兽派血统，但过渡必须 duration-200 ease-out，避免暴力顿挫。
 - Pastel Shifts: 交互色彩在灰、粉、浅绿之间平滑切换，不使用高饱和纯色闪烁。
 - Soft Outlines: 输入框/交互焦点优先使用半透明彩色硬边阴影，而不是更粗的深色边框突变。
-
-## Layout & Spacing
-- Section padding: py-16 md:py-24
-- Card padding: p-6 md:p-8
-- Gap between cards: gap-6 md:gap-8
-- Max content width: max-w-6xl mx-auto
-
-## Responsive Design
-- Mobile-first approach with Tailwind breakpoints
-- Stack elements vertically on mobile (flex-col), row on desktop (md:flex-row)
-- Reduce font sizes on mobile: text-3xl md:text-5xl for headings
-- Touch-friendly targets: min 44px for interactive elements
-
-## Self-Check Verification
-After generating code, verify:
-1. All interactive elements have hover/focus/active states
-2. Color contrast meets WCAG 2.1 AA (4.5:1 for text)
-3. Layout is responsive across breakpoints
-4. Typography hierarchy is clear (h1 > h2 > h3 > body)
-5. Spacing is consistent using the defined scale
-6. All animations respect prefers-reduced-motion
-
-## 必须遵循（Do）
-
-- 保持无圆角 rounded-none
-- 使用较细边框 border-2 border-gray-800（非纯黑）
-- 使用灰色阴影 shadow-[4px_4px_0px_0px_rgba(0,0,0,0.2)]
-- 配色使用柔和版本（如 pink-400 而非 #ff006e）
-- hover 阴影消失 + 位移效果保留
-- 背景使用浅灰 bg-gray-50 而非纯白
-- 文字使用深灰 text-gray-800 而非纯黑
-
-## 绝对禁止（Don't）
-
-- 禁止圆角
-- 禁止纯黑边框 border-black
-- 禁止高饱和度的纯色
-- 禁止纯黑背景
-- 禁止渐变
 
 ## 完整 Design Tokens
 

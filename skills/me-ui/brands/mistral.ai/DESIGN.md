@@ -754,16 +754,12 @@ The radius scale is sober and editorial — Mistral does NOT use pill buttons. `
 - IDE mockup images maintain aspect ratio across breakpoints
 - Customer logo wall presents wordmarks at consistent 60–80px height
 
-## Iteration Guide
+## Design notes
 
-1. Focus on ONE component at a time
-2. Reference component names and tokens directly (`{colors.primary}`, `{component-name}-pressed`)
-3. Run `npx @google/design.md lint DESIGN.md` after edits
-4. Add new variants as separate `components:` entries
-5. Default to `{typography.body-md}` for body and `{typography.subtitle}` for emphasis. Hero displays use `{typography.hero-display}` (PP Editorial Old).
-6. Keep `{colors.primary}` confined to primary CTAs, active states, and the sunset stripe band
-7. Cards use `{rounded.lg}` (12px), buttons use `{rounded.md}` (8px). Pills (`{rounded.full}`) reserved for badges only.
-8. Always include the sunset-stripe-band component at the foot of every page mockup.
+- Default to `{typography.body-md}` for body and `{typography.subtitle}` for emphasis. Hero displays use `{typography.hero-display}` (PP Editorial Old).
+- Keep `{colors.primary}` confined to primary CTAs, active states, and the sunset stripe band
+- Cards use `{rounded.lg}` (12px), buttons use `{rounded.md}` (8px). Pills (`{rounded.full}`) reserved for badges only.
+- Always include the sunset-stripe-band component at the foot of every page mockup.
 
 ## Known Gaps
 

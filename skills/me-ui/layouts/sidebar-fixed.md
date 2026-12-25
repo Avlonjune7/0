@@ -4,135 +4,28 @@
 - **类型**: layout · **分类**: modern
 - **关键词**: 侧边栏、后台、管理、导航、仪表盘、应用
 
-## 定位与设计哲学
+## 布局与用途
 
-固定位置的侧边导航栏与可滚动主内容区的应用布局，适合后台管理、文档站点、仪表盘、SaaS 应用。
+适合后台、文档和 SaaS 应用。固定侧栏，主内容独立滚动。当前导航项保持可见，窄屏将导航收为抽屉或菜单。
 
-> Application layout with a fixed sidebar navigation and scrollable main content area. Ideal for admin dashboards, documentation sites, dashboards, and SaaS applications.
+## 响应式
 
-Fixed Sidebar（固定侧边栏布局）是应用型界面的经典布局，提供持久可见的导航同时最大化内容展示空间。
+| 视口宽度 | 示例 CSS 的默认侧栏 | 正文左边距 |
+| --- | --- | --- |
+| 大于 1024px | 固定展开，宽 `16rem` | `16rem`，根字号 16px 时为 256px |
+| 不超过 1024px | 抽屉收起，`translateX(-100%)` 移出视口 | `0` |
 
-核心理念：
-- 导航常驻：重要入口始终可及
-- 内容优先：主区域最大化利用
-- 层级清晰：侧边栏体现信息架构
-- 响应适配：小屏幕优雅收起
+菜单按钮切换 `.sidebar.open`，打开时显示遮罩。桌面图标折叠态 `.sidebar-collapsed` 是另一种变体，使用时同步收窄正文留位，避免把折叠态留位带到窄屏。
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
+## 导航与正文
 
-## 官方设计系统完整规范（aiRules）
+- 从上到下可放品牌、搜索、可滚动的主导航、次要导航或设置、账户区。相关项分组，图标配文字，层级较多时用手风琴展开，收起时提供名称与提示。
+- 固定定位时按侧栏宽度给正文留位，如 `w-64` 配 `ml-64` 或 `pl-64`。通常控制在 280px 内。长标签需要加宽到 `w-72`（288px）时，同步调整留位并验证正文可用宽度。改用 `sticky` 且已占据布局空间时避免重复留位。
+- 正文顶部放页标题，下方为内容。检查长菜单可滚动，当前项与正文位置清晰。
 
-You are a frontend expert specializing in Fixed Sidebar layout. All generated code must strictly follow these constraints:
+## 交互示例
 
-## 必须遵守
-
-- 侧边栏使用 fixed 或 sticky 定位
-- 主内容区设置左边距 ml-64 或 pl-64
-- 移动端侧边栏可收起为抽屉或汉堡菜单
-- 提供展开/收起侧边栏的控制
-- 侧边栏宽度统一 w-64 (256px) 或 w-72 (288px)
-- 当前页面在侧边栏中高亮显示
-- 侧边栏可以包含品牌 logo、导航、用户信息
-- 导航项交互保持快速克制（duration-150），优先颜色和轻微图标位移反馈
-- 当前激活项使用稳定锚点（如左侧强调线）而非浮动动画
-- 主内容卡片 hover 仅允许微弱抬升和轻量阴影扩散
-
-## 绝对禁止
-
-- 禁止侧边栏过宽影响主内容区
-- 禁止移动端仍保持展开侧边栏
-- 禁止忽略当前页面状态指示
-- 禁止导航层级过深难以操作
-- 禁止侧边栏内容溢出无滚动
-- 禁止侧边栏菜单使用弹跳、旋转等花哨动画
-- 禁止激活项缺少清晰视觉锚点
-
-## Absolute Prohibitions
-
-- Do NOT make sidebar too wide (max 280px)
-- Do NOT keep sidebar expanded on mobile
-- Do NOT forget current page indicator
-- Do NOT create overly deep navigation
-- Do NOT ignore sidebar overflow scroll
-
-## Structure
-
-Sidebar (top to bottom):
-1. Logo/Brand area
-2. Search (optional)
-3. Main navigation (scrollable)
-4. Secondary nav or settings
-5. User profile/account
-
-Main content:
-- Left margin matches sidebar width
-- Own scrolling context
-- Header area for page title
-- Content area below
-
-## Responsive
-
-Desktop (1024px+):
-- Full sidebar visible
-- Main content with left margin
-
-Tablet/Mobile (< 1024px):
-- Sidebar as off-canvas drawer
-- Hamburger menu button
-- Overlay when sidebar open
-- Main content full width
-
-## Navigation
-
-- Group related items
-- Use icons + labels
-- Highlight active item
-- Support nested items (accordion)
-- Tooltips when collapsed
-
-## Self-Check
-
-After generating code, verify:
-1. Sidebar is fixed position
-2. Main content has correct margin
-3. Mobile has hamburger menu
-4. Current page is highlighted
-5. Sidebar scrolls if content overflows
-
-## Animation & Interaction Rules
-
-- Frictionless Utility: 高交互区统一使用 duration-150，避免花哨动效打断效率。
-- Magnetic Icon Shift: hover 时 icon 轻微右移（translate-x-0.5），引导视线进入主内容区。
-- Solid Active State: 当前项保持稳定锚点（左侧强调线或加粗边界），避免漂浮感。
-- Content Lift: 主区卡片 hover 仅允许 -translate-y-0.5 和轻量阴影，保证阅读稳定。
-
-## 必须遵循（Do）
-
-- 侧边栏使用 fixed 或 sticky 定位
-- 主内容区设置左边距 ml-64 或 pl-64
-- 移动端侧边栏可收起为抽屉或汉堡菜单
-- 提供展开/收起侧边栏的控制
-- 侧边栏宽度统一 w-64 (256px) 或 w-72 (288px)
-- 当前页面在侧边栏中高亮显示
-- 侧边栏可以包含品牌 logo、导航、用户信息
-- 导航项交互保持快速克制（duration-150），优先颜色和轻微图标位移反馈
-- 当前激活项使用稳定锚点（如左侧强调线）而非浮动动画
-- 主内容卡片 hover 仅允许微弱抬升和轻量阴影扩散
-
-## 绝对禁止（Don't）
-
-- 禁止侧边栏过宽影响主内容区
-- 禁止移动端仍保持展开侧边栏
-- 禁止忽略当前页面状态指示
-- 禁止导航层级过深难以操作
-- 禁止侧边栏内容溢出无滚动
-- 禁止侧边栏菜单使用弹跳、旋转等花哨动画
-- 禁止激活项缺少清晰视觉锚点
+当前项用稳定的左侧强调线或加粗边界。悬停时可轻调颜色、右移图标（`translate-x-0.5`），过渡用 `duration-150`，避免弹跳或旋转。正文卡片可微抬升（`-translate-y-0.5`）并略增阴影。
 
 ## 完整 Design Tokens
 

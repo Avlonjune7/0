@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: modern
 - **关键词**: shader、webgl、gradient、mesh gradient、fragment shader、living background、iridescent、着色器、渐变、流体渐变、网格渐变、首屏背景、高端 SaaS
 
-## 定位与设计哲学
+## 适用场景与特征
 
 以实时 WebGL 片元着色器驱动的流动网格渐变作背景的高端 SaaS 美学。近黑画布上一层缓慢呼吸的虹彩渐变场，冻毛玻璃内容面板悬浮其上，干净现代无衬线配一支明亮强调色——Stripe / Linear / Vercel 首屏的活体渐变。
-
-> A premium SaaS aesthetic built on a real-time WebGL fragment-shader mesh gradient. A slowly breathing iridescent field flows across a near-black canvas while frosted-glass panels float above it, paired with a clean modern sans and a single bright accent - the living-gradient look of Stripe, Linear, and Vercel heroes.
 
 着色器渐变的信条：背景不是一张图，而是一段永不重复的光。真正的实时着色器让首屏"活"了起来——渐变缓慢流动、色彩彼此渗透，像一块会呼吸的极光。这种活体感是高端 SaaS 的信号：它在说"我们连背景都亲手写了 shader"，而不是随手贴了一张导出的渐变 PNG。
 
@@ -24,23 +22,17 @@
 - 降级链：prefers-reduced-motion 只渲染一帧静态画面（不起循环）；WebGL 不可用回退到视觉近似的 CSS 静态渐变；移动端可降采样或直接静帧
 - 无障碍与 CLS：canvas 纯装饰 aria-hidden；显式尺寸 / 固定容器高度防 CLS；内容层永远独立于 canvas，canvas 挂了页面照常可读
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-# 着色器渐变设计系统
+- 避免用静态渐变 PNG 或 CSS 关键帧假动画冒充实时着色器（廉价感的根源）
+- 限制 devicePixelRatio，避免高分屏渲染掉帧
+- 避免离屏还在跑 rAF 循环（白白烧电烧 GPU）
+- 尊重 prefers-reduced-motion，并为 WebGL 不可用提供回退
+- 避免文字直接压渐变场不加玻璃面板 / scrim（对比不达标）
+- 避免满屏多块 canvas 或多支抢眼强调色（毁掉高级克制感）
+- 避免让 DOM 元素做位移 / 阴影动画抢着色器的 GPU 预算
 
-你是一位专精于实时着色器渐变（Shader Gradient）界面的前端开发专家。生成的所有代码都必须严格遵守以下规范。
-
-## 绝对禁止
-
-- 禁止用静态渐变 PNG 或 CSS 关键帧假动画冒充实时着色器（廉价感的根源）
-- 禁止不设 devicePixelRatio 上限（视网膜屏上像素爆炸、掉帧）
-- 禁止离屏还在跑 rAF 循环（白白烧电烧 GPU）
-- 禁止忽略 prefers-reduced-motion 或省略 WebGL 不可用回退
-- 禁止文字直接压渐变场不加玻璃面板 / scrim（对比不达标）
-- 禁止满屏多块 canvas 或多支抢眼强调色（毁掉高级克制感）
-- 禁止让 DOM 元素做位移 / 阴影动画抢着色器的 GPU 预算
-
-## 必须遵守
+## 实现要点
 
 - 用真实 WebGL fragment shader 驱动流动渐变：全屏 quad + time / resolution uniform + fbm 噪声域扭曲
 - devicePixelRatio 上限 2，监听 resize 重设 canvas 与 viewport
@@ -60,7 +52,7 @@
 
 ---
 
-## 绝对禁止
+## 细节检查
 
 | 模式 | 原因 |
 |---------|--------|
@@ -72,7 +64,7 @@
 | 满屏多块 canvas 或多支抢眼强调色 | 毁掉高端的克制感 |
 | 对 DOM 元素做位移 / 阴影动画 | 抢走着色器的 GPU 预算 |
 
-## 必须遵守
+## 实现细节
 
 ### 真实 WebGL 着色器（核心技法）
 一个全屏 quad，配一个只编译一次的 fragment shader，构成一片由 noise 驱动的流动场。可直接复用下面的骨架：
@@ -138,28 +130,6 @@ void main(){
 - [ ] 文字是否坐在玻璃面板 / scrim 上、对比度达标？
 - [ ] 是否近黑底 + 唯一 violet 强调色 + DOM 只动 transform/opacity？
 - [ ] canvas 是否 aria-hidden 且已防 CLS？
-
-## 必须遵循（Do）
-
-- 用真实 WebGL fragment shader 驱动流动渐变：全屏 quad + time / resolution uniform + fbm 噪声域扭曲
-- devicePixelRatio 上限 2，监听 resize 重设 canvas 与 viewport
-- IntersectionObserver 离屏暂停 requestAnimationFrame、进屏恢复，省电省 GPU
-- prefers-reduced-motion 只渲染单帧静态画面，绝不起动画循环
-- WebGL 不可用时回退到视觉近似的 CSS 静态渐变背景
-- 内容坐在 backdrop-blur 冻毛玻璃面板上，1px white/10 描边 + 暗 scrim 保证 4.5:1
-- 近黑 #08090D 底 + 虹彩渐变，只用一支 violet #7C5CFF 作 UI 强调
-- 所有 DOM 动效只碰 transform / opacity，把动画预算留给着色器
-- canvas 纯装饰 aria-hidden，显式尺寸防 CLS，内容层独立于 canvas
-
-## 绝对禁止（Don't）
-
-- 禁止用静态渐变 PNG 或 CSS 关键帧假动画冒充实时着色器（廉价感的根源）
-- 禁止不设 devicePixelRatio 上限（视网膜屏上像素爆炸、掉帧）
-- 禁止离屏还在跑 rAF 循环（白白烧电烧 GPU）
-- 禁止忽略 prefers-reduced-motion 或省略 WebGL 不可用回退
-- 禁止文字直接压渐变场不加玻璃面板 / scrim（对比不达标）
-- 禁止满屏多块 canvas 或多支抢眼强调色（毁掉高级克制感）
-- 禁止让 DOM 元素做位移 / 阴影动画抢着色器的 GPU 预算
 
 ## 完整 Design Tokens
 

@@ -4,107 +4,19 @@
 - **类型**: layout · **分类**: modern
 - **关键词**: 视差、滚动、深度、层次、沉浸、固定背景、全屏
 
-## 定位与设计哲学
+## 布局与用途
 
-通过固定背景和滚动内容创造深度视差效果的沉浸式布局，每个全屏区块都有独立的背景层，适合品牌故事、产品展示和沉浸式体验页面。
+适合品牌故事和产品展示。每段有独立背景层，前景随滚动推进。窄屏和减少动态效果模式下保留内容顺序，弱化或关闭视差。
 
-> An immersive layout creating depth parallax effects through fixed backgrounds and scrolling content, with each full-screen section having its own background layer. Ideal for brand stories, product showcases, and immersive experience pages.
+## 场景与响应式
 
-Parallax Sections 通过背景与前景的差速滚动创造深度感，让用户在滚动中体验层次分明的视觉旅程。
+- 各区块用 `min-h-screen` 保持节奏。固定背景可用 `bg-fixed bg-cover bg-center`，需要分段停留时可用 `sticky top-0`。固定导航可加 `backdrop-blur-lg`。限制视差层数，实测滚动流畅度。
+- 内容限宽 `max-w-6xl mx-auto`，区块 `py-16 md:py-24`，卡片 `p-6 md:p-8`，间距 `gap-6 md:gap-8`。减少单屏文字密度，在复杂背景上用 `bg-white/90` 或 `bg-black/40` 配合 `backdrop-blur`，按最不利背景检查文字对比度。
+- 窄屏纵排，宽屏可横排（`flex-col md:flex-row`），标题用 `text-3xl md:text-5xl`，触控目标至少 44px。关闭视差时检查内容可见性和焦点顺序。
 
-核心理念：
-- 深度层次：背景固定，内容滚动，创造三维空间感
-- 沉浸体验：每个区块独立成景，像翻阅画册
-- 节奏控制：通过全屏区块控制用户的浏览节奏
-- 视觉焦点：每个区块突出一个主要信息点
+## 动效示例
 
-设计原则：
-- 视觉一致性：所有组件必须遵循统一的视觉语言，从色彩到字体到间距保持谐调
-- 层次分明：通过颜色深浅、字号大小、留白空间建立清晰的信息层级
-- 交互反馈：每个可交互元素都必须有明确的 hover、active、focus 状态反馈
-- 响应式适配：设计必须在移动端、平板、桌面端上保持一致的体验
-- 无障碍性：确保色彩对比度符合 WCAG 2.1 AA 标准，所有交互元素可键盘访问
-
-## 官方设计系统完整规范（aiRules）
-
-你是 Parallax Sections 布局专家。生成代码必须遵守：
-
-## 绝对禁止
-
-- 禁止背景图片和内容对比度不足
-- 禁止区块高度不一致破坏节奏
-- 禁止过多视差层级造成性能问题
-- 禁止忽略移动端的视差降级处理
-- 禁止内容过于密集破坏焦点
-- 禁止卡片 hover 大幅上下跳动（背景已有位移，前景应克制）
-- 禁止短促急促动画（会破坏沉浸叙事）
-
-## 必须遵守
-
-- 使用 bg-fixed 创造固定背景视差效果
-- 每个区块使用 min-h-screen 全屏高度
-- 内容区使用半透明背景 bg-white/90 增强可读性
-- 使用 sticky top-0 创造粘性滚动效果
-- 背景图片使用 bg-cover bg-center 保证比例
-- 过渡区块使用渐变或模糊效果
-- 交互优先通过透明度和 blur 变化表达景深，避免大位移动画引发眩晕
-- 卡片可加入缓慢扫光层（Glass Glare）增强镜头反光感
-- 统一使用较长缓动 duration-500/700 营造电影式叙事节奏
-
-## 布局规则
-- 每个区块使用 min-h-screen 全屏高度
-- 背景使用 bg-fixed bg-cover bg-center
-- 内容使用半透明背景（场景可选 bg-white/90 或 bg-black/40）并配合 backdrop-blur
-- 导航使用 fixed + backdrop-blur-lg
-
-## Animation & Interaction Rules
-- Decoupled Depth: 前景卡片避免大幅 Y 轴浮动，优先用透明度与 blur 强化景深反馈。
-- Glass Glare: 可使用渐变扫光层在 hover 时缓慢浮现，模拟镜头反光。
-- Cinematic Slowness: 交互节奏使用 duration-500 到 700，保持叙事连贯和沉浸感。
-- Immersive Focus: active 反馈优先背景明暗变化，避免明显缩放破坏排版稳定。
-
-## Layout & Spacing
-- Section padding: py-16 md:py-24
-- Card padding: p-6 md:p-8
-- Gap between cards: gap-6 md:gap-8
-- Max content width: max-w-6xl mx-auto
-
-## Responsive Design
-- Mobile-first approach with Tailwind breakpoints
-- Stack elements vertically on mobile (flex-col), row on desktop (md:flex-row)
-- Reduce font sizes on mobile: text-3xl md:text-5xl for headings
-- Touch-friendly targets: min 44px for interactive elements
-
-## Self-Check Verification
-After generating code, verify:
-1. All interactive elements have hover/focus/active states
-2. Color contrast meets WCAG 2.1 AA (4.5:1 for text)
-3. Layout is responsive across breakpoints
-4. Typography hierarchy is clear (h1 > h2 > h3 > body)
-5. Spacing is consistent using the defined scale
-6. All animations respect prefers-reduced-motion
-
-## 必须遵循（Do）
-
-- 使用 bg-fixed 创造固定背景视差效果
-- 每个区块使用 min-h-screen 全屏高度
-- 内容区使用半透明背景 bg-white/90 增强可读性
-- 使用 sticky top-0 创造粘性滚动效果
-- 背景图片使用 bg-cover bg-center 保证比例
-- 过渡区块使用渐变或模糊效果
-- 交互优先通过透明度和 blur 变化表达景深，避免大位移动画引发眩晕
-- 卡片可加入缓慢扫光层（Glass Glare）增强镜头反光感
-- 统一使用较长缓动 duration-500/700 营造电影式叙事节奏
-
-## 绝对禁止（Don't）
-
-- 禁止背景图片和内容对比度不足
-- 禁止区块高度不一致破坏节奏
-- 禁止过多视差层级造成性能问题
-- 禁止忽略移动端的视差降级处理
-- 禁止内容过于密集破坏焦点
-- 禁止卡片 hover 大幅上下跳动（背景已有位移，前景应克制）
-- 禁止短促急促动画（会破坏沉浸叙事）
+背景已有位移时，前景卡片以透明度、模糊或渐变扫光表现景深，按下时调整明暗。区块间用渐变或模糊过渡，示例时长 500–700ms。避免突然缩放和大幅上下移动。
 
 ## 完整 Design Tokens
 

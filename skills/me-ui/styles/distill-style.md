@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: minimal
 - **关键词**: 学术、科普、边注、引用、图表、衬线正文、研究者主页、Distill
 
-## 定位与设计哲学
+## 适用场景与特征
 
 以 Distill.pub 为原型的学术科普设计语言：窄列 serif 正文承载论证，边注承载旁白，图表突破版心承载证据。适合科普博客、研究者主页与学术型作品集。
-
-> An academic explainer aesthetic modeled on Distill.pub: a narrow serif column carries the argument, sidenotes carry the asides, and figures break the measure to carry the evidence. Built for science blogs, researcher homepages, and scholarly portfolios.
 
 学术科普风是"论文排版的网页化"：把期刊三百年攒下的排版严谨，翻译成网页原生的呼吸感。
 
@@ -26,21 +24,21 @@
 - 表格用 booktabs 语法：上下粗横线加表头细线，无竖线无斑马纹
 - 克制的交互：hover 只做下划线与浅灰底，转场不超过 200ms，禁止一切炫技动效
 
-## 官方设计系统完整规范（aiRules）
+## 实现参考
 
-你是一位 Distill Style（学术科普解释）设计专家。此风格将期刊级论文排版转化为适用于网页的布局，并以 Distill.pub 为范本。
+以 Distill.pub 为范本，将期刊级论文排版用于网页。
 
-## 绝对禁止
+## 注意事项
 
-- 禁止任何渐变 bg-gradient-*（论文没有渐变，证据不需要滤镜）
-- 禁止重阴影：最多 shadow-sm，杜绝 shadow-lg/shadow-2xl 与彩色阴影
-- 禁止大圆角：最多 rounded-md，正文与图表容器优先直角
-- 禁止正文全宽铺满：正文列宽不得超过 42rem，全宽只属于突破版心的图表
-- 禁止多彩装饰与大面积色块：色彩只服务于信息，不服务于气氛
-- 禁止 sans-serif 正文：正文必须衬线，无衬线只用于 UI 控件标签与元信息
-- 禁止表格竖线与斑马纹底色（booktabs 的两条横线已经足够）
+- 避免任何渐变 bg-gradient-*（论文没有渐变，证据不需要滤镜）
+- 避免重阴影：最多 shadow-sm，杜绝 shadow-lg/shadow-2xl 与彩色阴影
+- 避免大圆角：最多 rounded-md，正文与图表容器优先直角
+- 避免正文全宽铺满：正文列宽不得超过 42rem，全宽只属于突破版心的图表
+- 避免多彩装饰与大面积色块：色彩只服务于信息，不服务于气氛
+- 避免 sans-serif 正文：正文必须衬线，无衬线只用于 UI 控件标签与元信息
+- 避免表格竖线与斑马纹底色（booktabs 的两条横线已经足够）
 
-## 必须遵守
+## 实现要点
 
 - 正文使用 font-serif 窄列 max-w-[42rem] mx-auto，行高 leading-[1.75]
 - 边注 sidenote：大屏 xl:absolute 悬浮到右缘的小号灰字（text-xs text-[#6B7280]），小屏折叠为内联浅灰块 bg-[#F3F4F6]
@@ -52,7 +50,7 @@
 - 表格用 booktabs 风：border-t-2 border-b-2 border-[#1F2933] 上下横线 + 表头细线，无竖线
 - 标题 font-serif font-semibold text-[#1F2933]，层级靠字号与留白而非颜色
 
-## 绝对规则
+## 细节约定
 - 背景：纯白 #FFFFFF；次级表面仅使用 #F3F4F6
 - 正文：使用 font-serif，颜色 #1F2933；栏宽固定为 max-w-[42rem] mx-auto，行距为 leading-[1.75]
 - 学术蓝 #2A7AE2 仅用于链接、编号引用和重点强调
@@ -74,35 +72,13 @@
 - 桌面端（xl+）：边注浮至右侧页边，正文栏保持居中
 
 ## 自检
-生成代码后，逐项核对：
+
 1. 正文是否使用衬线字体、宽度不超过 42rem，且行距为 leading-[1.75]？
 2. 蓝色是否只用于链接、引用和强调，橙色是否只用于数据？
 3. 每幅插图是否有带编号的图注，每个引用编号是否都能在参考文献中找到？
 4. 是否没有渐变，阴影是否不超过 shadow-sm，圆角是否不超过 rounded-md？
 5. 表格是否只使用横向分隔线？
 6. 所有可交互元素是否都有清晰可见的悬停和焦点状态？
-
-## 必须遵循（Do）
-
-- 正文使用 font-serif 窄列 max-w-[42rem] mx-auto，行高 leading-[1.75]
-- 边注 sidenote：大屏 xl:absolute 悬浮到右缘的小号灰字（text-xs text-[#6B7280]），小屏折叠为内联浅灰块 bg-[#F3F4F6]
-- 编号引用使用上标 <sup>[1]</sup>，学术蓝 text-[#2A7AE2]，页脚给出对应参考文献
-- figure 突破版心：max-w-4xl mx-auto 居中，figcaption 用 text-[13px] text-[#6B7280] 并以「图 N：」开头
-- 分割一律用 hairline：border-t border-[#E5E7EB]，粗细不超过 1px
-- 学术蓝 #2A7AE2 仅用于链接、引用与关键强调；数据强调只用图表橙 #E4572E
-- 作者信息块 byline：作者/机构/日期/DOI 组成 hairline 分隔的元信息网格，标签用小号大写字距 tracking-[0.12em]
-- 表格用 booktabs 风：border-t-2 border-b-2 border-[#1F2933] 上下横线 + 表头细线，无竖线
-- 标题 font-serif font-semibold text-[#1F2933]，层级靠字号与留白而非颜色
-
-## 绝对禁止（Don't）
-
-- 禁止任何渐变 bg-gradient-*（论文没有渐变，证据不需要滤镜）
-- 禁止重阴影：最多 shadow-sm，杜绝 shadow-lg/shadow-2xl 与彩色阴影
-- 禁止大圆角：最多 rounded-md，正文与图表容器优先直角
-- 禁止正文全宽铺满：正文列宽不得超过 42rem，全宽只属于突破版心的图表
-- 禁止多彩装饰与大面积色块：色彩只服务于信息，不服务于气氛
-- 禁止 sans-serif 正文：正文必须衬线，无衬线只用于 UI 控件标签与元信息
-- 禁止表格竖线与斑马纹底色（booktabs 的两条横线已经足够）
 
 ## 完整 Design Tokens
 

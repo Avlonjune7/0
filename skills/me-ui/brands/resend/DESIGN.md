@@ -568,14 +568,10 @@ The system has **no traditional drop shadow language**. Every surface either get
 - Atmospheric glows are CSS gradients — no asset cost, no breakpoint variation.
 - Customer testimonial avatars stay 32px circular regardless of breakpoint.
 
-## Iteration Guide
+## Design notes
 
-1. Focus on ONE component at a time. Most surfaces share `{colors.surface-card}` or `{colors.surface-elevated}` with `{rounded.lg}` — only the role-specific tokens (`{colors.primary}`, `{component.code-window}`) shift between variants.
-2. Reference component names and tokens directly (`{colors.primary}`, `{component.button-primary-pressed}`, `{rounded.lg}`) — do not paraphrase.
-3. Run `npx @google/design.md lint DESIGN.md` after edits; orphaned-tokens warnings will catch unused entries.
-4. Add new variants as separate entries (`-pressed`, `-featured`, `-disabled`) — do not bury them in prose.
-5. Default body type to `{typography.body-md}`; reach for `{typography.subtitle}` only on hero subtitles.
-6. Keep `{colors.primary}` (white) scarce — if more than one solid white surface appears per viewport, ask whether one should drop to `{component.button-ghost}` instead.
+- Default body type to `{typography.body-md}`; reach for `{typography.subtitle}` only on hero subtitles.
+- Keep `{colors.primary}` (white) scarce — if more than one solid white surface appears per viewport, ask whether one should drop to `{component.button-ghost}` instead.
 
 ## Known Gaps
 

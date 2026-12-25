@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 奢华、时装、画册、高级定制、编辑排版、衬线、留白、瓷白、哑光金、极简奢侈、maison、lookbook
 
-## 定位与设计哲学
+## 适用场景与特征
 
 时装屋数字旗舰的高级定制美学：瓷白底、墨黑字、一支哑光金；超大高对比 Didone 衬线做标题，通栏丝绸动态视频首屏，画册网格悬停揭图。留白即奢侈，克制即高级，数字如艺术品——像一家敢为一件大衣标价四千欧元的时装屋。
-
-> The couture aesthetic of a fashion maison's digital flagship: a porcelain ground, ink-noir type, one muted gold; oversized high-contrast Didone serif display, a full-bleed silk-motion film hero, and a lookbook grid with hover image reveals. Absence is the luxury, restraint is the polish, numerals become art -- a house that charges four thousand euros for a coat.
 
 奢华画册的信条：奢侈不是加法，是减法。真正的时装屋从不喧哗——它靠留白、靠克制、靠一件单品占满整屏来说话。数字旗舰就是一本会动的画册：图片是主角，文字是低语，金色只落在一处。
 
@@ -26,22 +24,16 @@
 - 图片：竖幅 4:5 肖像用 <picture> AVIF+WebP，懒加载 + 显式宽高比；悬停只用 transform/opacity（scale 1.04 + 说明上浮）
 - 排版层级：Didone 衬线做展示，中性无衬线做正文与标签；正文行高宽松，标签全大写宽字距
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-# Luxe Lookbook（奢华画册）设计系统
+- 避免圆角、阴影、渐变（任何一处都拉低身价，改用方角与 hairline）
+- 避免把金色用在多处（唯一强调色只落在 kicker / 焦点 / 单个 CTA）
+- 避免用 font-bold 造字重（粗细来自 Didone 衬线本身的对比）
+- 避免拥挤排版（留白是奢侈，密集是廉价）
+- 避免视频作 LCP 依赖或省略海报（首屏白屏、LCP 爆炸）
+- 避免快速 / 跳变的花哨动效（动态是丝绸垂落，不是特效炸裂）
 
-你是一位专精于时装屋画册（fashion-maison lookbook）界面的前端开发专家。生成的所有代码都必须严格遵守以下规范。
-
-## 绝对禁止
-
-- 禁止圆角、阴影、渐变（任何一处都拉低身价，改用方角与 hairline）
-- 禁止把金色用在多处（唯一强调色只落在 kicker / 焦点 / 单个 CTA）
-- 禁止用 font-bold 造字重（粗细来自 Didone 衬线本身的对比）
-- 禁止拥挤排版（留白是奢侈，密集是廉价）
-- 禁止视频作 LCP 依赖或省略海报（首屏白屏、LCP 爆炸）
-- 禁止快速 / 跳变的花哨动效（动态是丝绸垂落，不是特效炸裂）
-
-## 必须遵守
+## 实现要点
 
 - 瓷白底 #F7F5F1 + 墨黑字 #141210 + 唯一哑光金 #9A7B4F 强调
 - 超大高对比 Didone 衬线（Playfair Display）做标题，clamp() 最大可到 ~8rem
@@ -60,7 +52,7 @@
 
 ---
 
-## 绝对禁止
+## 细节检查
 
 | 模式 | 原因 |
 |---------|--------|
@@ -71,7 +63,7 @@
 | 视频作为 LCP 依赖 / 省略海报 | 首屏空白，LCP 爆炸 |
 | 快速 / 跳变的花哨动效 | 动态应是丝绸垂落，而非特效炸裂 |
 
-## 必须遵守
+## 实现细节
 
 ### 调色板
 - 瓷白底 #F7F5F1 / 石灰面 #E8E3DB / 墨黑字 #141210 / 灰褐正文 #6B6259
@@ -114,26 +106,6 @@ io.observe(v);
 - [ ] 视频海报是 LCP，preload=none，仅在进入视口时播放，离屏暂停
 - [ ] 画册图片使用 <picture> AVIF+WebP，显式 4:5，懒加载，悬停 transform 揭图
 - [ ] reduced-motion / Save-Data 降级为海报静帧
-
-## 必须遵循（Do）
-
-- 瓷白底 #F7F5F1 + 墨黑字 #141210 + 唯一哑光金 #9A7B4F 强调
-- 超大高对比 Didone 衬线（Playfair Display）做标题，clamp() 最大可到 ~8rem
-- 巨量留白：让单个标题或一张竖幅照片独占大半屏
-- 画册网格：4:5 竖幅肖像用 <picture> AVIF+WebP，悬停 scale(1.04) 缓慢揭图 + 说明上浮
-- 视频首屏海报优先：poster AVIF 作 LCP，preload=none，进视口才静音自动播、离屏暂停
-- hairline 细线（1px #141210/20）分栏，全站方角（rounded-none）
-- 大写标签 0.3em 字距，中性无衬线做正文与标签，衬线只做展示
-- prefers-reduced-motion / Save-Data 下不自动播、显海报静帧
-
-## 绝对禁止（Don't）
-
-- 禁止圆角、阴影、渐变（任何一处都拉低身价，改用方角与 hairline）
-- 禁止把金色用在多处（唯一强调色只落在 kicker / 焦点 / 单个 CTA）
-- 禁止用 font-bold 造字重（粗细来自 Didone 衬线本身的对比）
-- 禁止拥挤排版（留白是奢侈，密集是廉价）
-- 禁止视频作 LCP 依赖或省略海报（首屏白屏、LCP 爆炸）
-- 禁止快速 / 跳变的花哨动效（动态是丝绸垂落，不是特效炸裂）
 
 ## 完整 Design Tokens
 

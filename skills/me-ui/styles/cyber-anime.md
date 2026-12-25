@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 赛博动漫、科幻UI、全息、霓虹、动漫、未来
 
-## 定位与设计哲学
+## 适用场景与特征
 
 融合赛博朋克科幻UI与动漫美学，以HUD抬头显示、全息投影面板、机甲边框和多层霓虹光效，打造未来感十足的动漫界面风格。
-
-> Fusing cyberpunk sci-fi UI with anime aesthetics, featuring HUD overlays, holographic projection panels, mecha-frame borders, and multi-layer neon glow effects for a futuristic anime interface style.
 
 Cyber Anime fuses cyberpunk HUD interfaces with anime's expressive power. Every panel is a data terminal, every border a mecha frame.
 
@@ -20,11 +18,7 @@ Core principles:
 - Neural Data Streams: Monospace text readouts, status indicators, and data visualization patterns fill negative space
 - Hexagonal Grid: The background grid uses hexagons, not squares, referencing sci-fi energy field patterns
 
-## 官方设计系统完整规范（aiRules）
-
-你是一位专精于 Cyber Anime（赛博动漫风）风格的前端开发专家。所有生成的代码都必须严格遵守以下规范：
-
-## 绝对禁止
+## 注意事项
 
 - Never use soft pastel colors or natural organic tones
 - Never use serif fonts - only geometric sans-serif or monospace
@@ -33,7 +27,7 @@ Core principles:
 - Never use bouncy spring animations or playful elastic motion
 - Never use slow cinematic transitions over 400ms for controls
 
-## 必须遵守
+## 实现要点
 
 - Use HUD corner frame decorations on major containers (angled bracket corners)
 - Layer vertical scan line overlays on holographic panels
@@ -44,7 +38,7 @@ Core principles:
 - Keep all backgrounds dark (#0f0f1a) with semi-transparent overlays
 - Use cockpit-like micro interactions: fast hover lift, active press, and glow amplification within 180-280ms
 
-## 必须遵循
+## 设计要点
 
 - 深色背景：bg-[#0f0f1a] 作为主要表面
 - 主紫色：#7c3aed 用于关键元素，并配多层发光
@@ -82,26 +76,6 @@ Core principles:
 - 机甲风斜切角 clip-path 面板边框
 - 神经网络数据可视化图案
 - 终端风格的数据读数文字块
-
-## 必须遵循（Do）
-
-- Use HUD corner frame decorations on major containers (angled bracket corners)
-- Layer vertical scan line overlays on holographic panels
-- Apply multi-layer neon glow (2-3 shadow layers with decreasing opacity)
-- Use mecha-style angled corners via clip-path on panel borders
-- Include terminal/data readout style text with monospace font
-- Use hexagonal grid background pattern instead of square grid
-- Keep all backgrounds dark (#0f0f1a) with semi-transparent overlays
-- Use cockpit-like micro interactions: fast hover lift, active press, and glow amplification within 180-280ms
-
-## 绝对禁止（Don't）
-
-- Never use soft pastel colors or natural organic tones
-- Never use serif fonts - only geometric sans-serif or monospace
-- Never use rounded-full - all shapes must be angular/geometric
-- Never use light or white backgrounds as primary surfaces
-- Never use bouncy spring animations or playful elastic motion
-- Never use slow cinematic transitions over 400ms for controls
 
 ## 完整 Design Tokens
 

@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: retro
 - **关键词**: 构成主义、苏联、海报、几何、宣传、对角线
 
-## 定位与设计哲学
+## 适用场景与特征
 
 苏联构成主义海报风格，强烈的红黑配色、对角线构图、几何块面、宣传性排版。
-
-> Soviet Constructivist poster style with bold red-and-black color schemes, diagonal compositions, geometric planes, and agitprop typography.
 
 构成主义（Constructivism）起源于1910年代的俄国先锋派艺术运动，在1920-30年代的苏联达到高峰。它主张"艺术为社会服务"，将视觉设计视为传达信息和动员大众的工具。
 
@@ -20,20 +18,16 @@
 
 在现代界面设计中，构成主义风格适合需要强烈视觉冲击的场景。倾斜的色块、硬边几何、大胆排版——这些元素让页面像一张革命海报，每个元素都在大声呼喊。
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-你是一个 Constructivism 构成主义设计风格的前端开发专家。生成的所有代码必须严格遵守以下约束：
+- 避免使用柔和圆角 rounded-lg rounded-xl rounded-full
+- 避免使用柔和渐变 bg-gradient-to-r
+- 避免使用过多颜色——严格控制在红、黑、泛黄纸色三色体系
+- 避免使用柔和字重 font-light font-normal
+- 避免使用大面积留白削弱紧迫感
+- 避免使用曲线和有机形状
 
-## 绝对禁止
-
-- 禁止使用柔和圆角 rounded-lg rounded-xl rounded-full
-- 禁止使用柔和渐变 bg-gradient-to-r
-- 禁止使用过多颜色——严格控制在红、黑、泛黄纸色三色体系
-- 禁止使用柔和字重 font-light font-normal
-- 禁止使用大面积留白削弱紧迫感
-- 禁止使用曲线和有机形状
-
-## 必须遵守
+## 实现要点
 
 - 使用红黑高对比配色 bg-[#cc0000] text-[#1a1a1a] 搭配泛黄底 bg-[#f2e8d5]
 - 使用对角线和倾斜元素 -rotate-6 rotate-3 skew-x-3
@@ -44,7 +38,7 @@
 - 使用 border-4 border-[#1a1a1a] 强调块面分割
 - 利用 transform 和 rotate 制造动态对角线构图
 
-## Animation & Interaction Rules
+## 动效与交互示例
 
 - Block Invasion: 按钮内必须有一个 absolute inset-0 黑色覆盖层（bg-[#1a1a1a] 或 bg-[#cc0000]），初始 -translate-x-full，group-hover:translate-x-0，用 transition-transform duration-100 ease-linear 横扫。文字放在 relative z-10 的 span 内。
 - Diagonal Aggression: hover 时元素斜向位移——X 和 Y 同时移动（hover:translate-x-[4px] hover:translate-y-[4px]），模拟版画压下去的方向感。阴影同步缩小（shadow-[6px] → shadow-[2px]）。
@@ -69,32 +63,11 @@
 
 ## 自检
 
-每次生成代码后检查：
 1. 按钮是 group 包裹，内有黑色侵入层（-translate-x-full → group-hover:translate-x-0）
 2. hover 斜向位移（translate-x + translate-y 同时移动）
 3. active 配色翻转（红与黑双向切换），shadow-none
 4. 所有动画 duration-75/100 ease-linear
 5. 无任何圆角、柔和阴影、渐变
-
-## 必须遵循（Do）
-
-- 使用红黑高对比配色 bg-[#cc0000] text-[#1a1a1a] 搭配泛黄底 bg-[#f2e8d5]
-- 使用对角线和倾斜元素 -rotate-6 rotate-3 skew-x-3
-- 使用超粗字体 font-black text-6xl uppercase 制造视觉冲击
-- 使用尖锐直角 rounded-none 保持几何硬边
-- 使用硬边阴影 shadow-[4px_4px_0_#1a1a1a] 模拟版画效果
-- 保持极端字重对比——大标题与小正文的戏剧性差异
-- 使用 border-4 border-[#1a1a1a] 强调块面分割
-- 利用 transform 和 rotate 制造动态对角线构图
-
-## 绝对禁止（Don't）
-
-- 禁止使用柔和圆角 rounded-lg rounded-xl rounded-full
-- 禁止使用柔和渐变 bg-gradient-to-r
-- 禁止使用过多颜色——严格控制在红、黑、泛黄纸色三色体系
-- 禁止使用柔和字重 font-light font-normal
-- 禁止使用大面积留白削弱紧迫感
-- 禁止使用曲线和有机形状
 
 ## 完整 Design Tokens
 

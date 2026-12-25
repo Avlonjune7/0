@@ -803,15 +803,11 @@ Notion's geometry is sober-editorial — `{rounded.md}` (8px) buttons distinguis
 - Pastel illustrations inside feature cards scale proportionally
 - Customer logo wall: wordmarks at consistent 60–80px height
 
-## Iteration Guide
+## Design notes
 
-1. Focus on ONE component at a time
-2. Reference component names and tokens directly
-3. Run `npx @google/design.md lint DESIGN.md` after edits
-4. Add new variants as separate `components:` entries
-5. Default to `{typography.body-md}` for body
-6. Keep `{colors.primary}` (purple) as the primary CTA — distinct from `{colors.link-blue}` for inline links
-7. Use `{rounded.md}` for buttons (rectangles), `{rounded.lg}` for cards, `{rounded.full}` for pill tabs/badges only
+- Default to `{typography.body-md}` for body
+- Keep `{colors.primary}` (purple) as the primary CTA — distinct from `{colors.link-blue}` for inline links
+- Use `{rounded.md}` for buttons (rectangles), `{rounded.lg}` for cards, `{rounded.full}` for pill tabs/badges only
 
 ## Known Gaps
 

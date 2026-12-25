@@ -4,11 +4,9 @@
 - **类型**: visual · **分类**: expressive
 - **关键词**: 拼贴、剪贴、混合材质、多层、杂志、撕纸、混搭
 
-## 定位与设计哲学
+## 适用场景与特征
 
 杂志拼贴和混合材料美学，纸片剪切、多层叠加、撕纸边缘和混搭字体，营造充满创意和手工感的视觉冲击。
-
-> Magazine collage and mixed-media aesthetics with paper cutouts, multi-layer stacking, torn paper edges, and mixed typography, creating a visually impactful handcrafted creative experience.
 
 拼贴艺术风格源于达达主义和波普艺术的混合媒材传统，强调不同材料、字体和图像的碰撞与融合。
 
@@ -20,19 +18,15 @@
 - 硬偏移阴影：shadow-[Npx_Npx_0px] 纯色偏移阴影创造纸片层叠的物理深度
 - 纸张物理感：hover 时纸片被掀起（scale-105 + 旋转微调），active 时被按压在桌面（阴影骤减）
 
-## 官方设计系统完整规范（aiRules）
+## 注意事项
 
-你是一位专精于拼贴艺术风格（Collage Art）的前端开发专家。生成的所有代码都必须严格遵循以下规范：
+- 避免使用平滑渐变（bg-gradient-to-*）
+- 避免使用柔和圆角（rounded-lg 以上）
+- 避免使用毛玻璃效果（backdrop-blur）
+- 避免使用统一整齐的对齐方式
+- 避免对有 hover/group-hover Tailwind 变换的元素使用 style={{ transform }} 内联属性（会导致 transform 冲突）
 
-## 绝对禁止
-
-- 禁止使用平滑渐变（bg-gradient-to-*）
-- 禁止使用柔和圆角（rounded-lg 以上）
-- 禁止使用毛玻璃效果（backdrop-blur）
-- 禁止使用统一整齐的对齐方式
-- 禁止对有 hover/group-hover Tailwind 变换的元素使用 style={{ transform }} 内联属性（会导致 transform 冲突）
-
-## 必须遵守
+## 实现要点
 
 - 使用混合字体（衬线 font-serif + 无衬线 font-sans + 等宽 font-mono 交替）
 - 元素使用 Tailwind 任意值旋转 rotate-[Ndeg] 而非内联 style transform（避免与 hover 冲突）
@@ -73,33 +67,11 @@
 
 ## 自检清单
 
-生成代码后请确认：
 1. 所有初始旋转都使用 rotate-[Xdeg] 这个 Tailwind 类，而非内联样式（当存在 hover transform 时）
 2. 可交互卡片已包裹在 group 容器中，以实现胶带视差
 3. hover 状态：scale-105 + 旋转变化 + 阴影扩张
 4. active 状态：阴影收缩 + 轻微下移
 5. 时长为 200-300ms ease-out
-
-## 必须遵循（Do）
-
-- 使用混合字体（衬线 font-serif + 无衬线 font-sans + 等宽 font-mono 交替）
-- 元素使用 Tailwind 任意值旋转 rotate-[Ndeg] 而非内联 style transform（避免与 hover 冲突）
-- 使用硬偏移阴影 shadow-[Npx_Npx_0px_color] 营造层叠深度
-- 添加 washi tape 装饰：repeating-linear-gradient 条纹色块
-- 使用 polygon clip-path 创造撕纸边缘效果
-- 保持陈旧纸张色 bg-[#f5f0e8] 作为底色
-- 大胆使用对比色块（红/蓝/黄/紫）
-- 使用实线和虚线边框模拟剪切痕迹
-- hover 时纸片上浮 -translate-y-2 + 旋转变化 + 阴影扩张，active 时阴影骤减模拟按压
-- 使用 group + group-hover:* 让胶带装饰响应卡片悬停，产生视差效果
-
-## 绝对禁止（Don't）
-
-- 禁止使用平滑渐变（bg-gradient-to-*）
-- 禁止使用柔和圆角（rounded-lg 以上）
-- 禁止使用毛玻璃效果（backdrop-blur）
-- 禁止使用统一整齐的对齐方式
-- 禁止对有 hover/group-hover Tailwind 变换的元素使用 style={{ transform }} 内联属性（会导致 transform 冲突）
 
 ## 完整 Design Tokens
 
