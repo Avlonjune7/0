@@ -1,6 +1,6 @@
 # 交付门禁
 
-[裁判](../scripts/judge.py)在已接入的 Git 工作树生效。项目固定命令，AI 负责执行、处理失败和解释取舍。门禁通过不授予写入、推送或发布权限。
+[统一入口](../scripts/judge.py)在已接入的 Git 工作树生效。[裁判](../scripts/delivery/evaluation.py)按项目预设命令和现场证据判定，[门禁](../scripts/delivery/gate.py)执行裁决。通过不授予写入、推送或发布权限。
 
 ## 执行
 
@@ -11,7 +11,7 @@ python -B $judge begin 0-optimize
 python -B $judge baseline
 ```
 
-仅配置了基准的优化实施需要 `baseline`。实施完按归属暂存本次文件，再运行下方命令。只读任务不暂存。检查覆盖项目必验时直接复用。
+按登记提示或 `status` 的 `next` 操作。仅配置了基准的优化实施需要 `baseline`。实施完按归属暂存本次文件，再运行下方命令。只读任务不暂存，裁判不启动预设的项目命令。复用已覆盖的必验结果。
 
 ```powershell
 python -B $judge check
@@ -21,7 +21,7 @@ python -B $judge status
 | 结果 | 处理 |
 | --- | --- |
 | PASS · 0 | 允许在授权内交付。Git 提交和客户端收尾复查现场，内容、索引、分支、验收入口或受检包变化后重新验收 |
-| FAIL / PENDING · 1 | 按缺口继续处理。失败重跑立即撤销旧结果。受阻用「【未交付】」开头说明原因 |
+| FAIL / PENDING · 1 | 按缺口继续处理。追加技能登记失败或重跑验收时旧结果立即失效。受阻用「【未交付】」开头说明原因 |
 | REVIEW · 2 | 查看 `status` 输出的本地证据文件，逐项处理候选。确需保留时向用户说明取舍，只有用户在原会话单独发送本次 `确认保留 <编号>` 才放行该快照。不能豁免 FAIL |
 
 ## 六项判据
@@ -50,5 +50,5 @@ python -B $judge config agy
 
 - `enable` 为当前普通仓库安装 [prepare-commit-msg](https://git-scm.com/docs/githooks#_prepare_commit_msg)。**该仓库所有常规提交**都要有有效任务，包括手动提交和 `--no-verify`。遇已有同名钩子、自定义 hooks 路径或共享工作树停止。旧暂存或混合归属无法分离时保留现场，不自动挪动改动。
 - `config` 只打印配置。按客户端合并到 [Codex](https://developers.openai.com/codex/hooks/) 的 `~/.codex/hooks.json` 或 [Antigravity](https://antigravity.google/docs/hooks/) 的 `~/.gemini/config/hooks.json`，按提示检查信任并用新会话试跑。CC Switch 只共享技能文件。分发技能不会安装钩子。
-- 状态在 `~/.local/state/0-delivery`，每个工作树一个任务。客户端成功收尾自动清理任务，纯 CLI 验后用 `finish` 再核对并关闭。用户决定放弃时 `cancel` 丢弃该任务证据，不能产生通过结果。无任务时 `disable` 仅移除本工具原样安装的 Git 钩子与策略。客户端配置单独撤销。
+- 状态在 `~/.local/state/0-delivery`，每个工作树一个任务。客户端任务只能由 Stop 成功复查后正常关闭。纯 CLI 验后用 `finish` 再核对并关闭。用户决定放弃时 `cancel` 丢弃该任务证据，不能产生通过结果。无任务时 `disable` 仅移除本工具原样安装的 Git 钩子与策略。客户端配置单独撤销。
 - 只核对可观察的事件与本地快照。未接入、非 Git、隐式注入不可见、客户端钩子失效或使用其他工具时存在盲区。Stop 只请求继续，agy 续跑后不重复拦截。忽略文件、私有内容、仓外副作用、同权限改写门禁或绕过 Git 的操作不受完整保护。

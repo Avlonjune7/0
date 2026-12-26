@@ -234,7 +234,10 @@ class DeployAuditTest(unittest.TestCase):
     def test_deploy_syncs_and_check_passes_with_backup_cleanup(self):
         with TemporaryDirectory(prefix="deploy-sync-") as tmp:
             target = Path(tmp).resolve()
-            scope = ["0-learn", "me-tools"]
+            scope = ["0-learn", "me-tools", "me-docs", "me-ui"]
+            # Catch new cross-skill dependencies before the release is committed.
+            current = {name: deploy_mod.local_tree(WORKSPACE / "skills" / name) for name in scope}
+            deploy_mod.validate_cross_skill_deps(current, [target])
             self.assertEqual(deploy_mod.deploy(targets=[target], skills=scope, check=True), 1)
             self.assertEqual(deploy_mod.deploy(targets=[target], skills=scope, check=False), 0)
             with patch("sys.stdout", new_callable=io.StringIO) as out:

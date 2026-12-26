@@ -89,9 +89,10 @@ class DeliveryGateTest(unittest.TestCase):
     def test_explicit_optimization_cannot_skip_docs_or_benchmark(self):
         self.enable("--benchmark", self.verify)
         self.hook("UserPromptSubmit", prompt="请读取并执行 0-optimize 技能")
+        self.assertEqual(json.loads(self.cli("status", code=1).splitlines()[-1])["next"], "baseline")
         self.assertEqual(self.hook("Stop", last_assistant_message="做完了")["decision"], "block")
         self.cli("check", code=1)
-        self.cli("baseline")
+        self.assertEqual(json.loads(self.cli("baseline").splitlines()[-1])["next"], "check")
         self.write("engine.py", "LIMIT = 2")
         self.cli("baseline", code=1)
         self.write("guide.md", "请先核实安装包的版本，然后备份已有的数据文件。")
@@ -166,6 +167,36 @@ class DeliveryGateTest(unittest.TestCase):
         hook.write_bytes(b"existing")
         self.cli("enable", "--verify", self.verify, code=1)
         self.assertEqual(hook.read_bytes(), b"existing")
+
+    def test_late_skill_registration_cannot_leave_a_weaker_pass(self):
+        self.enable()
+        self.cli("begin", "me-tools")
+        self.write("engine.py", "LIMIT = 2")
+        self.git("add", "engine.py")
+        self.cli("check")
+        self.cli("begin", "0-optimize", code=1)
+        self.commit()
+        self.cli("check", code=1)
+        self.assertIn("0-optimize", self.cli("status", code=1))
+
+    def test_native_task_requires_stop_after_check(self):
+        self.enable()
+        self.hook("UserPromptSubmit", prompt="$me-docs")
+        self.cli("check")
+        self.cli("finish", code=1)
+        self.write("README.md", "drift")
+        self.assertEqual(self.hook("Stop")["decision"], "block")
+        self.cli("check")
+        self.assertEqual(self.hook("Stop"), {})
+
+    def test_readonly_never_executes_project_commands(self):
+        self.enable("--benchmark", self.verify)
+        self.write("verify.py", "raise SystemExit(7)")
+        task = json.loads(self.cli("begin", "0-optimize", "--readonly"))
+        self.assertEqual(task["next"], "check")
+        self.cli("baseline", code=1)
+        self.assertEqual(json.loads(self.cli("check"))["runs"], {})
+        self.cli("finish")
 
     def test_missing_new_file_and_obsolete_usage(self):
         self.write("cli.py", 'option = "--out"')

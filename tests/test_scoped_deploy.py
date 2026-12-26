@@ -481,7 +481,12 @@ class CommittedSourceTests(unittest.TestCase):
         with TemporaryDirectory() as tmp, patch("sys.stdout", new_callable=io.StringIO) as out:
             rev = deploy_mod.resolve_revision()
             learn = ["deploy", "--revision", rev, "--target", tmp, "--skill", "0-learn"]
-            joint = [*learn, "--skill", "me-tools"]
+            incomplete = [*learn, "--skill", "me-tools"]
+            with patch("sys.argv", incomplete), patch.object(deploy_mod, "verify_revision"):
+                self.assertEqual(deploy_mod.main(), 1)
+                self.assertIn("missing cross-skill dependency", out.getvalue())
+                self.assertEqual(list(Path(tmp).iterdir()), [])
+            joint = [*incomplete, "--skill", "me-docs", "--skill", "me-ui"]
             with patch.object(sys, "argv", joint), patch.object(deploy_mod, "verify_revision"):
                 self.assertEqual(deploy_mod.main(), 0)
             guide = Path(tmp) / "me-tools/references/git-setup.md"

@@ -10,7 +10,7 @@ import subprocess
 import sys
 import tempfile
 
-from delivery import events, gate, snapshot
+from delivery import evaluation, events, gate, snapshot
 
 
 HERE = Path(__file__).resolve()
@@ -92,13 +92,15 @@ def install(root, directory, args):
         raise
 
 
-def summary(task):
+def summary(task, policy):
     result = {k: task[k] for k in ("skills", "readonly", "result", "runs", "fail", "review", "benchmark") if k in task}
     for key in ("metrics", "after"):
         if key in task:
             result[key] = task[key]["counts"]
-    if task.get("result") == "REVIEW":
-        result["decision"] = "确认保留 " + hashlib.sha256(dump(task).encode()).hexdigest()[:16]
+    if decision := evaluation.decision(task):
+        result["decision"] = decision
+    if task.get("registered") and task["result"] == "PENDING":
+        result["next"] = "baseline" if evaluation.needs_baseline(policy, task) else "check"
     return result
 
 
@@ -123,26 +125,16 @@ def native(data):
         task = load(path)
         if action == "start":
             readonly = any(word in prompt for word in ("只诊断", "只读", "只查", "不改文件", "只给建议"))
-            if not task or not task["session"] or task["session"] == session:
-                # Never leave an old PASS live if adding a skill or capturing the baseline fails.
-                save(path, task | {"session": session, "skills": sorted(set(task.get("skills", [])) | skills),
-                                   "readonly": task.get("readonly", True) or readonly or bool(skills & {"0-learn", "0-review"}),
-                                   "result": "FAIL",
-                                   "fail": ["技能登记失败，核对现场后重新登记"]})
-            gate.start(root, policy, task, skills | set(task.get("skills", [])), session, readonly)
-            if "0-review" in skills and ("只审已暂存" in prompt or "只审暂存" in prompt):
-                task["scope"] = task["before"]["staged"]
-            save(path, task)
-            hint = "先跑 baseline。" if policy["benchmark"] and "0-optimize" in skills and not task["readonly"] else ""
+            staged = "0-review" in skills and ("只审已暂存" in prompt or "只审暂存" in prompt)
+            gate.start(root, policy, task, skills, session, readonly, lambda state: save(path, state), staged=staged)
+            hint = "改动前先跑 baseline。" if evaluation.needs_baseline(policy, task) else ""
             return f"门禁已登记 {task['skills']}。{hint}交付前运行 python -B \"{HERE}\" check。"
         if not task or (task["session"] and task["session"] != session):
             return ""
         if task["readonly"] and action == "edit":
             return "当前任务只读，禁止写入"
-        if approval and prompt == summary(task).get("decision"):
-            task["result"] = "PASS"
+        if approval and evaluation.confirm(task, prompt):
             gate.guard(root, policy, task)
-            task["approved"] = prompt
             save(path, task)
         elif action == "reviewer" and "0-review" in task["skills"] and "before" in task:
             gate.reviewed(task, data["agent_id"], data["last_assistant_message"])
@@ -206,23 +198,23 @@ def main():
         if action == "begin":
             if set(args.skills) - events.SKILLS:
                 raise ValueError("未知技能")
-            gate.start(root, policy, task, set(args.skills) | set(task.get("skills", [])), "", args.readonly)
-            save(path, task)
+            gate.start(root, policy, task, set(args.skills), "", args.readonly, lambda state: save(path, state))
         elif not task:
             raise ValueError("缺少任务基线")
         elif action in {"baseline", "check"}:
-            task["result"] = "PENDING"
-            for field in ("approved", "review", "fail", "runs", "after", "tested", "packages"):
-                task.pop(field, None)
-            if action == "baseline" and "benchmark" in task:
-                raise ValueError("已锁定优化前基准，不能重复建立")
-            save(path, task)
+            if not task.get("registered"):
+                raise ValueError("登记未完成，核对现场后重新登记")
             if action == "baseline":
-                gate.baseline(root, policy, task)
+                evaluation.baseline(root, policy, task)
+                gate.invalidate(task)
             else:
-                gate.check(root, policy, task)
+                gate.invalidate(task)
+                save(path, task)
+                evaluation.check(root, policy, task)
             save(path, task)
         elif action in {"commit", "finish", "cancel"}:
+            if action == "finish" and task["session"]:
+                raise ValueError("客户端任务由 Stop 复查后关闭")
             if action != "cancel":
                 gate.guard(root, policy, task, commit=action == "commit")
             if action != "commit":
@@ -232,7 +224,7 @@ def main():
             print(path)
             if task["result"] == "PASS":
                 gate.guard(root, policy, task)
-        print(dump(summary(task)))
+        print(dump(summary(task, policy)))
         if action in {"check", "status"}:
             return {"PASS": 0, "REVIEW": 2}.get(task["result"], 1)
     return 0

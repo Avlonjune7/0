@@ -8,11 +8,11 @@
 
 ## PowerShell 与命令行
 
-本机默认 PowerShell 7。用 `$PSVersionTable.PSVersion` 与 `(Get-Process -Id $PID).Path` 核实实际版本和路径。同目录、同权限的短操作合并调用。依赖步骤失败即停，独立检查分别保留退出码。批量读取只返回命中位置和必要上下文。
+本机默认 PowerShell 7。用 `$PSVersionTable.PSVersion` 与 `(Get-Process -Id $PID).Path` 核实版本和路径。同目录、同权限的短操作合并调用，独立检查分别保留退出码。批量读取只返回命中位置和必要上下文。
 
 | 场景 | 做法 |
 | --- | --- |
-| 原生命令有依赖 | PowerShell 7 用 `&&`，或显式判断 `$LASTEXITCODE`。分号只分隔命令 |
+| 原生命令有依赖 | 失败即停。PowerShell 7 用 `&&` 或判断 `$LASTEXITCODE`，分号只分隔命令 |
 | 只展示测试或构建日志的前几行 | 管道末端用 `Select-Object -First 10 -Wait`，随即保存 `$LASTEXITCODE`。缺少 `-Wait` 可能提前终止上游，丢失失败码和清理步骤 |
 | 执行策略禁止 `.ps1` | 调对应的 `.cmd`，如 `pnpm.cmd` |
 | Codex CLI 派活 | 用 `codex.cmd exec -C "<项目根>"`。指定仓外目录会影响桌面端归档 |
@@ -22,7 +22,7 @@
 
 ## 打包与资源测量
 
-- 跨平台 `.zip` 使用 `/` 和相对路径，核对入口位置，排除私有资料。Linux `.tar.gz` 显式设可执行文件 `0755`、普通文件 `0644`、`uid=gid=0`。
+- 跨平台 `.zip` 用 `/` 相对路径，排除私有资料。门禁已验包仍需确认入口位置。Linux `.tar.gz` 显式设可执行文件 `0755`、普通文件 `0644`、`uid=gid=0`。
 - 单次测量已授权命令的直接进程，用 `python -B <技能目录>/scripts/measure.py -- <可执行文件> [参数...]`。标准输出与退出码原样透传，标准错误末行追加 JSON，含耗时、CPU 秒数和峰值工作集（`peak_rss_bytes`）。
 
 ## Git 中文路径、长路径与在线自更新
