@@ -1,0 +1,28 @@
+# 仅扫描业务 TSX。按项目的公共组件覆盖范围调整标签、类型和角色。
+id: business-controls
+language: Tsx
+severity: error
+message: 请复用项目公共控件，缺少能力时先补公共组件。
+rule:
+  all:
+    - any:
+        - kind: jsx_opening_element
+        - kind: jsx_self_closing_element
+    - any:
+        - has:
+            field: name
+            regex: '^(select|textarea)$'
+        - all:
+            - has:
+                field: name
+                regex: '^input$'
+            - has:
+                kind: jsx_attribute
+                regex: '^type\s*=\s*\{?\s*["''](?i:checkbox|radio)["'']\s*\}?$'
+        - all:
+            - has:
+                field: name
+                regex: '^[a-z][a-z0-9]*$'
+            - has:
+                kind: jsx_attribute
+                regex: '^role\s*=\s*\{?\s*["''](switch|combobox|listbox|dialog|menu)["'']\s*\}?$'

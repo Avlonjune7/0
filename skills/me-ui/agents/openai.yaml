@@ -1,6 +1,6 @@
 interface:
   display_name: "me-ui 个人 UI/UX 设计工作流"
-  short_description: "界面与操作流程设计、可用性走查、DESIGN.md、静态页与 shadcn/ui (ui-sdk) 开发、实机验收"
+  short_description: "界面与操作流程设计、可用性走查、组件一致性、DESIGN.md、静态页与 shadcn/ui (ui-sdk) 开发、实机验收"
   default_prompt: "按 $me-ui 处理指定的界面任务，沿用已确认的设计和技术栈，按需查阅相关蓝本片段。"
 
 policy:

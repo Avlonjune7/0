@@ -12,6 +12,7 @@
 | 查列表为什么慢 / 把列表加速 | 只定位报告证据 / 实施并同条件对比耗时与结果 |
 | 把工具的更新命令改成 `update` | 一起验证新命令并更新 README 的示例，不另写更新手册 |
 | 只借鉴仪表盘的窄屏布局 | 只查相关布局段落，沿用项目的主题和组件 |
+| 给后台接入模板，统一筛选和分页 | 先复用或补齐公共控件，分别验收技术底座、实际组件调用和交互行为 |
 | 运行项目已有的测试命令 | 直接运行并核对实际覆盖，遇到环境问题再查专项 |
 | [`$0-learn`](skills/0-learn/SKILL.md) 复盘刚才的交付 | 找等待、返工与硬约束机会，确认后写入 |
 
@@ -22,7 +23,7 @@
 ## 安装与维护
 
 <details>
-<summary>安装、验收与同步（Windows / PowerShell 7 / Python 3.15 / uv）</summary>
+<summary>安装、验收与同步（Windows / PowerShell 7 / Python 3.15 / uv / ast-grep）</summary>
 
 首次安装先克隆仓库。
 
@@ -44,7 +45,7 @@ $revision = git rev-parse --verify HEAD
 if ($LASTEXITCODE -eq 0) { python -B scripts/deploy.py --revision "$revision" --check --verbose }
 ```
 
-- [总验收](scripts/verify.py)：Ruff 无缓存静态检查 + 全模块单测 + [技能审计](scripts/audit_skills.py)。本机 `dev` 由 `D:\code\envs` 独立维护。
+- [总验收](scripts/verify.py) 包含 Ruff 无缓存静态检查、全模块单测和[技能审计](scripts/audit_skills.py)。[组件规则测试](skills/me-ui/references/components.md#tsx-检查示例) 需要 PATH 中可用的 `ast-grep`。本机 `dev` 由 `D:\code\envs` 独立维护。
 - [分发脚本](scripts/deploy.py) 的 `--check` 仅预览（0 一致，1 待同步、冲突或错误）。核对差异无冲突且获准后，沿用同一完整哈希和范围去掉 `--check`。脚本先在临时检出目录运行该提交的总验收，通过后复查目标、写入并自动回读。只在本次命令内复用提交快照。遇到失败先看实际差异，已写入的内容不会自动回滚。
 - 分发只管[清单](scripts/skill_catalog.py)内技能与已启用的[全局约定](global/AGENTS.md) / Codex 角色（[Explorer](agents/explorer.toml)、[Worker](agents/worker.toml)、[Reviewer](agents/reviewer.toml)），不删个人技能，不接管客户端设置。完整参数见 `python -B scripts/deploy.py --help`。
 - 需要核对多端技能结构、策略与链接时，运行 `python -B scripts/audit_skills.py --skills-root A --skills-root B`，用实际技能目录替换 A、B，可继续追加。各端分别核对映射，共用的物理目录只审一次。目录一致性与技能审计均不能证明客户端已加载新版本。

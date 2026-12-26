@@ -1,4 +1,7 @@
+import json
 import re
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -89,6 +92,41 @@ class MeUiSourceTest(unittest.TestCase):
             self.assertIn(f"`{package}`", comp_text)
         self.assertIn('@import "@ui-sdk/core/layer.css";', comp_text)
         self.assertIn("@layer ui-sdk;", comp_text)
+
+    def test_business_controls_in_tsx(self):
+        rule = ME_UI / "assets/business-controls.yaml"
+        invalid = [
+            '<select name="size"><option>10</option></select>', "<textarea />",
+            '<input disabled type="checkbox" />', "<input type = {'radio'} />",
+            '<div role="switch" />', "<button role='combobox'>选择</button>",
+            '<ul role={"listbox"}></ul>', '<div role="dialog" />', '<div role="menu" />',
+            '<input {...props} type="CHECKBOX" />', '<button disabled role="switch" />',
+            '<div id="choices" role={"listbox"}></div>',
+        ]
+        allowed = [
+            "<Select />", "<UI.Checkbox />", '<Trigger role="combobox" />',
+            '<input type="file" />', '<input type="hidden" />', '<div role="status" />',
+            '<div data-role="menu" />', "<table />", "{/* <select /> */}", "{'<textarea />'}",
+            '<input data-type="checkbox" />', '<div><Trigger role="menu" /></div>',
+        ]
+        with tempfile.TemporaryDirectory(prefix="ui controls ") as tmp:
+            page = Path(tmp) / "page.tsx"
+
+            def scan(controls, status):
+                page.write_text("const page = <>\n" + "\n".join(controls) + "\n</>", encoding="utf-8")
+                result = subprocess.run(
+                    ["ast-grep", "scan", "--rule", rule, "--json=compact", page],
+                    cwd=tmp, capture_output=True, encoding="utf-8", timeout=10,
+                )
+                self.assertEqual(result.returncode, status, result.stderr)
+                self.assertTrue(result.stdout, result.stderr)
+                return [(hit["ruleId"], hit["range"]["start"]["line"]) for hit in json.loads(result.stdout)]
+
+            self.assertCountEqual(
+                scan(invalid + allowed, 1),
+                [("business-controls", line) for line in range(1, len(invalid) + 1)],
+            )
+            self.assertEqual(scan(allowed, 0), [])
 
     def test_shadcn_commands_use_global_cli_and_powershell_literals(self):
         docs = [ME_UI / "SKILL.md", *sorted((ME_UI / "references").glob("*.md")), WORKSPACE / "README.md"]
