@@ -93,13 +93,14 @@ def install(root, directory, args):
 
 
 def summary(task, policy):
-    result = {k: task[k] for k in ("skills", "readonly", "result", "runs", "fail", "review", "benchmark") if k in task}
+    result = {k: task[k] for k in ("skills", "readonly", "no_commit", "write_scope", "result",
+                                   "runs", "fail", "review", "benchmark") if k in task}
     for key in ("metrics", "after"):
         if key in task:
             result[key] = task[key]["counts"]
-    if decision := evaluation.decision(task):
-        result["decision"] = decision
-    if task.get("registered") and task["result"] == "PENDING":
+    if task.get("accepted"):
+        result["accepted"] = sorted(task["accepted"])
+    if task.get("registered") and task["result"] in {"PENDING", "READY"}:
         result["next"] = "baseline" if evaluation.needs_baseline(policy, task) else "check"
     return result
 
@@ -107,10 +108,12 @@ def summary(task, policy):
 def native(data):
     action, session, skills, message = events.decode(data)
     prompt = data.get("prompt") or data.get("lastUserInput") or ""
-    approval = (data.get("hook_event_name") == "UserPromptSubmit" or (
+    user_input = (data.get("hook_event_name") == "UserPromptSubmit" or (
         data.get("hookEventName") == "PreInvocation" and data.get("invocationNum") == 0
-    )) and prompt.startswith("确认保留 ")
-    if action == "ignore" and not approval:
+    ))
+    approval = user_input and prompt.startswith("确认保留 ")
+    no_commit = user_input and not approval and events.no_commit(prompt)
+    if action == "ignore" and not user_input:
         return ""
     try:
         root = snapshot.root(Path(data["cwd"]))
@@ -123,19 +126,36 @@ def native(data):
     path = directory / "task.json"
     with exclusive(directory):
         task = load(path)
-        if action == "start":
+        # A skill may first become observable on the subsequent file read.
+        flag = directory / ("no-commit-" + hashlib.sha256(session.encode()).hexdigest())
+        if action == "stop" and session:
+            flag.unlink(missing_ok=True)
+        if user_input and session and not approval:
+            if no_commit and not task and action != "start":
+                flag.touch()
+            else:
+                flag.unlink(missing_ok=True)
+        if not approval and (action == "start" or (no_commit and task and task["session"] == session)):
+            if not user_input and session:
+                no_commit = flag.exists()
             readonly = any(word in prompt for word in ("只诊断", "只读", "只查", "不改文件", "只给建议"))
             staged = "0-review" in skills and ("只审已暂存" in prompt or "只审暂存" in prompt)
-            gate.start(root, policy, task, skills, session, readonly, lambda state: save(path, state), staged=staged)
-            hint = "改动前先跑 baseline。" if evaluation.needs_baseline(policy, task) else ""
+            gate.start(root, policy, task, skills, session, readonly, lambda state: save(path, state), staged=staged,
+                       no_commit=no_commit)
+            if session:
+                flag.unlink(missing_ok=True)
+            hint = "禁止提交。" if task["no_commit"] else ""
+            hint += "改动前先跑 baseline。" if evaluation.needs_baseline(policy, task) else ""
             return f"门禁已登记 {task['skills']}。{hint}交付前运行 python -B \"{HERE}\" check。"
         if not task or (task["session"] and task["session"] != session):
             return ""
         if task["readonly"] and action == "edit":
             return "当前任务只读，禁止写入"
-        if approval and evaluation.confirm(task, prompt):
-            gate.guard(root, policy, task)
+        if approval:
+            if not evaluation.confirm(root, policy, task, prompt):
+                return "确认未生效，请核对本次候选编号、理由和现场。"
             save(path, task)
+            return "已记录指定例外，处理剩余候选后重新运行 check。"
         elif action == "reviewer" and "0-review" in task["skills"] and "before" in task:
             gate.reviewed(task, data["agent_id"], data["last_assistant_message"])
             save(path, task)
@@ -166,6 +186,9 @@ def main():
     begin = sub.add_parser("begin", help="启动或补充同一工作树的任务")
     begin.add_argument("skills", nargs="*", help="按任务叠加 " + " ".join(sorted(events.SKILLS)))
     begin.add_argument("--readonly", action="store_true")
+    begin.add_argument("--scope", action="append", metavar="PATH", help="锁定写入范围，可重复指定仓库相对路径")
+    begin.add_argument("--no-commit", action="store_true", help="允许验收和收尾，禁止提交")
+    sub.add_parser("scan", help="只做预检，不执行项目必验、不放行")
     for name in ("hook", "disable", "commit", "baseline", "check", "status", "finish", "cancel"):
         sub.add_parser(name)
     args = parser.parse_args()
@@ -198,10 +221,11 @@ def main():
         if action == "begin":
             if set(args.skills) - events.SKILLS:
                 raise ValueError("未知技能")
-            gate.start(root, policy, task, set(args.skills), "", args.readonly, lambda state: save(path, state))
+            gate.start(root, policy, task, set(args.skills), "", args.readonly, lambda state: save(path, state),
+                       scope=args.scope, no_commit=args.no_commit)
         elif not task:
             raise ValueError("缺少任务基线")
-        elif action in {"baseline", "check"}:
+        elif action in {"baseline", "check", "scan"}:
             if not task.get("registered"):
                 raise ValueError("登记未完成，核对现场后重新登记")
             if action == "baseline":
@@ -210,7 +234,7 @@ def main():
             else:
                 gate.invalidate(task)
                 save(path, task)
-                evaluation.check(root, policy, task)
+                evaluation.check(root, policy, task, scan_only=action == "scan")
             save(path, task)
         elif action in {"commit", "finish", "cancel"}:
             if action == "finish" and task["session"]:
@@ -225,7 +249,9 @@ def main():
             if task["result"] == "PASS":
                 gate.guard(root, policy, task)
         print(dump(summary(task, policy)))
-        if action in {"check", "status"}:
+        if action == "scan" and task["result"] == "READY":
+            return 0
+        if action in {"scan", "check", "status"}:
             return {"PASS": 0, "REVIEW": 2}.get(task["result"], 1)
     return 0
 

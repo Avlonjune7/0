@@ -11,6 +11,11 @@ _FILE = re.compile(r"(?:^|[/\\])" + _NAME + r"[/\\]SKILL\.md$", re.I)
 _TOKENS = re.compile(r'''(?:"[^"]*"|'[^']*'|[^\s;&|'"()])+|[;&|\n()]''')
 
 
+def no_commit(prompt):
+    return bool(re.search(r"(?:不要|不许|禁止|暂不|先不|不|别)(?:自动|直接|自行|帮我)?"
+                          r"(?:提交|commit)(?:代码|改动)?(?=$|[，。！,;；\s])", prompt, re.I))
+
+
 def _requested(prompt):
     prompt = prompt.strip()
     if prompt in SKILLS:
@@ -79,7 +84,7 @@ def reply(data: dict, reason: str) -> dict:
     if not reason:
         return {}
     action = decode(data)[0]
-    if action == "start":
+    if action == "start" or data.get("hook_event_name") == "UserPromptSubmit" or data.get("hookEventName") == "PreInvocation":
         if "hook_event_name" in data:
             return {"hookSpecificOutput": {"hookEventName": data["hook_event_name"], "additionalContext": reason}}
         if data.get("hookEventName") == "PreInvocation":

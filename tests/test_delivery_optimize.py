@@ -1,13 +1,13 @@
 import json
 from pathlib import Path
-import runpy
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
 
-MODULE = runpy.run_path(Path(__file__).resolve().parents[1] / "skills/me-tools/scripts/delivery/optimize.py")
-scan, compare = MODULE["scan"], MODULE["compare"]
+with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1] / "skills/me-tools/scripts"), *sys.path]):
+    from delivery.optimize import scan, compare
 
 
 class OptimizationJudgeTest(unittest.TestCase):
@@ -70,3 +70,24 @@ class OptimizationJudgeTest(unittest.TestCase):
         with patch.object(Path, "is_symlink", autospec=True, side_effect=lambda p: p.name == "dir"), \
                 patch.object(Path, "read_bytes", side_effect=AssertionError):
             self.assertEqual(scan(self.root, ["dir/main.rs"])["unreadable"], ["dir/main.rs"])
+
+    def test_new_and_existing_document_pairs_are_not_confused_by_line_moves(self):
+        text = "请先核实安装包的版本，然后备份已有的数据文件。"
+        before = self.snapshot({"a.md": text, "b.md": text, "c.md": "only"})
+        after = self.snapshot({"a.md": "# title\n" + text, "b.md": text, "c.md": ""})
+        findings = compare(before, after)[1]
+        self.assertIn("原有文档疑似重复 a.md:2 ↔ b.md:1", findings)
+        self.assertTrue(any("c.md" in message for message in findings))
+        new = text.replace("安装包", "客户端")
+        findings = compare(before, self.snapshot({"a.md": new, "b.md": new}))[1]
+        self.assertIn("新增文档疑似重复 a.md:1 ↔ b.md:1", findings)
+
+    def test_semantic_risk_and_fake_assertions(self):
+        before = self.snapshot({"main.py": "def cost(xs, ys): return [sum(xs)*y for y in ys]",
+                                "test_cost.py": "assert cost([1],[2]) == [2]"})
+        after = self.snapshot({"main.py": "def cost(xs, ys):\n s = sum(xs)\n return [s*y for y in ys]",
+                               "test_cost.py": "# assert cost()\nassert True"})
+        errors, review = compare(before, after)
+        self.assertFalse(errors)
+        self.assertTrue(any("迭代器" in msg for msg in review))
+        self.assertTrue(any("断言减少" in msg for msg in review))

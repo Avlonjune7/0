@@ -2,7 +2,7 @@
 
 import hashlib
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import stat
 import subprocess
 
@@ -32,7 +32,7 @@ def _entries(data, *, index):
         mode, second, third = info.decode("ascii").split()
         if index and third != "0":
             raise ValueError(f"索引存在未解决冲突：{os.fsdecode(path)}")
-        result[os.fsdecode(path)] = (mode, second if index else third)
+        result[os.fsdecode(path)] = [mode, second if index else third]
     return result
 
 
@@ -61,8 +61,36 @@ def _metadata(folder, name):
     return info
 
 
-def _changed(left, right):
+def changed(left, right):
     return {name for name in left.keys() | right.keys() if left.get(name) != right.get(name)}
+
+
+def normalize_scope(paths: list[str]) -> list[str]:
+    if not isinstance(paths, list):
+        raise ValueError("写入范围须为路径列表")
+    result = set()
+    for value in paths:
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("写入范围须为非空路径")
+        path = PurePosixPath(value.replace("\\", "/"))
+        if (path.is_absolute() or not path.parts
+                or any(c in '<>:"|?*' or ord(c) < 32 for c in value)
+                or any(part.endswith((".", " ")) or part.casefold() == ".git" for part in path.parts)):
+            raise ValueError(f"写入范围须为仓库内的相对文件或目录路径：{value!r}")
+        result.add(str(path))
+    return sorted(result)
+
+
+def scope_errors(before: dict, tested: dict, scope: list[str]) -> list[str]:
+    allowed = normalize_scope(scope)
+    if not allowed:
+        return []
+    names = set()
+    for key in ("files", "modes", "untracked", "index_entries"):
+        names.update(changed(before[key], tested[key]))
+    prefixes = tuple(path + "/" for path in allowed)
+    outside = sorted(name for name in names - set(allowed) if not name.startswith(prefixes))
+    return [f"超出写入范围：{'、'.join(outside)}"] if outside else []
 
 
 def _git_hash(data, length):
@@ -79,7 +107,7 @@ def capture(root: Path) -> dict:
     raw = _git(root, "ls-files", "--stage", "-z")
     entries = _entries(raw, index=True)
     modes, files, untracked = {}, {}, {}
-    staged = _changed(entries, tree)
+    staged = changed(entries, tree)
     unstaged = set()
     excluded = {name for name in tree.keys() | entries.keys() if _private(name)}
     # A cached deletion can leave an ignored copy on disk. Tests would still see it.
@@ -136,6 +164,7 @@ def capture(root: Path) -> dict:
             untracked[name] = [info.st_mode, info.st_size, info.st_mtime_ns, info.st_ino]
     return {
         "head": head, "branch": branch, "index": hashlib.sha256(raw).hexdigest(),
+        "index_entries": entries,
         "files": files, "modes": modes, "untracked": untracked, "excluded": sorted(excluded),
         "dirty": sorted(staged | unstaged), "staged": sorted(staged), "unstaged": sorted(unstaged),
     }
@@ -149,8 +178,8 @@ def commit_errors(before: dict, tested: dict) -> list[str]:
     if not staged:
         errors.append("没有待提交的改动")
     old = set(before["dirty"]) | before["untracked"].keys()
-    work = _changed(before["files"], tested["files"]) | _changed(before["modes"], tested["modes"])
-    loose = _changed(before["untracked"], tested["untracked"])
+    work = changed(before["files"], tested["files"]) | changed(before["modes"], tested["modes"])
+    loose = changed(before["untracked"], tested["untracked"])
     for message, names in (
         ("原有暂存状态丢失", set(before["staged"]) - staged),
         ("待提交范围含已有改动", staged & old),

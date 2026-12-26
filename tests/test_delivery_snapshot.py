@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 mod = runpy.run_path(Path(__file__).resolve().parents[1] / "skills/me-tools/scripts/delivery/snapshot.py")
 root, capture, errors, committed = (mod[k] for k in ("root", "capture", "commit_errors", "is_committed"))
+normalize_scope, scope_errors = mod["normalize_scope"], mod["scope_errors"]
 
 
 class SnapshotTest(unittest.TestCase):
@@ -33,6 +34,50 @@ class SnapshotTest(unittest.TestCase):
         self.git("add", "a", "b")
         self.git("commit", "-m", "base")
         return capture(self.repo)
+
+    def test_scope_paths(self):
+        self.assertEqual(normalize_scope([r".\src\子 目录", "src/子 目录/", "./a"]), ["a", "src/子 目录"])
+        for path in ("", " ", ".", "../a", r"src\..\a", "/a", r"\a", r"C:\a", "C:a",
+                     r"\\server\share", ".Git/config", "a/*", "a\x00b", None):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                normalize_scope([path])
+        with self.assertRaises(ValueError):
+            normalize_scope("src")
+
+    def test_scope_only_counts_new_changes_and_matches_whole_components(self):
+        self.baseline()
+        self.write("a", "existing")
+        self.write("notes")
+        before = capture(self.repo)
+        (self.repo / "src").mkdir()
+        self.write("src/new")
+        self.write("b")
+        tested = capture(self.repo)
+        self.assertFalse(scope_errors(before, tested, ["src", "b"]))
+        self.assertFalse(scope_errors(before, tested, []))
+        self.assertIn("b", scope_errors(before, tested, ["src"])[0])
+        self.write("src-other")
+        self.write("notes", "longer")
+        (self.repo / "a").unlink()
+        self.assertEqual(scope_errors(before, capture(self.repo), ["src", "b"]),
+                         ["超出写入范围：a、notes、src-other"])
+        tested["modes"]["a"] ^= 0o100
+        self.assertEqual(scope_errors(before, tested, ["src", "b"]), ["超出写入范围：a"])
+
+    def test_scope_detects_index_only_changes_even_when_already_staged(self):
+        self.baseline()
+        self.write("a", "staged")
+        self.git("add", "a")
+        self.write("a", "newer")
+        before = json.loads(json.dumps(capture(self.repo)))
+        self.assertFalse(scope_errors(before, capture(self.repo), ["b"]))
+        self.git("add", "a")
+        tested = capture(self.repo)
+        self.assertEqual(before["files"], tested["files"])
+        self.assertEqual(before["staged"], tested["staged"])
+        self.assertEqual(scope_errors(before, tested, ["b"]), ["超出写入范围：a"])
+        self.git("restore", "--staged", "a")
+        self.assertTrue(scope_errors(tested, capture(self.repo), ["b"]))
 
     def test_unborn_head_and_single_commit_only(self):
         (self.repo / "sub").mkdir()

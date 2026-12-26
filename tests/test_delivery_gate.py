@@ -99,7 +99,7 @@ class DeliveryGateTest(unittest.TestCase):
         self.write("README.md", (self.root / "guide.md").read_text(encoding="utf-8"))
         self.git("add", ".")
         review = json.loads(self.cli("check", code=2).splitlines()[-1])
-        self.assertTrue(any("文档" in item for item in review["review"]))
+        self.assertTrue(any("文档" in item for item in review["review"].values()))
         self.commit()
         self.hook("UserPromptSubmit", prompt="确认保留 0000")
         self.commit()
@@ -154,12 +154,18 @@ class DeliveryGateTest(unittest.TestCase):
         self.hook("PreToolUse", tool_name="Bash", tool_input={"command": "cat skills/me-ui/SKILL.md"})
         self.cli("status", code=1)
         result = json.loads(self.cli("check", code=2))
-        self.assertEqual(result["runs"]["browser"]["exit"], 0)
+        self.assertEqual(result["runs"], {})
+        key, = result["review"]
         self.write("engine.py", "LIMIT = 4")
-        self.hook("UserPromptSubmit", prompt=result["decision"])
+        self.hook("UserPromptSubmit", prompt=f"确认保留 {key} 非 TSX 项目")
         self.cli("status", code=2)
         result = json.loads(self.cli("check", code=2))
-        self.hook("UserPromptSubmit", prompt=result["decision"])
+        current, = result["review"]
+        self.assertNotEqual(key, current)
+        self.hook("UserPromptSubmit", prompt=f"确认保留 {current} 非 TSX 项目")
+        self.cli("status", code=1)
+        result = json.loads(self.cli("check"))
+        self.assertEqual(result["runs"]["browser"]["exit"], 0)
         self.cli("status")
 
     def test_existing_hook_preserved(self):
@@ -249,3 +255,150 @@ class DeliveryGateTest(unittest.TestCase):
         self.assertEqual(send("Stop", continuationActive=True), {})
         self.cli("check")
         self.assertEqual(send("Stop"), {})
+
+    def test_preflight_does_not_run_commands_or_grant_delivery(self):
+        self.write("verify.py", "print('expensive')")
+        self.enable()
+        self.cli("begin", "me-tools", "--scope", "engine.py")
+        self.write("engine.py", "LIMIT = 2")
+        self.git("add", "engine.py")
+        self.assertEqual(json.loads(self.cli("scan"))["result"], "READY")
+        self.cli("finish", code=1)
+        self.commit()
+        self.write("README.md", "unrelated")
+        report = json.loads(self.cli("check", code=1))
+        self.assertIn("超出写入范围", str(report["fail"]))
+        self.assertFalse(report["runs"])
+        self.cli("begin", "--scope", "README.md", code=1)
+        self.cli("begin")
+        self.cli("check", code=1)
+        self.write("README.md", "# Example")
+        self.assertIn("expensive", self.cli("check"))
+        self.commit(0)
+
+    def test_no_commit_survives_reregistration_and_is_inherited_on_skill_read(self):
+        self.enable()
+        self.hook("UserPromptSubmit", prompt="检查用法，不要提交。")
+        self.hook("PreToolUse", tool_name="Bash", tool_input={"command": "cat skills/me-docs/SKILL.md"})
+        self.assertTrue(json.loads(self.cli("begin"))["no_commit"])
+        self.write("engine.py", "LIMIT = 2")
+        self.git("add", ".")
+        self.cli("check")
+        self.commit()
+        self.assertEqual(self.hook("Stop"), {})
+        self.hook("UserPromptSubmit", prompt="$me-docs")
+        self.cli("check")
+        self.hook("UserPromptSubmit", prompt="先别提交")
+        self.cli("status", code=1)
+        self.cli("check")
+        self.commit()
+        self.assertEqual(self.hook("Stop"), {})
+        self.cli("begin", "--no-commit")
+        self.cli("check")
+        self.commit()
+        self.cli("finish")
+
+    def test_missing_or_different_run_refuses_commit_and_stop(self):
+        self.enable("--benchmark", self.verify)
+        self.hook("UserPromptSubmit", prompt="$0-optimize")
+        self.cli("baseline")
+        self.write("engine.py", "LIMIT = 3")
+        self.git("add", ".")
+        self.cli("check")
+        path = Path(self.cli("status").splitlines()[0])
+        original = path.read_bytes()
+        for change in ("missing", "extra", "different", "failed", "baseline"):
+            with self.subTest(change=change):
+                task = json.loads(original)
+                runs = task["runs"]
+                if change == "missing":
+                    del runs["verify"]
+                elif change == "extra":
+                    runs["other"] = runs["verify"]
+                elif change == "different":
+                    runs["benchmark"]["argv"] = ["echo", "pass"]
+                elif change == "failed":
+                    runs["verify"]["exit"] = 1
+                else:
+                    del task["benchmark"]
+                path.write_text(json.dumps(task), encoding="utf-8")
+                self.commit()
+                self.assertEqual(self.hook("Stop")["decision"], "block")
+        path.write_bytes(original)
+        self.commit(0)
+        self.assertEqual(self.hook("Stop"), {})
+
+    def test_each_exception_requires_reason_fresh_inputs_and_recheck(self):
+        self.enable()
+        self.hook("UserPromptSubmit", prompt="$me-docs")
+        text = "请先核实安装包的版本，然后备份已有的数据文件。"
+        self.write("README.md", text)
+        self.write("copy.md", text)
+        self.write("a.md", "请把旧机器上的配置与元数据备份到安全位置，然后重启。")
+        self.write("b.md", (self.root / "a.md").read_text(encoding="utf-8"))
+        self.git("add", ".")
+        issues = json.loads(self.cli("check", code=2))["review"]
+        first, = (key for key, msg in issues.items() if "README.md" in msg)
+        second, = issues.keys() - {first}
+        for prompt in (f"确认保留 {first}", f"确认保留 {first},0000000000000000 不能部分生效"):
+            self.hook("UserPromptSubmit", prompt=prompt)
+            self.assertEqual(json.loads(self.cli("status", code=2).splitlines()[-1])["review"], issues)
+        self.hook("UserPromptSubmit", prompt=f"确认保留 {first} 离线使用")
+        self.commit()
+        self.write("engine.py", "LIMIT = 4")
+        self.git("add", ".")
+        result = json.loads(self.cli("check", code=2))
+        self.assertEqual(list(result["review"]), [second])
+        self.assertEqual(result["accepted"], [first])
+        self.write("copy.md", "# 新版\n" + text)
+        self.git("add", ".")
+        issues = json.loads(self.cli("check", code=2))["review"]
+        self.assertEqual(len(issues), 2)
+        self.assertNotIn(first, issues)
+        self.hook("UserPromptSubmit", prompt=f"确认保留 {','.join(issues)} 独立离线手册")
+        self.commit()
+        self.assertEqual(self.hook("Stop")["decision"], "block")
+        self.cli("check")
+        self.commit(0)
+        self.assertEqual(self.hook("Stop"), {})
+
+    def test_docs_registration_cannot_substitute_for_optimization_baseline(self):
+        self.enable("--benchmark", self.verify)
+        self.cli("begin", "me-docs")
+        self.cli("begin", "0-optimize")
+        self.cli("baseline")
+        self.cli("check")
+        self.cli("finish")
+        self.cli("begin", "me-docs")
+        self.write("engine.py", "LIMIT = 22")
+        self.cli("begin", "0-optimize", code=1)
+        self.cli("check", code=1)
+
+    def test_rejected_scope_cannot_leave_previous_pass_active(self):
+        self.enable()
+        self.cli("begin", "me-tools")
+        self.write("engine.py", "LIMIT = 2")
+        self.git("add", ".")
+        self.cli("check")
+        self.cli("begin", "--scope", "../engine.py", code=1)
+        self.commit()
+        self.cli("check", code=1)
+        self.cli("begin", "--scope", "engine.py")
+        self.cli("check")
+        self.commit(0)
+
+    def test_old_task_and_other_session_cannot_authorize_current_finding(self):
+        self.enable()
+        self.hook("UserPromptSubmit", prompt="$0-optimize")
+        old, = json.loads(self.cli("check", code=2))["review"]
+        self.cli("cancel")
+        self.hook("UserPromptSubmit", prompt="$0-optimize")
+        new, = json.loads(self.cli("check", code=2))["review"]
+        self.assertNotEqual(old, new)
+        self.hook("UserPromptSubmit", prompt=f"确认保留 {old} 旧任务")
+        self.cli("hook", data=json.dumps(dict(hook_event_name="UserPromptSubmit", session_id="other",
+                                              cwd=str(self.root), prompt=f"确认保留 {new} 另一会话")))
+        self.cli("check", code=2)
+        self.hook("UserPromptSubmit", prompt=f"确认保留 {new} 仅核对结构")
+        self.cli("check")
+        self.assertEqual(self.hook("Stop"), {})

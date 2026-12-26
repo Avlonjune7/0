@@ -1,34 +1,50 @@
 """Own the active task and enforce the verdict at each delivery boundary."""
 import re
+import secrets
 
 from . import evaluation, snapshot
 
 
 def invalidate(task):
     task["result"] = "PENDING"
-    for field in ("approved", "review", "fail", "runs", "after", "tested", "packages"):
+    for field in ("review", "fail", "runs", "after", "tested", "packages"):
         task.pop(field, None)
 
 
-def start(root, policy, task, skills, session, readonly, persist, *, staged=False):
+def start(root, policy, task, skills, session, readonly, persist, *, staged=False, scope=None, no_commit=False):
     if session and task.get("session") and task["session"] != session:
         raise ValueError("工作树已有另一会话的门禁任务，请先核对归属")
     current = set(task.get("skills", []))
     readonly = readonly or task.get("readonly", False) or bool(skills & {"0-learn", "0-review"})
+    previous = task.get("write_scope", [])
+    try:
+        scope = snapshot.normalize_scope(scope or [])
+        if previous and scope and previous != scope:
+            raise ValueError("已锁定写入范围，无法替换")
+    except ValueError:
+        if task:
+            invalidate(task)
+            task["registered"] = False
+            persist(task)
+        raise
+    no_commit = no_commit or task.get("no_commit", False)
     task["session"] = session or task.get("session", "")
     if (task.get("registered") and not skills - current and readonly == task["readonly"]
+            and no_commit == task.get("no_commit") and (not scope or scope == previous)
             and (not staged or "scope" in task)):
         persist(task)
         return
 
     # Persist the stronger requirements before doing any fallible scan.
     invalidate(task)
-    task.update(skills=sorted(current | skills), readonly=readonly, registered=False,
+    task.update(write_scope=scope or previous, no_commit=no_commit,
+                skills=sorted(current | skills), readonly=readonly, registered=False,
                 result="FAIL", fail=["登记未完成，核对现场后重新登记"])
     persist(task)
     fresh = "before" not in task
     if fresh:
-        task.update(before=snapshot.capture(root), rules=evaluation.fingerprint(policy), reviewers={})
+        task.update(nonce=secrets.token_hex(16), before=snapshot.capture(root),
+                    rules=evaluation.fingerprint(policy), reviewers={})
     if staged:
         task["scope"] = task["before"]["staged"]
         task["reviewers"].clear()
@@ -54,11 +70,18 @@ def guard(root, policy, task, *, commit=False):
     if (task["rules"] != evaluation.fingerprint(policy)
             or (task["packages"] and task["packages"] != evaluation.artifacts(root, policy))):
         raise ValueError("验收后裁判、策略或交付物已变化")
+    if task.get("fail") or task.get("review"):
+        raise ValueError("仍有未处理的裁判结果")
+    evaluation.verify_runs(policy, task)
     current = snapshot.capture(root)
     tested = task["tested"]
+    if errors := snapshot.scope_errors(task["before"], tested, task["write_scope"]):
+        raise ValueError("，".join(errors))
     if commit or current["head"] != tested["head"]:
         if task["readonly"]:
             raise ValueError("只读任务禁止提交")
+        if task["no_commit"]:
+            raise ValueError("本次任务禁止提交")
         if errors := snapshot.commit_errors(task["before"], tested):
             raise ValueError("，".join(errors))
     if current != tested and (commit or task["readonly"] or not snapshot.is_committed(root, tested, current)):

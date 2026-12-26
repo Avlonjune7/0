@@ -2,6 +2,7 @@
 from hashlib import file_digest, sha256
 from pathlib import Path
 import json
+import re
 import subprocess
 import time
 
@@ -21,7 +22,7 @@ def fingerprint(policy):
 def initial(root, task, *, fresh):
     """Collect both scans inside one stable baseline, including late registrations."""
     skills = set(task["skills"])
-    metrics = "0-optimize" in skills and "metrics" not in task
+    metrics = "0-optimize" in skills and not task.get("full_scan")
     options = bool(skills & {"me-docs", "0-optimize"}) and "options" not in task
     if not (metrics or options):
         return {}
@@ -31,9 +32,7 @@ def initial(root, task, *, fresh):
             raise ValueError("加入优化时已偏离基线，无法补造优化前数据")
         return {}  # Late documentation registration requires review.
     files = list(before["files"])
-    evidence = {}
-    if metrics:
-        evidence["metrics"] = optimize.scan(root, files)
+    evidence = {"metrics": optimize.scan(root, files, docs_only=not metrics), "full_scan": metrics}
     if options:
         evidence["options"] = checks.cli_options(root, files)
     if snapshot.capture(root) != before:
@@ -55,7 +54,7 @@ def review_gaps(task):
 def run(root, argv):
     begin = time.perf_counter()
     code = subprocess.run(argv, cwd=root, stdin=subprocess.DEVNULL).returncode
-    return {"exit": code, "seconds": round(time.perf_counter() - begin, 4)}
+    return {"argv": argv, "exit": code, "seconds": round(time.perf_counter() - begin, 4)}
 
 
 def needs_baseline(policy, task):
@@ -66,6 +65,8 @@ def needs_baseline(policy, task):
 def baseline(root, policy, task):
     if not needs_baseline(policy, task):
         raise ValueError("无需基准或已锁定优化前基准")
+    if task["rules"] != fingerprint(policy):
+        raise ValueError("裁判或策略版本已变化")
     if task["before"] != snapshot.capture(root):
         raise ValueError("工作树已变化，不能重建基准")
     result = run(root, policy["benchmark"])
@@ -74,17 +75,70 @@ def baseline(root, policy, task):
     task["benchmark"] = result
 
 
-def decision(task):
-    if task.get("result") == "REVIEW":
-        payload = json.dumps(task, ensure_ascii=False, sort_keys=True).encode()
-        return "确认保留 " + sha256(payload).hexdigest()[:16]
+def pending(task, tested, reviews):
+    # Bind file-specific exceptions to their inputs. Global findings need the full snapshot.
+    result = {}
+    snapshot_id = None
+    for message in reviews:
+        paths = getattr(message, "paths", ())
+        if not paths and snapshot_id is None:
+            snapshot_id = sha256(json.dumps(tested, sort_keys=True).encode()).hexdigest()
+        evidence = {p: tested["files"].get(p) for p in paths} if paths else snapshot_id
+        payload = json.dumps([task["nonce"], message, evidence], sort_keys=True).encode()
+        result[sha256(payload).hexdigest()[:16]] = str(message)
+    accepted = task.get("accepted", {})
+    task["accepted"] = {key: accepted[key] for key in result if key in accepted}
+    return {key: msg for key, msg in result.items() if key not in accepted}
 
 
-def confirm(task, prompt):
-    if prompt and prompt == decision(task):
-        task.update(approved=prompt, result="PASS")
-        return True
-    return False
+def confirm(root, policy, task, prompt):
+    if not task["session"] or task["result"] != "REVIEW":
+        return False
+    match = re.fullmatch(r"确认保留 ([a-f0-9]{16}(?:,[a-f0-9]{16})*) (\S.*)", prompt.strip())
+    if not match:
+        return False
+    keys = set(match[1].split(","))
+    if (not keys <= task["review"].keys() or task["rules"] != fingerprint(policy)
+            or task["tested"] != snapshot.capture(root)):
+        return False
+    for key in keys:
+        task["accepted"][key] = {"reason": match[2], "finding": task["review"].pop(key)}
+    if not task["review"]:
+        task["result"] = "PENDING"
+    return True
+
+
+def design_only(before, tested):
+    return ("DESIGN.md" in tested["files"] and
+            snapshot.changed(before["files"], tested["files"]) == {"DESIGN.md"} and
+            snapshot.changed(before["modes"], tested["modes"]) <= {"DESIGN.md"})
+
+
+def plan(policy, task, tested):
+    if task["readonly"]:
+        return {}
+    commands = {}
+    if "0-optimize" in task["skills"] and policy.get("benchmark"):
+        commands["benchmark"] = policy["benchmark"]
+    if "me-ui" in task["skills"] and not design_only(task["before"], tested):
+        if not policy.get("browser"):
+            raise ValueError("缺少 browser 验收入口")
+        commands["browser"] = policy["browser"]
+    commands["verify"] = policy["verify"]
+    return commands
+
+
+def verify_runs(policy, task):
+    commands = plan(policy, task, task["tested"])
+    runs = task.get("runs", {})
+    if "runs" not in task or set(commands) != set(runs):
+        raise ValueError("验收执行清单与必验计划不一致")
+    if "benchmark" in commands:
+        commands["baseline"] = commands["benchmark"]
+        runs = {**runs, "baseline": task.get("benchmark", {})}
+    for name, expected in commands.items():
+        if runs[name].get("argv") != expected or runs[name].get("exit") != 0:
+            raise ValueError(f"{name} 验收命令或退出码不符合计划")
 
 
 def artifacts(root, policy):
@@ -98,7 +152,7 @@ def artifacts(root, policy):
     return result
 
 
-def check(root, policy, task):
+def check(root, policy, task, *, scan_only=False):
     if "before" not in task:
         raise ValueError("未建立基线，请先核对登记失败的原因")
     before = task["before"]
@@ -111,10 +165,8 @@ def check(root, policy, task):
     if task["rules"] != fingerprint(policy):
         raise ValueError("裁判或策略版本已变化")
     files = list(tested["files"])
-    changed = {name for name in before["files"].keys() | tested["files"].keys()
-               if before["files"].get(name) != tested["files"].get(name)}
-    design_only = changed == {"DESIGN.md"} and "DESIGN.md" in files
-    fail, review = checks.check(root, files, skills - {"me-ui"} if design_only else skills, [])
+    fail, review = checks.check(root, files, skills - {"me-ui"} if design_only(before, tested) else skills, [])
+    fail.extend(snapshot.scope_errors(before, tested, task["write_scope"]))
     if not task["readonly"]:
         fail.extend(checks.facts(root, tested["files"], policy))
         if tested["untracked"] != before["untracked"]:
@@ -127,43 +179,45 @@ def check(root, policy, task):
                 if name in before["files"] and before["files"][name] != tested["files"].get(name):
                     review.append(f"验收入口有变化 {name}")
     if skills & {"me-docs", "0-optimize"}:
+        docs_only = "0-optimize" not in skills
+        after = task["after"] = optimize.scan(root, files, docs_only=docs_only)
         if "options" not in task:
-            review.append("文档检查登记晚于现场变化，无法比对原参数")
+            review.append("文档检查登记晚于现场变化，无法比对原参数与文档基线")
         else:
             review.extend(checks.stale_options(root, files, task["options"]))
-    runs = {}
-    if "0-review" in skills:
-        fail.extend(review_gaps(task))
-    if "0-optimize" in skills:
-        after = optimize.scan(root, files)
-        task["after"] = after
-        errors, concerns = optimize.compare(task["metrics"], after)
+        errors, concerns = optimize.compare(task.get("metrics", after), after, docs_only=docs_only)
         fail.extend(errors)
         review.extend(concerns)
-        if policy.get("benchmark") and not task["readonly"]:
-            if needs_baseline(policy, task):
-                fail.append("缺少优化前的实跑基准")
-            else:
-                runs["benchmark"] = run(root, policy["benchmark"])
-        elif not task["readonly"]:
+    if "0-review" in skills:
+        fail.extend(review_gaps(task))
+    if "0-optimize" in skills and not task["readonly"]:
+        if needs_baseline(policy, task):
+            fail.append("缺少优化前的实跑基准")
+        elif not policy.get("benchmark"):
             review.append("缺少可比性能基准")
     if "me-ui" in skills and "DESIGN.md" in files:
         checks.design(root, fail, review)
-    if not task["readonly"]:
-        if "me-ui" in skills and not design_only:
-            if not policy.get("browser"):
-                fail.append("缺少 browser 验收入口")
-            else:
-                runs["browser"] = run(root, policy["browser"])
-        runs["verify"] = run(root, policy["verify"])
+    try:
+        commands = plan(policy, task, tested)
+    except ValueError as error:
+        fail.append(str(error))
+        commands = {}
+    if tested != snapshot.capture(root) or task["rules"] != fingerprint(policy):
+        fail.append("扫描期间版本或裁判发生变化")
+    findings = pending(task, tested, review)
+    task.update(tested=tested, runs={}, fail=fail, review=findings,
+                result="FAIL" if fail else "REVIEW" if findings else "READY")
+    if scan_only or task["result"] != "READY":
+        return
+
+    runs = {name: run(root, argv) for name, argv in commands.items()}
     packages = artifacts(root, policy) if not task["readonly"] else {}
     if packages:
         errors, concerns = checks.check(root, [], set(), list(map(Path, packages)))
         fail.extend(errors)
-        review.extend(concerns)
+        fail.extend(concerns)
     fail.extend(f"{name} 退出码 {log['exit']}" for name, log in runs.items() if log["exit"])
     if (tested != snapshot.capture(root) or (packages and packages != artifacts(root, policy))
             or task["rules"] != fingerprint(policy)):
         fail.append("检查期间版本、产物或裁判发生变化")
-    task.update(tested=tested, packages=packages, runs=runs, fail=fail, review=review,
-                result="FAIL" if fail else "REVIEW" if review else "PASS")
+    task.update(packages=packages, runs=runs, result="FAIL" if fail else "PASS")
