@@ -1,0 +1,172 @@
+"""Read-only snapshots of the Git worktree and the exact index used by Git hooks."""
+
+import hashlib
+import os
+from pathlib import Path
+import stat
+import subprocess
+
+
+def _git(cwd, *args, missing_ok=False):
+    result = subprocess.run(
+        ["git", "--no-optional-locks", "-c", "core.fsmonitor=false", *args],
+        cwd=cwd, capture_output=True,
+    )
+    if missing_ok and result.returncode == 1:
+        return b""
+    if result.returncode:
+        raise ValueError(f"git {args[0]} 失败：{result.stderr.decode('utf-8', 'replace').strip()}")
+    return result.stdout
+
+
+def root(cwd: Path) -> Path:
+    return Path(os.fsdecode(_git(cwd, "rev-parse", "--show-toplevel").rstrip(b"\r\n"))).resolve(strict=True)
+
+
+def _entries(data, *, index):
+    result = {}
+    for record in data.split(b"\0"):
+        if not record:
+            continue
+        info, path = record.split(b"\t", 1)
+        mode, second, third = info.decode("ascii").split()
+        if index and third != "0":
+            raise ValueError(f"索引存在未解决冲突：{os.fsdecode(path)}")
+        result[os.fsdecode(path)] = (mode, second if index else third)
+    return result
+
+
+def _private(name):
+    path = Path(name.casefold())
+    base = path.name
+    return bool(set(path.parts) & {".ssh", ".gnupg", ".aws", ".azure", ".kube", "secrets"}) or (
+        path.suffix in {".key", ".pem", ".pfx", ".p12"}
+        or base.startswith(("id_rsa", "id_ed25519", "credentials.", "secrets."))
+        or base in {"private.md", "ssh.md", ".env"}
+    ) or (
+        base.startswith(".env.") and base not in {".env.example", ".env.sample", ".env.template"}
+    )
+
+
+def _metadata(folder, name):
+    path = folder
+    for part in Path(name).parts:
+        path /= part
+        try:
+            info = path.lstat()
+        except (FileNotFoundError, NotADirectoryError):
+            return None
+        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            raise ValueError(f"不能沿链接验收：{name}")
+    return info
+
+
+def _changed(left, right):
+    return {name for name in left.keys() | right.keys() if left.get(name) != right.get(name)}
+
+
+def _git_hash(data, length):
+    digest = hashlib.sha1() if length == 40 else hashlib.sha256()
+    digest.update(f"blob {len(data)}\0".encode())
+    digest.update(data)
+    return digest.hexdigest()
+
+
+def capture(root: Path) -> dict:
+    branch = _git(root, "branch", "--show-current").decode().strip()
+    head = _git(root, "rev-parse", "--verify", "--quiet", "--end-of-options", "HEAD", missing_ok=True).decode().strip()
+    tree = _entries(_git(root, "ls-tree", "-rz", head), index=False) if head else {}
+    raw = _git(root, "ls-files", "--stage", "-z")
+    entries = _entries(raw, index=True)
+    modes, files, untracked = {}, {}, {}
+    staged = _changed(entries, tree)
+    unstaged = set()
+    excluded = {name for name in tree.keys() | entries.keys() if _private(name)}
+    # A cached deletion can leave an ignored copy on disk. Tests would still see it.
+    for name in tree.keys() - entries.keys() - excluded:
+        if _metadata(root, name) is not None:
+            unstaged.add(name)
+    check_eol = []
+    for name, (mode, oid) in entries.items():
+        if name in excluded:
+            continue
+        if mode not in {"100644", "100755"}:
+            raise ValueError(f"需要单独核验链接或子模块：{name}")
+        info = _metadata(root, name)
+        if info is None:
+            unstaged.add(name)
+            continue
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError(f"无法核验非普通文件：{name}")
+        modes[name] = info.st_mode
+        data = (root / name).read_bytes()
+        files[name] = hashlib.sha256(data).hexdigest()
+        if os.name != "nt" and bool(info.st_mode & stat.S_IXUSR) != (mode == "100755"):
+            unstaged.add(name)
+        if _git_hash(data, len(oid)) != oid:
+            if b"\r\n" in data and _git_hash(data.replace(b"\r\n", b"\n"), len(oid)) == oid:
+                check_eol.append(name)
+            else:
+                unstaged.add(name)
+
+    # Confirm text normalization with Git only for eligible, explicitly filtered paths.
+    while check_eol:
+        batch = []
+        length = 0
+        while check_eol and length < 15000:
+            name = check_eol.pop()
+            batch.append(name)
+            length += len(name) + 3
+        attributes = _git(root, "check-attr", "-z", "filter", "--", *batch).split(b"\0")
+        if any(value not in {b"unspecified", b"unset"} for value in attributes[2::3]):
+            raise ValueError("换行归一化涉及自定义 Git 过滤器，需单独核验")
+        hashes = _git(root, "hash-object", "--", *batch).decode().splitlines()
+        for name, actual in zip(batch, hashes, strict=True):
+            if actual != entries[name][1]:
+                unstaged.add(name)
+
+    for value in _git(root, "ls-files", "--others", "--exclude-standard", "-z").split(b"\0"):
+        if not value:
+            continue
+        name = os.fsdecode(value)
+        if _private(name):
+            continue
+        info = _metadata(root, name)
+        if info is not None:
+            untracked[name] = [info.st_mode, info.st_size, info.st_mtime_ns, info.st_ino]
+    return {
+        "head": head, "branch": branch, "index": hashlib.sha256(raw).hexdigest(),
+        "files": files, "modes": modes, "untracked": untracked, "excluded": sorted(excluded),
+        "dirty": sorted(staged | unstaged), "staged": sorted(staged), "unstaged": sorted(unstaged),
+    }
+
+
+def commit_errors(before: dict, tested: dict) -> list[str]:
+    errors = []
+    staged = set(tested["staged"])
+    if not tested["branch"] or any(before[k] != tested[k] for k in ("branch", "head")):
+        errors.append("分支或 HEAD 已变更，或当前未在分支上")
+    if not staged:
+        errors.append("没有待提交的改动")
+    old = set(before["dirty"]) | before["untracked"].keys()
+    work = _changed(before["files"], tested["files"]) | _changed(before["modes"], tested["modes"])
+    loose = _changed(before["untracked"], tested["untracked"])
+    for message, names in (
+        ("原有暂存状态丢失", set(before["staged"]) - staged),
+        ("待提交范围含已有改动", staged & old),
+        ("待提交范围含私有资料", staged & set(tested["excluded"])),
+        ("索引与验收工作区不一致", staged & (set(tested["unstaged"]) | tested["untracked"].keys())),
+        ("本次改动未暂存或原有文件状态变化", (work | loose) - staged),
+    ):
+        if names:
+            errors.append(f"{message}：{'、'.join(sorted(names))}")
+    return errors
+
+
+def is_committed(root: Path, tested: dict, current: dict) -> bool:
+    if not tested["staged"] or current["staged"] or not current["head"]:
+        return False
+    if any(tested[k] != current[k] for k in ("branch", "index", "files", "modes", "unstaged", "untracked")):
+        return False
+    lineage = _git(root, "rev-list", "--parents", "-n", "1", current["head"]).decode().split()
+    return lineage == [current["head"], *tested["head"].split()]

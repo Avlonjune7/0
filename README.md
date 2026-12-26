@@ -26,6 +26,12 @@
 - **显式工作流**（Codex `$技能名`，Antigravity `/技能名`）：[`$0-optimize`](skills/0-optimize/SKILL.md)（结构、性能与可靠性优化）、[`$0-review`](skills/0-review/SKILL.md)（独立只读评审）、[`$0-learn`](skills/0-learn/SKILL.md)（会话复盘与沉淀）。
 - **按需专项技能**：[`me-docs`](skills/me-docs/SKILL.md)（建档、交接、规格与文档同步）、[`me-ui`](skills/me-ui/SKILL.md)（界面、UX、`DESIGN.md`、`shadcn/ui` 与 `ui-sdk`）、[`me-tools`](skills/me-tools/SKILL.md)（Windows 本机与 WSL2 验收、Git、构建打包、资源测量与 Debian 私有服务部署）。
 
+## 代码裁判与交付门禁
+
+六个受管技能共用[交付门禁](skills/me-tools/references/delivery.md)。例如全仓优化即使测试全绿，跨模块重复实现或重复文档还在，裁判也会列出位置并要求处理。只有 PASS 能放行已验快照，FAIL 需要修复，REVIEW 需要处理候选或由用户确认保留。
+
+**需要按项目启用**。Git 钩子拦截未验提交，Codex 和 Antigravity 钩子负责自动登记和收尾复查。分发不改客户端设置，也不会自动接管其他仓库。未接入时保留原工作流，不能宣称门禁已生效。
+
 ## 安装与维护
 
 <details>
@@ -51,7 +57,7 @@ $revision = git rev-parse --verify HEAD
 if ($LASTEXITCODE -eq 0) { python -B scripts/deploy.py --revision "$revision" --check --verbose }
 ```
 
-- [总验收](scripts/verify.py) 包含 Ruff 无缓存静态检查、全模块单测和[技能审计](scripts/audit_skills.py)。[组件规则测试](skills/me-ui/references/components.md#tsx-检查示例) 需要 PATH 中可用的 `ast-grep`。本机 `dev` 由 `D:\code\envs` 独立维护。
+- [总验收](scripts/verify.py) 包含 Ruff 无缓存静态检查、全模块单测和[技能审计](scripts/audit_skills.py)。[组件规则测试](skills/me-ui/references/components.md#tsx-检查示例)和设计规范门禁测试需要 PATH 中可用的 `ast-grep` 和 `designmd`。本机 `dev` 由 `D:\code\envs` 独立维护。
 - [分发脚本](scripts/deploy.py) 的 `--check` 仅预览（0 一致，1 待同步、冲突或错误）。核对差异无冲突且获准后，沿用同一完整哈希和范围去掉 `--check`。脚本先在临时检出目录运行该提交的总验收，通过后复查目标、写入并自动回读。只在本次命令内复用提交快照。遇到失败先看实际差异，已写入的内容不会自动回滚。
 - 分发只管[清单](scripts/skill_catalog.py)内技能与已启用的[全局约定](global/AGENTS.md) / Codex 角色（[Explorer](agents/explorer.toml)、[Worker](agents/worker.toml)、[Reviewer](agents/reviewer.toml)），不删个人技能，不接管客户端设置。完整参数见 `python -B scripts/deploy.py --help`。
 - 需要核对多端技能结构、策略与链接时，运行 `python -B scripts/audit_skills.py --skills-root A --skills-root B`，用实际技能目录替换 A、B，可继续追加。各端分别核对映射，共用的物理目录只审一次。目录一致性与技能审计均不能证明客户端已加载新版本。

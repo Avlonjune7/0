@@ -5,6 +5,8 @@ description: 界面定调、交互流程设计与可用性走查、页面或组�
 
 # me-ui
 
+已接入[交付门禁](../me-tools/references/delivery.md)时，核对实际组件和浏览器验收入口。
+
 ## 默认选型
 
 | 场景 | 默认方案 | 约束与例外 |

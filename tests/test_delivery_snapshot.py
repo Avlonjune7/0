@@ -1,0 +1,146 @@
+import json
+from pathlib import Path
+import runpy
+import subprocess
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+
+mod = runpy.run_path(Path(__file__).resolve().parents[1] / "skills/me-tools/scripts/delivery/snapshot.py")
+root, capture, errors, committed = (mod[k] for k in ("root", "capture", "commit_errors", "is_committed"))
+
+
+class SnapshotTest(unittest.TestCase):
+    def git(self, *args):
+        return subprocess.check_output(["git", *args], cwd=self.repo, stderr=subprocess.PIPE)
+
+    def write(self, name, content="work"):
+        (self.repo / name).write_bytes(content.encode())
+
+    def setUp(self):
+        self.repo = Path(self.enterContext(TemporaryDirectory())).resolve()
+        self.git("init", "-b", "task")
+        self.git("config", "user.name", "Fixture")
+        self.git("config", "user.email", "fixture@example.invalid")
+        self.git("config", "core.autocrlf", "false")
+        self.git("config", "commit.gpgsign", "false")
+        self.git("config", "core.hooksPath", ".empty-hooks")
+
+    def baseline(self):
+        self.write("a", "old")
+        self.write("b", "old")
+        self.git("add", "a", "b")
+        self.git("commit", "-m", "base")
+        return capture(self.repo)
+
+    def test_unborn_head_and_single_commit_only(self):
+        (self.repo / "sub").mkdir()
+        self.assertEqual(root(self.repo / "sub"), self.repo)
+        before = capture(self.repo)
+        self.assertEqual(before["head"], "")
+        self.assertEqual(before["branch"], "task")
+        self.assertTrue(errors(before, before))
+        self.write("说明 文档.md")
+        self.git("add", ".")
+        tested = json.loads(json.dumps(capture(self.repo)))
+        self.assertFalse(errors(before, tested))
+        self.git("commit", "-m", "first")
+        self.assertTrue(committed(self.repo, tested, capture(self.repo)))
+        self.git("commit", "--allow-empty", "-m", "second")
+        self.assertFalse(committed(self.repo, tested, capture(self.repo)))
+
+    def test_stale_worktree_untracked_and_unrelated_original_edits(self):
+        self.baseline()
+        self.write("a", "user work")
+        self.write("notes.txt", "personal")
+        self.write("ssh.md", "personal")
+        before = capture(self.repo)
+        self.assertEqual(before["dirty"], ["a"])
+        self.assertEqual(list(before["untracked"]), ["notes.txt"])
+        self.write("b")
+        self.git("add", "b")
+        tested = capture(self.repo)
+        self.assertFalse(errors(before, tested))
+        self.write("forgotten.py")
+        self.assertTrue(errors(before, capture(self.repo)))
+        (self.repo / "forgotten.py").unlink()
+        self.write("b", "more")
+        self.assertTrue(errors(before, capture(self.repo)))
+        self.write("b")
+        self.git("commit", "-m", "fix")
+        self.assertTrue(committed(self.repo, tested, capture(self.repo)))
+        self.write("a", "changed")
+        self.assertFalse(committed(self.repo, tested, capture(self.repo)))
+
+    def test_preexisting_staging_preserved_and_not_included(self):
+        self.baseline()
+        self.write("a", "user work")
+        self.git("add", "a")
+        before = capture(self.repo)
+        self.write("b")
+        self.git("add", "b")
+        self.assertTrue(errors(before, capture(self.repo)))
+        self.git("restore", "--staged", "a")
+        self.assertTrue(errors(before, capture(self.repo)))
+        self.git("restore", "a")
+        self.assertTrue(errors(before, capture(self.repo)))
+
+    def test_private_tracked_names_and_untracked_contents_are_not_read(self):
+        before = self.baseline()
+        self.write("PrIvAtE.md")
+        self.write(".env.local")
+        self.write("untracked")
+        self.git("add", "-f", "PrIvAtE.md", ".env.local")
+        original = Path.read_bytes
+
+        def guard(path):
+            self.assertIn(path.name, ("a", "b"))
+            return original(path)
+
+        with patch.object(Path, "read_bytes", guard):
+            tested = capture(self.repo)
+        self.assertEqual(tested["excluded"], [".env.local", "PrIvAtE.md"])
+        self.assertTrue(errors(before, tested))
+
+    def test_deleted_file_and_changed_branch(self):
+        before = self.baseline()
+        self.git("rm", "a")
+        tested = capture(self.repo)
+        self.assertFalse(errors(before, tested))
+        self.git("branch", "-m", "renamed")
+        self.assertTrue(errors(before, capture(self.repo)))
+
+    def test_ignored_copy_of_deleted_file_is_still_visible_to_tests(self):
+        self.write(".gitignore", "/a\n")
+        self.write("a")
+        self.git("add", "-f", ".gitignore", "a")
+        self.git("commit", "-m", "base")
+        before = capture(self.repo)
+        self.git("rm", "--cached", "a")
+        tested = capture(self.repo)
+        self.assertNotIn("a", tested["untracked"])
+        self.assertTrue(errors(before, tested))
+
+    def test_text_normalization_respects_attributes(self):
+        self.write(".gitattributes", "*.py text eol=lf\n*.dat -text\n")
+        self.write("code.py", "line\r\n")
+        self.write("raw.dat", "line\n")
+        self.git("add", ".")
+        self.assertFalse(capture(self.repo)["unstaged"])
+        self.write("raw.dat", "line\r\n")
+        self.assertEqual(capture(self.repo)["unstaged"], ["raw.dat"])
+
+    def test_linked_parent_never_followed(self):
+        self.baseline()
+        nested = self.repo / "src"
+        nested.mkdir()
+        self.write("src/code.py")
+        self.git("add", ".")
+        nested.rename(self.repo / "real")
+        try:
+            nested.symlink_to(self.repo / "real", target_is_directory=True)
+        except OSError:
+            self.skipTest("requires symlinks")
+        with self.assertRaises(ValueError):
+            capture(self.repo)

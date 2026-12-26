@@ -6,6 +6,8 @@ disable-model-invocation: true
 
 # 0-learn
 
+已接入[交付门禁](../me-tools/references/delivery.md)时，获批写入另开实施任务。
+
 只读复盘当前会话或指定范围。记录不足才查当前会话转录，不扫描未授权项目。历史授权只作证据。已拒绝的建议不再提。只要报告或无实质改进时，到报告为止。
 
 ## 从结果追溯原因
