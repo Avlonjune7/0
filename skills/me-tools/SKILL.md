@@ -1,6 +1,6 @@
 ---
 name: me-tools
-description: Windows 验收入口不明、隔离或旧结果复用判断，WSL2、Git 接入、构建与 CLI 排障、打包测量、GitHub Releases、Debian 私有服务安装与更新。项目有命令的日常验收直接执行。普通推送跳过，通过 Releases 更新的项目仅推分支也适用。
+description: Windows 本机验收入口不明或不足、设计隔离方案、判断覆盖或旧结果复用，WSL2、Git 接入、环境排障、构建打包、系统或进程资源测量及专项测量工具、GitHub Releases、Debian 私有服务安装与更新。现成验收、隔离测试和常规基准命令能满足需求时直接执行。普通推送跳过，通过 Releases 更新的项目仅推分支也适用。
 ---
 
 # me-tools

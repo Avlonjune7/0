@@ -1,7 +1,7 @@
 interface:
   display_name: "0-optimize 结构、性能与可靠性优化"
-  short_description: "定位瓶颈、冗余状态和易错路径，用前后对照验证收益"
-  default_prompt: "使用 $0-optimize 优化当前项目，实施低风险改进并复测，重大取舍先确认。"
+  short_description: "逐模块排查全仓业务源码和配套文档，核对覆盖与实际收益"
+  default_prompt: "使用 $0-optimize 优化当前仓库，实施低风险改进并复测，重大取舍先确认。"
 
 policy:
   allow_implicit_invocation: false
