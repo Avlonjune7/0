@@ -94,6 +94,10 @@ def install(root, directory, args):
         raise
 
 
+REVIEW_HINT = ("逐项核实，能修就修。由 AI 自主决定工程保留项，用 keep 从标准输入记录，"
+               "每行「编号[,编号] 具体依据」。仅重大取舍或缺授权才问用户。处理后重跑 check。")
+
+
 def summary(task, policy):
     result = {k: task[k] for k in ("skills", "readonly", "no_commit", "write_scope", "result",
                                    "runs", "fail", "review", "benchmark") if k in task}
@@ -109,6 +113,8 @@ def summary(task, policy):
             result["commands"]["extra"] = policy["extra"]
     if task.get("accepted"):
         result["accepted"] = sorted(task["accepted"])
+    if task.get("result") == "REVIEW":
+        result.update(next="keep", instruction=REVIEW_HINT)
     if task.get("registered") and task["result"] in {"PENDING", "READY"}:
         result["next"] = "baseline" if evaluation.needs_baseline(policy, task) else "check"
     return result
@@ -120,6 +126,12 @@ def guidance(task, policy):
     if task["readonly"] and task["result"] == "PASS":
         return (f"门禁已登记 {task['skills']}。只读静态检查 PASS，收尾自动复查，无需重跑。"
                 f"仍需核对实际内容。{' '.join(task.get('notices', []))}")
+    # Some client shells do not export a conversation ID. Only the owning hook
+    # receives this task-specific suffix, never the public status/task ID.
+    if task.get("session"):
+        flags += f"遇 REVIEW 自主复核，保留项用 keep --context {task['nonce'][12:]} 记录依据。"
+    if task["result"] == "REVIEW":
+        return f"门禁 REVIEW，运行 {entry} status 查看待处理项。{flags}{REVIEW_HINT}"
     if not task["readonly"]:
         if evaluation.needs_baseline(policy, task):
             flags += "改动前先运行 baseline。"
@@ -189,10 +201,15 @@ def native(data):
         if task["readonly"] and action == "edit":
             return "当前任务只读，禁止写入"
         if approval:
-            if not evaluation.confirm(root, policy, task, prompt):
-                return "确认未生效，请核对本次候选编号、理由和现场。"
+            if not owner:
+                return ""
+            try:
+                reasons = evaluation.decisions([prompt.removeprefix("确认保留 ")])
+                evaluation.keep(root, policy, task, reasons, source="user")
+            except ValueError as error:
+                return f"确认未生效：{error}"
             save(path, task)
-            return "已记录指定例外，处理剩余候选后重新运行 check。"
+            return "已记录指定决定。自主处理剩余项后重新运行 check。"
         if action == "reviewer" and "0-review" in task["skills"] and "before" in task:
             gate.reviewed(task, data["agent_id"], data["last_assistant_message"])
             save(path, task)
@@ -229,6 +246,8 @@ def main():
         begin.add_argument("--" + name, type=command, help="自动任务补充缺少的验收命令")
     sub.add_parser("auto-commit", help="Git 全局钩子，仅复查活动任务").add_argument("git_args", nargs=argparse.REMAINDER)
     sub.add_parser("scan", help="只做预检，不执行项目必验、不放行")
+    keep = sub.add_parser("keep", help="从标准输入逐行记录 REVIEW 保留项，每行：编号[,编号] 具体依据")
+    keep.add_argument("--context", help="原会话登记提示中的任务标识，仅用于未提供会话环境变量的客户端")
     check = sub.add_parser("check", help="核对现场并执行必验")
     check.add_argument("--fresh", action="store_true", help="忽略上次的命令记录，重新执行本次必验")
     for name in ("hook", "disable", "commit", "baseline", "status", "finish", "cancel"):
@@ -270,6 +289,10 @@ def main():
         if not path.exists() and not (directory / "busy").exists():
             return 0
         action = "commit"
+    if action == "keep":
+        if sys.stdin.isatty():
+            raise ValueError("请通过标准输入提供保留项，每行：编号[,编号] 具体依据")
+        reasons = evaluation.decisions(sys.stdin.buffer.read().decode("utf-8-sig").splitlines())
     with exclusive(directory):
         policy = load(directory / "policy.json")
         task = load(path)
@@ -293,6 +316,19 @@ def main():
                 save(path, task)
         elif not task:
             raise ValueError("缺少任务基线")
+        elif action == "keep":
+            if not task.get("skills"):
+                raise ValueError("仅已登记的技能任务可自主复核")
+            if task.get("session"):
+                owner = os.getenv("CODEX_THREAD_ID") or os.getenv("AGY_CONVERSATION_ID")
+                if ((owner and owner != task["session"]) or (not owner and not args.context)
+                        or (args.context is not None and args.context != task["nonce"][12:])):
+                    raise ValueError("请在原会话运行 keep，缺少会话标识时使用登记提示中的 --context")
+            evaluation.keep(root, policy, task, reasons, source="agent")
+            save(path, task)
+            print(dump({"recorded": len(reasons), "remaining": len(task["review"]),
+                        "result": task["result"], "next": "keep" if task["review"] else "check"}))
+            return 2 if task["review"] else 0
         elif action in {"baseline", "check", "scan"}:
             if not task.get("registered"):
                 raise ValueError("登记未完成，核对现场后重新登记")

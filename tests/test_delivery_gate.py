@@ -374,6 +374,81 @@ class DeliveryGateTest(unittest.TestCase):
         self.cli("begin", "0-optimize", code=1)
         self.cli("check", code=1)
 
+    def test_agent_review_is_atomic_scoped_and_requires_a_fresh_verdict(self):
+        self.hook("UserPromptSubmit", prompt="$me-docs")
+        for suffix in ("one", "two"):
+            text = ("请先核实安装包的版本，然后备份已有的数据文件。" if suffix == "one"
+                    else "请把旧机器上的配置与元数据备份到安全位置，然后重启。")
+            for copy in ("a", "b"):
+                self.write(f"{suffix}-{copy}.md", text)
+        self.git("add", ".")
+        issues = json.loads(self.cli("check", code=2))["review"]
+        first, second = issues
+        batch = f"{first},{second} 两组手册均须随对应安装包离线交付"
+        self.env["CODEX_THREAD_ID"] = "other"
+        self.cli("keep", data=batch, code=1)
+        self.env["CODEX_THREAD_ID"] = "test"
+        for invalid in ("", "* 全部保留", first, f"{first} 有依据\n{second}  ",
+                        f"{first} 有依据\n{first} 重复", f"{first},0000000000000000 过期"):
+            self.cli("keep", data=invalid, code=1)
+        self.assertEqual(json.loads(self.cli("status", code=2).splitlines()[-1])["review"], issues)
+        result = json.loads(self.cli("keep", data=f"{first} 需要离线说明", code=2))
+        self.assertEqual((result["result"], result["remaining"]), ("REVIEW", 1))
+        self.assertEqual(self.hook("Stop")["decision"], "block")
+        self.write("engine.py", "LIMIT = 3")
+        self.cli("keep", data=f"{second} 需独立使用", code=1)
+        self.git("add", ".")
+        result = json.loads(self.cli("check", code=2))
+        self.assertEqual(list(result["review"]), [second])
+        self.assertEqual(result["accepted"], [first])
+        result = json.loads(self.cli("keep", data=f"{second} 需独立使用"))
+        self.assertEqual(result["result"], "PENDING")
+        self.cli("auto-commit", code=1)
+        self.assertEqual(self.hook("Stop")["decision"], "block")
+        self.assertEqual(json.loads(self.cli("check"))["runs"]["verify"]["exit"], 0)
+        self.assertEqual(self.hook("Stop"), {})
+
+    def test_agent_keep_uses_original_hook_context_and_cannot_waive_failure(self):
+        self.env.pop("CODEX_THREAD_ID", None)
+        self.env.pop("AGY_CONVERSATION_ID", None)
+        hint = self.hook("UserPromptSubmit", prompt="$0-optimize")["hookSpecificOutput"]["additionalContext"]
+        context = hint.split("--context ")[1].split()[0]
+        self.write("README.md", "[bad](missing.md)")
+        failed = json.loads(self.cli("check", code=1))
+        self.assertTrue(failed["fail"])
+        key, = failed["review"]
+        self.cli("keep", "--context", context, data=f"{key} 只优化结构", code=1)
+        self.write("README.md", "# Example")
+        key, = json.loads(self.cli("check", code=2))["review"]
+        self.cli("keep", data=f"{key} 只优化结构", code=1)
+        self.cli("keep", "--context", "wrong", data=f"{key} 只优化结构", code=1)
+        self.cli("keep", "--context", context, data=f"{key} 只优化结构")
+        self.cli("check")
+        self.assertEqual(self.hook("Stop"), {})
+
+    def test_combined_skills_record_shared_reasons_from_agy(self):
+        self.env.pop("CODEX_THREAD_ID", None)
+        self.env["AGY_CONVERSATION_ID"] = "example"
+        self.cli("hook", data=json.dumps(dict(hookEventName="PreInvocation", conversationId="example",
+                                              cwd=str(self.root), lastUserInput="/me-tools /me-docs")))
+        for name in ("one.md", "two.md", "three.md"):
+            self.write(name, "请先核实安装包的版本，然后备份已有的数据文件。")
+        self.git("add", ".")
+        result = json.loads(self.cli("check", code=2))
+        self.assertEqual(set(result["skills"]), {"me-tools", "me-docs"})
+        self.assertGreaterEqual(len(result["review"]), 2)
+        reason = "每个安装包单独分发，离线时不能跨包引用"
+        group = ",".join(result["review"])
+        decision = json.loads(self.cli("keep", data=f"{group} {reason}"))
+        self.assertEqual(decision["recorded"], len(result["review"]))
+        self.assertEqual(decision["remaining"], 0)
+        path = Path(self.cli("status", code=1).splitlines()[0])
+        records = json.loads(path.read_text(encoding="utf-8"))["accepted"]
+        self.assertEqual(set(records), set(result["review"]))
+        for key, record in records.items():
+            self.assertEqual(record, {"source": "agent", "reason": reason, "finding": result["review"][key]})
+        self.cli("check")
+
     def test_rejected_scope_cannot_leave_previous_pass_active(self):
         self.enable()
         self.cli("begin", "me-tools")

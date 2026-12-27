@@ -94,25 +94,43 @@ def pending(task, tested, reviews):
         payload = json.dumps([task["nonce"], message, evidence], sort_keys=True).encode()
         result[sha256(payload).hexdigest()[:16]] = str(message)
     accepted = task.get("accepted", {})
-    task["accepted"] = {key: accepted[key] for key in result if key in accepted}
-    return {key: msg for key, msg in result.items() if key not in accepted}
+    task["accepted"] = {
+        key: record for key, record in accepted.items()
+        if key in result and record.get("finding") == result[key] and record.get("reason", "").strip()
+    }
+    return {key: msg for key, msg in result.items() if key not in task["accepted"]}
 
 
-def confirm(root, policy, task, prompt):
-    if not task["session"] or task["result"] != "REVIEW":
-        return False
-    match = re.fullmatch(r"确认保留 ([a-f0-9]{16}(?:,[a-f0-9]{16})*) (\S.*)", prompt.strip())
-    if not match:
-        return False
-    keys = set(match[1].split(","))
-    if (not keys <= task["review"].keys() or task["rules"] != fingerprint(policy)
-            or task["tested"] != snapshot.capture(root)):
-        return False
-    for key in keys:
-        task["accepted"][key] = {"reason": match[2], "finding": task["review"].pop(key)}
+def decisions(lines):
+    """Parse explicit findings only. Never infer a blanket decision from a prompt."""
+    reasons = {}
+    for number, line in enumerate(lines, 1):
+        if not line.strip():
+            continue
+        parts = line.split(maxsplit=1)
+        if len(parts) != 2 or not parts[1].strip():
+            raise ValueError(f"第 {number} 行需要编号和保留依据")
+        for key in parts[0].split(","):
+            if not re.fullmatch("[a-f0-9]{16}", key) or key in reasons:
+                raise ValueError(f"第 {number} 行编号无效或重复")
+            reasons[key] = parts[1].strip()
+    if not reasons:
+        raise ValueError("没有提供保留决定")
+    return reasons
+
+
+def keep(root, policy, task, reasons, *, source):
+    """Accept a complete batch atomically, without granting delivery."""
+    if not task.get("registered") or task.get("result") != "REVIEW" or task.get("fail") != []:
+        raise ValueError("只能处理已登记任务的 REVIEW，不能豁免 FAIL")
+    if not reasons or not reasons.keys() <= task["review"].keys():
+        raise ValueError("有未知、已处理或过期编号，整批未记录")
+    if task["rules"] != fingerprint(policy) or task["tested"] != snapshot.capture(root):
+        raise ValueError("裁判、策略或现场已变化，请重新检查")
+    for key, reason in reasons.items():
+        task["accepted"][key] = {"reason": reason, "finding": task["review"].pop(key), "source": source}
     if not task["review"]:
         task["result"] = "PENDING"
-    return True
 
 
 def design_only(before, tested):
@@ -141,7 +159,7 @@ def plan(policy, task, tested):
 
 def receipt(task, tested, packages, runs):
     # Only command evidence is reusable. Each skill set gets a fresh static verdict.
-    data = [task["nonce"], task["rules"], task.get("benchmark"), tested, packages, runs]
+    data = [task["nonce"], task["rules"], task.get("benchmark"), task.get("accepted"), tested, packages, runs]
     return sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
