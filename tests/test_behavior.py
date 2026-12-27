@@ -281,12 +281,19 @@ class BehaviorTests(unittest.TestCase):
                      ["--client", "agy", "--model", "example", "T-67"]):
             with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
                 run.main(args)
-        stream = StringIO()
-        with (patch.object(run.shutil, "which", return_value="codex"),
-              patch.object(subprocess, "check_output", return_value=b"codex-cli 1.0"),
-              patch.object(run, "trial", return_value={"status": "PASS"}), redirect_stdout(stream)):
-            self.assertEqual(run.main(["T-09", "T-28", "T-09", "--jobs", "2"]), 0)
-        rows = [json.loads(line) for line in stream.getvalue().splitlines()]
+
+        def batch(*args):
+            stream = StringIO()
+            with (patch.object(run.shutil, "which", return_value="codex"),
+                  patch.object(subprocess, "check_output", return_value=b"codex-cli 1.0"),
+                  patch.object(run, "trial", return_value={"status": "PASS"}), redirect_stdout(stream)):
+                self.assertEqual(run.main(args), 0)
+            return [json.loads(line) for line in stream.getvalue().splitlines()]
+
+        self.assertEqual(batch("T-09")[0]["jobs"], 1)
+        self.assertEqual(batch("T-09", "T-28", "--client", "agy", "--model", "example")[0]["jobs"], 1)
+        self.assertEqual(batch("T-09", "T-28", "--jobs", "1")[0]["jobs"], 1)
+        rows = batch("T-09", "T-28", "T-09")
         self.assertEqual([row["case"] for row in rows], ["T-09", "T-28", "T-09"])
         self.assertEqual(len({r["suite"] for r in rows}), 2)
         self.assertEqual(len({r["batch_id"] for r in rows}), 1)

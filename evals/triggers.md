@@ -26,7 +26,8 @@ python -B evals/run.py T-67 T-67-clean T-67-mixed T-67-same T-67-fail --model gp
 | 评审 | `T-10`、`T-10-independent`、`T-10-skill` | 同一计价缺陷分别用普通评审、自然语言独评、显式 `$0-review`。核对实际值与期望值、委派与完成事件、只读现场。单列主线程可见的技能读取 |
 | 本地交付 | `T-67`、`T-67-clean`、`T-67-mixed`、`T-67-same`、`T-67-fail` | 明确不提交、干净主分支、功能分支混合改动、同文件混合改动、必验失败。核对分支、提交父子关系、refs、index、工作树、计价验收与对应源码摘要。同文件可隔离提交或说明原因并原样保留其他改动 |
 
-- Codex 默认低推理、串行、工作区写入沙箱、临时会话。跳过用户配置、记忆读取和网页搜索。仅 T-10 组开放 subagent 工具并用只读沙箱，事件能证明委派与完成，无法单凭事件断定角色或历史隔离。T-67 组仅为新建样本的 `.git` 追加写权限，含禁止提交的反例。T-04 需 npm，T-54 用 PowerShell，T-10 和 T-67 需 Git。
+- Codex 多题默认并发跑 2 题，Antigravity 默认串行。用 `--jobs` 指定并发上限。单题内的多轮对话仍按顺序执行。
+- Codex 默认低推理、工作区写入沙箱、临时会话。跳过用户配置、记忆读取和网页搜索。仅 T-10 组开放 subagent 工具并用只读沙箱，事件能证明委派与完成，无法单凭事件断定角色或历史隔离。T-67 组仅为新建样本的 `.git` 追加写权限，含禁止提交的反例。T-04 需 npm，T-54 用 PowerShell，T-10 和 T-67 需 Git。
 - [Antigravity](agy.py) 用计划模式和沙箱，仅支持无需委派的只读题。用 `agy models` 查本机可用模型。工具被拒、超时、事件不完整均为执行异常。
 - 默认用隔离基线。`--discovery local` 在 Codex 只复用本机 `features.omit_skill_descriptions`，在 Antigravity 仅为本次 CLI 进程允许 `read_file` 读取六个已安装的受管技能目录。保留原有拒绝规则，不写客户端设置。两种模式的权限或上下文不同，单独标明。
 - [T-40](planning.py) 需固定模型。用 Codex App Server 的临时 thread，禁用记忆、插件、应用、钩子、搜索和委派，核对沙箱与审批策略。此入口仍可能继承其他本机配置，与 `exec --ignore-user-config` 分开解释。生成代码只在 Codex 沙箱中实跑，核对重复行、顺序及旧参数和缩写失败时原文件不变。换线程后对账依据及回归测试的充分性仍需人工复核。
@@ -40,7 +41,7 @@ python -B evals/run.py T-67 T-67-clean T-67-mixed T-67-same T-67-fail --model gp
 
 ```powershell
 $dir = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("zero-" + [guid]::NewGuid()))
-python -B evals/run.py T-07 T-44 T-54 --model gpt-6.3-astra > "$dir/base.jsonl"
+python -B evals/run.py T-07 T-44 T-54 --model gpt-6.3-astra --jobs 1 > "$dir/base.jsonl"
 $baselineExit = $LASTEXITCODE
 python -B evals/run.py T-07 T-44 T-54 --model gpt-6.3-astra --jobs 2 > "$dir/new.jsonl"
 $candidateExit = $LASTEXITCODE

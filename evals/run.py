@@ -139,12 +139,14 @@ def main(argv=None):
     parser.add_argument("--client", choices=("codex", "agy"), default="codex")
     parser.add_argument("--effort", choices=("low", "medium", "high"), default="low")
     parser.add_argument("--model", help="固定模型，Antigravity 必填")
-    parser.add_argument("--jobs", type=int, default=1, help="同时运行的独立会话数，默认串行")
+    parser.add_argument("--jobs", type=int, help="最大并发会话数，Codex 多题默认 2，其余默认 1")
     parser.add_argument("--discovery", choices=("default", "local"), default="default",
                         help="local 复用 Codex 技能简介开关，或仅为本次 Antigravity 评测允许读取六个受管目录")
     parser.add_argument("--expect-global", type=Path, help="要求当前客户端的全局 AGENTS.md 与此文件一致，只核对不写入")
     parser.add_argument("--windows-sandbox", choices=("elevated", "mxc"), help="指定 Codex 的 Windows 沙箱后端")
     args = parser.parse_args(argv)
+    if args.jobs is None:
+        args.jobs = 2 if args.client == "codex" and len(args.cases) > 1 else 1
     if args.jobs < 1:
         parser.error("并发数必须为正数")
     if args.model is not None and not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", args.model):
