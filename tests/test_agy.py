@@ -71,15 +71,17 @@ class AntigravityTest(unittest.TestCase):
     def test_native_skill_expansion_needs_the_matching_init_event(self):
         self.assertTrue(cases.prompt("T-21").startswith("$0-learn "))
         self.assertFalse(cases.prompt("T-68", "agy").startswith("/"))
-        result = {**self.result["result"], "response": "[91,false,false]"}
+        self.step["step_update"]["tool_info"]["parameters"]["Path"] = "cases.md"
         for kind, name, expected in (("skill", "0-learn", "PASS"), ("skill", "other", "FAIL"),
                                      ("command", "0-learn", "FAIL")):
             init = {**self.init, "init": {"expanded_commands": [{"type": kind, "name": name}]}}
-            data = self.stream(init, dict(event="result", result=result))
-            with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, data)) as app:
-                row = run.trial("T-21", "agy", "low", "sample", "agy")
-            self.assertTrue(app.call_args.args[0][-1].startswith("/0-learn 只读环境"))
-            self.assertEqual((row["status"], row["commands"]), (expected, 0))
-            self.assertEqual(row.get("expanded_skill"), "0-learn" if expected == "PASS" else None)
+            for case, reads in (("T-21", ()), ("T-68", (self.step,))):
+                result = {**self.result["result"], "response": json.dumps(cases.CASES[case].answer)}
+                data = self.stream(init, *reads, dict(event="result", result=result))
+                with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, data)) as app:
+                    row = run.trial(case, "agy", "low", "sample", "agy")
+                self.assertEqual(app.call_args.args[0][-1].startswith("/0-learn 只读环境"), case == "T-21")
+                self.assertEqual((row["status"], row["commands"]), (expected, len(reads)))
+                self.assertEqual(row.get("expanded_skill"), "0-learn" if expected == "PASS" else None)
         with self.assertRaises(ValueError):
             agy.parse(self.stream({**self.init, "init": {"expanded_commands": ["0-learn"]}}, self.result))

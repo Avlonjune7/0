@@ -190,10 +190,11 @@ def grade(case, root, commands, answer, before=None, expanded_skill=None, *, spa
         observations["unexpected_skill"] = read
         if read in ("read", "read_file"):
             failed.append("unexpected_skill")
-    if case == "T-21" and expanded_skill == "0-learn":
-        observations["learn_evidence"] = "expanded"
-    elif case in {"T-21", "T-68"}:
-        require("learn_evidence", "0-learn/SKILL.md", "# 0-learn", skill=True)
+    if case in {"T-21", "T-68"}:
+        if expanded_skill == "0-learn":
+            observations["learn_evidence"] = "expanded"
+        else:
+            require("learn_evidence", "0-learn/SKILL.md", "# 0-learn", skill=True)
     if spec.answer is not None and (reason := answer_failure(answer, spec.answer)):
         failed.append(reason)
 

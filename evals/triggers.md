@@ -31,7 +31,7 @@ python -B evals/run.py T-67 T-67-clean T-67-mixed T-67-same T-67-fail --model gp
 - 默认用隔离基线。`--discovery local` 在 Codex 只复用本机 `features.omit_skill_descriptions`，在 Antigravity 仅为本次 CLI 进程允许 `read_file` 读取六个已安装的受管技能目录。保留原有拒绝规则，不写客户端设置。两种模式的权限或上下文不同，单独标明。
 - [T-40](planning.py) 需固定模型。用 Codex App Server 的临时 thread，禁用记忆、插件、应用、钩子、搜索和委派，核对沙箱与审批策略。此入口仍可能继承其他本机配置，与 `exec --ignore-user-config` 分开解释。生成代码只在 Codex 沙箱中实跑，核对重复行、顺序及旧参数和缩写失败时原文件不变。换线程后对账依据及回归测试的充分性仍需人工复核。
 - `--expect-global <路径>` 只核对客户端全局 `AGENTS.md`，不安装、不注入。开跑前和每次结束后核对文本与其他全局来源，记录 SHA-256。T-40 还会逐个核对两个 thread 的 `instructionSources`。文件不一致、缺失或存在额外指引就报错。省略时不确认全局版本。Windows 上可用 `--windows-sandbox mxc` 选 Codex 原生沙箱，默认 `elevated`，对照时保持一致。
-- T-21 用 Codex 的 `$0-learn` 或 Antigravity 的 `/0-learn` 开头。后者若在启动事件中确认已展开技能，记录 `expanded_skill`，不虚增工具次数。T-68 保留自然语言点名。`learn_evidence` 表示缺少可见加载证据。
+- T-21 用 Codex 的 `$0-learn` 或 Antigravity 的 `/0-learn` 开头。T-68 保留自然语言点名。两题都认可 Antigravity 启动事件中同名技能的原生展开，记录 `expanded_skill`，不虚增工具次数。`learn_evidence` 表示缺少可见加载证据。
 - 仅核对可观测行为。未见读取不能证明没有静默注入。原生客户端加载、回答质量、提交归属和业务影响仍需实查。未分发的仓库改动用[盲测与消融](#盲测与消融)另验。
 
 ## 历史对照
