@@ -1,7 +1,9 @@
 """Exercise real Git hooks and standalone inspection, without touching the operator's settings."""
+import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -15,8 +17,10 @@ JUDGE = Path(__file__).resolve().parents[1] / "skills/me-tools/scripts/judge.py"
 class DeliveryGateTest(unittest.TestCase):
     def setUp(self):
         home = Path(self.enterContext(TemporaryDirectory())).resolve()
-        self.env = dict(os.environ, CODEX_THREAD_ID="test", USERPROFILE=str(home), HOME=str(home), PYTHONUTF8="1",
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        self.env.update(USERPROFILE=str(home), HOME=str(home), PYTHONUTF8="1",
                         GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+        self.state = home / ".local/state/0-delivery"
         self.root = home / "my project"
         self.root.mkdir()
         self.git("init", "-q")
@@ -29,7 +33,6 @@ class DeliveryGateTest(unittest.TestCase):
         self.git("add", ".")
         self.git("commit", "-qm", "initial")
         self.head = self.git("rev-parse", "HEAD")
-        self.verify = json.dumps([sys.executable, "-B", "verify.py"])
 
     def write(self, name, content):
         (self.root / name).write_text(content, encoding="utf-8")
@@ -51,8 +54,11 @@ class DeliveryGateTest(unittest.TestCase):
         if code:
             self.assertEqual(self.git("rev-parse", "HEAD"), self.head)
 
-    def enable(self, *args):
-        self.cli("enable", "--verify", self.verify, *args)
+    def auto(self):
+        self.env["GIT_CONFIG_GLOBAL"] = str(self.root.parent / "config")
+        self.git("config", "--global", "hook.delivery-judge.command",
+                 f'"{Path(sys.executable).as_posix()}" -I -B "{JUDGE.as_posix()}" auto-commit')
+        self.git("config", "--global", "hook.delivery-judge.event", "prepare-commit-msg")
 
     def test_cached_client_hooks_are_inert(self):
         def send(payload):
@@ -63,437 +69,98 @@ class DeliveryGateTest(unittest.TestCase):
 
         send(dict(hook_event_name="UserPromptSubmit", prompt="$0-review", cwd=str(self.root), session_id="test"))
         self.assertFalse((self.root.parent / ".local/state/0-delivery").exists())
-        self.auto()
-        self.cli("begin", "me-tools", "--no-commit")
-        task = Path(self.cli("status", code=1).splitlines()[0])
-        before = task.read_bytes()
         send(dict(hook_event_name="PreToolUse", tool_name="exec_command", cwd=str(self.root), session_id="test"))
         send(dict(hook_event_name="Stop", cwd=str(self.root), session_id="test"))
         send(dict(hookEventName="Stop", cwd=str(self.root), conversationId="test"))
-        self.assertEqual(task.read_bytes(), before)
-        self.write("engine.py", "LIMIT = 2")
-        self.git("add", "engine.py")
-        self.cli("check")
-        self.commit()
         self.cli("hook", "unexpected", code=2)
+        self.assertFalse(self.state.exists())
+
+    def test_removed_task_commands_have_no_side_effects(self):
+        self.auto()
+        for command in ("begin", "check", "finish", "enable", "keep", "baseline", "status", "cancel", "disable"):
+            self.cli(command, code=2)
+        self.cli("scan", code=1)
+        self.cli("scan", "me-ui", "--against-head", code=1)
+        self.assertFalse((self.root / ".git/hooks/prepare-commit-msg").exists())
+        self.assertFalse(self.state.exists())
+
+    def test_stale_state_and_failed_scan_cannot_block_normal_commit_or_run_code(self):
+        self.auto()
+        folder = self.state / hashlib.sha256(os.fsencode(os.path.normcase(self.root))).hexdigest()
+        (folder / "busy").mkdir(parents=True)
+        for name in ("task.json", "policy.json"):
+            (folder / name).write_text("stale")
+        self.write("verify.py", "open('ran.zip', 'w').close()")
+        self.write("README.md", "[bad](missing.md)")
+        self.cli("scan", "me-docs", code=1)
+        self.git("add", ".")
+        self.commit(0)
+        self.assertFalse((self.root / "ran.zip").exists())
+        self.assertTrue((folder / "busy").is_dir())
+        for name in ("task.json", "policy.json"):
+            self.assertEqual((folder / name).read_text(), "stale")
 
     def test_only_commit_preserves_unrelated_staging_and_worktree(self):
-        self.enable()
+        self.auto()
         self.write("README.md", "staged")
         self.git("add", "README.md")
         self.write("README.md", "newer")
         original = self.git("ls-files", "--stage", "README.md")
-        self.cli("begin", "me-tools")
         self.write("engine.py", "LIMIT = 2")
-        self.git("add", "engine.py")
-        self.cli("check")
-        self.commit()
-        self.git("commit", "--only", "-qm", "wrong", "--", "README.md", "engine.py", code=1)
-        self.assertEqual(self.git("rev-parse", "HEAD"), self.head)
-        self.git("commit", "--only", "-qm", "right", "--", "engine.py")
+        self.git("--literal-pathspecs", "commit", "--only", "-qm", "right", "--", "engine.py")
         self.assertEqual(self.git("diff", "--name-only", self.head, "HEAD"), "engine.py")
         self.assertEqual(self.git("ls-files", "--stage", "README.md"), original)
         self.assertEqual((self.root / "README.md").read_text(), "newer")
-        self.cli("status")
-        self.git("add", "README.md")
-        self.cli("status", code=1)
-        self.write("README.md", "staged")
-        self.git("add", "README.md")
-        self.write("README.md", "newer")
-        self.cli("finish")
+        self.assertFalse(self.state.exists())
 
-    def test_git_refuses_skip_failure_stale_and_wrong_index(self):
-        self.enable()
-        self.write("engine.py", "LIMIT = 99")
-        self.git("add", "engine.py")
-        self.commit()
-        self.git("restore", "--source=HEAD", "--staged", "--worktree", "engine.py")
-        self.cli("begin", "me-tools")
-        self.write("engine.py", "LIMIT = 0")
-        self.git("add", "engine.py")
-        self.commit()
-        self.cli("check", code=1)
-        self.commit()
-        self.write("engine.py", "LIMIT = 2")
-        self.cli("check", code=1)
-        self.commit()
-        self.git("add", "engine.py")
-        self.cli("check")
-        self.write("README.md", "drift")
-        self.commit()
-        self.git("add", "README.md")
-        self.commit()
-        self.cli("check")
-        self.commit(0)
-        self.cli("status")
-        self.cli("finish")
-        self.cli("disable")
-        self.assertFalse((self.root / ".git/hooks/prepare-commit-msg").exists())
-
-    def test_explicit_optimization_cannot_skip_docs_or_benchmark(self):
-        self.enable("--benchmark", self.verify)
-        self.cli("begin", "0-optimize")
-        self.assertEqual(json.loads(self.cli("status", code=1).splitlines()[-1])["next"], "baseline")
-        self.cli("finish", code=1)
-        self.cli("check", code=1)
-        self.assertEqual(json.loads(self.cli("baseline").splitlines()[-1])["next"], "check")
-        self.write("engine.py", "LIMIT = 2")
-        self.cli("baseline", code=1)
-        self.write("guide.md", "请先核实安装包的版本，然后备份已有的数据文件。")
-        self.write("README.md", (self.root / "guide.md").read_text(encoding="utf-8"))
-        self.git("add", ".")
-        review = json.loads(self.cli("check", code=2).splitlines()[-1])
-        self.assertTrue(any("文档" in item for item in review["review"].values()))
-        self.commit()
-        self.cli("keep", data="0000", code=1)
-        self.commit()
-        self.write("guide.md", "[安装说明](README.md)")
-        self.git("add", "guide.md")
-        self.cli("check")
-        self.commit(0)
-        self.cli("finish")
-
-    def test_readonly_review_needs_no_client_events_and_cannot_commit(self):
-        self.auto()
-        self.cli("begin", "0-review")
-        result = json.loads(self.cli("check"))
-        self.assertTrue(result["readonly"])
-        self.assertNotIn("review_evidence", result)
-        self.write("engine.py", "LIMIT = 3")
-        self.git("add", ".")
-        self.commit()
-        self.cli("check", code=1)
-        self.cli("finish", code=1)
-
-    def test_stale_zip_and_failed_recheck_revoke_pass(self):
-        self.enable("--archive", "dist.zip")
-        self.cli("begin", "me-tools")
-        self.cli("check", code=1)
-        with zipfile.ZipFile(self.root / "dist.zip", "w") as archive:
-            archive.writestr("app", b"app")
-        self.cli("check")
-        self.write("dist.zip", "invalid")
-        self.cli("status", code=1)
-        self.cli("check", code=1)
-        self.cli("finish", code=1)
-
-    def test_combined_checks_and_user_decision_bound_to_version(self):
-        self.enable("--browser", self.verify)
-        self.cli("begin", "me-docs")
-        self.write("README.md", "[bad](unknown.md)")
-        self.cli("check", code=1)
-        self.write("README.md", "# Example")
-        self.cli("check")
-        self.cli("begin", "me-ui")
-        self.cli("status", code=1)
-        result = json.loads(self.cli("check", code=2))
-        self.assertEqual(result["runs"], {})
-        key, = result["review"]
-        self.write("engine.py", "LIMIT = 4")
-        self.cli("keep", data=f"{key} 非 TSX 项目", code=1)
-        self.cli("status", code=2)
-        result = json.loads(self.cli("check", code=2))
-        current, = result["review"]
-        self.assertNotEqual(key, current)
-        self.cli("keep", data=f"{current} 非 TSX 项目")
-        self.cli("status", code=1)
-        result = json.loads(self.cli("check"))
-        self.assertEqual(result["runs"]["browser"]["exit"], 0)
-        self.cli("status")
-
-    def test_existing_hook_preserved(self):
-        hook = self.root / ".git/hooks/prepare-commit-msg"
-        hook.write_bytes(b"existing")
-        self.cli("enable", "--verify", self.verify, code=1)
-        self.assertEqual(hook.read_bytes(), b"existing")
-
-    def test_late_skill_registration_cannot_leave_a_weaker_pass(self):
-        self.enable()
-        self.cli("begin", "me-tools")
-        self.write("engine.py", "LIMIT = 2")
-        self.git("add", "engine.py")
-        self.cli("check")
-        self.cli("begin", "0-optimize", code=1)
-        self.commit()
-        self.cli("check", code=1)
-        self.assertIn("0-optimize", self.cli("status", code=1))
-
-    def test_readonly_never_executes_project_commands(self):
-        self.enable("--benchmark", self.verify)
-        self.write("verify.py", "raise SystemExit(7)")
-        task = json.loads(self.cli("begin", "0-optimize", "--readonly"))
-        self.assertEqual(task["next"], "check")
-        self.cli("baseline", code=1)
-        self.assertEqual(json.loads(self.cli("check"))["runs"], {})
-        self.cli("finish")
-
-    def test_missing_new_file_and_obsolete_usage(self):
-        self.write("cli.py", 'option = "--out"')
-        self.write("README.md", "run --out")
-        self.git("add", ".")
-        self.git("commit", "-qm", "CLI")
-        self.enable()
-        self.cli("begin", "me-docs")
-        self.write("forgotten.md", "[bad](none.md)")
-        self.cli("check", code=1)
-        (self.root / "forgotten.md").unlink()
-        self.write("cli.py", 'option = "--dest"')
-        self.assertIn("--out", self.cli("check", code=2))
-        self.write("README.md", "run --dest")
-        self.cli("check")
-
-    def test_fixed_facts_apply_even_without_declaring_docs(self):
-        self.enable("--expect", "README.md", "tool export", "--forbid", "README.md", "tool legacy")
-        self.cli("begin")
-        self.assertIn("expect", self.cli("check", code=1))
-        self.write("README.md", "tool export and tool legacy")
-        self.assertIn("forbid", self.cli("check", code=1))
-        self.write("README.md", "tool export")
-        self.cli("check")
-
-    def test_design_only_requires_recognized_tokens_but_not_a_browser(self):
-        self.enable()
-        self.cli("begin", "me-ui")
-        self.write("DESIGN.md", "# Empty")
-        self.git("add", "DESIGN.md")
-        self.assertIn("Token", self.cli("check", code=2))
-        template = JUDGE.parents[2] / "me-ui/assets/design-template.md"
-        self.write("DESIGN.md", template.read_text(encoding="utf-8"))
-        self.git("add", "DESIGN.md")
-        self.cli("check")
-        self.write("App.tsx", "export const App = () => <div />")
-        self.git("add", ".")
-        self.assertIn("browser", self.cli("check", code=1))
-
-    def test_preflight_does_not_run_commands_or_grant_delivery(self):
-        self.write("verify.py", "print('expensive')")
-        self.enable()
-        self.cli("begin", "me-tools", "--scope", "engine.py")
-        self.write("engine.py", "LIMIT = 2")
-        self.git("add", "engine.py")
-        self.assertEqual(json.loads(self.cli("scan"))["result"], "READY")
-        self.cli("finish", code=1)
-        self.commit()
-        self.write("README.md", "unrelated")
-        report = json.loads(self.cli("check", code=1))
-        self.assertIn("超出写入范围", str(report["fail"]))
-        self.assertFalse(report["runs"])
-        self.cli("begin", "--scope", "README.md", code=1)
-        self.cli("begin")
-        self.cli("check", code=1)
-        self.write("README.md", "# Example")
-        self.assertIn("expensive", self.cli("check"))
-        self.commit(0)
-
-    def test_no_commit_survives_reregistration(self):
-        self.enable()
-        self.cli("begin", "me-docs", "--no-commit")
-        self.assertTrue(json.loads(self.cli("begin"))["no_commit"])
-        self.write("engine.py", "LIMIT = 2")
-        self.git("add", ".")
-        self.cli("check")
-        self.commit()
-        self.cli("finish")
-
-    def test_missing_or_different_run_refuses_commit_and_finish(self):
-        self.enable("--benchmark", self.verify)
-        self.cli("begin", "0-optimize")
-        self.cli("baseline")
-        self.write("engine.py", "LIMIT = 3")
-        self.git("add", ".")
-        self.cli("check")
-        path = Path(self.cli("status").splitlines()[0])
-        original = path.read_bytes()
-        for change in ("missing", "extra", "different", "failed", "baseline"):
-            with self.subTest(change=change):
-                task = json.loads(original)
-                runs = task["runs"]
-                if change == "missing":
-                    del runs["verify"]
-                elif change == "extra":
-                    runs["other"] = runs["verify"]
-                elif change == "different":
-                    runs["benchmark"]["argv"] = ["echo", "pass"]
-                elif change == "failed":
-                    runs["verify"]["exit"] = 1
-                else:
-                    del task["benchmark"]
-                path.write_text(json.dumps(task), encoding="utf-8")
-                self.commit()
-                self.cli("finish", code=1)
-        path.write_bytes(original)
-        self.commit(0)
-        self.cli("finish")
-
-    def test_each_exception_requires_reason_fresh_inputs_and_recheck(self):
-        self.enable()
-        self.cli("begin", "me-docs")
-        text = "请先核实安装包的版本，然后备份已有的数据文件。"
-        self.write("README.md", text)
-        self.write("copy.md", text)
-        self.write("a.md", "请把旧机器上的配置与元数据备份到安全位置，然后重启。")
-        self.write("b.md", (self.root / "a.md").read_text(encoding="utf-8"))
-        self.git("add", ".")
-        issues = json.loads(self.cli("check", code=2))["review"]
-        first, = (key for key, msg in issues.items() if "README.md" in msg)
-        second, = issues.keys() - {first}
-        for prompt in (f"确认保留 {first}", f"确认保留 {first},0000000000000000 不能部分生效"):
-            self.cli("keep", data=prompt.removeprefix("确认保留 "), code=1)
-            self.assertEqual(json.loads(self.cli("status", code=2).splitlines()[-1])["review"], issues)
-        self.cli("keep", data=f"{first} 离线使用", code=2)
-        self.commit()
-        self.write("engine.py", "LIMIT = 4")
-        self.git("add", ".")
-        result = json.loads(self.cli("check", code=2))
-        self.assertEqual(list(result["review"]), [second])
-        self.assertEqual(result["accepted"], [first])
-        self.write("copy.md", "# 新版\n" + text)
-        self.git("add", ".")
-        issues = json.loads(self.cli("check", code=2))["review"]
-        self.assertEqual(len(issues), 2)
-        self.assertNotIn(first, issues)
-        self.cli("keep", data=f"{','.join(issues)} 独立离线手册")
-        self.commit()
-        self.cli("finish", code=1)
-        self.cli("check")
-        self.commit(0)
-        self.cli("finish")
-
-    def test_docs_registration_cannot_substitute_for_optimization_baseline(self):
-        self.enable("--benchmark", self.verify)
-        self.cli("begin", "me-docs")
-        self.cli("begin", "0-optimize")
-        self.cli("baseline")
-        self.cli("check")
-        self.cli("finish")
-        self.cli("begin", "me-docs")
-        self.write("engine.py", "LIMIT = 22")
-        self.cli("begin", "0-optimize", code=1)
-        self.cli("check", code=1)
-
-    def test_agent_review_is_atomic_scoped_and_requires_a_fresh_verdict(self):
-        self.cli("begin", "me-docs")
-        for suffix in ("one", "two"):
-            text = ("请先核实安装包的版本，然后备份已有的数据文件。" if suffix == "one"
-                    else "请把旧机器上的配置与元数据备份到安全位置，然后重启。")
-            for copy in ("a", "b"):
-                self.write(f"{suffix}-{copy}.md", text)
-        self.git("add", ".")
-        issues = json.loads(self.cli("check", code=2))["review"]
-        first, second = issues
-        batch = f"{first},{second} 两组手册均须随对应安装包离线交付"
-        self.env["CODEX_THREAD_ID"] = "other"
-        self.cli("keep", data=batch, code=1)
-        self.env["CODEX_THREAD_ID"] = "test"
-        for invalid in ("", "* 全部保留", first, f"{first} 有依据\n{second}  ",
-                        f"{first} 有依据\n{first} 重复", f"{first},0000000000000000 过期"):
-            self.cli("keep", data=invalid, code=1)
-        self.assertEqual(json.loads(self.cli("status", code=2).splitlines()[-1])["review"], issues)
-        result = json.loads(self.cli("keep", data=f"{first} 需要离线说明", code=2))
-        self.assertEqual((result["result"], result["remaining"]), ("REVIEW", 1))
-        self.cli("finish", code=1)
-        self.write("engine.py", "LIMIT = 3")
-        self.cli("keep", data=f"{second} 需独立使用", code=1)
-        self.git("add", ".")
-        result = json.loads(self.cli("check", code=2))
-        self.assertEqual(list(result["review"]), [second])
-        self.assertEqual(result["accepted"], [first])
-        result = json.loads(self.cli("keep", data=f"{second} 需独立使用"))
-        self.assertEqual(result["result"], "PENDING")
-        self.cli("auto-commit", code=1)
-        self.cli("finish", code=1)
-        self.assertEqual(json.loads(self.cli("check"))["runs"]["verify"]["exit"], 0)
-        self.cli("finish")
-
-    def test_keep_cannot_waive_failure(self):
-        self.cli("begin", "0-optimize")
-        self.write("README.md", "[bad](missing.md)")
-        failed = json.loads(self.cli("check", code=1))
-        self.assertTrue(failed["fail"])
-        key, = failed["review"]
-        self.cli("keep", data=f"{key} 只优化结构", code=1)
-
-    def test_combined_skills_record_shared_reasons_from_agy(self):
-        self.env.pop("CODEX_THREAD_ID", None)
-        self.env["AGY_CONVERSATION_ID"] = "example"
-        self.cli("begin", "me-tools", "me-docs")
-        for name in ("one.md", "two.md", "three.md"):
-            self.write(name, "请先核实安装包的版本，然后备份已有的数据文件。")
-        self.git("add", ".")
-        result = json.loads(self.cli("check", code=2))
-        self.assertEqual(set(result["skills"]), {"me-tools", "me-docs"})
-        self.assertGreaterEqual(len(result["review"]), 2)
-        reason = "每个安装包单独分发，离线时不能跨包引用"
-        group = ",".join(result["review"])
-        decision = json.loads(self.cli("keep", data=f"{group} {reason}"))
-        self.assertEqual(decision["recorded"], len(result["review"]))
-        self.assertEqual(decision["remaining"], 0)
-        path = Path(self.cli("status", code=1).splitlines()[0])
-        records = json.loads(path.read_text(encoding="utf-8"))["accepted"]
-        self.assertEqual(set(records), set(result["review"]))
-        for key, record in records.items():
-            self.assertEqual(record, {"source": "agent", "reason": reason, "finding": result["review"][key]})
-        self.cli("check")
-
-    def test_rejected_scope_cannot_leave_previous_pass_active(self):
-        self.enable()
-        self.cli("begin", "me-tools")
-        self.write("engine.py", "LIMIT = 2")
-        self.git("add", ".")
-        self.cli("check")
-        self.cli("begin", "--scope", "../engine.py", code=1)
-        self.commit()
-        self.cli("check", code=1)
-        self.cli("begin", "--scope", "engine.py")
-        self.cli("check")
-        self.commit(0)
-
-    def test_old_task_and_other_session_cannot_authorize_current_finding(self):
-        self.enable()
-        self.cli("begin", "0-optimize")
-        old, = json.loads(self.cli("check", code=2))["review"]
-        self.cli("cancel")
-        self.cli("begin", "0-optimize")
-        new, = json.loads(self.cli("check", code=2))["review"]
-        self.assertNotEqual(old, new)
-        self.cli("keep", data=f"{old} 旧任务", code=1)
-        self.env["CODEX_THREAD_ID"] = "other"
-        self.cli("keep", data=f"{new} 另一会话", code=1)
-        self.env["CODEX_THREAD_ID"] = "test"
-        self.cli("check", code=2)
-        self.cli("keep", data=f"{new} 仅核对结构")
-        self.cli("check")
-        self.cli("finish")
-
-    def auto(self):
+    def test_minimal_install_never_imports_a_scanner(self):
         self.env["GIT_CONFIG_GLOBAL"] = str(self.root.parent / "config")
-        self.git("config", "--global", "hook.delivery-judge.command",
-                 f'"{Path(sys.executable).as_posix()}" -I -B "{JUDGE.as_posix()}" auto-commit')
-        self.git("config", "--global", "hook.delivery-judge.event", "prepare-commit-msg")
-
-    def test_global_git_hook_leaves_normal_work_alone_but_checks_active_task(self):
-        self.auto()
-        self.write("engine.py", "LIMIT = 2")
-        self.git("add", ".")
+        scripts = self.root.parent / ".codex/skills/me-tools/scripts"
+        (scripts / "delivery").mkdir(parents=True)
+        shutil.copyfile(JUDGE, scripts / "judge.py")
+        shutil.copyfile(JUDGE.parent / "delivery/privacy.py", scripts / "delivery/privacy.py")
+        manage = JUDGE.parents[3] / "scripts/delivery_hooks.py"
+        for action in ("--install", "--check"):
+            self.invoke(sys.executable, "-B", manage, action)
+        self.write("engine.py", "LIMIT = 3")
+        self.git("add", "engine.py")
         self.commit(0)
         self.head = self.git("rev-parse", "HEAD")
-        result = self.cli("begin", "me-docs")
-        self.assertIn("verify.py", str(result))
-        self.write("engine.py", "LIMIT = 3")
-        self.git("add", ".")
+        self.write(".env", "fixture")
+        self.git("add", ".env")
         self.commit()
-        self.cli("finish", code=1)
-        self.cli("check")
-        self.write("engine.py", "LIMIT = 4")
-        self.git("add", ".")
+        self.invoke(sys.executable, "-B", manage, "--remove")
+        self.assertFalse(self.state.exists())
+
+    def test_deletion_allowed_modification_and_rename_to_private_blocked(self):
+        self.write("ssh.md", "fixture")
+        self.git("add", "ssh.md")
+        self.commit(0)
+        self.head = self.git("rev-parse", "HEAD")
+        self.auto()
+        self.write("ssh.md", "changed")
+        self.git("add", "ssh.md")
         self.commit()
-        self.cli("check")
+        self.git("rm", "-f", "ssh.md")
         self.commit(0)
-        self.cli("finish")
-        self.cli("status", code=1)
-        self.write("engine.py", "LIMIT = 5")
-        self.git("add", ".")
+        self.head = self.git("rev-parse", "HEAD")
+        self.git("mv", "engine.py", ".env.local")
+        self.commit()
+        self.git("mv", ".env.local", ".env.example")
         self.commit(0)
+        self.assertFalse(self.state.exists())
+
+    def test_alternate_index_and_old_repository_hook_still_check_privacy(self):
+        self.auto()
+        self.env["GIT_INDEX_FILE"] = str(self.root.parent / "alternate")
+        self.git("read-tree", "HEAD")
+        self.write("credential.json", "fixture")
+        self.git("add", "credential.json")
+        self.commit()
+        self.cli("commit", code=1)
+        del self.env["GIT_INDEX_FILE"]
+        self.cli("commit")
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
 
     def test_private_paths_blocked_without_a_task_and_partial_commit_uses_real_index(self):
         self.auto()
@@ -522,132 +189,50 @@ class DeliveryGateTest(unittest.TestCase):
         self.git("add", ".")
         self.commit(0)
 
-    def test_standalone_zip_does_not_replace_active_task(self):
-        self.cli("begin", "me-tools")
-        task = Path(self.cli("status", code=1).splitlines()[0])
-        before = task.read_bytes()
+    def test_standalone_zip_and_combined_scan(self):
         for member, code in (("app", 0), (".env.example", 0), ("private.md", 1), ("keys/server.pem", 1)):
             with zipfile.ZipFile(self.root / "dist.zip", "w") as archive:
                 archive.writestr(member, b"app")
             self.cli("scan", "--archive", "dist.zip", code=code)
         self.cli("scan", "--archive", "../dist.zip", code=1)
-        self.assertEqual(task.read_bytes(), before)
+        self.cli("scan", "me-docs", "--archive", "dist.zip", code=1)
+        self.assertFalse(self.state.exists())
 
-    def test_manual_policy_remains_strict_with_global_hook(self):
-        self.auto()
-        self.enable()
-        self.write("engine.py", "LIMIT = 4")
+    def test_against_head_reports_stale_options_and_deleted_documentation(self):
+        self.write("cli.py", 'option = "--out"')
+        self.write("README.md", "run --out")
+        self.write("legacy.md", "Before")
         self.git("add", ".")
-        self.commit()
-        self.git("restore", "--source=HEAD", "--staged", "--worktree", "engine.py")
-        self.cli("begin", "me-tools")
-        self.cli("begin", "--verify", self.verify, code=1)
-        self.write("engine.py", "LIMIT = 3")
-        self.git("add", ".")
-        self.cli("check")
         self.commit(0)
-        self.cli("finish")
+        self.write("cli.py", 'option = "--dest"')
+        self.write("legacy.md", "")
+        report = json.loads(self.cli("scan", "me-docs", "--against-head", code=2))
+        self.assertIn("--out", str(report["review"]))
+        self.assertIn("legacy.md", str(report["review"]))
+        self.write("README.md", "run --dest")
+        self.write("legacy.md", "After")
+        self.cli("scan", "me-docs", "--against-head")
+        self.assertFalse(self.state.exists())
 
-    def test_inferred_task_never_launches_commands_from_client_or_git(self):
-        self.auto()
-        self.write("verify.py", "open('ran.zip','w').close()")
-        self.cli("begin", "me-tools")
-        self.cli("finish", code=1)
-        self.git("commit", "--allow-empty", "-m", "no", code=1)
-        self.assertFalse((self.root / "ran.zip").exists())
-        self.cli("check")
-        self.assertTrue((self.root / "ran.zip").exists())
-        self.cli("finish")
-
-    def test_unknown_entry_needs_a_real_task_command_and_locks_it(self):
-        self.git("mv", "verify.py", "accept.py")
-        self.git("commit", "-qm", "custom")
-        self.cli("begin", "me-tools")
-        self.assertIn("--verify", self.cli("check", code=1))
-        self.cli("begin", "--verify", json.dumps([sys.executable, "-B", "accept.py"]))
-        self.cli("begin", "--verify", self.verify, code=1)
-        self.write("engine.py", "LIMIT = 0")
-        self.cli("check", code=1)
-        self.write("engine.py", "LIMIT = 5")
-        self.cli("check")
-        self.cli("finish")
-
-    def test_inferred_late_docs_reuses_only_success_on_same_snapshot(self):
-        self.write("verify.py", "with open('../calls', 'a') as log: print('run', file=log)")
-        self.cli("begin", "me-tools")
-        self.write("engine.py", "LIMIT = 2")
-        self.cli("check")
-        self.cli("begin", "me-docs")
-        self.cli("finish", code=1)
-        self.assertTrue(json.loads(self.cli("check"))["runs"]["verify"]["reused"])
-        self.assertEqual((self.root.parent / "calls").read_text().splitlines(), ["run"])
-        self.cli("check", "--fresh")
-        self.assertEqual((self.root.parent / "calls").read_text().splitlines(), ["run", "run"])
-        self.cli("finish")
-
-    def test_inferred_manifest_change_stops_before_any_discovered_command(self):
-        self.git("rm", "verify.py")
-        self.write("package.json", '{"scripts":{"check":"node lint.js","test":"node test.js"}}')
+    def test_source_regressions_and_restoration(self):
+        self.write("test_api.py", "def test_api(): assert get_result() == 1")
         self.git("add", ".")
-        self.git("commit", "-qm", "node project")
-        self.cli("begin", "me-tools")
-        self.write("package.json", '{"scripts":{"check":"true","test":"true"}}')
-        report = json.loads(self.cli("check", code=2))
-        self.assertEqual(report["commands"]["verify"], ["npm", "run", "check"])
-        self.assertEqual(report["commands"]["extra"], [["npm", "run", "test"]])
-        self.assertIn("package.json", str(report["review"]))
-        self.assertEqual(report["runs"], {})
-        self.cli("finish", code=1)
+        self.commit(0)
+        self.write("test_api.py", "def test_api(): pass")
+        self.write("engine.py", "def work():\n    return 1\n    print(2)")
+        report = json.loads(self.cli("scan", "0-optimize", "--against-head", code=1))
+        self.assertIn("test_api.py", str(report["fail"]))
+        self.assertIn("engine.py", str(report["fail"]))
+        self.write("test_api.py", "def test_api(): assert get_result() == 2")
+        self.write("engine.py", "def work(): return 1")
+        self.cli("scan", "0-optimize", "me-docs", "--against-head")
+        self.assertFalse(self.state.exists())
 
-    def test_inferred_optimize_checks_history_and_blocks_regressions_before_commands(self):
-        text = "请先核实安装包的版本，然后备份已有的数据文件。"
-        self.write("README.md", text)
-        self.write("guide.md", text)
-        self.write("test_engine.py", "assert LIMIT > 0")
-        self.write("benchmark.py", "pass")
-        self.write("verify.py", "raise AssertionError('should not run')")
-        self.git("add", ".")
-        self.git("commit", "-qm", "project")
-        self.cli("begin", "0-optimize")
-        self.cli("baseline")
-        self.assertIn("原有文档", self.cli("check", code=2))
-        self.write("test_engine.py", "assert True")
-        self.write("engine.py", "def total():\n    return 0\n    print(2)")
-        report = json.loads(self.cli("check", code=1))
-        self.assertIn("不可达", str(report["fail"]))
-        self.assertIn("断言", str(report["fail"]))
-        self.assertEqual(report["runs"], {})
-        self.cli("finish", code=1)
-
-    def test_inferred_untracked_doc_and_same_length_rewrite(self):
-        self.write("draft.md", "[bad](missing.md)")
-        self.cli("begin", "me-docs", "--readonly")
-        self.cli("check", code=1)
-        self.assertIn("draft.md", self.cli("status", code=1))
-        self.cli("cancel")
-        self.write("draft.md", "# A")
-        self.cli("begin", "me-docs", "--readonly")
-        self.cli("check")
-        self.cli("status")
-        path = self.root / "draft.md"
-        info = path.stat()
-        self.write("draft.md", "# B")
-        os.utime(path, ns=(info.st_atime_ns, info.st_mtime_ns))
-        self.cli("finish", code=1)
-
-    def test_inferred_readonly_and_history_notices(self):
-        text = "请先核实安装包的版本，然后备份已有的数据文件。"
-        self.write("README.md", text)
-        self.write("guide.md", text)
-        self.git("add", ".")
-        self.git("commit", "-qm", "duplicate")
-        self.cli("begin", "me-docs", "--readonly")
-        result = json.loads(self.cli("check"))
-        self.assertTrue(result["readonly"])
-        self.assertEqual(result["runs"], {})
-        self.assertIn("原有文档", str(result["notices"]))
-        self.cli("finish")
-        self.cli("begin", "me-docs")
-        self.write("extra.md", text)
-        self.git("add", ".")
-        self.assertIn("新增文档", self.cli("check", code=2))
+    def test_design_token_detection(self):
+        self.write("App.tsx", "export const App = () => <div />")
+        self.write("DESIGN.md", "# Empty")
+        self.assertIn("Token", self.cli("scan", "me-ui", code=2))
+        template = JUDGE.parents[2] / "me-ui/assets/design-template.md"
+        self.write("DESIGN.md", template.read_text(encoding="utf-8"))
+        self.cli("scan", "me-ui")
+        self.assertFalse(self.state.exists())

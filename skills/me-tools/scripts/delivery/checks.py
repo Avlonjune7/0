@@ -1,6 +1,6 @@
 """Skill-specific checks. Only inspect supplied files, never extract a package."""
 
-import hashlib
+from hashlib import file_digest
 import json
 from pathlib import Path
 import re
@@ -11,49 +11,33 @@ import subprocess
 import zipfile
 import zlib
 
-from .snapshot import private_path
+from . import optimize, snapshot
+from .privacy import private_path
 
 SKILLS = Path(__file__).resolve().parents[3]
 RULE = SKILLS / "me-ui/assets/business-controls.yaml"
 OPTION = re.compile(rb"(?<![-\w])--[a-zA-Z][a-zA-Z0-9_-]*")
 
 
-def cli_options(root, files, *, digests=None):
+def cli_options(files, read):
     """Index public-looking option spellings without persisting source lines."""
-    found = {}
+    found = set()
     for name in files:
         if Path(name).suffix.lower() not in {
             ".py", ".go", ".rs", ".js", ".ts", ".sh", ".ps1", ".c", ".cpp", ".java",
         } or re.search(r"(^|[./_-])(tests?|specs?)([./_-]|$)", name.lower()):
             continue
-        data = (root / name).read_bytes()
-        if digests is not None and hashlib.sha256(data).hexdigest() != digests[name]:
-            raise ValueError(f"采集参数时现场改变 {name}")
-        for flag in set(OPTION.findall(data)):
-            found.setdefault(flag.decode(), []).append(name)
+        found.update(flag.decode() for flag in OPTION.findall(read(name)))
     return found
 
 
 def stale_options(root, files, before):
-    removed = before.keys() - cli_options(root, files).keys()
+    removed = before - cli_options(files, lambda name: (root / name).read_bytes())
     if not removed:
         return []
     return [f"{name} 仍引用源码中已消失的 {flag}"
             for name in files if name.lower().endswith((".md", ".markdown"))
             for flag in sorted({s.decode() for s in OPTION.findall((root / name).read_bytes())} & removed)]
-
-
-def facts(root, files, policy):
-    errors = []
-    for rule in ("expect", "forbid"):
-        for name, value in policy[rule]:
-            if name not in files or not value.strip():
-                errors.append(f"{name} 缺少受检文件或有效断言")
-                continue
-            text = (root / name).read_text(encoding="utf-8-sig")
-            if not text.strip() or (value in text) != (rule == "expect"):
-                errors.append(f"{name} 未满足 {rule} 断言")
-    return errors
 
 
 def design(root, failures, reviews):
@@ -188,3 +172,43 @@ def check(root: Path, files: list[str], skills: set[str], archives: list[Path]) 
         except (OSError, ValueError, RuntimeError, EOFError, zipfile.BadZipFile, zlib.error) as error:
             failures.append(f"{archive} 检查失败 {error}")
     return failures, reviews
+
+
+def _archives(root, archives):
+    result = {}
+    for name in archives:
+        path = root / name
+        if (name.anchor or ".." in name.parts or private_path(str(path))
+                or name.suffix.casefold() != ".zip" or path.resolve() != path.absolute() or not path.is_file()):
+            raise ValueError(f"ZIP 不存在或路径不安全 {name}")
+        with path.open("rb") as stream:
+            result[name] = file_digest(stream, "sha256").digest()
+    return result
+
+
+def inspect(root, skills, archives, against_head=False):
+    state = snapshot.capture(root, against_head) if skills else None
+    files = list(state.files) if state else []
+    packages = _archives(root, archives)
+    fail, review = check(root, files, skills, list(packages))
+    notices = []
+    report = dict(readonly=True, fail=fail, review=review, notices=notices)
+    if skills & {"me-docs", "0-optimize"}:
+        docs_only = "0-optimize" not in skills
+        options = dict(docs_only=docs_only, strict=against_head and not docs_only)
+        after = optimize.scan(root, files, **options)
+        report["metrics"] = after["counts"]
+        before = after
+        if against_head:
+            with snapshot.head_files(root, state.head) as (names, read):
+                before = optimize.scan(root, names, read=read, **options)
+                review.extend(stale_options(root, files, cli_options(names, read)))
+        errors, concerns = optimize.compare(before, after, notices=notices, **options)
+        fail.extend(errors)
+        review.extend(concerns)
+    if "me-ui" in skills and "DESIGN.md" in files:
+        design(root, fail, review)
+    if (state and state != snapshot.capture(root, against_head)) or packages != _archives(root, archives):
+        fail.append("扫描期间文件发生变化")
+    report["result"] = "FAIL" if fail else "REVIEW" if review else "READY"
+    return report

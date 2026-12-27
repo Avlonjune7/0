@@ -30,7 +30,7 @@ def _read(root, name):
 
 
 class Finding(str):
-    """A local review can survive unrelated changes to the worktree."""
+    """Keep the paths relevant to each reported finding."""
     def __new__(cls, message, *paths):
         item = super().__new__(cls, message)
         item.paths = paths
@@ -61,7 +61,7 @@ def is_document(path):
     return path.suffix.lower() in DOC or path.name.lower() == "readme"
 
 
-def scan(root: Path, files: list[str], *, docs_only=False, strict=False) -> dict:
+def scan(root: Path, files: list[str], *, docs_only=False, strict=False, read=None) -> dict:
     counts = {kind: {"files": 0, "lines": 0} for kind in ("source", "doc", "test")}
     seen = {}
     docs = documents.Scanner()
@@ -76,7 +76,7 @@ def scan(root: Path, files: list[str], *, docs_only=False, strict=False) -> dict
         if docs_only and not doc:
             continue
         try:
-            data = _read(root, name)
+            data = read(name) if read else _read(root, name)
             if b"\0" in data:
                 # A NUL byte in a source file should not silently exempt it.
                 if doc or path.suffix.lower() in {".py", ".js", ".ts", ".tsx", ".go", ".rs", ".java"}:

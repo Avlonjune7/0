@@ -30,9 +30,9 @@
 
 ## 验收与提交保护
 
-日常工作直接运行项目原有验收。调用技能不会创建任务，客户端收尾不拦截。独评看评审员的实查依据和覆盖缺口。需要扫描文档、界面、源码或 ZIP，或要隔离原有暂存时，见[专项检查与提交保护](skills/me-tools/references/delivery.md)。
+日常直接说目标，Agent 按项目要求验收。有需要时自行选择[文档、界面、源码或 ZIP 检查](skills/me-tools/references/delivery.md)。扫描只报告发现，不登记任务，不拦截提交。已有暂存时按路径隔离本次改动。
 
-本机 Git 2.56+ 可启用提交保护，拒绝私有路径进入提交，并复查显式开启的验收任务。先分发技能，再运行[管理脚本](scripts/delivery_hooks.py)。升级时先结束旧任务。安装仅移除本工具原样登记的客户端钩子，保留个人配置。
+本工具唯一的自动拦截是 Git 提交时拒绝新增或修改私有路径，允许删除。它只查路径，无法识别普通源码里的凭据。Git 2.56+ 先分发技能，再用[管理脚本](scripts/delivery_hooks.py)启用。安装会移除本工具原样登记的旧客户端钩子，保留个人配置。
 
 ```powershell
 python -B scripts/delivery_hooks.py
@@ -40,7 +40,7 @@ python -B scripts/delivery_hooks.py --install
 python -B scripts/delivery_hooks.py --check
 ```
 
-`--check` 核对配置。撤销全局 Git 保护用 `--remove`。日常技能分发不改钩子配置。
+`--check` 核对配置。撤销全局 Git 保护用 `--remove`。日常技能分发不改钩子配置。旧版若用 `enable` 安装了项目级验收策略，升级前用旧版 `disable` 撤销，并把必验项留在项目自身的验收入口。新版不再执行旧策略。
 
 ## 安装与维护
 
