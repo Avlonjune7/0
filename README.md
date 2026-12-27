@@ -89,7 +89,7 @@ designmd --version
 <details>
 <summary>触发与行为排查</summary>
 
-按[行为样例](evals/triggers.md)在干净会话核实实际加载路径、产物与未授权副作用。[静态审计](scripts/audit_skills.py)只检查结构、策略和链接。要比较两套提示词，按[盲测与消融](evals/triggers.md#盲测与消融)隔离版本、隐藏答案并复测。
+用 Codex CLI [按需实测](evals/triggers.md#按需实测)或按[行为样例](evals/triggers.md#行为样例)在干净会话核实加载路径、产物与未授权副作用。[静态审计](scripts/audit_skills.py)只检查结构、策略和链接。比较提示词时按[盲测与消融](evals/triggers.md#盲测与消融)隔离版本、隐藏答案并复测。
 
 </details>
 
