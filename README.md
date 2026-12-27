@@ -22,7 +22,7 @@
 
 独立工作按需批量执行或分给子代理。独评始终需要独立评审员，主会话核对跨模块影响和实查依据。
 
-[全局约定](global/AGENTS.md)保留个人偏好、授权边界和技能索引。各专项的适用和跳过条件见对应 `SKILL.md` 的 `description`。手动调用时按[结果清单](skills/me-tools/references/results.md)汇报，多个技能联用只看一份。自动选用不额外展开。
+[全局约定](global/AGENTS.md)保留个人偏好、授权边界和交付要求。各技能的适用和跳过条件见对应 `SKILL.md` 的 `description`。手动调用时按[结果清单](skills/me-tools/references/results.md)汇报，多个技能联用只看一份。自动选用不额外展开。
 
 - **规划与持续执行**：有取舍时在 Codex 用 `@Plan`（默认批量提问，批准不自动开工）；需持续追踪时用 `/goal 按已确认计划实施，完成全部必验并本地交付`（推送/发版须明确写入授权）。无原生能力的客户端按[全局约定](global/AGENTS.md)执行。
 - **显式工作流**（Codex `$技能名`，Antigravity `/技能名`）：[`$0-optimize`](skills/0-optimize/SKILL.md)（结构、性能与可靠性优化）、[`$0-review`](skills/0-review/SKILL.md)（独立只读评审）、[`$0-learn`](skills/0-learn/SKILL.md)（会话复盘与沉淀）。
@@ -30,7 +30,7 @@
 
 ## 验收与提交保护
 
-日常直接说目标，Agent 按项目要求验收。有需要时自行选择[文档、界面、源码或 ZIP 检查](skills/me-tools/references/delivery.md)。扫描只报告发现，不登记任务，不拦截提交。已有暂存时按路径隔离本次改动。
+日常直接说目标，Agent 按项目要求验收。有需要时自行选择[文档、界面、源码或 ZIP 检查](skills/me-tools/references/delivery.md)。扫描只报告发现，不登记任务，不拦截提交。提交时保留原有暂存状态，同一文件内的改动无法安全分离时不提交。
 
 本工具唯一的自动拦截是 Git 提交时拒绝新增或修改私有路径，允许删除。它只查路径，无法识别普通源码里的凭据。Git 2.56+ 先分发技能，再用[管理脚本](scripts/delivery_hooks.py)启用。安装会移除本工具原样登记的旧客户端钩子，保留个人配置。
 
