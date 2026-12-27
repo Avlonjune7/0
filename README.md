@@ -12,6 +12,8 @@
 
 [文档与交接](skills/me-docs/SKILL.md)、[界面与交互](skills/me-ui/SKILL.md)、[本机验收与部署](skills/me-tools/SKILL.md)按任务自动选用。
 
+做界面时，说清谁要完成什么操作即可。可以让 AI 自由设计，也可以从[设计参考库](skills/me-ui/catalog.md)里只借一部分，例如「用圣杯布局，沿用本站配色」。原型优先验证关键交互，已有项目沿用原技术栈和公共组件。
+
 ### 什么时候会动手
 
 | 你说 | Agent 做到哪一步 |
