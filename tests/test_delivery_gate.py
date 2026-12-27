@@ -54,6 +54,29 @@ class DeliveryGateTest(unittest.TestCase):
     def enable(self, *args):
         self.cli("enable", "--verify", self.verify, *args)
 
+    def test_cached_client_hooks_are_inert(self):
+        def send(payload):
+            result = subprocess.run([sys.executable, "-I", "-B", JUDGE, "hook"], env=self.env,
+                                    cwd=self.root.parent, input=json.dumps(payload), capture_output=True,
+                                    encoding="utf-8", timeout=10)
+            self.assertEqual((result.returncode, result.stdout.strip(), result.stderr), (0, "{}", ""))
+
+        send(dict(hook_event_name="UserPromptSubmit", prompt="$0-review", cwd=str(self.root), session_id="test"))
+        self.assertFalse((self.root.parent / ".local/state/0-delivery").exists())
+        self.auto()
+        self.cli("begin", "me-tools", "--no-commit")
+        task = Path(self.cli("status", code=1).splitlines()[0])
+        before = task.read_bytes()
+        send(dict(hook_event_name="PreToolUse", tool_name="exec_command", cwd=str(self.root), session_id="test"))
+        send(dict(hook_event_name="Stop", cwd=str(self.root), session_id="test"))
+        send(dict(hookEventName="Stop", cwd=str(self.root), conversationId="test"))
+        self.assertEqual(task.read_bytes(), before)
+        self.write("engine.py", "LIMIT = 2")
+        self.git("add", "engine.py")
+        self.cli("check")
+        self.commit()
+        self.cli("hook", "unexpected", code=2)
+
     def test_only_commit_preserves_unrelated_staging_and_worktree(self):
         self.enable()
         self.write("README.md", "staged")

@@ -120,6 +120,11 @@ def summary(task, policy):
 
 
 def main():
+    # Already-running clients may still send events after their hooks are removed.
+    if sys.argv[1:] == ["hook"]:
+        print("{}")
+        return 0
+
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
     enable = sub.add_parser("enable", help="在当前仓库安装提交门禁，按 JSON 参数数组固定验收命令")
