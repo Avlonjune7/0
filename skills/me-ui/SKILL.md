@@ -25,6 +25,7 @@ description: 界面定调、交互流程设计与可用性走查、页面或组�
 
 ## 按需参考
 
+- 用户点名执行后按[结果清单](../me-tools/references/results.md)汇报。
 - 定调、代表页和规范校验查[设计工作流](references/workflow.md)。蓝本已知路径直达，名称明确查[索引](catalog.md)，选择或融合查[检索规则](references/workflow.md#蓝本检索)。只借布局就只取排布。
 - 组件开发与评审、模板或 UI SDK 接入查[工程检查](references/components.md#工程检查)与[组件实现](references/components.md#组件实现)。只讨论布局、视觉或流程不预读组件库和自动化技能。
 - 查询、新增或排查 shadcn 组件用官方 `shadcn` 技能与 CLI。实现或核对 UI SDK 原语、交互、无障碍测试查 `ui-sdk`。以实装 API 为准，不改官方技能和 CLI。

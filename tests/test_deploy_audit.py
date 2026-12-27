@@ -38,7 +38,8 @@ def make_audit_skills(root: Path) -> None:
 
 def make_audit_repo(repo: Path):
     make_audit_skills(repo / "skills")
-    entries = ("AGENTS.md", "global/AGENTS.md", "evals/triggers.md", "scripts/deploy.py")
+    entries = ("AGENTS.md", "global/AGENTS.md", "evals/triggers.md", "scripts/deploy.py",
+               "skills/me-tools/references/results.md")
     for rel in entries:
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(WORKSPACE / rel, repo / rel)

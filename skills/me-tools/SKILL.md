@@ -16,3 +16,4 @@ description: Windows 本机验收入口不明或不足、设计隔离方案、�
 | Debian 私有服务安装、升级、恢复与交付 | [部署约定](references/server-deploy.md)，涉及 `get.ktkk.net` 模板或管理命令查[安装工具](references/installer.md) |
 | PATH、PowerShell、打包、测量与自更新 | [Windows 和 CLI](references/windows-and-cli.md) |
 | Go + SQLite、便携 Zig、Android | [构建排障](references/build-quirks.md) |
+| 用户点名执行后汇报 | [结果清单](references/results.md) |

@@ -15,3 +15,4 @@ description: 项目建档与交接、规格管理、文档重组、专门核对�
 | 私有服务说明 | [一键安装交付](../me-tools/references/server-deploy.md#一键安装交付) |
 | 明确完整接入且未排除 Git | [Git 接入](../me-tools/references/git-setup.md)，仅整理文档不初始化仓库 |
 | Windows 验收入口、覆盖或复用 | [本机验收](../me-tools/references/local-verify.md) |
+| 用户点名执行后汇报 | [结果清单](../me-tools/references/results.md) |
