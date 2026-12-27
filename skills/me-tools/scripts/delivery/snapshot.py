@@ -7,6 +7,13 @@ import stat
 import subprocess
 
 
+_INPUTS = frozenset((
+    ".py .rs .go .js .ts .jsx .tsx .mjs .cjs .vue .svelte .java .kt .cs .swift .c .cpp .cc .h .hpp "
+    ".rb .php .lua .scala .dart .sql .sh .ps1 .bash .zig .md .mdx .markdown .txt .rst .adoc "
+    ".json .yaml .yml .toml .ini .xml .html .css .scss .cmake .mod .lock"
+).split())
+
+
 def _git(cwd, *args, missing_ok=False):
     result = subprocess.run(
         ["git", "--no-optional-locks", "-c", "core.fsmonitor=false", *args],
@@ -39,9 +46,10 @@ def _entries(data, *, index):
 def _private(name):
     path = Path(name.casefold())
     base = path.name
-    return bool(set(path.parts) & {".ssh", ".gnupg", ".aws", ".azure", ".kube", "secrets"}) or (
+    return bool(set(path.parts) & {".ssh", ".gnupg", ".aws", ".azure", ".kube", "secrets", ".secrets"}) or (
         path.suffix in {".key", ".pem", ".pfx", ".p12"}
-        or base.startswith(("id_rsa", "id_ed25519", "credentials.", "secrets."))
+        or base.startswith(("id_rsa", "id_ed25519", "id_ecdsa", "id_dsa", "credentials.", "credential.",
+                            "secrets.", "secret."))
         or base in {"private.md", "ssh.md", ".env"}
     ) or (
         base.startswith(".env.") and base not in {".env.example", ".env.sample", ".env.template"}
@@ -160,8 +168,16 @@ def capture(root: Path) -> dict:
         if _private(name):
             continue
         info = _metadata(root, name)
-        if info is not None:
-            untracked[name] = [info.st_mode, info.st_size, info.st_mtime_ns, info.st_ino]
+        if info is None or not stat.S_ISREG(info.st_mode):
+            raise ValueError(f"无法核验未跟踪文件：{name}")
+        untracked[name] = [info.st_mode, info.st_size, info.st_mtime_ns, info.st_ino]
+        path = root / name
+        if path.suffix.lower() in _INPUTS or path.name.lower() in {"makefile", "dockerfile", "readme", "justfile"}:
+            with path.open("rb") as stream:
+                files[name] = hashlib.file_digest(stream, "sha256").hexdigest()
+            modes[name] = info.st_mode
+            # The gate also compares untracked independently of the scan inputs.
+            untracked[name].append(files[name])
     return {
         "head": head, "branch": branch, "index": hashlib.sha256(raw).hexdigest(),
         "index_entries": entries,

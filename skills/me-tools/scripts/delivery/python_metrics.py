@@ -1,6 +1,8 @@
 """Static Python review signals. No imports or execution of inspected code."""
 
 import ast
+from hashlib import sha256
+from itertools import pairwise
 
 
 _CONSUMERS = {"all", "any", "dict", "frozenset", "list", "max", "min", "next",
@@ -102,12 +104,36 @@ def _iterations(node, reads, scope="", params=frozenset(), repeated=False):
         _iterations(child, reads, scope, params, repeated)
 
 
-def analyze(content: str) -> dict:
+def _strict_metrics(node, result):
+    for field in ("body", "orelse", "finalbody"):
+        body = getattr(node, field, None)
+        if isinstance(body, list):
+            for first, second in pairwise(body):
+                if isinstance(first, (ast.Return, ast.Raise, ast.Break, ast.Continue)):
+                    digest = sha256(ast.dump(second).encode()).hexdigest()
+                    result.setdefault("unreachable", []).append([second.lineno, digest])
+                    break
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+        receiver = node.func.value
+        if isinstance(receiver, ast.Name) and (receiver.id, node.func.attr) in {
+            ("pytest", "skip"), ("pytest", "xfail"), ("self", "skipTest"),
+        }:
+            result["explicit_skips"] = result.get("explicit_skips", 0) + 1
+    if isinstance(node, _SCOPES):
+        for decorator in node.decorator_list:
+            target = decorator.func if isinstance(decorator, ast.Call) else decorator
+            if isinstance(target, ast.Attribute) and ast.unparse(target) in {"pytest.mark.skip", "unittest.skip"}:
+                result["explicit_skips"] = result.get("explicit_skips", 0) + 1
+
+
+def analyze(content: str, *, strict=False) -> dict:
     result = {"assertions": 0, "skips": 0, "iterations": {}}
     try:
         tree = ast.parse(content)
         _iterations(tree, result["iterations"])
         for node in ast.walk(tree):
+            if strict:
+                _strict_metrics(node, result)
             if isinstance(node, ast.Assert):
                 result["assertions"] += not _always_true(node.test)
             elif isinstance(node, ast.Call):

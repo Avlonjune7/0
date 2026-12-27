@@ -1,4 +1,6 @@
+import hashlib
 import json
+import os
 from pathlib import Path
 import runpy
 import subprocess
@@ -131,20 +133,68 @@ class SnapshotTest(unittest.TestCase):
         self.git("restore", "a")
         self.assertTrue(errors(before, capture(self.repo)))
 
-    def test_private_tracked_names_and_untracked_contents_are_not_read(self):
+    def test_untracked_inputs_bind_content_without_becoming_tracked(self):
+        self.baseline()
+        inputs = ("verify.py", "说明.MD", "README", "ui.tsx", "Makefile")
+        for name in inputs:
+            self.write(name, "old")
+        before = capture(self.repo)
+        self.write("b")
+        self.git("add", "b")
+        tested = capture(self.repo)
+        self.assertFalse(errors(before, tested))
+        self.git("commit", "-m", "fix")
+        self.assertTrue(committed(self.repo, tested, capture(self.repo)))
+        for name in inputs:
+            path = self.repo / name
+            info = path.stat()
+            self.write(name, "new")
+            os.utime(path, ns=(info.st_atime_ns, info.st_mtime_ns))
+        current = capture(self.repo)
+        self.assertFalse(committed(self.repo, tested, current))
+        for name in inputs:
+            self.assertEqual(before["files"][name], hashlib.sha256(b"old").hexdigest())
+            self.assertEqual(current["files"][name], hashlib.sha256(b"new").hexdigest())
+            self.assertEqual(current["untracked"][name][:4], tested["untracked"][name][:4])
+            self.assertIn(current["files"][name], current["untracked"][name])
+            self.assertIn(name, scope_errors(tested, current, ["b"])[0])
+        self.git("add", "verify.py")
+        self.assertIn("待提交范围含已有改动：verify.py", errors(tested, capture(self.repo)))
+
+    def test_large_untracked_input_uses_streaming_digest(self):
+        with (self.repo / "large.md").open("wb") as stream:
+            stream.truncate(17 * 1024 * 1024)
+        with patch.object(Path, "read_bytes", side_effect=AssertionError):
+            state = capture(self.repo)
+        self.assertEqual(state["untracked"]["large.md"][-1], state["files"]["large.md"])
+
+    def test_untracked_link_rejected_before_open(self):
+        self.write("ssh.md")
+        try:
+            (self.repo / "note.md").symlink_to(self.repo / "ssh.md")
+        except OSError:
+            self.skipTest("requires symlinks")
+        with patch.object(Path, "open", side_effect=AssertionError), self.assertRaisesRegex(ValueError, "note.md"):
+            capture(self.repo)
+
+    def test_private_and_unrelated_untracked_contents_are_not_read(self):
         before = self.baseline()
         self.write("PrIvAtE.md")
         self.write(".env.local")
         self.write("untracked")
+        self.write("ssh.md")
+        self.write("credentials.json")
+        self.write("scratch.bin")
         self.git("add", "-f", "PrIvAtE.md", ".env.local")
-        original = Path.read_bytes
+        original = Path.open
 
-        def guard(path):
+        def guard(path, *args, **kwargs):
             self.assertIn(path.name, ("a", "b"))
-            return original(path)
+            return original(path, *args, **kwargs)
 
-        with patch.object(Path, "read_bytes", guard):
+        with patch.object(Path, "open", guard):
             tested = capture(self.repo)
+        self.assertEqual(set(tested["untracked"]), {"scratch.bin", "untracked"})
         self.assertEqual(tested["excluded"], [".env.local", "PrIvAtE.md"])
         self.assertTrue(errors(before, tested))
 

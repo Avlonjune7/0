@@ -57,13 +57,15 @@ def _duplicates(lines, name, seen, result):
         previous = (other, start, index)
 
 
-def scan(root: Path, files: list[str], *, docs_only=False) -> dict:
+def scan(root: Path, files: list[str], *, docs_only=False, strict=False) -> dict:
     counts = {kind: {"files": 0, "lines": 0} for kind in ("source", "doc", "test")}
     seen = {}
     docs = documents.Scanner()
     result = {"counts": counts, "duplicates": {"source": [], "doc": docs.pairs},
               "signatures": {"source": [], "doc": docs.signatures}, "documents": [], "python": {},
               "unreadable": [], "binary": [], "branches": {}, "assertions": {}, "skips": {}}
+    if strict:
+        result["strict"] = True
     for name in sorted(set(files)):
         path = Path(name)
         doc = path.suffix.lower() in DOC or path.name.lower() == "readme"
@@ -93,7 +95,7 @@ def scan(root: Path, files: list[str], *, docs_only=False) -> dict:
             continue
         parsed = {}
         if path.suffix.lower() == ".py":
-            parsed = result["python"][name] = python_metrics.analyze(content)
+            parsed = result["python"][name] = python_metrics.analyze(content, strict=strict)
         if kind == "test" or (path.suffix == ".rs" and "#[test]" in content):
             if parsed and not parsed.get("syntax_error"):
                 result["assertions"][name] = parsed["assertions"]
@@ -113,11 +115,13 @@ def _pairs(report, kind):
         yield (paths, digest), " ↔ ".join(pair)
 
 
-def compare(before: dict, after: dict, *, docs_only=False, notices=None) -> tuple[list[str], list[str]]:
+def compare(before: dict, after: dict, *, docs_only=False, strict=False, notices=None) -> tuple[list[str], list[str]]:
     failures, review = [], []
     for stage, report in (("基线", before), ("交付", after)):
         if not report or (not docs_only and not any(v["lines"] for v in report["counts"].values())):
             failures.append(f"{stage}缺少有效文本扫描结果")
+        if strict and not (report and report.get("strict")):
+            failures.append(f"{stage}缺少完整优化扫描结果")
         if report and report["unreadable"]:
             failures.append(f"{stage}未能扫描：{'、'.join(report['unreadable'])}")
     if failures:
@@ -129,7 +133,7 @@ def compare(before: dict, after: dict, *, docs_only=False, notices=None) -> tupl
         for key, location in _pairs(after, kind):
             existing = old[key] > 0
             old[key] -= 1
-            if existing and kind == "doc":
+            if existing and kind == "doc" and docs_only:
                 existing_docs += 1
                 if len(examples) < 3:
                     examples.append(location)
@@ -140,19 +144,35 @@ def compare(before: dict, after: dict, *, docs_only=False, notices=None) -> tupl
     for name in sorted(set(before["documents"]) - set(after["documents"])):
         review.append(Finding(f"{name} 文档删除或清空，核对独有内容去向", name))
     if before["counts"]["source"]["lines"] and not after["counts"]["source"]["lines"]:
-        review.append("源码内容全部消失")
+        (failures if strict else review).append("源码内容全部消失")
     for name in sorted(before["python"].keys() | after["python"].keys()):
         left, right = before["python"].get(name, {}), after["python"].get(name, {})
         if left.get("syntax_error") or right.get("syntax_error"):
-            review.append(Finding(f"{name} Python 语法树解析失败，需核对覆盖", name))
+            regression = (strict and name in after["assertions"] and right.get("syntax_error")
+                          and not left.get("syntax_error"))
+            (failures if regression else review).append(Finding(f"{name} Python 语法树解析失败，需核对覆盖", name))
+        if strict:
+            old = Counter(digest for _, digest in left.get("unreachable", []))
+            for number, digest in right.get("unreachable", []):
+                existing = old[digest] > 0
+                old[digest] -= 1
+                target = review if existing or left.get("syntax_error") else failures
+                target.append(Finding(f"{'原有' if existing else '新增'}不可达语句 {name}:{number}", name))
         for message in python_metrics.compare(left, right):
             review.append(Finding(f"{name} {message}", name))
     for name, count in before["assertions"].items():
         if after["assertions"].get(name, -1) < count:
-            review.append(Finding(f"{name} 测试文件消失或断言减少", name))
+            parsed = after["python"].get(name)
+            cleared = (count and parsed and not parsed.get("syntax_error") and not parsed["assertions"]
+                       and not before["python"][name].get("syntax_error"))
+            target = failures if strict and (not after["assertions"] or cleared) else review
+            target.append(Finding(f"{name} 测试文件消失或断言减少", name))
     for name, count in after["skips"].items():
-        if count > before["skips"].get(name, 0):
-            review.append(Finding(f"{name} 测试跳过标记增加", name))
+        left, right = before["python"].get(name, {}), after["python"].get(name, {})
+        explicit = right.get("explicit_skips", 0) > left.get("explicit_skips", 0)
+        if explicit or count > before["skips"].get(name, 0):
+            target = failures if strict and explicit and not left.get("syntax_error") else review
+            target.append(Finding(f"{name} 测试跳过标记增加", name))
     for name, count in after["branches"].items():
         old = before["branches"].get(name, 0)
         if count >= 10 and count > old:

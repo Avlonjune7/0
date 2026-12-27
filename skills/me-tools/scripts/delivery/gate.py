@@ -2,13 +2,16 @@
 import re
 import secrets
 
-from . import evaluation, snapshot
+from . import discovery, evaluation, snapshot
 
 
 def invalidate(task):
+    evidence = evaluation.reusable(task)
     task["result"] = "PENDING"
-    for field in ("review", "fail", "runs", "after", "tested", "packages", "notices"):
+    for field in ("review", "fail", "runs", "after", "tested", "packages", "notices", "receipt", "reuse"):
         task.pop(field, None)
+    if evidence:
+        task["reuse"] = evidence
 
 
 def start(root, policy, task, skills, session, readonly, persist, *, staged=False, scope=None, no_commit=False):
@@ -24,6 +27,7 @@ def start(root, policy, task, skills, session, readonly, persist, *, staged=Fals
     except ValueError:
         if task:
             invalidate(task)
+            task.pop("reuse", None)
             task["registered"] = False
             persist(task)
         raise
@@ -38,6 +42,7 @@ def start(root, policy, task, skills, session, readonly, persist, *, staged=Fals
     task.setdefault("nonce", secrets.token_hex(16))
     # Persist the stronger requirements before doing any fallible scan.
     invalidate(task)
+    evidence = task.pop("reuse", None)
     task.update(write_scope=scope or previous, no_commit=no_commit,
                 skills=sorted(current | skills), readonly=readonly, registered=False,
                 result="FAIL", fail=["登记未完成，核对现场后重新登记"])
@@ -46,13 +51,18 @@ def start(root, policy, task, skills, session, readonly, persist, *, staged=Fals
     if fresh:
         before = snapshot.capture(root)
         if "automatic" in task:
-            policy.update(evaluation.automatic(before["files"]))
+            if readonly:
+                policy.update(verify=None, benchmark=None, browser=None, archives=[], expect=[], forbid=[])
+            else:
+                policy.update(discovery.infer(root, evaluation.tracked(before)))
         task.update(before=before, rules=evaluation.fingerprint(policy), reviewers={})
     if staged:
         task["scope"] = task["before"]["staged"]
         task["reviewers"].clear()
     task.update(evaluation.initial(root, task, fresh=fresh))
     invalidate(task)
+    if evidence:
+        task["reuse"] = evidence
     task["registered"] = True
     persist(task)
 
@@ -75,7 +85,7 @@ def reviewed(task, agent, message):
     # Retain only references to real files. Never persist the conversation.
     text = message.replace("\\", "/")
     task["reviewers"][agent] = [
-        name for name in task.get("scope", task["before"]["files"])
+        name for name in task.get("scope", evaluation.tracked(task["before"]))
         if name in text and re.search(r"(?<![\w./-])" + re.escape(name) + r"(?![\w./-])", text, re.ASCII)
     ]
     invalidate(task)

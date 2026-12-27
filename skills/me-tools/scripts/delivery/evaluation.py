@@ -5,9 +5,8 @@ import json
 import re
 import subprocess
 import time
-import sys
 
-from . import checks, optimize, snapshot
+from . import checks, discovery, optimize, snapshot
 
 
 def fingerprint(policy):
@@ -20,18 +19,16 @@ def fingerprint(policy):
     return digest.hexdigest()
 
 
-def automatic(files):
-    # Discover an entry from the baseline only. Native hooks never execute project commands.
-    entry = next((name for name in ("scripts/verify.py", "verify.py") if name in files), None)
-    return {"verify": [sys.executable, "-B", entry] if entry else None,
-            "benchmark": None, "browser": None, "archives": [], "expect": [], "forbid": []}
+def tracked(state):
+    return {name: digest for name, digest in state["files"].items() if name not in state["untracked"]}
 
 
 def initial(root, task, *, fresh):
     """Collect both scans inside one stable baseline, including late registrations."""
     skills = set(task["skills"])
     metrics = "0-optimize" in skills and not task.get("full_scan")
-    options = bool(skills & {"me-docs", "0-optimize"}) and "options" not in task
+    # A later me-docs registration still needs the pre-edit flags and document pairs.
+    options = "options" not in task and (bool(skills & {"me-docs", "0-optimize"}) or not task["readonly"])
     if not (metrics or options):
         return {}
     before = task["before"]
@@ -40,7 +37,8 @@ def initial(root, task, *, fresh):
             raise ValueError("加入优化时已偏离基线，无法补造优化前数据")
         return {}  # Late documentation registration requires review.
     files = list(before["files"])
-    evidence = {"metrics": optimize.scan(root, files, docs_only=not metrics), "full_scan": metrics}
+    evidence = {"metrics": optimize.scan(root, files, docs_only=not metrics, strict=metrics and not task["readonly"]),
+                "full_scan": metrics}
     if options:
         evidence["options"] = checks.cli_options(root, files)
     if snapshot.capture(root) != before:
@@ -56,12 +54,13 @@ def review_gaps(task):
     if not refs:
         return ["缺少独立 reviewer 回传的仓库路径"]
     return [f"独评回报缺少该范围的文件依据 {name}"
-            for name in sorted(groups(task.get("scope", task["before"]["files"])) - groups(refs))]
+            for name in sorted(groups(task.get("scope", tracked(task["before"]))) - groups(refs))]
 
 
 def run(root, argv):
     begin = time.perf_counter()
-    code = subprocess.run(argv, cwd=root, stdin=subprocess.DEVNULL).returncode
+    executable = discovery.resolve_tool(root, argv[0]) if argv[0] in discovery.TOOLS else argv[0]
+    code = subprocess.run([executable, *argv[1:]], cwd=root, stdin=subprocess.DEVNULL).returncode
     return {"argv": argv, "exit": code, "seconds": round(time.perf_counter() - begin, 4)}
 
 
@@ -135,20 +134,55 @@ def plan(policy, task, tested):
     if not policy.get("verify"):
         raise ValueError("未识别项目必验，核对项目指引后用 begin --verify 指定真实命令（JSON 参数数组）")
     commands["verify"] = policy["verify"]
+    for i, argv in enumerate(policy.get("extra", []), 2):
+        commands[f"verify:{i}"] = argv
     return commands
+
+
+def receipt(task, tested, packages, runs):
+    # Only command evidence is reusable. Each skill set gets a fresh static verdict.
+    data = [task["nonce"], task["rules"], task.get("benchmark"), tested, packages, runs]
+    return sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+
+
+def reusable(task):
+    if task.get("result") in {"READY", "PENDING"}:
+        return task.get("reuse")
+    if (task.get("result") == "PASS" and task.get("registered") and task.get("runs")
+            and task.get("fail") == [] and task.get("review") == {}
+            and {"tested", "packages", "receipt"} <= task.keys()
+            and task["receipt"] == receipt(task, task["tested"], task["packages"], task["runs"])):
+        return {"runs": task["runs"], "receipt": task["receipt"]}
+
+
+def reuse_commands(root, policy, task, tested, evidence):
+    if not evidence:
+        return {}, None
+    try:
+        packages = artifacts(root, policy)
+    except (ValueError, OSError):
+        return {}, None  # A project command may rebuild a missing archive.
+    runs = evidence["runs"]
+    if evidence["receipt"] != receipt(task, tested, packages, runs):
+        return {}, None
+    return {tuple(log["argv"]): log for log in runs.values()}, packages
 
 
 def verify_runs(policy, task):
     commands = plan(policy, task, task["tested"])
     runs = task.get("runs", {})
-    if "runs" not in task or set(commands) != set(runs):
+    if not isinstance(runs, dict) or "runs" not in task or set(commands) != set(runs):
         raise ValueError("验收执行清单与必验计划不一致")
     if "benchmark" in commands:
         commands["baseline"] = commands["benchmark"]
         runs = {**runs, "baseline": task.get("benchmark", {})}
     for name, expected in commands.items():
-        if runs[name].get("argv") != expected or runs[name].get("exit") != 0:
+        log = runs[name]
+        if (not isinstance(log, dict) or log.get("argv") != expected
+                or type(log.get("exit")) is not int or log["exit"] != 0):
             raise ValueError(f"{name} 验收命令或退出码不符合计划")
+    if task.get("receipt") != receipt(task, task["tested"], task["packages"], task["runs"]):
+        raise ValueError("验收记录与已验版本不一致")
 
 
 def artifacts(root, policy):
@@ -163,6 +197,10 @@ def artifacts(root, policy):
 
 
 def check(root, policy, task, *, scan_only=False, at_registration=False):
+    evidence = reusable(task)
+    task.pop("reuse", None)
+    task.pop("receipt", None)
+    task["result"] = "PENDING"
     if "before" not in task:
         raise ValueError("未建立基线，请先核对登记失败的原因")
     before = task["before"]
@@ -180,22 +218,27 @@ def check(root, policy, task, *, scan_only=False, at_registration=False):
     fail, review = checks.check(root, files, skills - {"me-ui"} if design_only(before, tested) else skills, [])
     fail.extend(snapshot.scope_errors(before, tested, task["write_scope"]))
     if not task["readonly"]:
-        fail.extend(checks.facts(root, tested["files"], policy))
+        fail.extend(checks.facts(root, tracked(tested), policy))
         if tested["untracked"] != before["untracked"]:
             fail.append("未跟踪文件有变化，新增交付文件需纳入索引")
         if tested["index"] != before["index"]:
             fail.extend(snapshot.commit_errors(before, tested))
-        for argv in (policy["verify"], policy.get("benchmark"), policy.get("browser")):
+        protected = dict(policy.get("protected", {}))
+        for argv in (policy["verify"], *policy.get("extra", []), policy.get("benchmark"), policy.get("browser")):
             for arg in argv or ():
                 name = Path(arg).as_posix()
-                if name in before["files"] and before["files"][name] != tested["files"].get(name):
-                    review.append(f"验收入口有变化 {name}")
+                if name in before["files"]:
+                    protected[name] = before["files"][name]
+        for name, digest in protected.items():
+            if digest != tested["files"].get(name):
+                review.append(f"验收入口有变化 {name}")
     notices = []
     if skills & {"me-docs", "0-optimize"}:
         docs_only = "0-optimize" not in skills
+        strict = not docs_only and not task["readonly"]
         after = task.get("metrics") if at_registration else None
         if not after:
-            after = task["after"] = optimize.scan(root, files, docs_only=docs_only)
+            after = task["after"] = optimize.scan(root, files, docs_only=docs_only, strict=strict)
         if "options" not in task:
             review.append("文档检查登记晚于现场变化，无法比对原参数与文档基线")
         elif not at_registration:
@@ -205,7 +248,7 @@ def check(root, policy, task, *, scan_only=False, at_registration=False):
             if not docs_only:
                 fail.append("缺少优化基线")
             original = optimize.scan(root, [], docs_only=True)
-        errors, concerns = optimize.compare(original, after, docs_only=docs_only, notices=notices)
+        errors, concerns = optimize.compare(original, after, docs_only=docs_only, strict=strict, notices=notices)
         fail.extend(errors)
         review.extend(concerns)
     if "0-review" in skills:
@@ -227,11 +270,24 @@ def check(root, policy, task, *, scan_only=False, at_registration=False):
     findings = pending(task, tested, review)
     task.update(tested=tested, runs={}, notices=notices, fail=fail, review=findings,
                 result="FAIL" if fail else "REVIEW" if findings else "READY")
-    if scan_only or task["result"] != "READY":
+    if task["result"] != "READY":
         return
-
-    runs = {name: run(root, argv) for name, argv in commands.items()}
+    done, previous = reuse_commands(root, policy, task, tested, evidence if commands else None)
+    if scan_only:
+        if done:
+            task["reuse"] = evidence
+        return
+    reused = any(tuple(argv) in done for argv in commands.values())
+    runs = {}
+    for name, argv in commands.items():
+        key = tuple(argv)
+        if key in done:
+            runs[name] = {**done[key], "reused": True}
+        else:
+            runs[name] = done[key] = run(root, argv)
     packages = artifacts(root, policy) if not task["readonly"] else {}
+    if reused and packages != previous:
+        fail.append("执行新增命令期间交付物发生变化，需重新验收")
     if packages:
         errors, concerns = checks.check(root, [], set(), list(map(Path, packages)))
         fail.extend(errors)
@@ -241,3 +297,5 @@ def check(root, policy, task, *, scan_only=False, at_registration=False):
             or task["rules"] != fingerprint(policy)):
         fail.append("检查期间版本、产物或裁判发生变化")
     task.update(packages=packages, runs=runs, result="FAIL" if fail else "PASS")
+    if not fail:
+        task["receipt"] = receipt(task, tested, packages, runs)

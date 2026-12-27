@@ -37,7 +37,9 @@ class OptimizationJudgeTest(unittest.TestCase):
         failures, review = compare(before, after, notices=notices)
         self.assertFalse(failures)
         self.assertTrue(any("源码" in reason for reason in review))
-        self.assertFalse(any("文档" in reason for reason in review))
+        self.assertTrue(any("原有文档" in reason for reason in review))
+        self.assertFalse(notices)
+        compare(before, after, docs_only=True, notices=notices)
         self.assertEqual(notices, ["原有文档疑似重复 1 处，定位示例 README.md:1 ↔ docs/deploy.md:2"])
         files["billing/b.py"] = "return shared.total(items)"
         files["docs/deploy.md"] = "参见 README"
@@ -78,7 +80,7 @@ class OptimizationJudgeTest(unittest.TestCase):
         before = self.snapshot({"a.md": text, "b.md": text, "c.md": "only"})
         after = self.snapshot({"a.md": "# title\n" + text, "b.md": text, "c.md": ""})
         notices = []
-        findings = compare(before, after, notices=notices)[1]
+        findings = compare(before, after, docs_only=True, notices=notices)[1]
         self.assertEqual(notices, ["原有文档疑似重复 1 处，定位示例 a.md:2 ↔ b.md:1"])
         self.assertEqual(len(findings), 1)
         self.assertTrue(any("c.md" in message for message in findings))
@@ -97,7 +99,8 @@ class OptimizationJudgeTest(unittest.TestCase):
         self.assertEqual(len(notices), 1)
         self.assertIn("原有文档疑似重复 99 处", notices[0])
         self.assertEqual(notices[0].count("↔"), 3)
-        self.assertEqual(compare(before, before), ([], []))
+        self.assertEqual(compare(before, before, docs_only=True), ([], []))
+        self.assertEqual(len(compare(before, before)[1]), 99)
 
     def test_blueprint_removal_and_emptying_still_require_review(self):
         names = ["skills/me-ui/brands/demo/DESIGN.md", "skills/me-ui/layouts/demo.md"]

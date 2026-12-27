@@ -105,6 +105,8 @@ def summary(task, policy):
     if "automatic" in task:
         result["task_id"] = task["nonce"][:12]
         result["commands"] = {k: policy.get(k) for k in ("verify", "benchmark", "browser")}
+        if policy.get("extra"):
+            result["commands"]["extra"] = policy["extra"]
     if task.get("accepted"):
         result["accepted"] = sorted(task["accepted"])
     if task.get("registered") and task["result"] in {"PENDING", "READY"}:
@@ -122,7 +124,8 @@ def guidance(task, policy):
         if evaluation.needs_baseline(policy, task):
             flags += "改动前先运行 baseline。"
         if "automatic" in task:
-            flags += (f"项目验收 {dump(policy['verify'])}。" if policy["verify"] else
+            required = [policy.get("verify"), *policy.get("extra", [])]
+            flags += (f"项目验收 {dump(required)}。" if policy.get("verify") else
                       "未识别项目必验，用 begin --verify 指定已核实的命令。")
             flags += "按需用 begin 补充 --scope、--browser、--benchmark，命令为 JSON 参数数组。"
     return f"门禁已登记 {task['skills']}。{flags}交付前运行 {entry} check，按结果补验，无需重复执行已覆盖命令。"
@@ -226,7 +229,9 @@ def main():
         begin.add_argument("--" + name, type=command, help="自动任务补充缺少的验收命令")
     sub.add_parser("auto-commit", help="Git 全局钩子，仅复查活动任务").add_argument("git_args", nargs=argparse.REMAINDER)
     sub.add_parser("scan", help="只做预检，不执行项目必验、不放行")
-    for name in ("hook", "disable", "commit", "baseline", "check", "status", "finish", "cancel"):
+    check = sub.add_parser("check", help="核对现场并执行必验")
+    check.add_argument("--fresh", action="store_true", help="忽略上次的命令记录，重新执行本次必验")
+    for name in ("hook", "disable", "commit", "baseline", "status", "finish", "cancel"):
         sub.add_parser(name)
     args = parser.parse_args()
     action = args.action
@@ -249,7 +254,8 @@ def main():
     directory = folder(root)
     path = directory / "task.json"
     # A sandboxed reader can inspect an atomic result without creating a lock in the user's home.
-    if action in {"status", "check"} and path.is_file() and not (directory / "busy").exists():
+    quick_read = action == "status" or (action == "check" and not args.fresh)
+    if quick_read and path.is_file() and not (directory / "busy").exists():
         current = load(path)
         if "automatic" in current and current["readonly"] and current["result"] == "PASS":
             policy = current["automatic"]
@@ -295,7 +301,10 @@ def main():
                 gate.invalidate(task)
             else:
                 gate.invalidate(task)
-                save(path, task)
+                if action == "check" and args.fresh:
+                    task.pop("reuse", None)
+                # A failed or interrupted check must not leave reusable evidence on disk.
+                save(path, {k: v for k, v in task.items() if k != "reuse"})
                 evaluation.check(root, policy, task, scan_only=action == "scan")
             save(path, task)
         elif action in {"commit", "finish", "cancel"}:

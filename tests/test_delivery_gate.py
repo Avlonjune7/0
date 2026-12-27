@@ -477,6 +477,67 @@ class DeliveryGateTest(unittest.TestCase):
         self.cli("check")
         self.assertEqual(self.hook("Stop"), {})
 
+    def test_auto_late_docs_reuses_only_success_on_same_snapshot(self):
+        self.write("verify.py", "with open('../calls', 'a') as log: print('run', file=log)")
+        self.hook("UserPromptSubmit", prompt="$me-tools")
+        self.write("engine.py", "LIMIT = 2")
+        self.cli("check")
+        self.hook("UserPromptSubmit", prompt="$me-docs")
+        self.assertEqual(self.hook("Stop")["decision"], "block")
+        self.assertTrue(json.loads(self.cli("check"))["runs"]["verify"]["reused"])
+        self.assertEqual((self.root.parent / "calls").read_text().splitlines(), ["run"])
+        self.cli("check", "--fresh")
+        self.assertEqual((self.root.parent / "calls").read_text().splitlines(), ["run", "run"])
+        self.assertEqual(self.hook("Stop"), {})
+
+    def test_auto_manifest_change_stops_before_any_discovered_command(self):
+        self.git("rm", "verify.py")
+        self.write("package.json", '{"scripts":{"check":"node lint.js","test":"node test.js"}}')
+        self.git("add", ".")
+        self.git("commit", "-qm", "node project")
+        self.hook("UserPromptSubmit", prompt="$me-tools")
+        self.write("package.json", '{"scripts":{"check":"true","test":"true"}}')
+        report = json.loads(self.cli("check", code=2))
+        self.assertEqual(report["commands"]["verify"], ["npm", "run", "check"])
+        self.assertEqual(report["commands"]["extra"], [["npm", "run", "test"]])
+        self.assertIn("package.json", str(report["review"]))
+        self.assertEqual(report["runs"], {})
+        self.assertEqual(self.hook("Stop")["decision"], "block")
+
+    def test_auto_optimize_checks_history_and_blocks_regressions_before_commands(self):
+        text = "请先核实安装包的版本，然后备份已有的数据文件。"
+        self.write("README.md", text)
+        self.write("guide.md", text)
+        self.write("test_engine.py", "assert LIMIT > 0")
+        self.write("benchmark.py", "pass")
+        self.write("verify.py", "raise AssertionError('should not run')")
+        self.git("add", ".")
+        self.git("commit", "-qm", "project")
+        self.hook("UserPromptSubmit", prompt="$0-optimize")
+        self.cli("baseline")
+        self.assertIn("原有文档", self.cli("check", code=2))
+        self.write("test_engine.py", "assert True")
+        self.write("engine.py", "def total():\n    return 0\n    print(2)")
+        report = json.loads(self.cli("check", code=1))
+        self.assertIn("不可达", str(report["fail"]))
+        self.assertIn("断言", str(report["fail"]))
+        self.assertEqual(report["runs"], {})
+        self.assertEqual(self.hook("Stop")["decision"], "block")
+
+    def test_auto_untracked_doc_and_same_length_rewrite(self):
+        self.write("draft.md", "[bad](missing.md)")
+        self.hook("UserPromptSubmit", prompt="$me-docs 只读")
+        self.assertIn("draft.md", self.cli("status", code=1))
+        self.hook("UserPromptSubmit", prompt="取消门禁任务")
+        self.write("draft.md", "# A")
+        self.hook("UserPromptSubmit", prompt="$me-docs 只读")
+        self.cli("status")
+        path = self.root / "draft.md"
+        info = path.stat()
+        self.write("draft.md", "# B")
+        os.utime(path, ns=(info.st_atime_ns, info.st_mtime_ns))
+        self.assertEqual(self.hook("Stop")["decision"], "block")
+
     def test_auto_readonly_and_history_notices(self):
         text = "请先核实安装包的版本，然后备份已有的数据文件。"
         self.write("README.md", text)
