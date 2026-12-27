@@ -4,11 +4,14 @@
 
 ## 执行
 
-在 Git 工作树中使用已分发的 `me-tools/scripts/judge.py`（下称 `$judge`）。客户端识别显式调用及可观察的技能读取。全局模式只约束有活动任务的工作树。固定项目策略优先，普通实施仍用 `begin` 登记。未见登记提示先查 `status`，未接入时按项目实测，不得声称门禁已通过。
+在 Git 工作树中使用已分发的 `me-tools/scripts/judge.py`（下称 `$judge`）。受门禁约束的任务须在改动前完成登记，交付时须有当前现场的有效 PASS。未见登记提示先查 `status`。
+
+- **全局按需模式**只约束有活动任务的工作树。客户端识别显式调用及可观察的技能读取，自动登记后核对任务范围和限制。
+- **固定项目策略**优先，普通实施也要用 `begin` 登记。未接入时按项目实测，不得声称门禁已通过。
 
 - 自动任务从已跟踪的基线[识别入口](../scripts/delivery/discovery.py)。优先 `scripts/verify.py`、`verify.py`、Make 的 `verify`，否则组合 Rust、Go 和 Node.js 的必验，再回退到 Make 的 `check` 或 `test`、pytest。另识别浏览器与基准入口。用 `status` 核对命令、工具和授权。钩子不执行项目命令。
 - 缺少入口时用 `begin --verify` 补真实必验，界面用 `--browser`，优化用 `--benchmark`。各命令传 JSON 参数数组，锁定后不可替换。验收入口或相关清单改变需复核。
-- `begin` 可追加技能。指定文件或目录时用 `--scope` 锁定写入范围（仓库相对路径，可重复，不缩小扫描范围），只诊断用 `--readonly`，禁止提交用 `--no-commit`。自动登记后核对并补齐限制。以下为按需示例。
+- `begin` 可追加技能或补齐限制。指定文件或目录时用 `--scope` 锁定写入范围（仓库相对路径，可重复，不缩小扫描范围），只诊断用 `--readonly`，禁止提交用 `--no-commit`。已配置基准的优化实施在改动前跑 `baseline`。
 
 ```powershell
 $judge = Join-Path $HOME '.codex/skills/me-tools/scripts/judge.py'
@@ -16,7 +19,7 @@ python -B $judge begin 0-optimize --benchmark '["python","-B","bench.py"]'
 python -B $judge baseline
 ```
 
-按登记提示或 `status` 的 `next` 操作。仅配置了基准的优化实施需要 `baseline`。提交前仅暂存本次改动，新文件须纳入索引。只读任务不暂存、不跑预设项目命令。自动只读任务无需外部工具或独评回传时，登记即做静态检查，收尾复核现场。其余任务须能写入门禁状态目录，受限时报告缺口，不扩大权限。`check` 先预检，通过后执行必验。可单独 `scan` 预检，`READY` 仅表示可继续 `check`。
+按登记提示或 `status` 的 `next` 操作。提交前仅暂存本次改动，新文件须纳入索引。只读任务不暂存、不跑预设项目命令。自动只读任务无需外部工具或独评回传时，登记即做静态检查，收尾复核现场。其余任务须能写入门禁状态目录，受限时报告缺口，不扩大权限。`check` 先预检，通过后执行必验。可单独 `scan` 预检，`READY` 仅表示可继续 `check`。
 
 ```powershell
 python -B $judge check

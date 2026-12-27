@@ -8,7 +8,7 @@
 
 ## PowerShell 与命令行
 
-本机默认 PowerShell 7。用 `$PSVersionTable.PSVersion` 与 `(Get-Process -Id $PID).Path` 核实版本和路径。同目录、同权限的短操作合并调用，独立检查分别保留退出码。批量读取只返回命中位置和必要上下文。
+本机默认 PowerShell 7。用 `$PSVersionTable.PSVersion` 与 `(Get-Process -Id $PID).Path` 核实版本和路径。同目录、同权限的短操作合并调用，批量读取只返回命中位置和必要上下文。
 
 | 场景 | 做法 |
 | --- | --- |

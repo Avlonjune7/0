@@ -1,8 +1,8 @@
-# Git 范围与 Windows 只读隔离
+# 混合变更与 Windows 只读隔离
 
 ## 区分工作树、索引与提交
 
-用 `git rev-parse --show-toplevel` 定位仓库根目录，在根目录用 `git status --porcelain=v1 --untracked-files=no` 补查变更和删除，核对改名两端。私有文件（含根 `PRIVATE.md`、`ssh.md`）只报跟踪风险。后续命令仅传范围内确认可读的具体文件，路径为空就跳过。
+以下命令只传[评审范围](../../me-tools/references/git-scope.md)内确认可读的具体文件，路径为空就跳过。
 
 | 目标 | 核对方法 |
 | --- | --- |
@@ -10,7 +10,7 @@
 | 工作区相对索引 | `git --literal-pathspecs diff --no-renames -- <路径>` |
 | 对照固定内容 | 提交用 `git show <提交>:<路径>`，索引用 `git show :<路径>` |
 
-同一文件有两层变更时分别标明归属。只有用户明确指定未跟踪文件时才单独核对，不为评审暂存文件。
+同一文件有两层变更时分别标明归属。不为评审暂存文件。
 
 ## Windows MXC 强制只读
 
