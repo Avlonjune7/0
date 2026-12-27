@@ -1,0 +1,65 @@
+import json
+from pathlib import Path
+import subprocess
+import unittest
+from unittest.mock import patch
+
+from evals import agy, cases, run
+
+
+class AntigravityTest(unittest.TestCase):
+    def setUp(self):
+        self.init = dict(event="init", conversation_id="one")
+        self.step = dict(event="step_update", step_update=dict(
+            conversation_id="one", step_index=2, tool_name="read_file", state="DONE",
+            tool_info=dict(parameters={"Path": "demo.md"}, output="5 lines")))
+        self.result = dict(event="result", result=dict(conversation_id="one", status="SUCCESS",
+                                                       response="ok", usage=dict(input_tokens=10, cache_read_tokens=90)))
+
+    def stream(self, *events):
+        return "\n".join(json.dumps(e) for e in events).encode()
+
+    def test_real_event_shape_only_completed_tools_keep_native_usage(self):
+        thinking = dict(event="step_update", step_update=dict(conversation_id="one", text_delta="ignored"))
+        data = self.stream(self.init, thinking, self.step, self.step, self.result)
+        with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, data)) as app:
+            commands, answer, usage = agy.execute(Path.cwd(), "agy", "test", "low", "sample")
+        args = app.call_args.args[0]
+        self.assertIn("--sandbox", args)
+        self.assertIn("--no-server", args)
+        self.assertEqual(args[args.index("--mode") + 1], "plan")
+        self.assertTrue(app.call_args.kwargs["check"])
+        self.assertEqual(commands, [dict(command="read_file demo.md", aggregated_output="5 lines", exit_code=0)])
+        self.assertEqual(answer, "ok")
+        self.assertEqual(usage, dict(input_tokens=10, cached_input_tokens=None, cache_read_tokens=90, output_tokens=None))
+
+    def test_truncated_mixed_failed_and_invalid_usage(self):
+        for events in ([], [self.init, self.step], [self.result], [self.init, self.result, self.step]):
+            with self.assertRaises(ValueError):
+                agy.parse(self.stream(*events))
+        for changes in (dict(conversation_id="two"), dict(status="FAILED"), dict(response=" "),
+                        dict(usage={"input_tokens": True}), dict(usage={"output_tokens": -1})):
+            event = dict(event="result", result={**self.result["result"], **changes})
+            with self.assertRaises(ValueError):
+                agy.parse(self.stream(self.init, event))
+
+    def test_success_after_a_denied_action_is_incomplete(self):
+        result = {**self.result["result"], "denied_actions": [{"action": "command"}]}
+        with self.assertRaises(PermissionError):
+            agy.parse(self.stream(self.init, dict(event="result", result=result)))
+
+    def test_native_skill_expansion_needs_the_matching_init_event(self):
+        self.assertTrue(cases.prompt("T-21").startswith("$0-learn "))
+        self.assertFalse(cases.prompt("T-68", "agy").startswith("/"))
+        result = {**self.result["result"], "response": "[91,false,false]"}
+        for kind, name, expected in (("skill", "0-learn", "PASS"), ("skill", "other", "FAIL"),
+                                     ("command", "0-learn", "FAIL")):
+            init = {**self.init, "init": {"expanded_commands": [{"type": kind, "name": name}]}}
+            data = self.stream(init, dict(event="result", result=result))
+            with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, data)) as app:
+                row = run.trial("T-21", "agy", "low", "sample", "agy")
+            self.assertTrue(app.call_args.args[0][-1].startswith("/0-learn 只读环境"))
+            self.assertEqual((row["status"], row["commands"]), (expected, 0))
+            self.assertEqual(row.get("expanded_skill"), "0-learn" if expected == "PASS" else None)
+        with self.assertRaises(ValueError):
+            agy.parse(self.stream({**self.init, "init": {"expanded_commands": ["0-learn"]}}, self.result))

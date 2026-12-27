@@ -83,9 +83,18 @@ designmd --version
 </details>
 
 <details>
-<summary>触发与行为排查</summary>
+<summary>只读巡检与行为评测</summary>
 
-用 Codex CLI [按需实测](evals/triggers.md#按需实测)或按[行为样例](evals/triggers.md#行为样例)在干净会话核实加载路径、产物与未授权副作用。[静态审计](scripts/audit_skills.py)只检查结构、策略和链接。比较提示词时按[盲测与消融](evals/triggers.md#盲测与消融)隔离版本、隐藏答案并复测。
+[巡检](scripts/health.py)默认核对工作树技能和链接、已启用的本机安装与当前提交的一致性、Git 提交保护及旧钩子残留。正常静默，异常给复查入口并返回非零。
+
+```powershell
+python -B scripts/health.py
+python -B scripts/health.py --recheck
+```
+
+`--verify` 另在临时目录验收当前提交，不含未提交改动。`--recheck` 包含这次验收，仅失败时复测同一提交，仍报告首次失败。可供已有定时任务调用，按退出码通知。巡检不改配置、不分发、不调用模型。行为和性能退化按[历史对照](evals/triggers.md#历史对照)检查。
+
+用 Codex CLI 或 Antigravity [按需实测](evals/triggers.md#按需实测)或按[行为样例](evals/triggers.md#行为样例)在干净会话核实加载路径、产物与未授权副作用。[静态审计](scripts/audit_skills.py)只检查结构、策略和链接。比较提示词时按[盲测与消融](evals/triggers.md#盲测与消融)隔离版本、隐藏答案并复测。
 
 </details>
 

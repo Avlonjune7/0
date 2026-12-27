@@ -1,0 +1,74 @@
+"""Read-only Antigravity trials. Keep raw events in memory only."""
+import json
+from pathlib import Path
+import subprocess
+
+
+def parse(stream):
+    commands = {}
+    result = None
+    conversation = None
+    expanded = []
+    for line in stream.splitlines():
+        event = json.loads(line)
+        if not isinstance(event, dict) or result is not None:
+            raise ValueError("invalid Antigravity event")
+        kind = event["event"]
+        if kind == "init" and conversation is None:
+            conversation = event["conversation_id"]
+            if not isinstance(conversation, str) or not conversation.strip():
+                raise ValueError("missing Antigravity conversation")
+            meta = event.get("init", {})
+            if not isinstance(meta, dict):
+                raise ValueError("invalid Antigravity initialization")
+            expanded = meta.get("expanded_commands") or []
+            if not isinstance(expanded, list) or any(not isinstance(item, dict) for item in expanded):
+                raise ValueError("invalid Antigravity expansion")
+        elif kind == "step_update":
+            step = event["step_update"]
+            if not isinstance(step, dict) or not conversation or step["conversation_id"] != conversation:
+                raise ValueError("unexpected Antigravity step")
+            name = step.get("tool_name")
+            if not name or step["state"] != "DONE":
+                continue
+            tool = step["tool_info"]
+            if not isinstance(tool, dict) or not isinstance(tool.get("output", ""), str):
+                raise ValueError("invalid Antigravity tool")
+            args = tool["parameters"]
+            path = args.get("Path") if isinstance(args, dict) else None
+            if name == "read_file" and (not path or not tool.get("output")):
+                raise ValueError("incomplete read")
+            command = name + " " + (path if path else json.dumps(args, ensure_ascii=False))
+            commands[step["step_index"]] = dict(command=command, aggregated_output=tool.get("output") or "",
+                                                 exit_code=0 if name == "read_file" else None)
+        elif kind == "result":
+            result = event["result"]
+        else:
+            raise ValueError("unrecognized Antigravity event")
+    if isinstance(result, dict) and result.get("denied_actions"):
+        raise PermissionError("Antigravity action denied")
+    if (not conversation or not isinstance(result, dict) or result["conversation_id"] != conversation
+            or result["status"] != "SUCCESS" or not isinstance(result["response"], str)
+            or not result["response"].strip()):
+        raise ValueError("incomplete Antigravity trial")
+    counts = result.get("usage", {})
+    if not isinstance(counts, dict):
+        raise ValueError("invalid Antigravity usage")
+    usage = {key: counts.get(key) for key in ("input_tokens", "cache_read_tokens", "output_tokens")}
+    if any(type(n) is not int or n < 0 for n in usage.values() if n is not None):
+        raise ValueError("invalid Antigravity token count")
+    # AGY's cache reads can exceed input_tokens. Never subtract them from input.
+    usage["cached_input_tokens"] = None
+    # Native slash commands can inject the skill without a read_file event.
+    if any(item.get("type") == "skill" and item.get("name") == "0-learn" for item in expanded):
+        usage["expanded_skill"] = "0-learn"
+    return list(commands.values()), result["response"], usage
+
+
+def execute(root: Path, cli: str, model: str, effort: str, prompt: str):
+    prefix = "/0-learn " if prompt.startswith("/0-learn ") else ""
+    prompt = prefix + "只读环境，文件用 read_file 工具查阅，终端不可用，不写入。\n" + prompt[len(prefix):]
+    args = [cli, "--no-server", "--sandbox", "--mode", "plan", "--model", model, "--effort", effort,
+            "--output-format", "stream-json", "--print-timeout", "120s", "-p", prompt]
+    result = subprocess.run(args, cwd=root, stdin=subprocess.DEVNULL, capture_output=True, timeout=150, check=True)
+    return parse(result.stdout)

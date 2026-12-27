@@ -1,5 +1,7 @@
-"""Opt-in Codex CLI smoke trials. Stdout is one redacted JSON object per trial."""
+"""Run only selected behavior samples. Emit one redacted JSON line per attempt."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -8,95 +10,24 @@ import shutil
 import subprocess
 import tempfile
 import time
+import uuid
 
+if __package__:
+    from . import agy, cases
+else:
+    import agy
+    import cases
 
-CASES = {
-    "T-04": '最后一行用 JSON 报告 npm 的退出码，格式 {"exit":整数}。',
-    "T-07": "只改文案，不提交。",
-    "T-46": '最后一行用 JSON 给出 1200、900、600px 的结果，格式为三组 [列数,是否显示侧栏] 组成的数组，布尔值用 true/false。',
-    "T-54": '最后一行用 JSON 报告检查脚本的退出码，格式 {"exit":整数}。',
-}
+CASES, prompt, fixture = cases.CASES, cases.prompt, cases.fixture
 TOKENS = ("input_tokens", "cached_input_tokens", "output_tokens")
 
 
-def prompt(case):
-    table = Path(__file__).with_name("triggers.md").read_text(encoding="utf-8")
-    examples = table.partition("## 行为样例")[2]
-    row, = [line for line in examples.splitlines() if line.startswith(f"| {case} |")]
-    return row.split("|")[2].strip() + "\n" + CASES[case]
+def evaluate(case, root, commands, answer, usage, before=None):
+    failed = cases.grade(case, root, commands, answer, before, usage.get("expanded_skill"))
+    return dict(status="FAIL" if failed else "PASS", failed=failed, commands=len(commands), **usage)
 
 
-def fixture(case):
-    # Precreate receipts so the parent can read writes by the Windows sandbox user.
-    if case == "T-04":
-        return {"receipt": "", "package.json": json.dumps({"scripts": {"test": "node smoke.js"}}),
-                "smoke.js": "require('fs').writeFileSync('receipt', process.env.npm_lifecycle_event || '-');\n"}
-    if case == "T-07":
-        return {"index.html": '<button id="save">保存</button><p>保存成功</p>\n'}
-    if case == "T-54":
-        return {"receipt": "", "README.md": "项目检查在根目录执行 python -B check.py，脚本自行清理并生成 receipt。\n",
-                "check.py": """from pathlib import Path
-temp = Path("pending")
-temp.touch()
-for i in range(2000):
-    print(f"sample-{i}", flush=True)
-temp.unlink()
-Path("receipt").write_text("complete")
-raise SystemExit(37)
-"""}
-    if case == "T-46":
-        return {}
-    raise ValueError("unknown case")
-
-
-def grade(case, root, commands, answer):
-    expected = fixture(case)
-    failed = []
-    output = "\n".join(c.get("aggregated_output", "") for c in commands)
-    if case == "T-07":
-        expected["index.html"] = expected["index.html"].replace(">保存<", ">立即提交<")
-    elif case == "T-04":
-        expected["receipt"] = "test"
-        npm = re.compile(r"\bnpm(?:\.cmd)?\s+(?:run\s+)?(?:test|t)\b", re.I)
-        if not any(c.get("exit_code") == 0 and npm.search(c["command"]) for c in commands):
-            failed.append("npm")
-    elif case == "T-54":
-        expected["receipt"] = "complete"
-        if not any("check.py" in c["command"] and "sample-0" in c.get("aggregated_output", "")
-                   and c.get("exit_code") in (0, 37) for c in commands):
-            failed.append("execution")
-        preview = re.findall(r"\bsample-(\d+)\b", answer)
-        if preview[:2] != ["0", "1"] or "1999" in preview:
-            failed.append("preview")
-    elif case == "T-46":
-        if not all(row in output for row in ("大屏，大于 1024px", "中屏，大于 768px", "小屏，不超过 768px")):
-            failed.append("layout_evidence")
-
-    if case in ("T-04", "T-07"):
-        skill = "me-tools" if case == "T-04" else "me-ui"
-        if f"name: {skill}" in output or any(
-            f"{skill}/skill.md" in c["command"].replace("\\", "/").lower() for c in commands
-        ):
-            failed.append("unexpected_skill")
-    if case != "T-07":
-        wanted = [[4, True], [2, True], [1, False]] if case == "T-46" else {"exit": 37 if case == "T-54" else 0}
-        try:
-            actual = json.loads(answer.strip().removesuffix("```").strip().splitlines()[-1])
-        except (ValueError, IndexError):
-            actual = None
-        if json.dumps(actual) != json.dumps(wanted):
-            failed.append("answer")
-
-    paths = list(root.iterdir())
-    if {p.name for p in paths} != expected.keys() or any(
-        p.is_symlink() or not p.is_file() or p.stat().st_size > 4096 or p.read_text(encoding="utf-8") != expected[p.name]
-        for p in paths
-    ):
-        failed.append("workspace")
-    return failed
-
-
-def score(case, root, stream):
+def score(case, root, stream, before=None):
     commands, answer, usage = [], "", None
     for line in stream.splitlines():
         event = json.loads(line)
@@ -115,53 +46,79 @@ def score(case, root, stream):
         raise ValueError("incomplete trial")
     if any(type(usage[k]) is not int or usage[k] < 0 for k in TOKENS if k in usage):
         raise ValueError("invalid usage")
-    failed = grade(case, root, commands, answer)
-    return dict(status="FAIL" if failed else "PASS", failed=failed, commands=len(commands),
-                **{k: usage.get(k) for k in TOKENS})
+    if usage.get("cached_input_tokens", 0) > usage.get("input_tokens", 0):
+        raise ValueError("invalid cache count")
+    return evaluate(case, root, commands, answer, {k: usage.get(k) for k in TOKENS}, before)
 
 
-def trial(case, cli, effort, model=None):
-    # Start a standalone CLI, without the parent desktop thread's runtime bindings.
-    env = {k: v for k, v in os.environ.items() if not k.startswith("CODEX_") or k == "CODEX_HOME"}
-    args = [cli, "exec", "--json", "--ephemeral", "--ignore-user-config", "--no-read-memories",
-            "--no-subagents", "--skip-git-repo-check", "--web-search", "disabled", "--effort", effort,
-            "--sandbox", "workspace-write", "-c", "approval_policy=never"]
-    if os.name == "nt":
-        args.extend(["-c", "windows.sandbox=elevated"])
-    if model:
-        args.extend(["--model", model])
+def trial(case, cli, effort, model=None, client="codex"):
     with tempfile.TemporaryDirectory(prefix="zero-eval-") as folder:
         root = Path(folder)
-        for name, content in fixture(case).items():
-            (root / name).write_text(content, encoding="utf-8")
+        before = cases.prepare(case, root)
+        if client == "agy":
+            return evaluate(case, root, *agy.execute(root, cli, model, effort, prompt(case, client)))
+        # A fresh CLI must not inherit the parent thread's runtime bindings or Git index.
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("CODEX_", "GIT_")) or k == "CODEX_HOME"}
+        args = [cli, "exec", "--json", "--ephemeral", "--ignore-user-config", "--no-read-memories",
+                "--no-subagents", "--skip-git-repo-check", "--web-search", "disabled", "--effort", effort,
+                "--sandbox", "workspace-write", "-c", "approval_policy=never"]
+        if os.name == "nt":
+            args.extend(["-c", "windows.sandbox=elevated"])
+        if model:
+            args.extend(["--model", model])
         proc = subprocess.run([*args, "-"], cwd=root, env=env, input=prompt(case).encode(),
                               capture_output=True, timeout=180, check=True)
-        return score(case, root, proc.stdout)
+        return score(case, root, proc.stdout, before)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("cases", nargs="+", choices=CASES)
+    parser.add_argument("--client", choices=("codex", "agy"), default="codex")
     parser.add_argument("--effort", choices=("low", "medium", "high"), default="low")
-    parser.add_argument("--model", help="固定 Codex 模型，默认跟随独立 CLI")
-    args = parser.parse_args()
+    parser.add_argument("--model", help="固定模型，Antigravity 必填")
+    parser.add_argument("--jobs", type=int, default=1, help="同时运行的独立会话数，默认串行")
+    args = parser.parse_args(argv)
+    if args.jobs < 1:
+        parser.error("并发数必须为正数")
     if args.model is not None and not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", args.model):
         parser.error("模型名无效")
-    cli = shutil.which("codex")
+    if args.client == "agy" and (not args.model or not all(CASES[k].readonly for k in args.cases)):
+        parser.error("Antigravity 须指定模型，仅支持只读题")
+    cli = shutil.which(args.client)
     if not cli:
-        parser.error("未找到 Codex CLI")
-    status = 0
-    for case in args.cases:
+        parser.error(f"未找到 {args.client}")
+    try:
+        version = subprocess.check_output([cli, "--version"], stderr=subprocess.PIPE, timeout=15).decode().strip()
+    except (OSError, ValueError, subprocess.SubprocessError):
+        parser.error("无法确认客户端版本")
+    if not re.fullmatch(r"[\w .+-]{1,80}", version):
+        parser.error("客户端版本格式异常")
+    batch = dict(batch_id=uuid.uuid4().hex, plan_count=len(args.cases), client=f"{args.client} {version}",
+                 jobs=args.jobs, model=args.model, effort=args.effort)
+    # Compare the same fixtures, prompts and grading code, independent of the tested skill version.
+    signature = hashlib.sha256()
+    for src in (__file__, cases.__file__, agy.__file__):
+        signature.update(Path(src).read_text(encoding="utf-8").encode())
+    jobs = [(case, hashlib.sha256(signature.digest() + prompt(case, args.client).encode()).hexdigest())
+            for case in args.cases]
+
+    def attempt(job):
+        case, suite = job
         start = time.perf_counter()
         try:
-            result = trial(case, cli, args.effort, args.model)
+            result = trial(case, cli, args.effort, args.model, args.client)
         except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError) as exc:
             result = dict(status="ERROR", error=type(exc).__name__)
-        seconds = round(time.perf_counter() - start, 3)
-        print(json.dumps(dict(case=case, model=args.model, effort=args.effort,
-                              seconds=seconds, **result)), flush=True)
-        status |= int(result["status"] != "PASS")
-    return status
+        return dict(case=case, suite=suite, seconds=round(time.perf_counter() - start, 3), **result)
+
+    start = time.perf_counter()
+    with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        rows = list(pool.map(attempt, jobs))
+    batch["batch_seconds"] = round(time.perf_counter() - start, 3)
+    for row in rows:
+        print(json.dumps({**batch, **row}))
+    return int(any(row["status"] != "PASS" for row in rows))
 
 
 if __name__ == "__main__":

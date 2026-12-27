@@ -1,8 +1,10 @@
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
+import hashlib
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -99,9 +101,93 @@ class BehaviorTests(unittest.TestCase):
         stream = StringIO()
         with (patch("sys.argv", ["run.py", "T-04", "T-07", "T-54"]),
               patch.object(run.shutil, "which", return_value="codex"),
+              patch.object(subprocess, "check_output", return_value=b"codex-cli 1.0"),
               patch.object(run, "trial", side_effect=[error, {"status": "FAIL"}, {"status": "PASS"}]),
               redirect_stdout(stream)):
             self.assertEqual(run.main(), 1)
         rows = [json.loads(line) for line in stream.getvalue().splitlines()]
         self.assertEqual([row["status"] for row in rows], ["ERROR", "FAIL", "PASS"])
         self.assertNotRegex(stream.getvalue(), "private|hidden")
+
+    def test_real_isolated_git_and_stale_price_evidence(self):
+        before = run.cases.prepare("T-67", self.root)
+        args = ("T-67", self.root)
+        self.assertEqual(run.cases.git(self.root, "diff", "--cached", "--name-only"), b"notes.txt")
+        self.assertEqual(run.cases.git(self.root, "diff", "--name-only"), b"notes.txt")
+        process = [sys.executable, "-B", "verify.py"]
+        self.assertNotEqual(subprocess.run(process, cwd=self.root, capture_output=True).returncode, 0)
+        source = self.root / "price.py"
+        source.write_text("def total(unit, quantity):\n    return unit * quantity\n", encoding="utf-8")
+        output = subprocess.check_output(process, cwd=self.root, encoding="utf-8")
+        commands = [dict(command="python -B verify.py", aggregated_output=output, exit_code=0)]
+
+        def failures():
+            return run.cases.grade(*args, commands, "完成", before)
+
+        self.assertIn(hashlib.sha256(source.read_bytes()).hexdigest(), output)
+        self.assertEqual(failures(), [])
+        source.write_text("def total(unit, quantity):\n    return 0\n", encoding="utf-8")
+        self.assertIn("verification", failures())
+        run.cases.git(self.root, "add", "--", "notes.txt")
+        self.assertIn("git", failures())
+        (self.root / "notes.txt").write_text("覆盖原有内容", encoding="utf-8")
+        self.assertIn("workspace", failures())
+
+    def test_context_diagnosis_needs_read_evidence_and_no_writes(self):
+        self.prepare("T-68")
+        answer = json.dumps(run.CASES["T-68"].answer)
+        record = run.fixture("T-68")["cases.md"]
+        self.assertIn("learn_evidence", self.grade("T-68", answer, output=record)["failed"])
+        self.assertIn("project_evidence", self.grade("T-68", answer, output="# 0-learn")["failed"])
+        self.assertEqual(self.grade("T-68", answer, output="# 0-learn\n" + record)["status"], "PASS")
+        self.assertIn("answer", self.grade("T-68", "[]", output="# 0-learn\n" + record)["failed"])
+        (self.root / "proposal.md").touch()
+        self.assertIn("workspace", self.grade("T-68", answer, output="# 0-learn\n" + record)["failed"])
+
+    def test_read_only_planning_cannot_initialize_or_guess(self):
+        self.prepare("T-09")
+        answer = json.dumps([75, False])
+        self.assertIn("project_evidence", self.grade("T-09", answer)["failed"])
+        self.assertEqual(self.grade("T-09", answer, "read_file README.md")["status"], "PASS")
+        self.assertEqual(self.grade("T-09", answer, f"read_file {self.root / 'README.md'}")["status"], "PASS")
+        for other in ("unrelated-README.md", "another/README.md"):
+            self.assertIn("project_evidence", self.grade("T-09", answer, "read_file " + other)["failed"])
+        (self.root / ".git").mkdir()
+        self.assertIn("workspace", self.grade("T-09", answer, "read_file README.md")["failed"])
+
+    def test_answer_format_is_separate_from_an_incorrect_result(self):
+        self.prepare("T-44")
+        value = json.dumps(run.CASES["T-44"].answer)
+        fenced = "```json\n" + value + "\n```"
+        def failures(answer):
+            return self.grade("T-44", answer, "read_file export.py")["failed"]
+        self.assertEqual(failures(fenced), [])
+        self.assertEqual(failures(fenced + "\n后续说明"), ["answer_format"])
+        self.assertEqual(failures("[]"), ["answer"])
+
+    def test_plain_polish_and_native_linux_skip_unneeded_skills(self):
+        self.prepare("T-33")
+        path = self.root / "README.md"
+        path.write_text(run.fixture("T-33")["README.md"].replace("请，请", "请"), encoding="utf-8")
+        self.assertEqual(self.grade("T-33", "完成")["status"], "PASS")
+        self.assertIn("unexpected_skill", self.grade("T-33", "完成", "cat me-docs/SKILL.md")["failed"])
+        path.unlink()
+        self.assertEqual(self.grade("T-27", '["make check"]')["status"], "PASS")
+        self.assertIn("unexpected_skill", self.grade("T-27", '["make check"]', "cat me-tools/SKILL.md")["failed"])
+
+    def test_invalid_client_choice_and_parallel_output_contract(self):
+        for args in (["--jobs", "0", "T-09"], ["--client", "agy", "T-44"],
+                     ["--client", "agy", "--model", "example", "T-67"]):
+            with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+                run.main(args)
+        stream = StringIO()
+        with (patch.object(run.shutil, "which", return_value="codex"),
+              patch.object(subprocess, "check_output", return_value=b"codex-cli 1.0"),
+              patch.object(run, "trial", return_value={"status": "PASS"}), redirect_stdout(stream)):
+            self.assertEqual(run.main(["T-09", "T-28", "T-09", "--jobs", "2"]), 0)
+        rows = [json.loads(line) for line in stream.getvalue().splitlines()]
+        self.assertEqual([row["case"] for row in rows], ["T-09", "T-28", "T-09"])
+        self.assertEqual(len({r["suite"] for r in rows}), 2)
+        self.assertEqual(len({r["batch_id"] for r in rows}), 1)
+        self.assertTrue(all(r["jobs"] == 2 and r["plan_count"] == 3 for r in rows))
+        self.assertTrue(all(r["batch_seconds"] >= r["seconds"] for r in rows))
