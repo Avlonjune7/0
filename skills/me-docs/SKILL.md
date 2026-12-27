@@ -9,7 +9,6 @@ description: 建档交接、规格、文档重组与核对实现（含只报差�
 
 | 任务 | 按需查阅 |
 | --- | --- |
-| 已接入门禁的项目 | [交付门禁](../me-tools/references/delivery.md#执行) |
 | 核对实现、更新说明和示例 | [同步与验收](references/sync.md) |
 | 建档、交接、新建或重组 | [文档分工](references/layout.md) · [规格管理](references/layout.md#规格管理) |
 | 需要结构示例 | [README](assets/root-readme.md) · [AGENTS](assets/root-agents.md) |

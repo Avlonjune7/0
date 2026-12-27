@@ -7,11 +7,11 @@ from textwrap import dedent
 
 NAME = re.compile(r"(?:0|me)-[a-z0-9]+(?:-[a-z0-9]+)*")
 
-_events = runpy.run_path(str(Path(__file__).resolve().parents[1] / "skills/me-tools/scripts/delivery/events.py"))
-SKILLS = _events["MANAGED"]
+_catalog = runpy.run_path(str(Path(__file__).resolve().parents[1] / "skills/me-tools/scripts/delivery/catalog.py"))
+SKILLS = _catalog["MANAGED"]
 if not SKILLS or len(set(SKILLS)) != len(SKILLS) or not all(NAME.fullmatch(name) for name in SKILLS):
     raise ValueError("invalid skill catalog")
-IMPLICIT_SKILLS = _events["IMPLICIT"]
+IMPLICIT_SKILLS = _catalog["IMPLICIT"]
 
 
 def has_invocation_policy(ytext: str, expected: str) -> bool:

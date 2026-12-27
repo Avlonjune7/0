@@ -1,12 +1,13 @@
-import runpy
+import sys
+from unittest.mock import patch
 import stat
 import tempfile
 import unittest
 from pathlib import Path
 import zipfile
 
-CHECKS = Path(__file__).resolve().parents[1] / "skills/me-tools/scripts/delivery/checks.py"
-check = runpy.run_path(str(CHECKS))["check"]
+with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1] / "skills/me-tools/scripts"), *sys.path]):
+    from delivery.checks import check
 
 
 class DeliveryChecksTest(unittest.TestCase):

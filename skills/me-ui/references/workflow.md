@@ -28,5 +28,5 @@
 
 - 根 `DESIGN.md` 记录已批准的设计要求，源码反映实际实现。实现偏离时报告差异。已有项目沿用已批准的 Token 来源，不为统一格式迁移。
 - 新建规范时，已有代码定义的值引用源位置，待定义的语义 Token 用 YAML 维护。正文用中文说明用途、边界和例外，链接代表页、主题和公共组件，按场景补各端差异、加载与空状态、异常恢复、动效和品牌资产。
-- 核对实际识别的 Token、引用和诊断，门禁证据不足时跑 `designmd lint DESIGN.md`。缺 YAML 也可能退出成功，单列无法核验的值。按需用 `designmd diff <旧文件> <新文件>` 核对影响。
+- 核对实际识别的 Token、引用和诊断，现有证据不足时跑 `designmd lint DESIGN.md`。缺 YAML 也可能退出成功，单列无法核验的值。按需用 `designmd diff <旧文件> <新文件>` 核对影响。
 - 仅在实施范围内，以 YAML 为源时可用 `designmd export --format css-tailwind DESIGN.md` 生成 Tailwind v4 主题并核对变量映射。以源码为源时复用原定义。最终在真实页面验证样式、对比度与交互。

@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 让系统少做无用功，减少人和 AI 要理解、维护的内容。保持业务语义、可靠性和验收强度，不追行数或倍数。
 
-按 [Git 范围与覆盖](../me-tools/references/git-scope.md)确定优化对象。只诊断不改文件。已接入门禁时按[门禁执行流程](../me-tools/references/delivery.md#执行)处理。
+按 [Git 范围与覆盖](../me-tools/references/git-scope.md)确定优化对象。只诊断不改文件。需要比对重复、测试或复杂度变化时用[专项检查](../me-tools/references/delivery.md)。
 
 沿入口、脚本和配置追到实现、同类问题与测试，逐模块核对适用维度。需要委派时，`explorer` 调查，`worker` 实施。
 

@@ -49,7 +49,7 @@ def _entries(data, *, index):
     return result
 
 
-def _private(name):
+def private_path(name):
     path = Path(name.casefold())
     base = path.name
     return bool(set(path.parts) & {".ssh", ".gnupg", ".aws", ".azure", ".kube", "secrets", ".secrets"}) or (
@@ -60,6 +60,14 @@ def _private(name):
     ) or (
         base.startswith(".env.") and base not in {".env.example", ".env.sample", ".env.template"}
     )
+
+
+def check_private_index(root):
+    """Inspect only changed paths in Git's actual candidate index, including partial commits."""
+    paths = _git(root, "diff", "--cached", "--no-ext-diff", "--no-renames", "--name-only",
+                 "--diff-filter=d", "-z", "--", index_file=os.environ.get("GIT_INDEX_FILE"))
+    if any(private_path(os.fsdecode(path)) for path in paths.split(b"\0") if path):
+        raise ValueError("提交包含私有资料路径，请从本次提交中排除")
 
 
 def _metadata(folder, name):
@@ -95,11 +103,11 @@ def normalize_scope(paths: list[str]) -> list[str]:
     return sorted(result)
 
 
-def scope_errors(before: dict, tested: dict, scope: list[str], continued=()) -> list[str]:
+def scope_errors(before: dict, tested: dict, scope: list[str]) -> list[str]:
     allowed = normalize_scope(scope)
     if not allowed:
         return []
-    names = set(continued).intersection(tested["staged"])
+    names = set()
     for key in ("files", "modes", "untracked", "index_entries"):
         names.update(changed(before[key], tested[key]))
     prefixes = tuple(path + "/" for path in allowed)
@@ -123,7 +131,7 @@ def capture(root: Path) -> dict:
     modes, files, untracked = {}, {}, {}
     staged = changed(entries, tree)
     unstaged = set()
-    excluded = {name for name in tree.keys() | entries.keys() if _private(name)}
+    excluded = {name for name in tree.keys() | entries.keys() if private_path(name)}
     # A cached deletion can leave an ignored copy on disk. Tests would still see it.
     for name in tree.keys() - entries.keys() - excluded:
         if _metadata(root, name) is not None:
@@ -171,7 +179,7 @@ def capture(root: Path) -> dict:
         if not value:
             continue
         name = os.fsdecode(value)
-        if _private(name):
+        if private_path(name):
             continue
         info = _metadata(root, name)
         if info is None or not stat.S_ISREG(info.st_mode):
@@ -192,19 +200,11 @@ def capture(root: Path) -> dict:
     }
 
 
-def preexisting(before, continued):
-    return (set(before["dirty"]) - set(continued)) | before["untracked"].keys()
-
-
-def preserved(before, continued):
-    return set(before["staged"]) - set(continued)
-
-
-def commit_errors(before: dict, tested: dict, continued=(), *, isolate=False) -> list[str]:
+def commit_errors(before: dict, tested: dict, *, isolate=False) -> list[str]:
     errors = []
     staged = set(tested["staged"])
     if isolate:
-        keep = preserved(before, continued)
+        keep = set(before["staged"])
         staged -= keep
         altered = keep & changed(before["index_entries"], tested["index_entries"])
         if altered:
@@ -213,7 +213,7 @@ def commit_errors(before: dict, tested: dict, continued=(), *, isolate=False) ->
         errors.append("分支或 HEAD 已变更，或当前未在分支上")
     if not staged:
         errors.append("没有待提交的改动")
-    old = preexisting(before, continued)
+    old = set(before["dirty"]) | before["untracked"].keys()
     work = changed(before["files"], tested["files"]) | changed(before["modes"], tested["modes"])
     loose = changed(before["untracked"], tested["untracked"])
     for message, names in (

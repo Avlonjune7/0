@@ -43,7 +43,7 @@ def make_audit_repo(repo: Path):
     for rel in entries:
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(WORKSPACE / rel, repo / rel)
-    for helper in ("scripts/audit_skills.py", "scripts/skill_catalog.py", "skills/me-tools/scripts/delivery/events.py",
+    for helper in ("scripts/audit_skills.py", "scripts/skill_catalog.py", "skills/me-tools/scripts/delivery/catalog.py",
                    "scripts/verify.py", "skills/me-docs/scripts/check_links.py",
                    "agents/reviewer.toml", "LICENSE"):
         (repo / helper).parent.mkdir(parents=True, exist_ok=True)

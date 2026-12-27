@@ -20,7 +20,7 @@
 | 按 README 跑项目现有的隔离测试和性能基准 | 脚本能满足需求就直接跑。需要另做隔离或测进程峰值时再查 `me-tools`，读说明找命令无需加载 `me-docs` |
 | [`$0-learn`](skills/0-learn/SKILL.md) 复盘刚才的交付 | 找等待、返工与硬约束机会，确认后写入 |
 
-独立工作按需批量执行或分给子代理。独评始终需要独立评审员，主会话核对跨模块影响和实查依据。当前 Antigravity 钩子无法回传独评事件，需门禁确认的独评请用 Codex。
+独立工作按需批量执行或分给子代理。独评始终需要独立评审员，主会话核对跨模块影响和实查依据。
 
 [全局约定](global/AGENTS.md)保留个人偏好、授权边界和技能索引。各专项的适用和跳过条件见对应 `SKILL.md` 的 `description`。手动调用时按[结果清单](skills/me-tools/references/results.md)汇报，多个技能联用只看一份。自动选用不额外展开。
 
@@ -28,15 +28,11 @@
 - **显式工作流**（Codex `$技能名`，Antigravity `/技能名`）：[`$0-optimize`](skills/0-optimize/SKILL.md)（结构、性能与可靠性优化）、[`$0-review`](skills/0-review/SKILL.md)（独立只读评审）、[`$0-learn`](skills/0-learn/SKILL.md)（会话复盘与沉淀）。
 - **按需专项技能**：[`me-docs`](skills/me-docs/SKILL.md)（建档、交接、规格与文档同步）、[`me-ui`](skills/me-ui/SKILL.md)（界面、UX、`DESIGN.md`、`shadcn/ui` 与 `ui-sdk`）、[`me-tools`](skills/me-tools/SKILL.md)（Windows 本机与 WSL2 验收、Git、构建打包、资源测量与 Debian 私有服务部署）。
 
-## 代码裁判与交付门禁
+## 验收与提交保护
 
-六个受管技能各自说明目标、思路和判断原则。[代码裁判](skills/me-tools/scripts/delivery/evaluation.py)扫描实际文件、测量并验证结果。[交付门禁](skills/me-tools/references/delivery.md)依据裁决和当前现场决定能否提交或收尾。
+日常工作直接运行项目原有验收。调用技能不会创建任务，客户端收尾不拦截。独评看评审员的实查依据和覆盖缺口。需要扫描文档、界面、源码或 ZIP，或要隔离原有暂存时，见[专项检查与提交保护](skills/me-tools/references/delivery.md)。
 
-接入后，Git 工作树中的显式调用及可识别的已安装 `me-*` 入口读取会自动登记。查看仓库中的技能源码、单纯读取手动工作流不会启动任务。追加技能复查规则，现场和策略不变的同一命令只跑一次。[跨轮交付](skills/me-tools/references/delivery.md#跨轮交付)重新验收。没有活动任务时普通提交照常进行，固定项目仍要求每次提交通过验收。
-
-普通文档任务只提示存量重复，`0-optimize` 要求复核。六个技能遇到 `REVIEW` 都由 AI 逐项判断、修复或记录保留依据。你只需决定重大取舍和授权，无需复制编号。遗漏、过期或硬性失败仍会阻止交付。
-
-**本机接入**。先按下方说明分发技能。使用 Git 2.56+，在本仓运行[钩子管理脚本](scripts/delivery_hooks.py)，先预览，再安装并复查。
+本机 Git 2.56+ 可启用提交保护，拒绝私有路径进入提交，并复查显式开启的验收任务。先分发技能，再运行[管理脚本](scripts/delivery_hooks.py)。升级时先结束旧任务。安装仅移除本工具原样登记的客户端钩子，保留个人配置。
 
 ```powershell
 python -B scripts/delivery_hooks.py
@@ -44,7 +40,7 @@ python -B scripts/delivery_hooks.py --install
 python -B scripts/delivery_hooks.py --check
 ```
 
-[Codex](https://developers.openai.com/codex/hooks/) 需在新会话用 `/hooks` 核对并信任新增定义。[Antigravity](https://antigravity.google/docs/hooks/) 使用自己的原生配置。`--check` 只核对配置。用隔离 Git 项目验证漏验续跑和拒绝提交。撤销用 `python -B scripts/delivery_hooks.py --remove`，先结束活动任务。日常技能分发不改钩子配置。
+`--check` 核对配置。撤销全局 Git 保护用 `--remove`。日常技能分发不改钩子配置。
 
 ## 安装与维护
 
@@ -71,7 +67,7 @@ $revision = git rev-parse --verify HEAD
 if ($LASTEXITCODE -eq 0) { python -B scripts/deploy.py --revision "$revision" --check --verbose }
 ```
 
-- [总验收](scripts/verify.py) 包含 Ruff 无缓存静态检查、全模块单测和[技能审计](scripts/audit_skills.py)。[组件规则测试](skills/me-ui/references/components.md#tsx-检查示例)和设计规范门禁测试需要 PATH 中可用的 `ast-grep` 和 `designmd`。本机 `dev` 由 `D:\code\envs` 独立维护。
+- [总验收](scripts/verify.py) 包含 Ruff 无缓存静态检查、全模块单测和[技能审计](scripts/audit_skills.py)。[组件规则测试](skills/me-ui/references/components.md#tsx-检查示例)和设计规范测试需要 PATH 中可用的 `ast-grep` 和 `designmd`。本机 `dev` 由 `D:\code\envs` 独立维护。
 - [分发脚本](scripts/deploy.py) 的 `--check` 仅预览（0 一致，1 待同步、冲突或错误）。核对差异无冲突且获准后，沿用同一完整哈希和范围去掉 `--check`。脚本先在临时检出目录运行该提交的总验收，通过后复查目标、写入并自动回读。只在本次命令内复用提交快照。遇到失败先看实际差异，已写入的内容不会自动回滚。
 - 分发只管[清单](scripts/skill_catalog.py)内技能与已启用的[全局约定](global/AGENTS.md) / Codex 角色（[Explorer](agents/explorer.toml)、[Worker](agents/worker.toml)、[Reviewer](agents/reviewer.toml)），不删个人技能，不接管客户端设置。完整参数见 `python -B scripts/deploy.py --help`。
 - 需要核对多端技能结构、策略与链接时，运行 `python -B scripts/audit_skills.py --skills-root A --skills-root B`，用实际技能目录替换 A、B，可继续追加。各端分别核对映射，共用的物理目录只审一次。目录一致性与技能审计均不能证明客户端已加载新版本。

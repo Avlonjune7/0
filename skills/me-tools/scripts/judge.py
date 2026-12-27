@@ -12,7 +12,7 @@ import tempfile
 
 if sys.flags.isolated:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-from delivery import evaluation, events, gate, snapshot
+from delivery import catalog, evaluation, gate, snapshot
 
 
 HERE = Path(__file__).resolve()
@@ -101,19 +101,12 @@ REVIEW_HINT = ("逐项核实，能修就修。由 AI 自主决定工程保留项
 def summary(task, policy):
     result = {k: task[k] for k in ("skills", "readonly", "no_commit", "write_scope", "result",
                                    "runs", "fail", "review", "benchmark") if k in task}
-    if task.get("continued"):
-        result["continued"] = task["continued"]
-    if "0-review" in task["skills"] and "before" in task:
-        files, refs = evaluation.review_evidence(task)
-        result["review_evidence"] = dict(target=task.get("review_target", "tracked"),
-                                         files=len(files), referenced=len(refs))
     for key in ("metrics", "after"):
         if key in task:
             result[key] = task[key]["counts"]
     if task.get("notices"):
         result["notices"] = task["notices"]
-    if "automatic" in task:
-        result["task_id"] = task["nonce"][:12]
+    if "inferred" in task:
         result["commands"] = {k: policy.get(k) for k in ("verify", "benchmark", "browser")}
         if policy.get("extra"):
             result["commands"]["extra"] = policy["extra"]
@@ -126,138 +119,9 @@ def summary(task, policy):
     return result
 
 
-def guidance(task, policy):
-    if "0-review" in task["skills"]:
-        if task.get("review_unavailable"):
-            return f"只读。{task['review_unavailable']}，请报告独评缺口，不能签发 PASS。"
-        if task.get("scope") == []:
-            return "只读。指定范围没有可独评的文件，请报告空范围，不能签发 PASS。"
-    flags = "只读。" if task["readonly"] else "禁止提交。" if task["no_commit"] else ""
-    entry = f'python -B "{HERE}"'
-    if task["readonly"] and task["result"] == "PASS":
-        return (f"门禁已登记 {task['skills']}。只读静态检查 PASS，收尾自动复查，无需重跑。"
-                f"仍需核对实际内容。{' '.join(task.get('notices', []))}")
-    # Some client shells do not export a conversation ID. Only the owning hook
-    # receives this task-specific suffix, never the public status/task ID.
-    if task.get("session"):
-        flags += f"复核保留项用 keep --context {task['nonce'][12:]} 记录。"
-    if task["result"] == "REVIEW":
-        return f"门禁 REVIEW，运行 {entry} status 查看待处理项。{flags}{REVIEW_HINT}"
-    if not task["readonly"]:
-        if evaluation.needs_baseline(policy, task):
-            flags += "改动前先运行 baseline。"
-        if "automatic" in task:
-            required = [policy.get("verify"), *policy.get("extra", [])]
-            flags += (f"必验 {dump(required)}。" if policy.get("verify") else
-                      "用 begin --verify 补必验命令（JSON 参数数组）。")
-    return f"门禁 {', '.join(task['skills'])}。{flags}交付前运行 {entry} check。"
-
-
-def native(data):
-    action, session, skills, message = events.decode(data)
-    if not session or not data.get("cwd") or data.get("rootConversationId") not in (None, "", session):
-        return ""
-    user_input = data.get("hook_event_name") == "UserPromptSubmit" or (
-        data.get("hookEventName") == "PreInvocation" and data.get("invocationNum", 0) == 0)
-    prompt = (data.get("prompt") or data.get("lastUserInput") or "").strip() if user_input else ""
-    approval = prompt.startswith("确认保留 ")
-    cancel = prompt == "取消门禁任务"
-    if action == "ignore" and not user_input:
-        return ""
-    try:
-        root = snapshot.root(Path(data["cwd"]))
-    except ValueError:
-        return ""
-    directory = folder(root)
-    path = directory / "task.json"
-    pending = directory / "handoff.json"
-    flag = directory / ("intent-" + hashlib.sha256(session.encode()).hexdigest())
-    limits = events.restrictions(prompt)
-    if action != "start" and not path.exists() and not flag.exists() and not any(limits.values()):
-        return ""
-    with exclusive(directory):
-        task = load(path)
-        policy = load(directory / "policy.json")
-        if not policy and task:
-            policy = task["automatic"]
-        if user_input and not approval:
-            flag.unlink(missing_ok=True)
-            if not task and action != "start" and any(limits.values()):
-                # Remember restrictions, never the prompt, until the first observed skill read.
-                save(flag, limits)
-        if action == "stop":
-            flag.unlink(missing_ok=True)
-        owner = task and task.get("session") == session
-        if user_input and "automatic" in task and (cancel and owner or
-                prompt == f"取消门禁任务 {task['nonce'][:12]}"):
-            path.unlink()
-            return "已取消本次门禁任务，没有签发 PASS，不提交。"
-        if not approval and (action == "start" or (owner and any(limits.values()))):
-            if task.get("session") and not owner:
-                raise ValueError("工作树已有另一会话的任务，请先核对归属。")
-            if not user_input:
-                limits.update(load(flag))
-            automatic = not task and not policy
-            if automatic:
-                task["automatic"] = policy
-            if data.get("hookEventName"):
-                task["review_unavailable"] = "当前 Antigravity 钩子没有独立 reviewer 回传事件"
-            changed = gate.start(root, policy, task, skills, session, limits["readonly"], lambda state: save(path, state),
-                                 staged=limits["staged"] and "0-review" in skills.union(task.get("skills", ())),
-                                 no_commit=limits["no_commit"])
-            flag.unlink(missing_ok=True)
-            if not changed and not user_input:
-                return ""
-            if automatic and pending.exists():
-                previous = load(pending)
-                pending.unlink()
-                if previous.get("key") and previous["key"] == gate.handoff_key(task, task["before"], previous["paths"]):
-                    task["continued"] = previous["paths"]
-                    save(path, task)
-            if ("automatic" in task and task["readonly"] and task["result"] == "PENDING"
-                    and not {"me-ui", "0-review"}.intersection(task["skills"])):
-                evaluation.check(root, policy, task, at_registration=True)
-                save(path, task)
-            return guidance(task, policy)
-        if not task or (task["session"] and not owner):
-            return ""
-        if task["readonly"] and action == "edit":
-            return "当前任务只读，禁止写入"
-        if approval:
-            if not owner:
-                return ""
-            try:
-                reasons = evaluation.decisions([prompt.removeprefix("确认保留 ")])
-                evaluation.keep(root, policy, task, reasons, source="user")
-            except ValueError as error:
-                return f"确认未生效：{error}"
-            save(path, task)
-            return "已记录指定决定。自主处理剩余项后重新运行 check。"
-        if action == "reviewer" and "0-review" in task["skills"] and "before" in task:
-            gate.reviewed(task, data["agent_id"], data["last_assistant_message"])
-            save(path, task)
-        elif action == "stop":
-            try:
-                current = gate.guard(root, policy, task)
-            except ValueError as error:
-                if message.lstrip().startswith("【未交付】") or data.get("continuationActive"):
-                    return ""
-                return f"{error}。{guidance(task, policy)}确实受阻以【未交付】开头说明缺口。"
-            if data.get("fullyIdle", True):
-                # Record only verified changes still pending in this worktree.
-                # A later task must match the exact session and snapshot and run its own checks.
-                if current == task["tested"] and (changes := gate.pending_changes(task)):
-                    if key := gate.handoff_key(task, current, changes):
-                        save(pending, {"key": key, "paths": changes})
-                path.unlink()
-    return ""
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="action", required=True)
-    config = sub.add_parser("config", help="仅输出客户端 hook 配置")
-    config.add_argument("client", choices=("codex", "agy"))
     enable = sub.add_parser("enable", help="在当前仓库安装提交门禁，按 JSON 参数数组固定验收命令")
     enable.add_argument("--verify", required=True, type=command)
     enable.add_argument("--benchmark", type=command)
@@ -266,57 +130,35 @@ def main():
     for flag in ("--expect", "--forbid"):
         enable.add_argument(flag, action="append", nargs=2, metavar=("FILE", "TEXT"), default=[])
     begin = sub.add_parser("begin", help="启动或补充同一工作树的任务")
-    begin.add_argument("skills", nargs="*", help="按任务叠加 " + " ".join(sorted(events.SKILLS)))
+    begin.add_argument("skills", nargs="*", help="按任务叠加 " + " ".join(sorted(catalog.SKILLS)))
     begin.add_argument("--readonly", action="store_true")
     begin.add_argument("--scope", action="append", metavar="PATH", help="锁定写入范围，可重复指定仓库相对路径")
-    review = begin.add_mutually_exclusive_group()
-    review.add_argument("--review-scope", action="append", metavar="PATH", help="锁定用户指定的独评路径，可重复")
-    review.add_argument("--review-staged", action="store_true", help="仅独评暂存区")
     begin.add_argument("--no-commit", action="store_true", help="允许验收和收尾，禁止提交")
     for name in ("verify", "browser", "benchmark"):
-        begin.add_argument("--" + name, type=command, help="自动任务补充缺少的验收命令")
-    sub.add_parser("auto-commit", help="Git 全局钩子，仅复查活动任务").add_argument("git_args", nargs=argparse.REMAINDER)
-    sub.add_parser("scan", help="只做预检，不执行项目必验、不放行")
-    keep = sub.add_parser("keep", help="从标准输入逐行记录 REVIEW 保留项，每行：编号[,编号] 具体依据")
-    keep.add_argument("--context", help="原会话登记提示中的任务标识，仅用于未提供会话环境变量的客户端")
+        begin.add_argument("--" + name, type=command, help="补充缺少的验收命令")
+    sub.add_parser("auto-commit", help="Git 提交保护").add_argument("git_args", nargs=argparse.REMAINDER)
+    inspect = sub.add_parser("scan", help="指定技能或 ZIP 时独立静态检查，无参数时预检显式任务")
+    inspect.add_argument("skills", nargs="*")
+    inspect.add_argument("--archive", action="append", default=[])
+    sub.add_parser("keep", help="从标准输入逐行记录 REVIEW 保留项，每行：编号[,编号] 具体依据")
     check = sub.add_parser("check", help="核对现场并执行必验")
     check.add_argument("--fresh", action="store_true", help="忽略上次的命令记录，重新执行本次必验")
-    for name in ("hook", "disable", "commit", "baseline", "status", "finish", "cancel"):
+    for name in ("disable", "commit", "baseline", "status", "finish", "cancel"):
         sub.add_parser(name)
     args = parser.parse_args()
     action = args.action
-    if action == "config":
-        command_line = events.command(Path(__file__).absolute(), "hook")
-        print(json.dumps(events.config(command_line, args.client), indent=2))
-        return 0
-    if action == "hook":
-        data = json.load(sys.stdin.buffer)
-        try:
-            reason = native(data)
-        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
-            reason = f"门禁异常 {error}"
-            if events.decode(data)[0] == "start":
-                print(json.dumps(events.reject(data, reason)))
-                return 0
-        print(json.dumps(events.reply(data, reason)))
-        return 0
     root = snapshot.root(Path.cwd())
     directory = folder(root)
     path = directory / "task.json"
-    # A sandboxed reader can inspect an atomic result without creating a lock in the user's home.
-    quick_read = action == "status" or (action == "check" and not args.fresh)
-    if quick_read and path.is_file() and not (directory / "busy").exists():
-        current = load(path)
-        if "automatic" in current and current["readonly"] and current["result"] == "PASS":
-            policy = current["automatic"]
-            gate.guard(root, policy, current)
-            if (directory / "busy").exists() or current != load(path):
-                raise ValueError("检查期间任务发生变化")
-            if action == "status":
-                print(path)
-            print(dump(summary(current, policy)))
-            return 0
+    if action == "scan" and (args.skills or args.archive):
+        skills = set(args.skills)
+        if skills - {"me-docs", "me-ui", "0-optimize"}:
+            raise ValueError("独立扫描支持 me-docs、me-ui、0-optimize 或 --archive")
+        report = evaluation.inspect(root, skills, args.archive)
+        print(dump(report))
+        return {"READY": 0, "REVIEW": 2, "FAIL": 1}[report["result"]]
     if action == "auto-commit":
+        snapshot.check_private_index(root)
         if not path.exists() and not (directory / "busy").exists():
             return 0
         action = "commit"
@@ -332,30 +174,31 @@ def main():
                 raise ValueError("已有进行中的任务")
             install(root, directory, args)
             return 0
+        owner = os.getenv("CODEX_THREAD_ID") or os.getenv("AGY_CONVERSATION_ID")
+        if task.get("owner") and task["owner"] != owner and action not in {"status", "commit"}:
+            raise ValueError("已有另一会话的显式任务，请在原会话处理")
+        if action == "cancel" and task:
+            path.unlink()
+            return 0
         if not policy and task:
-            policy = task["automatic"]
-        if not policy and "automatic" not in task:
-            raise ValueError("当前工作树没有活动技能任务或固定门禁")
+            policy = task["inferred"]
         if action == "begin":
-            if set(args.skills) - events.SKILLS:
+            if set(args.skills) - catalog.SKILLS:
                 raise ValueError("未知技能")
-            gate.start(root, policy, task, set(args.skills), "", args.readonly, lambda state: save(path, state),
-                       scope=args.scope, no_commit=args.no_commit, review_scope=args.review_scope,
-                       staged=args.review_staged)
+            if not task:
+                if not policy:
+                    task["inferred"] = policy
+                if owner:
+                    task["owner"] = owner
+            gate.start(root, policy, task, set(args.skills), args.readonly, lambda state: save(path, state),
+                       scope=args.scope, no_commit=args.no_commit)
             commands = {name: value for name in ("verify", "browser", "benchmark") if (value := getattr(args, name))}
             if commands:
                 gate.add_commands(task, policy, commands)
                 save(path, task)
         elif not task:
-            raise ValueError("缺少任务基线")
+            raise ValueError("没有显式验收任务")
         elif action == "keep":
-            if not task.get("skills"):
-                raise ValueError("仅已登记的技能任务可自主复核")
-            if task.get("session"):
-                owner = os.getenv("CODEX_THREAD_ID") or os.getenv("AGY_CONVERSATION_ID")
-                if ((owner and owner != task["session"]) or (not owner and not args.context)
-                        or (args.context is not None and args.context != task["nonce"][12:])):
-                    raise ValueError("请在原会话运行 keep，缺少会话标识时使用登记提示中的 --context")
             evaluation.keep(root, policy, task, reasons, source="agent")
             save(path, task)
             print(dump({"recorded": len(reasons), "remaining": len(task["review"]),
@@ -375,14 +218,9 @@ def main():
                 save(path, {k: v for k, v in task.items() if k != "reuse"})
                 evaluation.check(root, policy, task, scan_only=action == "scan")
             save(path, task)
-        elif action in {"commit", "finish", "cancel"}:
-            if action == "cancel" and "automatic" in task:
-                raise ValueError("自动任务由用户在原会话发送「取消门禁任务」关闭")
-            if action == "finish" and task["session"]:
-                raise ValueError("客户端任务由 Stop 复查后关闭")
-            if action != "cancel":
-                gate.guard(root, policy, task, commit=action == "commit")
-            if action != "commit":
+        elif action in {"commit", "finish"}:
+            gate.guard(root, policy, task, commit=action == "commit")
+            if action == "finish":
                 path.unlink()
             return 0
         elif action == "status":

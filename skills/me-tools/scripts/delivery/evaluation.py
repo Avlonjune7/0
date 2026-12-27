@@ -50,33 +50,6 @@ def initial(root, task, *, fresh):
     return evidence
 
 
-def review_files(task):
-    before = task["before"]
-    # Include deleted paths and both sides of renames, never private inputs.
-    return (set(tracked(before)) | set(before["dirty"])) - set(before["excluded"])
-
-
-def review_evidence(task):
-    files = set(task["scope"]) if "scope" in task else review_files(task)
-    refs = files.intersection(path for paths in task["reviewers"].values() for path in paths)
-    return files, refs
-
-
-def review_gaps(task):
-    def groups(files):
-        return {name.partition("/")[0] if "/" in name else "." for name in files}
-
-    files, refs = review_evidence(task)
-    if not files:
-        return ["指定范围没有可独评的已跟踪文件，请核对暂存区和排除项"]
-    if task.get("review_unavailable"):
-        return [task["review_unavailable"]]
-    if not refs:
-        return ["缺少独立 reviewer 回传的仓库路径"]
-    missing = files - refs if "scope" in task else groups(files) - groups(refs)
-    return [f"独评回报缺少该范围的文件依据 {name}" for name in sorted(missing)]
-
-
 def run(root, argv):
     begin = time.perf_counter()
     executable = discovery.resolve_tool(root, argv[0]) if argv[0] in discovery.TOOLS else argv[0]
@@ -180,7 +153,7 @@ def plan(policy, task, tested):
 def receipt(task, tested, packages, runs):
     # Only command evidence is reusable. Each skill set gets a fresh static verdict.
     data = [task["nonce"], task["rules"], task.get("benchmark"), task.get("accepted"),
-            task.get("continued"), tested, packages, runs]
+            tested, packages, runs]
     return sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
@@ -228,14 +201,38 @@ def artifacts(root, policy):
     result = {}
     for name in policy["archives"]:
         path = root / name
-        if path.suffix.casefold() != ".zip" or path.resolve() != path.absolute() or not path.is_file():
+        if (Path(name).anchor or ".." in Path(name).parts or snapshot.private_path(name)
+                or path.suffix.casefold() != ".zip" or path.resolve() != path.absolute() or not path.is_file()):
             raise ValueError(f"ZIP 不存在或路径不安全 {name}")
         with path.open("rb") as f:
             result[name] = file_digest(f, "sha256").hexdigest()
     return result
 
 
-def check(root, policy, task, *, scan_only=False, at_registration=False):
+def inspect(root, skills, archives):
+    """Report findings only. No task, policy, project commands or reusable verdict."""
+    state = snapshot.capture(root) if skills else None
+    files = list(state["files"]) if state else []
+    packages = artifacts(root, {"archives": archives})
+    fail, review = checks.check(root, files, skills, list(map(Path, packages)))
+    notices = []
+    report = dict(readonly=True, fail=fail, review=review, notices=notices)
+    if skills & {"me-docs", "0-optimize"}:
+        docs_only = "0-optimize" not in skills
+        data = optimize.scan(root, files, docs_only=docs_only)
+        report["metrics"] = data["counts"]
+        errors, concerns = optimize.compare(data, data, docs_only=docs_only, notices=notices)
+        fail.extend(errors)
+        review.extend(concerns)
+    if "me-ui" in skills and "DESIGN.md" in files:
+        checks.design(root, fail, review)
+    if (state and state != snapshot.capture(root)) or packages != artifacts(root, {"archives": archives}):
+        fail.append("扫描期间文件发生变化")
+    report["result"] = "FAIL" if fail else "REVIEW" if review else "READY"
+    return report
+
+
+def check(root, policy, task, *, scan_only=False):
     evidence = reusable(task)
     task.pop("reuse", None)
     task.pop("receipt", None)
@@ -244,9 +241,7 @@ def check(root, policy, task, *, scan_only=False, at_registration=False):
         raise ValueError("未建立基线，请先核对登记失败的原因")
     before = task["before"]
     skills = set(task["skills"])
-    if at_registration and (not task["readonly"] or "me-ui" in skills or "0-review" in skills):
-        raise ValueError("登记时只允许无外部工具的只读检查")
-    tested = before if at_registration else snapshot.capture(root)
+    tested = snapshot.capture(root)
     if any(before[k] != tested[k] for k in ("branch", "head")):
         raise ValueError("分支或 HEAD 已变化")
     if task["readonly"] and before != tested:
@@ -255,13 +250,13 @@ def check(root, policy, task, *, scan_only=False, at_registration=False):
         raise ValueError("裁判或策略版本已变化")
     files = list(tested["files"])
     fail, review = checks.check(root, files, skills - {"me-ui"} if design_only(before, tested) else skills, [])
-    fail.extend(snapshot.scope_errors(before, tested, task["write_scope"], task.get("continued", ())))
+    fail.extend(snapshot.scope_errors(before, tested, task["write_scope"]))
     if not task["readonly"]:
         fail.extend(checks.facts(root, tracked(tested), policy))
         if tested["untracked"] != before["untracked"]:
             fail.append("未跟踪文件有变化，新增交付文件需纳入索引")
         if tested["index"] != before["index"]:
-            fail.extend(snapshot.commit_errors(before, tested, task.get("continued", ()), isolate=True))
+            fail.extend(snapshot.commit_errors(before, tested, isolate=True))
         protected = dict(policy.get("protected", {}))
         for argv in (policy["verify"], *policy.get("extra", []), policy.get("benchmark"), policy.get("browser")):
             for arg in argv or ():
@@ -275,12 +270,10 @@ def check(root, policy, task, *, scan_only=False, at_registration=False):
     if skills & {"me-docs", "0-optimize"}:
         docs_only = "0-optimize" not in skills
         strict = not docs_only and not task["readonly"]
-        after = task.get("metrics") if at_registration else None
-        if not after:
-            after = task["after"] = optimize.scan(root, files, docs_only=docs_only, strict=strict)
+        after = task["after"] = optimize.scan(root, files, docs_only=docs_only, strict=strict)
         if "options" not in task:
             review.append("缺少原参数基线")
-        elif not at_registration:
+        else:
             review.extend(checks.stale_options(root, files, task["options"]))
         original = task.get("metrics")
         if not original:
@@ -294,11 +287,6 @@ def check(root, policy, task, *, scan_only=False, at_registration=False):
         errors, concerns = optimize.compare(original, after, docs_only=docs_only, strict=strict, notices=notices)
         fail.extend(errors)
         review.extend(concerns)
-    if "0-review" in skills:
-        fail.extend(review_gaps(task))
-        files, refs = review_evidence(task)
-        if refs != files:
-            notices.append(f"独评仅回传 {len(refs)}/{len(files)} 个文件路径，须按模块核对实查依据和缺口")
     if "0-optimize" in skills and not task["readonly"]:
         if needs_baseline(policy, task):
             fail.append("缺少优化前的实跑基准")

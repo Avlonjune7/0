@@ -32,7 +32,7 @@ class ReuseTest(unittest.TestCase):
         self.task = {}
 
     def start(self, *skills):
-        gate.start(self.root, self.policy, self.task, set(skills), "owner", False, lambda _: None)
+        gate.start(self.root, self.policy, self.task, set(skills), False, lambda _: None)
 
     def check(self, result="PASS", scan=False):
         gate.invalidate(self.task)
@@ -116,7 +116,7 @@ class ReuseTest(unittest.TestCase):
     def test_untracked_code_is_not_an_automatic_command_or_fixed_assertion(self):
         (self.root / "scripts").mkdir()
         (self.root / "scripts/verify.py").write_text("raise AssertionError()")
-        self.task["automatic"] = self.policy = {}
+        self.task["inferred"] = self.policy = {}
         self.start("me-tools")
         self.assertEqual(self.policy["verify"][-1], "verify.py")
         self.assertIn("scripts/verify.py", self.task["before"]["files"])

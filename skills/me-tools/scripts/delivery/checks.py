@@ -11,6 +11,8 @@ import subprocess
 import zipfile
 import zlib
 
+from .snapshot import private_path
+
 SKILLS = Path(__file__).resolve().parents[3]
 RULE = SKILLS / "me-ui/assets/business-controls.yaml"
 OPTION = re.compile(rb"(?<![-\w])--[a-zA-Z][a-zA-Z0-9_-]*")
@@ -142,7 +144,7 @@ def _ui(root, files, failures, reviews):
 
 
 def _archive(path):
-    if path.resolve().name.casefold() in {"private.md", "ssh.md", ".env"}:
+    if private_path(str(path.resolve())):
         raise ValueError("不能读取私有资料")
     with zipfile.ZipFile(path) as package:
         seen = set()
@@ -152,9 +154,7 @@ def _archive(path):
             parts = name.removesuffix("/").casefold().split("/")
             if ("\\" in name or ":" in name or "\x00" in name
                     or any(not p or p.endswith((".", " ")) for p in parts)
-                    or set(parts) & {".git", "private.md", "ssh.md", ".env"}
-                    or any(p.startswith(".env.") and p not in {".env.example", ".env.sample", ".env.template"}
-                           for p in parts)):
+                    or ".git" in parts or any(private_path(p) for p in parts)):
                 raise ValueError("ZIP 路径不合法或含私有资料")
             key = "/".join(parts)
             mode = stat.S_IFMT(entry.external_attr >> 16)

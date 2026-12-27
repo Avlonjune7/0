@@ -1,10 +1,9 @@
-"""Preview or explicitly manage local delivery hooks, separately from skill deployment."""
+"""Manage Git commit safety. Retire only exact copies of our former client handlers."""
 import argparse
 import json
 import os
 from pathlib import Path
 import re
-import runpy
 import subprocess
 import sys
 import tempfile
@@ -13,8 +12,33 @@ PREFIX = "hook.delivery-judge."
 EVENT = "prepare-commit-msg"
 
 
-EVENTS = runpy.run_path(str(Path(__file__).resolve().parents[1] / "skills/me-tools/scripts/delivery/events.py"))
-command = EVENTS["command"]
+def command(judge, action):
+    python = Path(sys.executable).as_posix()
+    path = judge.as_posix()
+    if any(c in python + path for c in '"$`%\r\n'):
+        raise ValueError("无法安全引用解释器或脚本路径")
+    if re.search(r"[^A-Za-z0-9:/_.-]", python):
+        python = f'"{python}"'
+    return f'{python} -I -B "{path}" {action}'
+
+
+def legacy_config(command: str, client: str) -> dict:
+    handler = {"type": "command", "command": command, "timeout": 60}
+    group = {"hooks": [handler]}
+    if client == "codex":
+        return {"hooks": {
+            "UserPromptSubmit": [group],
+            "PreToolUse": [{"matcher": "^(Bash|exec_command|read_file|apply_patch)$", **group}],
+            "SubagentStop": [{"matcher": "^reviewer$", **group}],
+            "Stop": [group],
+        }}
+    if client == "agy":
+        return {"delivery": {
+            "PreInvocation": [handler],
+            "PreToolUse": [{"matcher": "run_command|read_file|write_file|edit_file", **group}],
+            "Stop": [handler],
+        }}
+    raise ValueError(f"unknown hook client: {client}")
 
 
 def unique(pairs):
@@ -37,11 +61,9 @@ def judge_commands(data):
             yield from judge_commands(item)
 
 
-def client_plan(root, client, remove):
+def client_plan(root, client):
     judge = root / "skills/me-tools/scripts/judge.py"
-    if not remove and (not judge.is_file() or b"auto-commit" not in judge.read_bytes()):
-        raise ValueError(f"请先分发支持自动任务的版本 {judge}")
-    expected = EVENTS["config"](command(judge, "hook"), client)
+    expected = legacy_config(command(judge, "hook"), client)
     path = root / "hooks.json"
     if path.is_symlink():
         raise ValueError(f"拒绝替换链接 {path}")
@@ -58,25 +80,18 @@ def client_plan(root, client, remove):
             raise ValueError(f"事件结构冲突 {path} {event}")
         if group in entries:
             found.add(event)
-            if remove:
-                entries.remove(group)
-                if not entries:
-                    del hooks[event]
-    if remove and found and not hooks:
+            entries.remove(group)
+            if not entries:
+                del hooks[event]
+    if found and not hooks:
         del data[section]
     # Refuse drift and duplicates, including a second registration under a different group.
-    if len(list(judge_commands(data))) != (0 if remove else len(found)):
+    if any(judge_commands(data)):
         raise ValueError(f"存在非预期或重复的交付钩子 {path}")
-    present = len(found) == len(groups)
-    if not remove:
-        for event, entries in groups.items():
-            if event not in found:
-                hooks.setdefault(event, []).extend(entries)
     updated = (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode() if data else None
-    if remove and not found:
-        updated = original
-    print(f"{path} {'OK' if present else 'missing'}  {command(judge, 'hook')}")
-    return path, original, updated, present
+    if found:
+        print(f"将移除 {path} 中 {len(found)} 项旧流程钩子")
+    return path, original, updated if found else original
 
 
 def git(*args, optional=False):
@@ -138,18 +153,22 @@ def main():
         actions.add_argument("--" + action, action="store_true")
     args = parser.parse_args()
     home = Path.home()
-    plans = [client_plan(home / ".codex", "codex", args.remove),
-             client_plan(home / ".gemini/config", "agy", args.remove)]
+    plans = [client_plan(home / ".codex", "codex"),
+             client_plan(home / ".gemini/config", "agy")]
     expected, registered = git_plan(home)
+    if args.check or args.install:
+        judge = home / ".codex/skills/me-tools/scripts/judge.py"
+        if not judge.is_file() or b"check_private_index" not in judge.read_bytes():
+            raise ValueError("请先分发含 Git 提交保护的 me-tools")
     if args.check:
-        return int(not registered or not all(plan[3] for plan in plans))
+        return int(not registered or any(old != new for _, old, new in plans))
     if not (args.install or args.remove):
-        print("仅预览。安装后请在客户端检查信任并开启新会话。")
+        print("仅预览。--install 保留 Git 保护，移除旧流程钩子。")
         return 0
     undo = []
     try:
-        for path, old, new, present in plans:
-            if (args.remove and old != new) or (args.install and not present):
+        for path, old, new in plans:
+            if old != new:
                 write(path, old, new)
                 undo.append((write, (path, new, old)))
         if registered == args.remove:
@@ -161,7 +180,7 @@ def main():
         for fn, params in reversed(undo):
             fn(*params)
         raise
-    print("已撤销" if args.remove else "已安装。请在客户端检查信任并开启新会话。")
+    print("已撤销" if args.remove else "Git 提交保护已启用，客户端流程钩子已移除。")
     return 0
 
 

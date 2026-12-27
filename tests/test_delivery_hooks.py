@@ -2,7 +2,7 @@
 import json
 import os
 from pathlib import Path
-import shutil
+import runpy
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -24,15 +24,20 @@ class DeliveryHooksTest(unittest.TestCase):
         self.clients = [self.home / ".codex", self.home / ".gemini/config"]
         for client in self.clients:
             scripts = client / "skills/me-tools/scripts"
-            (scripts / "delivery").mkdir(parents=True)
-            shutil.copy(ROOT / "skills/me-tools/scripts/delivery/events.py", scripts / "delivery")
+            scripts.mkdir(parents=True)
             (scripts / "judge.py").write_text(
-                "import sys, pathlib\n"
+                "import sys, pathlib  # check_private_index\n"
                 "assert sys.flags.isolated and sys.dont_write_bytecode\n"
                 "assert sys.argv[1] == 'auto-commit' and len(sys.argv) >= 3\n"
                 "pathlib.Path('invoked').write_text('yes')\n"
                 "sys.exit(int(pathlib.Path('deny').exists()))\n", encoding="utf-8")
         self.files = [client / "hooks.json" for client in self.clients]
+
+    def legacy(self, index):
+        client = self.clients[index]
+        script = runpy.run_path(str(SCRIPT))
+        cmd = script["command"](client / "skills/me-tools/scripts/judge.py", "hook")
+        return script["legacy_config"](cmd, ("codex", "agy")[index])
 
     def invoke(self, *args, success=True):
         result = subprocess.run(args, cwd=self.home, env=self.env, capture_output=True, encoding="utf-8")
@@ -48,8 +53,13 @@ class DeliveryHooksTest(unittest.TestCase):
     def test_coexist_commit_and_remove(self):
         personal = [{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "true"}]}]}},
                     {"personal": {"Stop": [{"type": "command", "command": "true"}]}}]
-        for path, data in zip(self.files, personal):
-            path.write_text(json.dumps(data))
+        for index, path in enumerate(self.files):
+            config = self.legacy(index)
+            if index == 0:
+                config["hooks"]["Stop"].extend(personal[0]["hooks"]["Stop"])
+            else:
+                config.update(personal[index])
+            path.write_text(json.dumps(config))
         self.invoke("git", "init", "-q")
         for name, value in [("core.hooksPath", ".personal"), ("hook.other.event", "prepare-commit-msg"),
                             ("hook.other.command", "touch other-ran")]:
@@ -60,6 +70,7 @@ class DeliveryHooksTest(unittest.TestCase):
         self.assertEqual(before, self.snapshot())
         self.hooks("--install")
         self.hooks("--check")
+        self.assertEqual([json.loads(p.read_bytes()) for p in self.files], personal)
         installed = self.snapshot()
         self.hooks("--install")
         self.assertEqual(installed, self.snapshot())
@@ -87,14 +98,14 @@ class DeliveryHooksTest(unittest.TestCase):
         self.global_file.unlink()
         self.hooks("--install")
         agy = self.files[1]
-        agy.write_bytes(agy.read_bytes().replace(b" -B ", b" -X dev -B "))
+        agy.write_bytes(json.dumps(self.legacy(1)).encode().replace(b" -B ", b" -X dev -B "))
         before = self.snapshot()
         for action in ("--install", "--remove", "--check"):
             self.hooks(action, success=False)
             self.assertEqual(before, self.snapshot())
 
     def test_failure_rolls_back_and_duplicate_registration_is_rejected(self):
-        self.files[0].write_bytes(b'{"user": true}')
+        self.files[0].write_text(json.dumps(self.legacy(0)))
         before = self.snapshot()
         lock = self.global_file.with_suffix(".lock")
         lock.touch()
@@ -103,7 +114,8 @@ class DeliveryHooksTest(unittest.TestCase):
         lock.unlink()
         self.hooks("--install")
         path = self.files[0]
-        data = json.loads(path.read_bytes())
+        self.assertFalse(path.exists())
+        data = self.legacy(0)
         data["hooks"]["Stop"] *= 2
         path.write_text(json.dumps(data))
         before = self.snapshot()

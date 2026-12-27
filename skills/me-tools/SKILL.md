@@ -9,7 +9,7 @@ description: Windows 验收入口不足、隔离设计、覆盖或证据复用�
 
 | 任务 | 按需查阅 |
 | --- | --- |
-| 已接入门禁的项目 | [交付门禁](references/delivery.md#执行) |
+| 独立扫描、隔离暂存、固定验收策略 | [专项检查与提交保护](references/delivery.md) |
 | Windows 验收、覆盖与复用、`dev`、提交快照、WSL2 | [本机验收](references/local-verify.md) |
 | 初始化、上级仓库和忽略规则 | [Git 接入](references/git-setup.md) |
 | Releases 项目仅推分支、发版或核对附件 | [交付范围与发版](references/server-deploy.md#交付范围与发版) · [版本校验](references/server-deploy.md#github-release-校验) |

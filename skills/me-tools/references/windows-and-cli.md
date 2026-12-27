@@ -22,7 +22,7 @@
 
 ## 打包与资源测量
 
-- 跨平台 `.zip` 用 `/` 相对路径，排除私有资料。门禁已验包仍需确认入口位置。Linux `.tar.gz` 显式设可执行文件 `0755`、普通文件 `0644`、`uid=gid=0`。
+- 跨平台 `.zip` 用 `/` 相对路径，排除私有资料。验包时确认入口位置。Linux `.tar.gz` 显式设可执行文件 `0755`、普通文件 `0644`、`uid=gid=0`。
 - 用 `python -B <技能目录>/scripts/measure.py -- <可执行文件> [参数...]` 测已授权命令。透传标准输出和退出码，标准错误末行 JSON 仅计直接子进程（`direct_child`）。`measurement_ok` 为真才引用 CPU 秒数和峰值工作集，失败查 `measurement_error` 或 `launch_error`。
 
 ## Git 中文路径、长路径与在线自更新
