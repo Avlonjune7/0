@@ -534,3 +534,24 @@ class DeliveryGateTest(unittest.TestCase):
         self.assertEqual(send("Stop")["decision"], "continue")
         self.cli("check")
         self.assertEqual(send("Stop"), {})
+
+    def test_readonly_static_task_needs_no_writable_state_from_model(self):
+        self.auto()
+        self.write("verify.py", "raise SystemExit(42)")
+        response = self.hook("UserPromptSubmit", prompt="$me-docs 只核对文档")
+        self.assertIn("静态检查 PASS", str(response))
+        path = Path(self.cli("status").splitlines()[0])
+        before = path.stat().st_mtime_ns
+        self.assertFalse(json.loads(self.cli("check"))["runs"])
+        self.assertEqual(before, path.stat().st_mtime_ns)
+        self.write("README.md", "drift")
+        self.cli("check", code=1)
+        self.assertEqual(self.hook("Stop")["decision"], "block")
+        self.write("README.md", "# Example")
+        self.assertEqual(self.hook("Stop"), {})
+
+    def test_auto_readonly_does_not_preapprove_external_or_independent_checks(self):
+        for skill in ("me-ui", "0-review"):
+            self.hook("UserPromptSubmit", prompt=f"${skill} 只核对")
+            self.assertEqual(self.hook("Stop")["decision"], "block")
+            self.hook("UserPromptSubmit", prompt="取消门禁任务")

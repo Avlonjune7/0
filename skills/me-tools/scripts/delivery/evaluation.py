@@ -162,12 +162,14 @@ def artifacts(root, policy):
     return result
 
 
-def check(root, policy, task, *, scan_only=False):
+def check(root, policy, task, *, scan_only=False, at_registration=False):
     if "before" not in task:
         raise ValueError("未建立基线，请先核对登记失败的原因")
     before = task["before"]
     skills = set(task["skills"])
-    tested = snapshot.capture(root)
+    if at_registration and (not task["readonly"] or "me-ui" in skills or "0-review" in skills):
+        raise ValueError("登记时只允许无外部工具的只读检查")
+    tested = before if at_registration else snapshot.capture(root)
     if any(before[k] != tested[k] for k in ("branch", "head")):
         raise ValueError("分支或 HEAD 已变化")
     if task["readonly"] and before != tested:
@@ -191,10 +193,12 @@ def check(root, policy, task, *, scan_only=False):
     notices = []
     if skills & {"me-docs", "0-optimize"}:
         docs_only = "0-optimize" not in skills
-        after = task["after"] = optimize.scan(root, files, docs_only=docs_only)
+        after = task.get("metrics") if at_registration else None
+        if not after:
+            after = task["after"] = optimize.scan(root, files, docs_only=docs_only)
         if "options" not in task:
             review.append("文档检查登记晚于现场变化，无法比对原参数与文档基线")
-        else:
+        elif not at_registration:
             review.extend(checks.stale_options(root, files, task["options"]))
         original = task.get("metrics")
         if not original:

@@ -115,6 +115,9 @@ def summary(task, policy):
 def guidance(task, policy):
     flags = "只读。" if task["readonly"] else "禁止提交。" if task["no_commit"] else ""
     entry = f'python -B "{HERE}"'
+    if task["readonly"] and task["result"] == "PASS":
+        return (f"门禁已登记 {task['skills']}。只读静态检查 PASS，收尾自动复查，无需重跑。"
+                f"仍需核对实际内容。{' '.join(task.get('notices', []))}")
     if not task["readonly"]:
         if evaluation.needs_baseline(policy, task):
             flags += "改动前先运行 baseline。"
@@ -173,6 +176,10 @@ def native(data):
             gate.start(root, policy, task, skills, session, limits["readonly"], lambda state: save(path, state),
                        staged="0-review" in skills and limits["staged"], no_commit=limits["no_commit"])
             flag.unlink(missing_ok=True)
+            if ("automatic" in task and task["readonly"] and task["result"] == "PENDING"
+                    and not {"me-ui", "0-review"}.intersection(task["skills"])):
+                evaluation.check(root, policy, task, at_registration=True)
+                save(path, task)
             return guidance(task, policy)
         if not task or (task["session"] and not owner):
             return ""
@@ -241,6 +248,18 @@ def main():
     root = snapshot.root(Path.cwd())
     directory = folder(root)
     path = directory / "task.json"
+    # A sandboxed reader can inspect an atomic result without creating a lock in the user's home.
+    if action in {"status", "check"} and path.is_file() and not (directory / "busy").exists():
+        current = load(path)
+        if "automatic" in current and current["readonly"] and current["result"] == "PASS":
+            policy = current["automatic"]
+            gate.guard(root, policy, current)
+            if (directory / "busy").exists() or current != load(path):
+                raise ValueError("检查期间任务发生变化")
+            if action == "status":
+                print(path)
+            print(dump(summary(current, policy)))
+            return 0
     if action == "auto-commit":
         if not path.exists() and not (directory / "busy").exists():
             return 0

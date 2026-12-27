@@ -15,7 +15,7 @@ python -B $judge begin 0-optimize --benchmark '["python","-B","bench.py"]'
 python -B $judge baseline
 ```
 
-按登记提示或 `status` 的 `next` 操作。仅配置了基准的优化实施需要 `baseline`。提交前仅暂存本次改动，新文件须纳入索引。只读任务不暂存、不跑预设项目命令。`check` 先预检，通过后执行必验。可单独 `scan` 预检，`READY` 仅表示可继续 `check`。
+按登记提示或 `status` 的 `next` 操作。仅配置了基准的优化实施需要 `baseline`。提交前仅暂存本次改动，新文件须纳入索引。只读任务不暂存、不跑预设项目命令。自动只读任务无需外部工具或独评回传时，登记即做静态检查，收尾复核现场。其余任务须能写入门禁状态目录，受限时报告缺口，不扩大权限。`check` 先预检，通过后执行必验。可单独 `scan` 预检，`READY` 仅表示可继续 `check`。
 
 ```powershell
 python -B $judge check
