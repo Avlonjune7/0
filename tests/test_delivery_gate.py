@@ -47,7 +47,7 @@ class DeliveryGateTest(unittest.TestCase):
         return self.invoke(sys.executable, "-B", JUDGE, *args, **kwargs)
 
     def hook(self, name, **kwargs):
-        data = dict(hook_event_name=name, cwd=str(self.root), session_id="test", **kwargs)
+        data = dict(hook_event_name=name, cwd=str(self.root), session_id="test") | kwargs
         return json.loads(self.cli("hook", data=json.dumps(data)))
 
     def commit(self, code=1):
@@ -151,7 +151,7 @@ class DeliveryGateTest(unittest.TestCase):
         self.cli("check", code=1)
         self.write("README.md", "# Example")
         self.cli("check")
-        self.hook("PreToolUse", tool_name="Bash", tool_input={"command": "cat skills/me-ui/SKILL.md"})
+        self.hook("PreToolUse", tool_name="Bash", tool_input={"command": f'cat "{JUDGE.parents[2]}/me-ui/SKILL.md"'})
         self.cli("status", code=1)
         result = json.loads(self.cli("check", code=2))
         self.assertEqual(result["runs"], {})
@@ -279,7 +279,7 @@ class DeliveryGateTest(unittest.TestCase):
     def test_no_commit_survives_reregistration_and_is_inherited_on_skill_read(self):
         self.enable()
         self.hook("UserPromptSubmit", prompt="检查用法，不要提交。")
-        self.hook("PreToolUse", tool_name="Bash", tool_input={"command": "cat skills/me-docs/SKILL.md"})
+        self.hook("PreToolUse", tool_name="Bash", tool_input={"command": f'cat "{JUDGE.parents[2]}/me-docs/SKILL.md"'})
         self.assertTrue(json.loads(self.cli("begin"))["no_commit"])
         self.write("engine.py", "LIMIT = 2")
         self.git("add", ".")
@@ -513,6 +513,93 @@ class DeliveryGateTest(unittest.TestCase):
         self.git("add", ".")
         self.commit(0)
 
+    def test_reading_workflow_source_is_inert_and_repeated_load_is_silent(self):
+        self.auto()
+        source = self.root / "skills/0-review/SKILL.md"
+        source.parent.mkdir(parents=True)
+        source.touch()
+        self.assertEqual(self.hook("PreToolUse", tool_name="read_file", tool_input={"path": str(source)}), {})
+        self.cli("status", code=1)
+        installed = JUDGE.parents[1] / "SKILL.md"
+        read = dict(tool_name="read_file", tool_input={"path": str(installed)})
+        self.assertIn("verify.py", str(self.hook("PreToolUse", **read)))
+        path = Path(self.cli("status", code=1).splitlines()[0])
+        stamp = path.stat().st_mtime_ns
+        self.assertEqual(self.hook("PreToolUse", **read), {})
+        self.assertEqual(path.stat().st_mtime_ns, stamp)
+        self.assertEqual(self.hook("Stop")["decision"], "block")
+        self.cli("check")
+        self.assertEqual(self.hook("Stop"), {})
+
+    def test_same_session_can_deliver_verified_scope_only_after_fresh_checks(self):
+        self.auto()
+        self.write("README.md", "other work")
+        self.hook("UserPromptSubmit", prompt="$me-tools")
+        self.cli("begin", "--scope", "engine.py")
+        self.write("engine.py", "LIMIT = 4")
+        self.cli("check")
+        self.assertEqual(self.hook("Stop"), {})
+        self.hook("UserPromptSubmit", prompt="$me-tools")
+        self.git("add", ".")
+        self.assertIn("已有改动：README.md", self.cli("check", code=1))
+        self.git("restore", "--staged", "README.md")
+        self.commit()
+        self.assertNotIn("reused", self.cli("check"))
+        self.commit(0)
+        self.assertEqual(self.hook("Stop"), {})
+        self.assertEqual(self.git("show", "HEAD:engine.py"), "LIMIT = 4")
+        self.assertIn("README.md", self.git("diff", "--name-only"))
+
+    def test_verified_staged_work_can_continue_without_keeping_a_live_task(self):
+        self.auto()
+        self.hook("UserPromptSubmit", prompt="$me-tools")
+        self.write("added.md", "# Example")
+        self.git("add", "added.md")
+        self.cli("check")
+        self.assertEqual(self.hook("Stop"), {})
+        self.cli("status", code=1)
+        self.hook("UserPromptSubmit", prompt="$me-tools")
+        self.commit()
+        self.cli("check")
+        self.commit(0)
+        self.assertEqual(self.hook("Stop"), {})
+
+    def test_narrower_scope_cannot_commit_previously_verified_files_outside_it(self):
+        self.auto()
+        self.hook("UserPromptSubmit", prompt="$me-tools")
+        self.write("engine.py", "LIMIT = 2")
+        self.git("add", "engine.py")
+        self.cli("check")
+        self.assertEqual(self.hook("Stop"), {})
+        self.hook("UserPromptSubmit", prompt="$me-tools")
+        result = json.loads(self.cli("begin", "--scope", "README.md"))
+        self.assertEqual(result["continued"], ["engine.py"])
+        self.assertIn("超出写入范围", self.cli("check", code=1))
+        self.commit()
+
+    def test_unverified_or_mismatched_ownership_never_transfers(self):
+        self.auto()
+        for case in ("other-session", "changed", "cancel", "no-commit", "unscoped"):
+            with self.subTest(case=case):
+                self.hook("UserPromptSubmit", prompt="$me-tools")
+                if case != "unscoped":
+                    self.cli("begin", "--scope", "engine.py", *(["--no-commit"] if case == "no-commit" else []))
+                self.write("engine.py", "LIMIT = 5")
+                self.cli("check")
+                if case == "cancel":
+                    self.hook("UserPromptSubmit", prompt="取消门禁任务")
+                else:
+                    self.assertEqual(self.hook("Stop"), {})
+                if case == "changed":
+                    self.write("engine.py", "LIMIT = 6")
+                owner = "other" if case == "other-session" else "test"
+                self.hook("UserPromptSubmit", session_id=owner, prompt="$me-tools")
+                self.git("add", "engine.py")
+                self.assertIn("已有改动", self.cli("check", code=1))
+                self.commit()
+                self.hook("UserPromptSubmit", session_id=owner, prompt="取消门禁任务")
+                self.git("restore", "--source=HEAD", "--staged", "--worktree", "engine.py")
+
     def test_manual_policy_remains_strict_with_global_hook(self):
         self.auto()
         self.enable()
@@ -620,7 +707,7 @@ class DeliveryGateTest(unittest.TestCase):
         self.git("add", ".")
         self.git("commit", "-qm", "duplicate")
         self.hook("UserPromptSubmit", prompt="只核对说明，不改文件")
-        self.hook("PreToolUse", tool_name="Bash", tool_input={"command": "cat skills/me-docs/SKILL.md"})
+        self.hook("PreToolUse", tool_name="Bash", tool_input={"command": f'cat "{JUDGE.parents[2]}/me-docs/SKILL.md"'})
         result = json.loads(self.cli("check"))
         self.assertTrue(result["readonly"])
         self.assertEqual(result["runs"], {})

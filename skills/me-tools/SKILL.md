@@ -1,6 +1,6 @@
 ---
 name: me-tools
-description: Windows 本机验收入口不明或不足、设计隔离方案、判断覆盖或证据复用，含只问方法。也用于 WSL2、Git 接入、环境排障、构建打包、系统或进程资源测量、专项测量工具、GitHub Releases 和 Debian 私有服务交付。现成验收、隔离测试和常规基准命令足够时跳过。普通推送跳过，通过 Releases 更新的项目仅推分支也适用。
+description: Windows 验收入口不足、隔离设计、覆盖或证据复用（含咨询），WSL2、Git 接入、环境排障、构建打包、资源与专项测量、GitHub Releases、Debian 私有服务交付。现成测试或基准足够时跳过。普通推送跳过，靠 Releases 更新的项目仅推分支也适用。
 ---
 
 # me-tools
@@ -9,7 +9,7 @@ description: Windows 本机验收入口不明或不足、设计隔离方案、�
 
 | 任务 | 按需查阅 |
 | --- | --- |
-| 已接入门禁的项目 | [交付门禁](references/delivery.md) |
+| 已接入门禁的项目 | [交付门禁](references/delivery.md#执行) |
 | Windows 验收、覆盖与复用、`dev`、提交快照、WSL2 | [本机验收](references/local-verify.md) |
 | 初始化、上级仓库和忽略规则 | [Git 接入](references/git-setup.md) |
 | Releases 项目仅推分支、发版或核对附件 | [交付范围与发版](references/server-deploy.md#交付范围与发版) · [版本校验](references/server-deploy.md#github-release-校验) |

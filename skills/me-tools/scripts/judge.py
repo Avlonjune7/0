@@ -101,6 +101,8 @@ REVIEW_HINT = ("逐项核实，能修就修。由 AI 自主决定工程保留项
 def summary(task, policy):
     result = {k: task[k] for k in ("skills", "readonly", "no_commit", "write_scope", "result",
                                    "runs", "fail", "review", "benchmark") if k in task}
+    if task.get("continued"):
+        result["continued"] = task["continued"]
     for key in ("metrics", "after"):
         if key in task:
             result[key] = task[key]["counts"]
@@ -129,7 +131,7 @@ def guidance(task, policy):
     # Some client shells do not export a conversation ID. Only the owning hook
     # receives this task-specific suffix, never the public status/task ID.
     if task.get("session"):
-        flags += f"遇 REVIEW 自主复核，保留项用 keep --context {task['nonce'][12:]} 记录依据。"
+        flags += f"复核保留项用 keep --context {task['nonce'][12:]} 记录。"
     if task["result"] == "REVIEW":
         return f"门禁 REVIEW，运行 {entry} status 查看待处理项。{flags}{REVIEW_HINT}"
     if not task["readonly"]:
@@ -137,10 +139,9 @@ def guidance(task, policy):
             flags += "改动前先运行 baseline。"
         if "automatic" in task:
             required = [policy.get("verify"), *policy.get("extra", [])]
-            flags += (f"项目验收 {dump(required)}。" if policy.get("verify") else
-                      "未识别项目必验，用 begin --verify 指定已核实的命令。")
-            flags += "按需用 begin 补充 --scope、--browser、--benchmark，命令为 JSON 参数数组。"
-    return f"门禁已登记 {task['skills']}。{flags}交付前运行 {entry} check，按结果补验，无需重复执行已覆盖命令。"
+            flags += (f"必验 {dump(required)}。" if policy.get("verify") else
+                      "用 begin --verify 补必验命令（JSON 参数数组）。")
+    return f"门禁 {', '.join(task['skills'])}。{flags}交付前运行 {entry} check。"
 
 
 def native(data):
@@ -160,6 +161,7 @@ def native(data):
         return ""
     directory = folder(root)
     path = directory / "task.json"
+    pending = directory / "handoff.json"
     flag = directory / ("intent-" + hashlib.sha256(session.encode()).hexdigest())
     limits = events.restrictions(prompt)
     if action != "start" and not path.exists() and not flag.exists() and not any(limits.values()):
@@ -186,11 +188,20 @@ def native(data):
                 raise ValueError("工作树已有另一会话的任务，请先核对归属。")
             if not user_input:
                 limits.update(load(flag))
-            if not task and not policy:
+            automatic = not task and not policy
+            if automatic:
                 task["automatic"] = policy
-            gate.start(root, policy, task, skills, session, limits["readonly"], lambda state: save(path, state),
-                       staged="0-review" in skills and limits["staged"], no_commit=limits["no_commit"])
+            changed = gate.start(root, policy, task, skills, session, limits["readonly"], lambda state: save(path, state),
+                                 staged="0-review" in skills and limits["staged"], no_commit=limits["no_commit"])
             flag.unlink(missing_ok=True)
+            if not changed and not user_input:
+                return ""
+            if automatic and pending.exists():
+                previous = load(pending)
+                pending.unlink()
+                if previous.get("key") and previous["key"] == gate.handoff_key(task, task["before"], previous["paths"]):
+                    task["continued"] = previous["paths"]
+                    save(path, task)
             if ("automatic" in task and task["readonly"] and task["result"] == "PENDING"
                     and not {"me-ui", "0-review"}.intersection(task["skills"])):
                 evaluation.check(root, policy, task, at_registration=True)
@@ -215,12 +226,17 @@ def native(data):
             save(path, task)
         elif action == "stop":
             try:
-                gate.guard(root, policy, task)
+                current = gate.guard(root, policy, task)
             except ValueError as error:
                 if message.lstrip().startswith("【未交付】") or data.get("continuationActive"):
                     return ""
                 return f"{error}。{guidance(task, policy)}确实受阻以【未交付】开头说明缺口。"
             if data.get("fullyIdle", True):
+                # Record only verified changes still pending in this worktree.
+                # A later task must match the exact session and snapshot and run its own checks.
+                if current == task["tested"] and (changes := gate.pending_changes(task)):
+                    if key := gate.handoff_key(task, current, changes):
+                        save(pending, {"key": key, "paths": changes})
                 path.unlink()
     return ""
 

@@ -1,17 +1,17 @@
 """Repository-managed skill names shared by audit and deploy."""
 
 import re
+import runpy
+from pathlib import Path
 from textwrap import dedent
 
 NAME = re.compile(r"(?:0|me)-[a-z0-9]+(?:-[a-z0-9]+)*")
 
-SKILLS = (
-    "0-optimize", "0-review", "0-learn",
-    "me-docs", "me-ui", "me-tools",
-)
+_events = runpy.run_path(str(Path(__file__).resolve().parents[1] / "skills/me-tools/scripts/delivery/events.py"))
+SKILLS = _events["MANAGED"]
 if not SKILLS or len(set(SKILLS)) != len(SKILLS) or not all(NAME.fullmatch(name) for name in SKILLS):
     raise ValueError("invalid skill catalog")
-IMPLICIT_SKILLS = tuple(name for name in SKILLS if name.startswith("me-"))
+IMPLICIT_SKILLS = _events["IMPLICIT"]
 
 
 def has_invocation_policy(ytext: str, expected: str) -> bool:

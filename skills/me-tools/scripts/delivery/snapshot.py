@@ -89,11 +89,11 @@ def normalize_scope(paths: list[str]) -> list[str]:
     return sorted(result)
 
 
-def scope_errors(before: dict, tested: dict, scope: list[str]) -> list[str]:
+def scope_errors(before: dict, tested: dict, scope: list[str], continued=()) -> list[str]:
     allowed = normalize_scope(scope)
     if not allowed:
         return []
-    names = set()
+    names = set(continued).intersection(tested["staged"])
     for key in ("files", "modes", "untracked", "index_entries"):
         names.update(changed(before[key], tested[key]))
     prefixes = tuple(path + "/" for path in allowed)
@@ -186,14 +186,18 @@ def capture(root: Path) -> dict:
     }
 
 
-def commit_errors(before: dict, tested: dict) -> list[str]:
+def preexisting(before, continued):
+    return (set(before["dirty"]) - set(continued)) | before["untracked"].keys()
+
+
+def commit_errors(before: dict, tested: dict, continued=()) -> list[str]:
     errors = []
     staged = set(tested["staged"])
     if not tested["branch"] or any(before[k] != tested[k] for k in ("branch", "head")):
         errors.append("分支或 HEAD 已变更，或当前未在分支上")
     if not staged:
         errors.append("没有待提交的改动")
-    old = set(before["dirty"]) | before["untracked"].keys()
+    old = preexisting(before, continued)
     work = changed(before["files"], tested["files"]) | changed(before["modes"], tested["modes"])
     loose = changed(before["untracked"], tested["untracked"])
     for message, names in (

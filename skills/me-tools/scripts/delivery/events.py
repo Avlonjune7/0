@@ -4,7 +4,11 @@ import re
 import sys
 
 
-SKILLS = frozenset({"0-optimize", "0-review", "0-learn", "me-docs", "me-ui", "me-tools"})
+# The deployed hook must work without the source repository. Audit and deploy
+# read the same ordered list through scripts/skill_catalog.py.
+MANAGED = ("0-optimize", "0-review", "0-learn", "me-docs", "me-ui", "me-tools")
+SKILLS = frozenset(MANAGED)
+IMPLICIT = tuple(name for name in MANAGED if name.startswith("me-"))
 _NAME = "(" + "|".join(sorted(SKILLS)) + r")(?![a-zA-Z0-9_-])"
 _CALL = re.compile(r"(?:^|[\s，,。；;、])(?:请|帮我)?(?:读取并执行|执行|调用|使用|启用|运行|用)\s*"
                    r"\[?[$/]?" + _NAME)
@@ -29,11 +33,35 @@ def _requested(prompt):
     if prompt in SKILLS:
         return {prompt}
     # Quoted examples and prose that merely discuss a skill are not invocations.
-    if re.match(r"^(?:解释|介绍|讨论|不要|别|不调用|为什么|什么是|如何|怎么)", prompt):
+    if re.match(r"^(?:请)?(?:帮我)?(?:解释|介绍|讨论|不要|别|不调用|为什么|什么是|如何|怎么)", prompt):
         return set()
     if re.match(r"^(?:\[?[$/]?)" + _NAME + r"(?:\]\([^)]*\))?\s*(?:是什么|怎么用|如何用|的用法|有什么用|[?？])", prompt):
         return set()
-    return set(_CALL.findall(prompt)) | set(_DIRECT.findall(prompt))
+    skills = set(_CALL.findall(prompt))
+    if skills or _DIRECT.match(prompt):
+        skills.update(_DIRECT.findall(prompt))
+    if re.match(r"^(?:请)?(?:帮我)?(?:做(?:一次|个)?)?独立(?:代码)?评审(?!\s*(?:是|怎么|如何|的|流程|[?？]))", prompt):
+        skills.add("0-review")
+    return skills
+
+
+def _installed_skill(value, cwd):
+    # A project can contain the managed skills' sources or examples. Only
+    # implicit skills read from an installed location are activation signals.
+    match = _FILE.search(value) if isinstance(value, str) else None
+    if not match or (skill := match[1].lower()) not in IMPLICIT:
+        return None
+    home = Path.home()
+    roots = (Path(__file__).resolve().parents[3], home / ".codex/skills", home / ".gemini/config/skills")
+    if value.startswith(("$HOME/", "$HOME\\")):
+        value = str(home) + value[5:]
+    try:
+        path = (Path(cwd or ".") / Path(value).expanduser()).resolve(strict=True)
+        if path.is_file() and any(path == (root / skill / "SKILL.md").resolve() for root in roots):
+            return skill
+    except (OSError, RuntimeError, ValueError):
+        pass
+    return None
 
 
 def _tool_action(data):
@@ -46,8 +74,8 @@ def _tool_action(data):
         return "ignore", set()
     if name == "read_file":
         path = args.get("Path") or args.get("path") or ""
-        match = _FILE.search(path)
-        return ("start", {match[1].lower()}) if match else ("ignore", set())
+        skill = _installed_skill(path, data.get("cwd"))
+        return ("start", {skill}) if skill else ("ignore", set())
     if name not in {"Bash", "run_command", "exec_command"}:
         return "ignore", set()
 
@@ -65,8 +93,8 @@ def _tool_action(data):
             start = False
         elif reader:
             for path in word.split(","):
-                if match := _FILE.search(path.strip("'\"")):
-                    skills.add(match[1].lower())
+                if skill := _installed_skill(path.strip("'\""), data.get("cwd")):
+                    skills.add(skill)
     return ("start" if skills else "ignore"), skills
 
 

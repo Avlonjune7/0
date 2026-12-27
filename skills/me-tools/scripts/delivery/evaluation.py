@@ -159,7 +159,8 @@ def plan(policy, task, tested):
 
 def receipt(task, tested, packages, runs):
     # Only command evidence is reusable. Each skill set gets a fresh static verdict.
-    data = [task["nonce"], task["rules"], task.get("benchmark"), task.get("accepted"), tested, packages, runs]
+    data = [task["nonce"], task["rules"], task.get("benchmark"), task.get("accepted"),
+            task.get("continued"), tested, packages, runs]
     return sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
 
 
@@ -234,13 +235,13 @@ def check(root, policy, task, *, scan_only=False, at_registration=False):
         raise ValueError("裁判或策略版本已变化")
     files = list(tested["files"])
     fail, review = checks.check(root, files, skills - {"me-ui"} if design_only(before, tested) else skills, [])
-    fail.extend(snapshot.scope_errors(before, tested, task["write_scope"]))
+    fail.extend(snapshot.scope_errors(before, tested, task["write_scope"], task.get("continued", ())))
     if not task["readonly"]:
         fail.extend(checks.facts(root, tracked(tested), policy))
         if tested["untracked"] != before["untracked"]:
             fail.append("未跟踪文件有变化，新增交付文件需纳入索引")
         if tested["index"] != before["index"]:
-            fail.extend(snapshot.commit_errors(before, tested))
+            fail.extend(snapshot.commit_errors(before, tested, task.get("continued", ())))
         protected = dict(policy.get("protected", {}))
         for argv in (policy["verify"], *policy.get("extra", []), policy.get("benchmark"), policy.get("browser")):
             for arg in argv or ():

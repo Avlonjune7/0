@@ -1,8 +1,25 @@
 """Own the active task and enforce the verdict at each delivery boundary."""
+import hashlib
+import json
 import re
 import secrets
 
 from . import discovery, evaluation, snapshot
+
+
+def handoff_key(task, state, paths):
+    """Bind path ownership to one session and exact snapshot, never transfer PASS."""
+    if paths and "automatic" in task and not task["readonly"] and not task["no_commit"]:
+        return hashlib.sha256(json.dumps([task["session"], state, paths], sort_keys=True).encode()).hexdigest()
+
+
+def pending_changes(task):
+    before, tested = task["before"], task["tested"]
+    # An unscoped, unstaged edit could also have come from another program.
+    candidates = tested["dirty"] if task["write_scope"] else tested["staged"]
+    old = snapshot.preexisting(before, task.get("continued", ()))
+    return sorted(set(candidates) - old - set(tested["excluded"])
+                  - (set(tested["staged"]) & set(tested["unstaged"])))
 
 
 def invalidate(task):
@@ -32,12 +49,14 @@ def start(root, policy, task, skills, session, readonly, persist, *, staged=Fals
             persist(task)
         raise
     no_commit = no_commit or task.get("no_commit", False)
+    new_owner = session and not task.get("session")
     task["session"] = session or task.get("session", "")
     if (task.get("registered") and not skills - current and readonly == task["readonly"]
             and no_commit == task.get("no_commit") and (not scope or scope == previous)
             and (not staged or "scope" in task)):
-        persist(task)
-        return
+        if new_owner:
+            persist(task)
+        return False
 
     task.setdefault("nonce", secrets.token_hex(16))
     # Persist the stronger requirements before doing any fallible scan.
@@ -65,6 +84,7 @@ def start(root, policy, task, skills, session, readonly, persist, *, staged=Fals
         task["reuse"] = evidence
     task["registered"] = True
     persist(task)
+    return True
 
 
 def add_commands(task, policy, commands):
@@ -102,14 +122,15 @@ def guard(root, policy, task, *, commit=False):
     evaluation.verify_runs(policy, task)
     current = snapshot.capture(root)
     tested = task["tested"]
-    if errors := snapshot.scope_errors(task["before"], tested, task["write_scope"]):
+    if errors := snapshot.scope_errors(task["before"], tested, task["write_scope"], task.get("continued", ())):
         raise ValueError("，".join(errors))
     if commit or current["head"] != tested["head"]:
         if task["readonly"]:
             raise ValueError("只读任务禁止提交")
         if task["no_commit"]:
             raise ValueError("本次任务禁止提交")
-        if errors := snapshot.commit_errors(task["before"], tested):
+        if errors := snapshot.commit_errors(task["before"], tested, task.get("continued", ())):
             raise ValueError("，".join(errors))
     if current != tested and (commit or task["readonly"] or not snapshot.is_committed(root, tested, current)):
         raise ValueError("现场与已验版本不一致，禁止沿用旧结果")
+    return current
