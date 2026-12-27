@@ -30,6 +30,24 @@ class InstallerCliTest(unittest.TestCase):
             self.assertEqual(self.invoke(*args), 0)
             self.actions[action].assert_called_once_with()
 
+    def test_detached_manager_mismatch_requires_manual_recovery(self):
+        base = Mock()
+        base.is_symlink.return_value = False
+        base.stat.return_value = Mock(st_uid=0, st_mode=0o755)
+        pin, manager = Mock(), Mock()
+        base.__truediv__ = Mock(side_effect={"release.pub": pin, "manager.py": manager}.__getitem__)
+        manager.read_bytes.return_value = b"old"
+        self.ns.update(BASE=base, PIN=pin)
+        check = self.ns["check_layout"]
+        with self.assertRaisesRegex(self.ns["InstallerError"], "拒绝覆盖.*备份"):
+            check(detached=True)
+        manager.write_bytes.assert_not_called()
+        manager.read_bytes.return_value = CLI.read_bytes()
+        check(detached=True)
+        self.ns["PIN"] = Mock()
+        with self.assertRaisesRegex(self.ns["InstallerError"], "安装归属"):
+            check(detached=True)
+
     def test_menu_lists_only_supported_commands(self):
         self.assertEqual(self.invoke(tty=True, answers=["99", "1"]), 0)
         self.actions["status"].assert_called_once_with()

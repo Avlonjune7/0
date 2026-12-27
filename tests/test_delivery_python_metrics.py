@@ -9,6 +9,22 @@ analyze, compare = MODULE["analyze"], MODULE["compare"]
 
 
 class PythonMetricsTest(unittest.TestCase):
+    def test_strict_helper_evidence_excludes_nested_or_unreachable_assertions(self):
+        result = analyze("""
+def nested(x):
+    def unused(): assert x
+def dead(x):
+    return
+    assert x
+def check(x): assert x
+def test_api():
+    nested(x)
+    dead(x)
+    check(x)
+""", strict=True)
+        self.assertEqual(result["helpers"], ["check"])
+        self.assertEqual(result["helper_calls"], [[0, "", "check"]])
+
     def test_assertions_and_skips_use_syntax(self):
         result = analyze("""
 # assert value; pytest.skip()

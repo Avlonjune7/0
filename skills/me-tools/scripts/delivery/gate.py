@@ -31,7 +31,8 @@ def invalidate(task):
         task["reuse"] = evidence
 
 
-def start(root, policy, task, skills, session, readonly, persist, *, staged=False, scope=None, no_commit=False):
+def start(root, policy, task, skills, session, readonly, persist, *, staged=False, scope=None, no_commit=False,
+          review_scope=None):
     if session and task.get("session") and task["session"] != session:
         raise ValueError("工作树已有另一会话的门禁任务，请先核对归属")
     current = set(task.get("skills", []))
@@ -41,6 +42,14 @@ def start(root, policy, task, skills, session, readonly, persist, *, staged=Fals
         scope = snapshot.normalize_scope(scope or [])
         if previous and scope and previous != scope:
             raise ValueError("已锁定写入范围，无法替换")
+        if review_scope:
+            review_scope = snapshot.normalize_scope(review_scope)
+        target = "staged" if staged else review_scope
+        if target and "0-review" not in current | skills:
+            raise ValueError("只有独立评审可指定评审范围")
+        if target and task.get("review_target") != target and (
+                "scope" in task or task.get("reviewers") or task.get("result") == "PASS"):
+            raise ValueError("已锁定独评范围或已收到回报，不能更改范围")
     except ValueError:
         if task:
             invalidate(task)
@@ -53,7 +62,7 @@ def start(root, policy, task, skills, session, readonly, persist, *, staged=Fals
     task["session"] = session or task.get("session", "")
     if (task.get("registered") and not skills - current and readonly == task["readonly"]
             and no_commit == task.get("no_commit") and (not scope or scope == previous)
-            and (not staged or "scope" in task)):
+            and (not target or target == task.get("review_target"))):
         if new_owner:
             persist(task)
         return False
@@ -75,9 +84,18 @@ def start(root, policy, task, skills, session, readonly, persist, *, staged=Fals
             else:
                 policy.update(discovery.infer(root, evaluation.tracked(before)))
         task.update(before=before, rules=evaluation.fingerprint(policy), reviewers={})
-    if staged:
-        task["scope"] = task["before"]["staged"]
-        task["reviewers"].clear()
+    if target:
+        files = evaluation.review_files(task)
+        if staged:
+            selected = files.intersection(task["before"]["staged"])
+        else:
+            selected = set()
+            for path in review_scope:
+                matches = {name for name in files if name == path or name.startswith(path + "/")}
+                if not matches:
+                    raise ValueError(f"评审路径未匹配可核对的文件 {path}")
+                selected.update(matches)
+        task.update(scope=sorted(selected), review_target=target)
     task.update(evaluation.initial(root, task, fresh=fresh))
     invalidate(task)
     if evidence:
@@ -105,7 +123,7 @@ def reviewed(task, agent, message):
     # Retain only references to real files. Never persist the conversation.
     text = message.replace("\\", "/")
     task["reviewers"][agent] = [
-        name for name in task.get("scope", evaluation.tracked(task["before"]))
+        name for name in (task["scope"] if "scope" in task else evaluation.review_files(task))
         if name in text and re.search(r"(?<![\w./-])" + re.escape(name) + r"(?![\w./-])", text, re.ASCII)
     ]
     invalidate(task)
@@ -122,15 +140,19 @@ def guard(root, policy, task, *, commit=False):
     evaluation.verify_runs(policy, task)
     current = snapshot.capture(root)
     tested = task["tested"]
-    if errors := snapshot.scope_errors(task["before"], tested, task["write_scope"], task.get("continued", ())):
+    before, continued = task["before"], task.get("continued", ())
+    keep = snapshot.preserved(before, continued)
+    if errors := snapshot.scope_errors(before, tested, task["write_scope"], continued):
         raise ValueError("，".join(errors))
     if commit or current["head"] != tested["head"]:
         if task["readonly"]:
             raise ValueError("只读任务禁止提交")
         if task["no_commit"]:
             raise ValueError("本次任务禁止提交")
-        if errors := snapshot.commit_errors(task["before"], tested, task.get("continued", ())):
+        if errors := snapshot.commit_errors(before, tested, continued, isolate=True):
             raise ValueError("，".join(errors))
-    if current != tested and (commit or task["readonly"] or not snapshot.is_committed(root, tested, current)):
+    if current != tested and (commit or task["readonly"] or not snapshot.is_committed(root, tested, current, keep)):
         raise ValueError("现场与已验版本不一致，禁止沿用旧结果")
+    if commit:
+        snapshot.check_commit_index(root, tested, keep)
     return current

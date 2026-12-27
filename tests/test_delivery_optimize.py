@@ -16,12 +16,31 @@ class OptimizationJudgeTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
 
-    def snapshot(self, files):
+    def snapshot(self, files, *, strict=False):
         for name, content in files.items():
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8")
-        return json.loads(json.dumps(scan(self.root, list(files))))
+        return json.loads(json.dumps(scan(self.root, list(files), strict=strict)))
+
+    def test_strict_assertion_moved_to_helper(self):
+        name = "tests/test_api.py"
+        before = self.snapshot({name: "def test_api(): assert get_result() == 1"}, strict=True)
+        helper = "def check_api(value): assert value == 1"
+        call = "def test_api(): check_api(get_result())"
+        imported = "from .checks import check_api\n" + call
+        for files in ({name: helper + "\n" + call}, {name: imported, "tests/checks.py": helper}):
+            errors, review = compare(before, self.snapshot(files, strict=True), strict=True)
+            self.assertFalse(errors)
+            self.assertEqual(set(review[0].paths), set(files))
+        for change in ("def test_api(): pass", "def test_api(): get_result()", "def test_api(): assert True",
+                       call, imported + "\npytest.skip()", imported + "\ndef broken("):
+            with self.subTest(change=change):
+                after = self.snapshot({name: change, "tests/checks.py": helper}, strict=True)
+                self.assertTrue(compare(before, after, strict=True)[0])
+        for body in ("pass", "assert True", "return value"):
+            files = {name: imported, "tests/checks.py": "def check_api(value): " + body}
+            self.assertTrue(compare(before, self.snapshot(files, strict=True), strict=True)[0])
 
     def test_faster_path_does_not_clear_unrelated_duplicates(self):
         paragraph = "请先核实安装包的版本，然后备份已有的数据文件。"

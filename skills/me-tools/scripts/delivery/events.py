@@ -10,21 +10,22 @@ MANAGED = ("0-optimize", "0-review", "0-learn", "me-docs", "me-ui", "me-tools")
 SKILLS = frozenset(MANAGED)
 IMPLICIT = tuple(name for name in MANAGED if name.startswith("me-"))
 _NAME = "(" + "|".join(sorted(SKILLS)) + r")(?![a-zA-Z0-9_-])"
-_CALL = re.compile(r"(?:^|[\s，,。；;、])(?:请|帮我)?(?:读取并执行|执行|调用|使用|启用|运行|用)\s*"
-                   r"\[?[$/]?" + _NAME)
-_DIRECT = re.compile(r"(?:^|[\s，,。；;、])\[?[$/]" + _NAME)
+_CALL = re.compile(r"(?:^\[?[$/]|(?:^|[\s，,。；;、])(?:请|帮我)?"
+                   r"(?:读取并执行|执行|调用|使用|启用|运行|用)\s*\[?[$/]?)" + _NAME)
+_NEXT = re.compile(r"(?:\]\([^)]*\))?(?:\s+|\s*[和与、，,]\s*)\[?[$/]" + _NAME)
 _FILE = re.compile(r"(?:^|[/\\])" + _NAME + r"[/\\]SKILL\.md$", re.I)
 _TOKENS = re.compile(r'''(?:"[^"]*"|'[^']*'|[^\s;&|'"()])+|[;&|\n()]''')
 
 
 def no_commit(prompt):
-    return bool(re.search(r"(?:不要|不许|禁止|暂不|先不|不|别)(?:自动|直接|自行|帮我)?"
-                          r"(?:提交|commit)(?:代码|改动)?(?=$|[，。！,;；\s])", prompt, re.I))
+    return bool(re.search(r"(?:不[要许准]?|禁止|别)\s*(?:自动|直接|自行|帮我)?\s*"
+                          r"(?:提交|(?:git\s+)?commit)(?:代码|改动)?(?=$|[，。！,;；\s])", prompt, re.I))
 
 
 def restrictions(prompt):
     return {"readonly": bool(re.search(
-        r"只(?:诊断|读|查|分析|看|核对|给建议|给方案|报差异)|不(?:要)?(?:改动?|修改|写)(?:文件|代码|项目|仓库|[，。！,;；\s]|$)",
+        r"只读(?=$|[，。！,;；\s]|检查|分析|评审|诊断)|只(?:诊断|查|分析|看|核对|给建议|给方案|报差异)"
+        r"|不(?:要)?(?:改动?|修改|写)(?:文件|代码|项目|仓库|[，。！,;；\s]|$)",
         prompt)), "no_commit": no_commit(prompt), "staged": "只审已暂存" in prompt or "只审暂存" in prompt}
 
 
@@ -37,10 +38,14 @@ def _requested(prompt):
         return set()
     if re.match(r"^(?:\[?[$/]?)" + _NAME + r"(?:\]\([^)]*\))?\s*(?:是什么|怎么用|如何用|的用法|有什么用|[?？])", prompt):
         return set()
-    skills = set(_CALL.findall(prompt))
-    if skills or _DIRECT.match(prompt):
-        skills.update(_DIRECT.findall(prompt))
-    if re.match(r"^(?:请)?(?:帮我)?(?:做(?:一次|个)?)?独立(?:代码)?评审(?!\s*(?:是|怎么|如何|的|流程|[?？]))", prompt):
+    # A call extends only through its skill list, not later mentions.
+    skills = set()
+    for call in _CALL.finditer(prompt):
+        skills.add(call[1])
+        while call := _NEXT.match(prompt, call.end()):
+            skills.add(call[1])
+    if re.match(r"^(?:请)?(?:帮我)?(?:(?:对(?!比)[^，,。；;！？\n不别禁]+?)?做(?:一次|个)?)?"
+                r"独立(?:代码)?评审(?!\s*(?:是|怎么|如何|的|流程|[?？]))", prompt):
         skills.add("0-review")
     return skills
 

@@ -250,10 +250,14 @@ def deploy(first=False):
 def check_layout(detached=False):
     if (BASE.is_symlink() or BASE.stat().st_uid != 0 or BASE.stat().st_mode & 0o022
             or (BASE / "release.pub").read_bytes() != PIN.read_bytes()
-            or (BASE / "manager.py").read_bytes() != Path(__file__).read_bytes()
             or (not detached and (not COMMAND.is_symlink() or COMMAND.readlink() != BASE / "manager.py"
                                   or UNIT.is_symlink() or UNIT.read_text() != SERVICE))):
-        raise InstallerError("安装归属、管理器或服务定义不匹配，请核对后再操作。")
+        raise InstallerError("安装归属或服务定义不匹配，请核对后再操作。")
+    if (BASE / "manager.py").read_bytes() != Path(__file__).read_bytes():
+        if detached:
+            raise InstallerError(f"{BASE} 中的管理器与下载版本不一致，拒绝覆盖。"
+                                 "确认是本项目卸载残留后，将整个目录移至安全位置备份，再重新运行引导。")
+        raise InstallerError("在用管理器不匹配，拒绝覆盖。")
 
 
 def install():

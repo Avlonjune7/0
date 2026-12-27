@@ -74,6 +74,43 @@ class CheckLinksTest(unittest.TestCase):
         self.assertEqual([item["line"] for item in report["broken"]], [9])
         self.assertEqual(report["unverified"], [])
 
+    def test_code_spans_distinguish_reference_labels(self):
+        self.write("README.md", """[`one`] [`two`] [`two`][] [alias][`ONE`]
+`[hidden](ignored.md)`
+
+[`one`]: README.md
+[`two`]: missing.md
+""")
+        code, report = self.run_checker("README.md")
+        self.assertEqual(code, 1, report)
+        self.assertEqual(report["checked"], 4)
+        self.assertEqual([item["target"] for item in report["broken"]], ["missing.md", "missing.md"])
+        self.assertEqual(report["unverified"], [])
+
+    def test_list_indentation_is_relative_to_parent_content(self):
+        self.write("README.md", """- Parent
+    - [Child](missing.md)
+      [Continuation](README.md)
+      [Private](/ssh.md#hidden)
+      ~~~
+      [Fenced](ignored.md)
+      ~~~
+
+          [Code](ignored.md)
+    1. [Ordered](ordered.md)
+
+Outside
+
+    - [Code](ignored.md)
+""")
+        code, report = self.run_checker("README.md")
+        self.assertEqual(code, 1, report)
+        self.assertEqual(report["checked"], 3)
+        self.assertEqual(report["skipped_private"], 1)
+        self.assertEqual([(item["line"], item["target"]) for item in report["broken"]],
+                         [(2, "missing.md"), (10, "ordered.md")])
+        self.assertEqual(report["unverified"], [])
+
     def test_only_unverified_is_not_success(self):
         self.write("README.md", "[outside](../outside.md)")
         for args in ((), ("--summary-only",)):

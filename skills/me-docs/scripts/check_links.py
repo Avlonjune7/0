@@ -19,6 +19,7 @@ REFERENCE = re.compile(r"(?<!\\)!?" + LABEL + r"(?:\[(?P<reference>[^\[\]\n]*)\]
 DEFINITION = re.compile(r"^ {0,3}" + LABEL + r":[ \t]*" + DESTINATION + TITLE + r"[ \t]*$")
 DEFINITION_START = re.compile(r"^ {0,3}" + LABEL + ":")
 FENCE = re.compile(r"^ {0,3}(\x60{3,}|~{3,})(.*)$")
+LIST_ITEM = re.compile(r"^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])(?P<gap> {1,4}(?! )| |$)")
 INLINE_CODE = r"(?<![\\\x60])(\x60+)(?!\x60).*?(?<!\x60)\1(?!\x60)"
 INLINE_CODE_OR_COMMENT = re.compile(INLINE_CODE + r"|<!--.*?(?:-->|$)", re.DOTALL)
 ATX_HEADING = re.compile(r"^ {0,3}#{1,6}(?:[ \t]+(.*?)|[ \t]*)$")
@@ -44,8 +45,22 @@ def prose_lines(content):
     """Return prose aligned to the input line numbers."""
     lines = []
     fence = None
+    list_indents = [0]
     in_comment = False
     for line in content.splitlines():
+        if not in_comment:
+            text = line.lstrip(" \t")
+            indent = len(line[:len(line) - len(text)].expandtabs(4))
+            if not fence and text:
+                while list_indents[-1] > indent:
+                    list_indents.pop()
+            line = " " * (indent - list_indents[-1]) + text
+            if not fence:
+                item = LIST_ITEM.match(line)
+                if item:
+                    width = item.start("gap") + len(item["gap"] or " ")
+                    list_indents.append(list_indents[-1] + width)
+                    line = line[item.end():]
         if fence:
             marker = FENCE.match(line)
             if marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and not marker[2].strip():
@@ -123,15 +138,17 @@ def reference_key(value):
 
 
 def find_links(lines):
-    lines = INLINE_CODE_OR_COMMENT.sub(blank, "\n".join(lines)).split("\n")
+    # Match syntax on the mask, but keep code spans as part of reference names.
+    masked = INLINE_CODE_OR_COMMENT.sub(blank, "\n".join(lines)).split("\n")
     definitions = {}
     body = []
-    for line_no, line in enumerate(lines, 1):
+    for line_no, line in enumerate(masked, 1):
         if "[" not in line:
             continue
         definition = DEFINITION.match(line)
         if definition:
-            definitions.setdefault(reference_key(definition["label"]), definition["target"])
+            label = lines[line_no - 1][slice(*definition.span("label"))]
+            definitions.setdefault(reference_key(label), definition["target"])
         elif DEFINITION_START.match(line):
             yield line_no, line.strip(), "unsupported reference definition"
         else:
@@ -144,7 +161,8 @@ def find_links(lines):
             yield line_no, match.group(), "unsupported inline destination"
         remaining = INLINE_START.sub(blank, remaining)
         for match in REFERENCE.finditer(remaining):
-            key = reference_key(match["reference"] or match["label"])
+            group = "reference" if match["reference"] else "label"
+            key = reference_key(lines[line_no - 1][slice(*match.span(group))])
             if key in definitions:
                 yield line_no, definitions[key], None
             elif match["reference"] is not None:

@@ -489,6 +489,39 @@ def plan_destinations(
     return ordinary, aliases
 
 
+def plan_skill_layout(
+    active: list[Path], names: tuple[str, ...], destinations: dict[Path, str], *, default_targets: bool
+) -> dict[Path, Path]:
+    """Keep one physical skill root per client, including unselected installations."""
+    new_links = {}
+    for root in sorted({client.resolve() for client in active}):
+        parents = set()
+        for name in SKILLS:
+            dst = root / name
+            if os.path.lexists(dst):
+                actual = dst.resolve(strict=True)
+                if actual.name != name or not actual.is_dir():
+                    raise DeployError(f"inconsistent skill mapping: {dst} -> {actual}")
+                parents.add(actual.parent)
+            elif os.path.lexists(baseline_path(dst)):
+                parents.add(root)
+        for name in names:
+            dst = root / name
+            if dst not in destinations or os.path.lexists(dst):
+                continue
+            shared = CC_SKILLS / name
+            if (default_targets and root == CODEX_SKILLS and shared in destinations
+                    and root != CC_SKILLS and parents <= {CC_SKILLS}):
+                new_links[dst] = shared
+                del destinations[dst]
+                parents.add(CC_SKILLS)
+            else:
+                parents.add(root)
+        if len(parents) > 1:
+            raise DeployError(f"mixed physical skill roots for {root}: {sorted(map(str, parents))}")
+    return new_links
+
+
 def retire_skills(targets, names, *, check, revision, base, pending_ok=False, read_skills=None) -> int:
     """Remove only explicitly selected, unchanged installations of deleted skills."""
     names = tuple(dict.fromkeys(names))
@@ -567,14 +600,7 @@ def deploy(
         if not active:
             raise DeployError("no active target skill directories found")
         destinations, aliases = plan_destinations(active, names)
-        new_links = {}
-        if targets is None:
-            for name in names:
-                link, shared = CODEX_SKILLS / name, CC_SKILLS / name
-                if (link in destinations and shared in destinations
-                        and not os.path.lexists(link) and not os.path.lexists(baseline_path(link))):
-                    new_links[link] = shared
-                    del destinations[link]
+        new_links = plan_skill_layout(active, names, destinations, default_targets=targets is None)
         validate_cross_skill_deps(sources, active)
         changes = {}
         conflicts = []

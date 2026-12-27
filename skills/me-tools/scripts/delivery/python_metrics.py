@@ -126,10 +126,50 @@ def _strict_metrics(node, result):
                 result["explicit_skips"] = result.get("explicit_skips", 0) + 1
 
 
+def _direct_statements(body):
+    for stmt in body:
+        if isinstance(stmt, (ast.Return, ast.Raise)):
+            break
+        yield stmt.value if isinstance(stmt, ast.Expr) else stmt
+
+
+def _helper_metrics(tree, result):
+    # Only direct calls from a test or module body can explain a moved assertion.
+    imports, helpers, calls = {}, [], []
+    bodies = [tree.body]
+    for node in tree.body:
+        if isinstance(node, ast.ImportFrom) and node.module:
+            for alias in node.names:
+                imports[alias.asname or alias.name] = [node.level, node.module, alias.name]
+        elif isinstance(node, ast.ClassDef):
+            bodies.extend(fn.body for fn in node.body if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef))
+                          and fn.name.startswith("test"))
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if node.name.startswith("test"):
+                bodies.append(node.body)
+            elif isinstance(node, ast.FunctionDef):
+                if any((isinstance(stmt, ast.Assert) and not _always_true(stmt.test))
+                       or (isinstance(stmt, ast.Call) and _assertion(stmt))
+                       for stmt in _direct_statements(node.body)):
+                    helpers.append(node.name)
+    for body in bodies:
+        for stmt in _direct_statements(body):
+            if isinstance(stmt, ast.Call) and isinstance(stmt.func, ast.Name):
+                name = stmt.func.id
+                if name in helpers or name in imports:
+                    calls.append(imports.get(name, [0, "", name]))
+    if helpers:
+        result["helpers"] = helpers
+    if calls:
+        result["helper_calls"] = calls
+
+
 def analyze(content: str, *, strict=False) -> dict:
     result = {"assertions": 0, "skips": 0, "iterations": {}}
     try:
         tree = ast.parse(content)
+        if strict:
+            _helper_metrics(tree, result)
         _iterations(tree, result["iterations"])
         for node in ast.walk(tree):
             if strict:

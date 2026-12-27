@@ -133,6 +133,46 @@ class SnapshotTest(unittest.TestCase):
         self.git("restore", "a")
         self.assertTrue(errors(before, capture(self.repo)))
 
+    def test_partial_commit_binds_original_index_even_with_an_alternate_index(self):
+        self.baseline()
+        self.write("a", "staged")
+        self.git("add", "a")
+        self.write("a", "newer")
+        before = capture(self.repo)
+        self.write("b")
+        self.git("add", "b")
+        tested = capture(self.repo)
+        self.assertFalse(errors(before, tested, isolate=True))
+        alternate = dict(os.environ, GIT_INDEX_FILE=str(self.repo / ".git" / "alternate"))
+        for argv in (["read-tree", "HEAD"], ["add", "b"]):
+            subprocess.run(["git", *argv], cwd=self.repo, env=alternate, check=True)
+        # Simulate the hook environment without rewriting the worker's native environment.
+        with patch.object(os, "environ", alternate):
+            self.assertEqual(capture(self.repo), tested)
+            with self.assertRaisesRegex(ValueError, "保留原有暂存"):
+                mod["check_commit_index"](self.repo, tested, {"a"})
+        self.git("add", "a")
+        self.assertTrue(errors(before, capture(self.repo), isolate=True))
+        self.git("restore", "--staged", "a")
+        self.assertTrue(errors(before, capture(self.repo), isolate=True))
+
+    def test_partial_commit_rejects_wrong_committed_tree_with_same_remaining_paths(self):
+        self.baseline()
+        self.write("a", "staged")
+        self.git("add", "a")
+        self.write("a", "other")
+        self.write("b")
+        self.git("add", "b")
+        tested = capture(self.repo)
+        self.git("commit", "--only", "-m", "wrong", "--", "a", "b")
+        self.write("a", "staged")
+        self.git("add", "a")
+        self.write("a", "other")
+        current = capture(self.repo)
+        self.assertEqual(current["staged"], ["a"])
+        self.assertEqual(current["index"], tested["index"])
+        self.assertFalse(committed(self.repo, tested, current, {"a"}))
+
     def test_untracked_inputs_bind_content_without_becoming_tracked(self):
         self.baseline()
         inputs = ("verify.py", "说明.MD", "README", "ui.tsx", "Makefile")

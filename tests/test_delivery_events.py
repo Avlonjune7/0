@@ -41,13 +41,32 @@ class DeliveryEvents(unittest.TestCase):
             self.assertEqual(events.decode(ag)[0], "ignore")
         combined = codex("UserPromptSubmit", prompt="使用 me-docs 和 $me-ui")
         self.assertEqual(events.decode(combined)[2], {"me-docs", "me-ui"})
-        for prompt in ("请独立评审这个项目", "帮我做一次独立代码评审", "独立评审已暂存的改动"):
+        for prompt in ("请独立评审这个项目", "帮我做一次独立代码评审", "独立评审已暂存的改动",
+                       "请对这个项目做一次独立评审"):
             self.assertEqual(events.decode(codex("UserPromptSubmit", prompt=prompt))[2], {"0-review"})
             self.assertEqual(events.decode(agy("PreInvocation", lastUserInput=prompt))[2], {"0-review"})
         for prompt in ("为什么 0-optimize 漏查", "不要执行 0-review", "怎么用 $me-ui", "/me-ui-test", "这里提到 me-docs",
                        "请不要调用 $0-review", "请讨论一下 $0-review", "独立评审是什么", "不要独立评审",
+                       "请对这个项目不要做独立评审", "对比普通评审和独立评审",
                        "帮我做个代码评审", "请解释独立评审的用法", "修改 $0-review 的说明", "对比 $me-docs 和 $me-ui 的入口"):
             self.assertEqual(events.decode(codex("UserPromptSubmit", prompt=prompt))[0], "ignore")
+
+    def test_call_list_ends_before_later_mentions(self):
+        prompt = "请用 $0-optimize 只诊断，不要调用 $0-review"
+        self.assertEqual(events.decode(codex("UserPromptSubmit", prompt=prompt))[2], {"0-optimize"})
+        self.assertTrue(events.restrictions(prompt)["readonly"])
+        prompt = "[$me-ui](path)、$me-docs 和 /me-tools，修改 $0-review 的说明"
+        self.assertEqual(events.decode(agy("PreInvocation", lastUserInput=prompt))[2],
+                         {"me-ui", "me-docs", "me-tools"})
+
+    def test_task_restrictions(self):
+        self.assertFalse(events.restrictions("用 me-ui 给订单加入只读字段")["readonly"])
+        for prompt in ("$me-docs 只读", "用 me-ui 只读检查页面"):
+            self.assertTrue(events.restrictions(prompt)["readonly"], prompt)
+        for prompt in ("请用 me-docs 修改说明，不要 git commit", "用 me-docs 改文档，这次不准提交",
+                       "先别提交", "暂不提交代码"):
+            self.assertTrue(events.restrictions(prompt)["no_commit"], prompt)
+        self.assertFalse(events.restrictions("用 me-docs 修改 git commit 说明")["no_commit"])
 
     def test_observed_read_and_false_positives(self):
         home = Path(self.enterContext(TemporaryDirectory(prefix="skill home ")))

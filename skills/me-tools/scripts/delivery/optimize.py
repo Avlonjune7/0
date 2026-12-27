@@ -57,6 +57,10 @@ def _duplicates(lines, name, seen, result):
         previous = (other, start, index)
 
 
+def is_document(path):
+    return path.suffix.lower() in DOC or path.name.lower() == "readme"
+
+
 def scan(root: Path, files: list[str], *, docs_only=False, strict=False) -> dict:
     counts = {kind: {"files": 0, "lines": 0} for kind in ("source", "doc", "test")}
     seen = {}
@@ -68,7 +72,7 @@ def scan(root: Path, files: list[str], *, docs_only=False, strict=False) -> dict
         result["strict"] = True
     for name in sorted(set(files)):
         path = Path(name)
-        doc = path.suffix.lower() in DOC or path.name.lower() == "readme"
+        doc = is_document(path)
         if docs_only and not doc:
             continue
         try:
@@ -113,6 +117,27 @@ def _pairs(report, kind):
     for pair, digest in zip(report["duplicates"][kind], report["signatures"][kind], strict=True):
         paths = tuple(loc.rpartition(":")[0] for loc in pair)
         yield (paths, digest), " ↔ ".join(pair)
+
+
+def _new_helpers(name, before, after):
+    old = Counter(map(tuple, before.get(name, {}).get("helper_calls", [])))
+    for level, module, fn in after.get(name, {}).get("helper_calls", []):
+        key = level, module, fn
+        old[key] -= 1
+        if old[key] >= 0:
+            continue
+        paths = [name]
+        if module:
+            path = Path(module.replace(".", "/"))
+            if level:
+                if level > len(Path(name).parents):
+                    continue
+                path = Path(name).parents[level - 1] / path
+            paths = [path.with_suffix(".py").as_posix(), (path / "__init__.py").as_posix()]
+        for path in paths:
+            helper = after.get(path, {})
+            if fn in helper.get("helpers", []) and not helper.get("explicit_skips"):
+                yield path
 
 
 def compare(before: dict, after: dict, *, docs_only=False, strict=False, notices=None) -> tuple[list[str], list[str]]:
@@ -161,6 +186,13 @@ def compare(before: dict, after: dict, *, docs_only=False, strict=False, notices
         for message in python_metrics.compare(left, right):
             review.append(Finding(f"{name} {message}", name))
     for name, count in before["assertions"].items():
+        helpers = []
+        if strict and count and after["assertions"].get(name, -1) <= count:
+            helpers = sorted(set(_new_helpers(name, before["python"], after["python"])))
+        if helpers:
+            review.append(Finding(f"{name} 新增辅助函数调用，核对断言是否等效（{'、'.join(helpers)}）",
+                                  name, *(path for path in helpers if path != name)))
+            continue
         if after["assertions"].get(name, -1) < count:
             parsed = after["python"].get(name)
             cleared = (count and parsed and not parsed.get("syntax_error") and not parsed["assertions"]

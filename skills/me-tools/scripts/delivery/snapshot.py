@@ -14,10 +14,16 @@ _INPUTS = frozenset((
 ).split())
 
 
-def _git(cwd, *args, missing_ok=False):
+def _git(cwd, *args, missing_ok=False, index_file=None):
+    # A partial commit runs hooks with a temporary index. Always bind the
+    # worktree snapshot to the persistent index, then check the candidate separately.
+    env = os.environ.copy()
+    env.pop("GIT_INDEX_FILE", None)
+    if index_file is not None:
+        env["GIT_INDEX_FILE"] = os.fspath(index_file)
     result = subprocess.run(
         ["git", "--no-optional-locks", "-c", "core.fsmonitor=false", *args],
-        cwd=cwd, capture_output=True,
+        cwd=cwd, capture_output=True, env=env,
     )
     if missing_ok and result.returncode == 1:
         return b""
@@ -190,9 +196,19 @@ def preexisting(before, continued):
     return (set(before["dirty"]) - set(continued)) | before["untracked"].keys()
 
 
-def commit_errors(before: dict, tested: dict, continued=()) -> list[str]:
+def preserved(before, continued):
+    return set(before["staged"]) - set(continued)
+
+
+def commit_errors(before: dict, tested: dict, continued=(), *, isolate=False) -> list[str]:
     errors = []
     staged = set(tested["staged"])
+    if isolate:
+        keep = preserved(before, continued)
+        staged -= keep
+        altered = keep & changed(before["index_entries"], tested["index_entries"])
+        if altered:
+            errors.append(f"原有暂存内容变化：{'、'.join(sorted(altered))}")
     if not tested["branch"] or any(before[k] != tested[k] for k in ("branch", "head")):
         errors.append("分支或 HEAD 已变更，或当前未在分支上")
     if not staged:
@@ -201,7 +217,7 @@ def commit_errors(before: dict, tested: dict, continued=()) -> list[str]:
     work = changed(before["files"], tested["files"]) | changed(before["modes"], tested["modes"])
     loose = changed(before["untracked"], tested["untracked"])
     for message, names in (
-        ("原有暂存状态丢失", set(before["staged"]) - staged),
+        ("原有暂存状态丢失", set(before["staged"]) - set(tested["staged"])),
         ("待提交范围含已有改动", staged & old),
         ("待提交范围含私有资料", staged & set(tested["excluded"])),
         ("索引与验收工作区不一致", staged & (set(tested["unstaged"]) | tested["untracked"].keys())),
@@ -212,10 +228,39 @@ def commit_errors(before: dict, tested: dict, continued=()) -> list[str]:
     return errors
 
 
-def is_committed(root: Path, tested: dict, current: dict) -> bool:
-    if not tested["staged"] or current["staged"] or not current["head"]:
+def _candidate(root, tested, keep):
+    entries = tested["index_entries"]
+    if not keep:
+        return entries
+    base = _entries(_git(root, "ls-tree", "-rz", tested["head"]), index=False) if tested["head"] else {}
+    return {name: value for name, value in entries.items() if name not in keep} | {
+        name: base[name] for name in keep if name in base
+    }
+
+
+def check_commit_index(root, tested, keep):
+    active = os.environ.get("GIT_INDEX_FILE")
+    raw = _git(root, "ls-files", "--stage", "-z", index_file=active)
+    if _entries(raw, index=True) != _candidate(root, tested, keep):
+        raise ValueError("提交索引与本次验收范围不一致，请仅提交本次已验收路径")
+    if keep:
+        # Git --only prepares both a commit index and the future persistent index.
+        git_dir = Path(os.fsdecode(_git(root, "rev-parse", "--absolute-git-dir").rstrip(b"\r\n")))
+        lock = git_dir / "index.lock"
+        if not lock.is_file():
+            raise ValueError("无法确认提交后保留原有暂存状态")
+        pending = _git(root, "ls-files", "--stage", "-z", index_file=lock)
+        if hashlib.sha256(pending).hexdigest() != tested["index"]:
+            raise ValueError("无法确认提交后保留原有暂存状态")
+
+
+def is_committed(root: Path, tested: dict, current: dict, keep=()) -> bool:
+    if not set(tested["staged"]) - set(keep) or set(current["staged"]) != set(keep) or not current["head"]:
         return False
     if any(tested[k] != current[k] for k in ("branch", "index", "files", "modes", "unstaged", "untracked")):
         return False
     lineage = _git(root, "rev-list", "--parents", "-n", "1", current["head"]).decode().split()
-    return lineage == [current["head"], *tested["head"].split()]
+    if lineage != [current["head"], *tested["head"].split()]:
+        return False
+    tree = _entries(_git(root, "ls-tree", "-rz", current["head"]), index=False)
+    return tree == _candidate(root, tested, keep)

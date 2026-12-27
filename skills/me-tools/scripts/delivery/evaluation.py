@@ -24,37 +24,57 @@ def tracked(state):
 
 
 def initial(root, task, *, fresh):
-    """Collect both scans inside one stable baseline, including late registrations."""
+    """Defer document scanning until a skill needs it. Never backdate changed documents."""
     skills = set(task["skills"])
     metrics = "0-optimize" in skills and not task.get("full_scan")
-    # A later me-docs registration still needs the pre-edit flags and document pairs.
-    options = "options" not in task and (bool(skills & {"me-docs", "0-optimize"}) or not task["readonly"])
-    if not (metrics or options):
-        return {}
     before = task["before"]
-    if not fresh and snapshot.capture(root) != before:
-        if metrics:
-            raise ValueError("加入优化时已偏离基线，无法补造优化前数据")
-        return {}  # Late documentation registration requires review.
     files = list(before["files"])
-    evidence = {"metrics": optimize.scan(root, files, docs_only=not metrics, strict=metrics and not task["readonly"]),
-                "full_scan": metrics}
-    if options:
+    evidence = {}
+    if fresh and not task["readonly"]:
+        evidence["options"] = checks.cli_options(root, files, digests=before["files"])
+    if not metrics and ("me-docs" not in skills or "metrics" in task):
+        return evidence
+    state = before if fresh else snapshot.capture(root)
+    if state != before:
+        if metrics or task["readonly"]:
+            raise ValueError("加入优化时已偏离基线，无法补造优化前数据")
+        changes = snapshot.changed(before["files"], state["files"])
+        if any(optimize.is_document(Path(name)) for name in changes):
+            return {}  # Late documentation registration requires review.
+    evidence.update(metrics=optimize.scan(root, files, docs_only=not metrics, strict=metrics and not task["readonly"]),
+                    full_scan=metrics)
+    if "options" not in task and "options" not in evidence:
         evidence["options"] = checks.cli_options(root, files)
-    if snapshot.capture(root) != before:
+    if snapshot.capture(root) != state:
         raise ValueError("建立基线时现场改变")
     return evidence
+
+
+def review_files(task):
+    before = task["before"]
+    # Include deleted paths and both sides of renames, never private inputs.
+    return (set(tracked(before)) | set(before["dirty"])) - set(before["excluded"])
+
+
+def review_evidence(task):
+    files = set(task["scope"]) if "scope" in task else review_files(task)
+    refs = files.intersection(path for paths in task["reviewers"].values() for path in paths)
+    return files, refs
 
 
 def review_gaps(task):
     def groups(files):
         return {name.partition("/")[0] if "/" in name else "." for name in files}
 
-    refs = {path for paths in task["reviewers"].values() for path in paths}
+    files, refs = review_evidence(task)
+    if not files:
+        return ["指定范围没有可独评的已跟踪文件，请核对暂存区和排除项"]
+    if task.get("review_unavailable"):
+        return [task["review_unavailable"]]
     if not refs:
         return ["缺少独立 reviewer 回传的仓库路径"]
-    return [f"独评回报缺少该范围的文件依据 {name}"
-            for name in sorted(groups(task.get("scope", tracked(task["before"]))) - groups(refs))]
+    missing = files - refs if "scope" in task else groups(files) - groups(refs)
+    return [f"独评回报缺少该范围的文件依据 {name}" for name in sorted(missing)]
 
 
 def run(root, argv):
@@ -241,7 +261,7 @@ def check(root, policy, task, *, scan_only=False, at_registration=False):
         if tested["untracked"] != before["untracked"]:
             fail.append("未跟踪文件有变化，新增交付文件需纳入索引")
         if tested["index"] != before["index"]:
-            fail.extend(snapshot.commit_errors(before, tested, task.get("continued", ())))
+            fail.extend(snapshot.commit_errors(before, tested, task.get("continued", ()), isolate=True))
         protected = dict(policy.get("protected", {}))
         for argv in (policy["verify"], *policy.get("extra", []), policy.get("benchmark"), policy.get("browser")):
             for arg in argv or ():
@@ -259,19 +279,26 @@ def check(root, policy, task, *, scan_only=False, at_registration=False):
         if not after:
             after = task["after"] = optimize.scan(root, files, docs_only=docs_only, strict=strict)
         if "options" not in task:
-            review.append("文档检查登记晚于现场变化，无法比对原参数与文档基线")
+            review.append("缺少原参数基线")
         elif not at_registration:
             review.extend(checks.stale_options(root, files, task["options"]))
         original = task.get("metrics")
         if not original:
             if not docs_only:
                 fail.append("缺少优化基线")
+            else:
+                changed = snapshot.changed(before["files"], tested["files"])
+                docs = sorted(name for name in changed if optimize.is_document(Path(name)))
+                review.append("文档登记晚于改动，需核对原文与独有信息去向 " + "、".join(docs))
             original = optimize.scan(root, [], docs_only=True)
         errors, concerns = optimize.compare(original, after, docs_only=docs_only, strict=strict, notices=notices)
         fail.extend(errors)
         review.extend(concerns)
     if "0-review" in skills:
         fail.extend(review_gaps(task))
+        files, refs = review_evidence(task)
+        if refs != files:
+            notices.append(f"独评仅回传 {len(refs)}/{len(files)} 个文件路径，须按模块核对实查依据和缺口")
     if "0-optimize" in skills and not task["readonly"]:
         if needs_baseline(policy, task):
             fail.append("缺少优化前的实跑基准")

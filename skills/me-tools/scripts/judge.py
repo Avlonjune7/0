@@ -103,6 +103,10 @@ def summary(task, policy):
                                    "runs", "fail", "review", "benchmark") if k in task}
     if task.get("continued"):
         result["continued"] = task["continued"]
+    if "0-review" in task["skills"] and "before" in task:
+        files, refs = evaluation.review_evidence(task)
+        result["review_evidence"] = dict(target=task.get("review_target", "tracked"),
+                                         files=len(files), referenced=len(refs))
     for key in ("metrics", "after"):
         if key in task:
             result[key] = task[key]["counts"]
@@ -123,6 +127,11 @@ def summary(task, policy):
 
 
 def guidance(task, policy):
+    if "0-review" in task["skills"]:
+        if task.get("review_unavailable"):
+            return f"只读。{task['review_unavailable']}，请报告独评缺口，不能签发 PASS。"
+        if task.get("scope") == []:
+            return "只读。指定范围没有可独评的文件，请报告空范围，不能签发 PASS。"
     flags = "只读。" if task["readonly"] else "禁止提交。" if task["no_commit"] else ""
     entry = f'python -B "{HERE}"'
     if task["readonly"] and task["result"] == "PASS":
@@ -183,7 +192,7 @@ def native(data):
                 prompt == f"取消门禁任务 {task['nonce'][:12]}"):
             path.unlink()
             return "已取消本次门禁任务，没有签发 PASS，不提交。"
-        if not approval and (action == "start" or (owner and limits["no_commit"])):
+        if not approval and (action == "start" or (owner and any(limits.values()))):
             if task.get("session") and not owner:
                 raise ValueError("工作树已有另一会话的任务，请先核对归属。")
             if not user_input:
@@ -191,8 +200,11 @@ def native(data):
             automatic = not task and not policy
             if automatic:
                 task["automatic"] = policy
+            if data.get("hookEventName"):
+                task["review_unavailable"] = "当前 Antigravity 钩子没有独立 reviewer 回传事件"
             changed = gate.start(root, policy, task, skills, session, limits["readonly"], lambda state: save(path, state),
-                                 staged="0-review" in skills and limits["staged"], no_commit=limits["no_commit"])
+                                 staged=limits["staged"] and "0-review" in skills.union(task.get("skills", ())),
+                                 no_commit=limits["no_commit"])
             flag.unlink(missing_ok=True)
             if not changed and not user_input:
                 return ""
@@ -257,6 +269,9 @@ def main():
     begin.add_argument("skills", nargs="*", help="按任务叠加 " + " ".join(sorted(events.SKILLS)))
     begin.add_argument("--readonly", action="store_true")
     begin.add_argument("--scope", action="append", metavar="PATH", help="锁定写入范围，可重复指定仓库相对路径")
+    review = begin.add_mutually_exclusive_group()
+    review.add_argument("--review-scope", action="append", metavar="PATH", help="锁定用户指定的独评路径，可重复")
+    review.add_argument("--review-staged", action="store_true", help="仅独评暂存区")
     begin.add_argument("--no-commit", action="store_true", help="允许验收和收尾，禁止提交")
     for name in ("verify", "browser", "benchmark"):
         begin.add_argument("--" + name, type=command, help="自动任务补充缺少的验收命令")
@@ -325,7 +340,8 @@ def main():
             if set(args.skills) - events.SKILLS:
                 raise ValueError("未知技能")
             gate.start(root, policy, task, set(args.skills), "", args.readonly, lambda state: save(path, state),
-                       scope=args.scope, no_commit=args.no_commit)
+                       scope=args.scope, no_commit=args.no_commit, review_scope=args.review_scope,
+                       staged=args.review_staged)
             commands = {name: value for name in ("verify", "browser", "benchmark") if (value := getattr(args, name))}
             if commands:
                 gate.add_commands(task, policy, commands)

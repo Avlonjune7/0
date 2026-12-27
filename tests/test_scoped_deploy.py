@@ -197,6 +197,40 @@ class ScopedDeployTests(unittest.TestCase):
         self.assertEqual(deploy_mod.deploy(skills=["me-tools"]), 1)
         self.assertFalse(alias.exists())
 
+    def test_scoped_default_install_follows_unselected_independent_copy(self) -> None:
+        self.configure_shared_clients()
+        personal = self.second / "me-ui/SKILL.md"
+        self.write(personal, "local edit")
+        self.assertEqual(deploy_mod.deploy(skills=["me-tools"]), 0)
+        installed = self.second / "me-tools"
+        self.assertFalse(deploy_mod.is_reparse_or_link(installed))
+        self.assertTrue((installed / "SKILL.md").is_file())
+        self.assertEqual(personal.read_text(), "local edit")
+
+    def test_mixed_layout_blocks_preview_and_write_before_updating_shared_copy(self) -> None:
+        self.configure_shared_clients()
+        personal = self.second / "me-ui/SKILL.md"
+        self.write(personal, "local edit")
+        alias = self.second / "me-tools"
+        real = self.first / "me-tools"
+        make_link(alias, real)
+        for check in (True, False):
+            self.assertEqual(deploy_mod.deploy(check=check, skills=["me-tools"], pending_ok=True), 1)
+            self.assertIn("mixed physical skill roots", self.out.getvalue())
+            self.assertEqual((real / "SKILL.md").read_text(), "first old")
+            self.assertTrue(alias.samefile(real))
+            self.assertEqual(personal.read_text(), "local edit")
+
+    def test_explicit_copy_cannot_split_existing_shared_layout(self) -> None:
+        self.configure_shared_clients()
+        self.write(self.first / "me-ui/SKILL.md", "installed")
+        make_link(self.second / "me-ui", self.first / "me-ui")
+        self.assertEqual(deploy_mod.deploy([self.first, self.second], skills=["me-tools"]), 1)
+        self.assertFalse((self.second / "me-tools").exists())
+        self.assertEqual((self.first / "me-tools/SKILL.md").read_text(), "first old")
+        self.assertEqual(deploy_mod.deploy(skills=["me-tools"]), 0)
+        self.assertTrue((self.second / "me-tools").samefile(self.first / "me-tools"))
+
     def test_conflicting_shared_skill_is_not_linked(self) -> None:
         self.configure_shared_clients()
         self.write(self.first / "me-tools/SKILL.md", "local edit")

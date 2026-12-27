@@ -62,6 +62,8 @@ def infer(root: Path, hashes: dict) -> dict:
                 protect(name)
                 return [sys.executable, "-B", name]
 
+    selected_scripts = []
+
     def make(target):
         if ":" in target:
             return None
@@ -69,6 +71,8 @@ def infer(root: Path, hashes: dict) -> dict:
         if rule and any(_usable(line.partition("#")[0].strip().lstrip(";@- "))
                         for line in rule[1].splitlines()):
             protect("Makefile")
+            header, _, recipe = rule[1].partition("\n")
+            selected_scripts.extend((header.partition(";")[2], recipe))
             # An untracked GNUmakefile otherwise takes precedence over the selected input.
             return ["make", "-f", "Makefile", target]
 
@@ -84,6 +88,7 @@ def infer(root: Path, hashes: dict) -> dict:
             else:
                 manager = next(iter(managers), "npm")
             protect("package.json", *locks)
+            selected_scripts.append(scripts[target])
             return [manager, "run", target]
 
     def optional(names, targets):
@@ -110,7 +115,8 @@ def infer(root: Path, hashes: dict) -> dict:
             commands.extend(argv for target in ("check", "test") if (argv := node(target)))
         if not commands and (fallback := make("check") or make("test")):
             commands.append(fallback)
-        if not commands and any(re.search(r"(?:^|/)(?:test_[^/]+|[^/]+_test)\.py$", name) for name in hashes):
+        python_tests = any(re.search(r"(?:^|/)(?:test_[^/]+|[^/]+_test)\.py$", name) for name in hashes)
+        if python_tests and not any(map(_runs_pytest, selected_scripts)):
             protect("pytest.ini", "pyproject.toml", "tox.ini", "setup.cfg")
             commands.append([sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider"])
 
@@ -119,3 +125,9 @@ def infer(root: Path, hashes: dict) -> dict:
                         "scripts/e2e.py"), ("test:e2e", "test:browser", "e2e", "verify-browser"))
     return dict(verify=commands[0] if commands else None, extra=commands[1:], benchmark=benchmark,
                 browser=browser, archives=[], expect=[], forbid=[], protected=protected)
+
+
+def _runs_pytest(script):
+    # Only suppress discovery for direct suite runs, not mentions or targeted tests.
+    return any(re.fullmatch(r"(?:python3?(?: -B)? -m )?pytest(?:\s+-(?:q+|v+))*", part.strip().lstrip("@"))
+               for part in re.split(r"&&|[;\n]", script))

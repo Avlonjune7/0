@@ -48,6 +48,11 @@ class MeUiSourceTest(unittest.TestCase):
         catalog = (ME_UI / "catalog.md").read_text(encoding="utf-8")
         rows = [line.strip("|").split("|") for line in catalog.splitlines() if line.startswith("|")][2:]
         self.assertEqual({row[2].strip() for row in rows}, {"浅色", "深色", "双主题"})
+        for name, theme in {
+            "airbnb": "浅色", "supabase": "浅色", "apple": "浅色", "figma": "浅色",
+            "linear.app": "深色", "raycast": "深色", "binance": "双主题",
+        }.items():
+            self.assertIn(f"](brands/{name}/DESIGN.md) | {theme} |", catalog)
         for row in rows:
             with self.subTest(blueprint=row[1]):
                 self.assertEqual(len(row), 9)

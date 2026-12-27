@@ -10,7 +10,7 @@ disable-model-invocation: true
 
 按 [Git 范围与覆盖](../me-tools/references/git-scope.md)确定优化对象。只诊断不改文件。已接入门禁时按[门禁执行流程](../me-tools/references/delivery.md#执行)处理。
 
-沿入口、脚本和配置追到实现、同类问题与测试。独立链路并行调查（`explorer`）或实施（`worker`），主会话集成。逐模块核对全部适用维度。
+沿入口、脚本和配置追到实现、同类问题与测试，逐模块核对适用维度。需要委派时，`explorer` 调查，`worker` 实施。
 
 | 维度 | 判断 |
 | --- | --- |

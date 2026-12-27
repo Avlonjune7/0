@@ -20,7 +20,7 @@
 | 按 README 跑项目现有的隔离测试和性能基准 | 脚本能满足需求就直接跑。需要另做隔离或测进程峰值时再查 `me-tools`，读说明找命令无需加载 `me-docs` |
 | [`$0-learn`](skills/0-learn/SKILL.md) 复盘刚才的交付 | 找等待、返工与硬约束机会，确认后写入 |
 
-全仓有多条独立业务链路时，`$0-review` 分组并行独评，`$0-optimize` 并行排查和处理互不冲突的改动。主会话同时核对跨模块影响，最后统一核对覆盖。并发规模按任务依赖和本机负载调整。
+独立工作按需批量执行或分给子代理。独评始终需要独立评审员，主会话核对跨模块影响和实查依据。当前 Antigravity 钩子无法回传独评事件，需门禁确认的独评请用 Codex。
 
 [全局约定](global/AGENTS.md)保留个人偏好、授权边界和技能索引。各专项的适用和跳过条件见对应 `SKILL.md` 的 `description`。手动调用时按[结果清单](skills/me-tools/references/results.md)汇报，多个技能联用只看一份。自动选用不额外展开。
 
@@ -75,7 +75,7 @@ if ($LASTEXITCODE -eq 0) { python -B scripts/deploy.py --revision "$revision" --
 - [分发脚本](scripts/deploy.py) 的 `--check` 仅预览（0 一致，1 待同步、冲突或错误）。核对差异无冲突且获准后，沿用同一完整哈希和范围去掉 `--check`。脚本先在临时检出目录运行该提交的总验收，通过后复查目标、写入并自动回读。只在本次命令内复用提交快照。遇到失败先看实际差异，已写入的内容不会自动回滚。
 - 分发只管[清单](scripts/skill_catalog.py)内技能与已启用的[全局约定](global/AGENTS.md) / Codex 角色（[Explorer](agents/explorer.toml)、[Worker](agents/worker.toml)、[Reviewer](agents/reviewer.toml)），不删个人技能，不接管客户端设置。完整参数见 `python -B scripts/deploy.py --help`。
 - 需要核对多端技能结构、策略与链接时，运行 `python -B scripts/audit_skills.py --skills-root A --skills-root B`，用实际技能目录替换 A、B，可继续追加。各端分别核对映射，共用的物理目录只审一次。目录一致性与技能审计均不能证明客户端已加载新版本。
-- 局部分发会检查所选技能引用的文件和锚点，也会检查已安装的其他受管技能对它们的引用。遇到断链时先核对提示中的引用方和目标，需联合更新时用多个 `--skill` 重新预览。脚本不会自动扩大写入范围。
+- 同一端的受管技能须位于同一物理根目录。Codex 沿用已有独立副本或共享布局，混用会阻止分发。局部分发也检查双向引用，需联合更新时用多个 `--skill` 重新预览。
 - 官方 `shadcn`、`ui-sdk` 技能独立管理（`npx skills@latest update -g ui-sdk shadcn`）；CLI 独立安装（PowerShell 用 `designmd` 调用 [Google DESIGN.md](https://github.com/google-labs-code/design.md)）：
 
 ```powershell

@@ -1,5 +1,6 @@
 """Skill-specific checks. Only inspect supplied files, never extract a package."""
 
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -15,7 +16,7 @@ RULE = SKILLS / "me-ui/assets/business-controls.yaml"
 OPTION = re.compile(rb"(?<![-\w])--[a-zA-Z][a-zA-Z0-9_-]*")
 
 
-def cli_options(root, files):
+def cli_options(root, files, *, digests=None):
     """Index public-looking option spellings without persisting source lines."""
     found = {}
     for name in files:
@@ -23,7 +24,10 @@ def cli_options(root, files):
             ".py", ".go", ".rs", ".js", ".ts", ".sh", ".ps1", ".c", ".cpp", ".java",
         } or re.search(r"(^|[./_-])(tests?|specs?)([./_-]|$)", name.lower()):
             continue
-        for flag in set(OPTION.findall((root / name).read_bytes())):
+        data = (root / name).read_bytes()
+        if digests is not None and hashlib.sha256(data).hexdigest() != digests[name]:
+            raise ValueError(f"采集参数时现场改变 {name}")
+        for flag in set(OPTION.findall(data)):
             found.setdefault(flag.decode(), []).append(name)
     return found
 

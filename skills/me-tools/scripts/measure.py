@@ -1,4 +1,6 @@
-"""Measure one authorized command. Keep stdout intact and append resource JSON to stderr."""
+"""Measure Windows direct child CPU and peak working set, excluding descendants.
+The exit code belongs to the child. Check measurement_ok in the final stderr JSON.
+"""
 import json
 import subprocess
 import sys
@@ -31,21 +33,25 @@ def windows_usage(process):
 def main(argv):
     if len(argv) < 2 or argv[0] != "--":
         print("usage: python measure.py -- PROGRAM [ARG ...]", file=sys.stderr)
+        print(__doc__, file=sys.stderr)
         return 0 if argv == ["--help"] else 2
     start = time.perf_counter()
     try:
         process = subprocess.Popen(argv[1:])
     except OSError as exc:
-        print(json.dumps({"launch_error": exc.strerror}), file=sys.stderr)
+        print(json.dumps({"launch_error": exc.strerror, "measurement_ok": False}), file=sys.stderr)
         return 127
     with process:
         code = process.wait()
-        report = {"exit_code": code, "wall_sec": round(time.perf_counter() - start, 6)}
+        report = {"exit_code": code, "wall_sec": round(time.perf_counter() - start, 6),
+                  "scope": "direct_child"}
         try:
+            if sys.platform != "win32":
+                raise OSError("CPU and peak working set measurement requires Windows")
             cpu, peak = windows_usage(process)
-            report.update(cpu_sec=round(cpu, 7), peak_rss_bytes=peak, scope="process")
+            report.update(cpu_sec=round(cpu, 7), peak_rss_bytes=peak, measurement_ok=True)
         except (OSError, AttributeError) as exc:
-            report["measurement_error"] = str(exc)
+            report.update(measurement_ok=False, measurement_error=str(exc))
     # Child stderr is inherited. Frame the report even after unterminated output.
     print("\n" + json.dumps(report), file=sys.stderr)
     return code

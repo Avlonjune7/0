@@ -36,7 +36,7 @@ class DiscoveryTest(unittest.TestCase):
         code = 'open("ran", "w").close()'
         names = ["scripts/verify.py", "benchmark.py", "scripts/test_browser.py"]
         result = self.discover({**dict.fromkeys(names, code), "Makefile": "verify:\n\texit 1",
-                                "README.md": "verify.py --other", "go.mod": ""})
+                                "README.md": "verify.py --other", "go.mod": "", "test_api.py": ""})
         for key, name in zip(("verify", "benchmark", "browser"), names, strict=True):
             self.assertEqual(result[key], [sys.executable, "-B", name])
         self.assertFalse((self.root / "ran").exists())
@@ -56,6 +56,25 @@ class DiscoveryTest(unittest.TestCase):
             self.assertEqual(result["benchmark"], [manager, "run", "bench"])
             self.assertEqual(result["browser"], [manager, "run", "test:e2e"])
             self.assertEqual(set(result["protected"]), set(files))
+
+    def test_python_suite_alongside_other_stacks(self):
+        files = {"tests/api_test.py": "", "pyproject.toml": ""}
+        pytest = [sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+        for manifest in ({"package.json": '{"scripts":{"test":"vitest"}}'},
+                         {"go.mod": ""}, {"Cargo.toml": ""}, {"Makefile": "check: ; echo pytest"},
+                         {"package.json": '{"scripts":{"test":"pytest tests/unit"}}'}):
+            with self.subTest(manifest=manifest):
+                result = self.discover(files | manifest)
+                self.assertEqual(result["extra"], [pytest])
+                self.assertEqual(set(result["protected"]), {"pyproject.toml", *manifest})
+
+    def test_no_duplicate_python_suite(self):
+        for manifest in ({"package.json": '{"scripts":{"test":"vitest && python -m pytest -q"}}'},
+                         {"Makefile": "test:\n\t@pytest"}, {"Makefile": "verify: ; run-all"}):
+            with self.subTest(manifest=manifest):
+                result = self.discover({"test_api.py": ""} | manifest)
+                self.assertIsNotNone(result["verify"])
+                self.assertEqual(result["extra"], [])
 
     def test_makefile_and_node_priority(self):
         files = {"Makefile": "verify:\n\tpytest\nbench: build\ne2e:\n\trun\n",

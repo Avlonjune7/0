@@ -45,6 +45,22 @@ class ReuseTest(unittest.TestCase):
     def calls(self):
         return self.log.read_text().splitlines()
 
+    def test_lazy_docs_preserves_flags_and_reports_changes_before_registration(self):
+        (self.root / "cli.py").write_text('flag = "--old"')
+        (self.root / "README.md").write_text("use --old")
+        subprocess.run(["git", "add", "."], cwd=self.root, check=True)
+        subprocess.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "cli"],
+                       cwd=self.root, check=True, env=dict(os.environ, GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull))
+        self.start("me-tools")
+        self.assertNotIn("metrics", self.task)
+        (self.root / "cli.py").write_text('flag = "--new"')
+        (self.root / "README.md").write_text("still use --old")
+        subprocess.run(["git", "add", "."], cwd=self.root, check=True)
+        self.start("me-docs")
+        self.check("REVIEW")
+        self.assertIn("原文", str(self.task["review"]))
+        self.assertIn("--old", str(self.task["review"]))
+
     def test_extension_rechecks_rules_and_runs_only_missing_commands(self):
         self.policy["browser"] = [*self.verify[:-1], "browser"]
         self.start("me-tools")

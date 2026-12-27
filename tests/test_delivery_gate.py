@@ -58,6 +58,31 @@ class DeliveryGateTest(unittest.TestCase):
     def enable(self, *args):
         self.cli("enable", "--verify", self.verify, *args)
 
+    def test_only_commit_preserves_unrelated_staging_and_worktree(self):
+        self.enable()
+        self.write("README.md", "staged")
+        self.git("add", "README.md")
+        self.write("README.md", "newer")
+        original = self.git("ls-files", "--stage", "README.md")
+        self.cli("begin", "me-tools")
+        self.write("engine.py", "LIMIT = 2")
+        self.git("add", "engine.py")
+        self.cli("check")
+        self.commit()
+        self.git("commit", "--only", "-qm", "wrong", "--", "README.md", "engine.py", code=1)
+        self.assertEqual(self.git("rev-parse", "HEAD"), self.head)
+        self.git("commit", "--only", "-qm", "right", "--", "engine.py")
+        self.assertEqual(self.git("diff", "--name-only", self.head, "HEAD"), "engine.py")
+        self.assertEqual(self.git("ls-files", "--stage", "README.md"), original)
+        self.assertEqual((self.root / "README.md").read_text(), "newer")
+        self.cli("status")
+        self.git("add", "README.md")
+        self.cli("status", code=1)
+        self.write("README.md", "staged")
+        self.git("add", "README.md")
+        self.write("README.md", "newer")
+        self.cli("finish")
+
     def test_git_refuses_skip_failure_stale_and_wrong_index(self):
         self.enable()
         self.write("engine.py", "LIMIT = 99")
@@ -109,6 +134,33 @@ class DeliveryGateTest(unittest.TestCase):
         self.commit(0)
         self.assertEqual(self.hook("Stop", last_assistant_message="完成"), {})
 
+    def test_review_paths_bind_before_reports_and_require_each_file(self):
+        self.hook("UserPromptSubmit", prompt="请对这个项目做一次独立评审")
+        self.cli("begin", "--review-scope", "engine.py", "--review-scope", "README.md")
+        self.hook("SubagentStop", agent_id="a", agent_type="reviewer", last_assistant_message="engine.py:1")
+        result = json.loads(self.cli("check", code=1))
+        self.assertEqual(result["review_evidence"]["referenced"], 1)
+        self.assertIn("README.md", str(result["fail"]))
+        self.cli("begin", "--review-scope", "engine.py", code=1)
+        self.cli("begin", "--review-scope", "engine.py", "--review-scope", "README.md")
+        self.hook("SubagentStop", agent_id="b", agent_type="reviewer", last_assistant_message="README.md:1")
+        self.assertEqual(json.loads(self.cli("check"))["review_evidence"]["referenced"], 2)
+
+    def test_review_staged_empty_then_deleted(self):
+        self.hook("UserPromptSubmit", prompt="$0-review 只审已暂存")
+        self.assertIn("没有可独评", self.cli("check", code=1))
+        self.hook("UserPromptSubmit", prompt="取消门禁任务")
+        self.git("rm", "engine.py")
+        self.hook("UserPromptSubmit", prompt="$0-review")
+        self.cli("begin", "--review-staged")
+        self.hook("SubagentStop", agent_id="a", agent_type="reviewer", last_assistant_message="engine.py 已删除")
+        self.assertEqual(json.loads(self.cli("check"))["review_evidence"]["files"], 1)
+
+    def test_agy_reports_missing_review_event(self):
+        data = dict(hookEventName="PreInvocation", conversationId="test", cwd=str(self.root), lastUserInput="/0-review")
+        self.assertIn("Antigravity", self.cli("hook", data=json.dumps(data)))
+        self.assertIn("Antigravity", self.cli("check", code=1))
+
     def test_readonly_and_reviewer(self):
         (self.root / "lib").mkdir()
         self.write("lib/sub.py", "B = 1")
@@ -120,7 +172,9 @@ class DeliveryGateTest(unittest.TestCase):
         self.hook("SubagentStop", agent_id="a", agent_type="reviewer", last_assistant_message="engine.py:1")
         self.cli("check", code=1)
         self.hook("SubagentStop", agent_id="b", agent_type="reviewer", last_assistant_message="lib/sub.py:1")
-        self.cli("check")
+        report = json.loads(self.cli("check"))
+        self.assertEqual(report["review_evidence"], {"target": "tracked", "files": 5, "referenced": 2})
+        self.assertIn("2/5", str(report["notices"]))
         self.assertEqual(self.hook("Stop"), {})
         self.hook("UserPromptSubmit", prompt="$0-learn")
         self.assertEqual(self.hook("PreToolUse", tool_name="apply_patch")["decision"], "block")
