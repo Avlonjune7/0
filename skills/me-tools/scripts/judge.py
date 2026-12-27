@@ -10,6 +10,8 @@ import subprocess
 import sys
 import tempfile
 
+if sys.flags.isolated:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
 from delivery import evaluation, events, gate, snapshot
 
 
@@ -98,6 +100,11 @@ def summary(task, policy):
     for key in ("metrics", "after"):
         if key in task:
             result[key] = task[key]["counts"]
+    if task.get("notices"):
+        result["notices"] = task["notices"]
+    if "automatic" in task:
+        result["task_id"] = task["nonce"][:12]
+        result["commands"] = {k: policy.get(k) for k in ("verify", "benchmark", "browser")}
     if task.get("accepted"):
         result["accepted"] = sorted(task["accepted"])
     if task.get("registered") and task["result"] in {"PENDING", "READY"}:
@@ -105,14 +112,28 @@ def summary(task, policy):
     return result
 
 
+def guidance(task, policy):
+    flags = "只读。" if task["readonly"] else "禁止提交。" if task["no_commit"] else ""
+    entry = f'python -B "{HERE}"'
+    if not task["readonly"]:
+        if evaluation.needs_baseline(policy, task):
+            flags += "改动前先运行 baseline。"
+        if "automatic" in task:
+            flags += (f"项目验收 {dump(policy['verify'])}。" if policy["verify"] else
+                      "未识别项目必验，用 begin --verify 指定已核实的命令。")
+            flags += "按需用 begin 补充 --scope、--browser、--benchmark，命令为 JSON 参数数组。"
+    return f"门禁已登记 {task['skills']}。{flags}交付前运行 {entry} check，按结果补验，无需重复执行已覆盖命令。"
+
+
 def native(data):
     action, session, skills, message = events.decode(data)
-    prompt = data.get("prompt") or data.get("lastUserInput") or ""
-    user_input = (data.get("hook_event_name") == "UserPromptSubmit" or (
-        data.get("hookEventName") == "PreInvocation" and data.get("invocationNum") == 0
-    ))
-    approval = user_input and prompt.startswith("确认保留 ")
-    no_commit = user_input and not approval and events.no_commit(prompt)
+    if not session or not data.get("cwd") or data.get("rootConversationId") not in (None, "", session):
+        return ""
+    user_input = data.get("hook_event_name") == "UserPromptSubmit" or (
+        data.get("hookEventName") == "PreInvocation" and data.get("invocationNum", 0) == 0)
+    prompt = (data.get("prompt") or data.get("lastUserInput") or "").strip() if user_input else ""
+    approval = prompt.startswith("确认保留 ")
+    cancel = prompt == "取消门禁任务"
     if action == "ignore" and not user_input:
         return ""
     try:
@@ -120,34 +141,40 @@ def native(data):
     except ValueError:
         return ""
     directory = folder(root)
-    policy = load(directory / "policy.json")
-    if not policy:
-        return ""
     path = directory / "task.json"
+    flag = directory / ("intent-" + hashlib.sha256(session.encode()).hexdigest())
+    limits = events.restrictions(prompt)
+    if action != "start" and not path.exists() and not flag.exists() and not any(limits.values()):
+        return ""
     with exclusive(directory):
         task = load(path)
-        # A skill may first become observable on the subsequent file read.
-        flag = directory / ("no-commit-" + hashlib.sha256(session.encode()).hexdigest())
-        if action == "stop" and session:
+        policy = load(directory / "policy.json")
+        if not policy and task:
+            policy = task["automatic"]
+        if user_input and not approval:
             flag.unlink(missing_ok=True)
-        if user_input and session and not approval:
-            if no_commit and not task and action != "start":
-                flag.touch()
-            else:
-                flag.unlink(missing_ok=True)
-        if not approval and (action == "start" or (no_commit and task and task["session"] == session)):
-            if not user_input and session:
-                no_commit = flag.exists()
-            readonly = any(word in prompt for word in ("只诊断", "只读", "只查", "不改文件", "只给建议"))
-            staged = "0-review" in skills and ("只审已暂存" in prompt or "只审暂存" in prompt)
-            gate.start(root, policy, task, skills, session, readonly, lambda state: save(path, state), staged=staged,
-                       no_commit=no_commit)
-            if session:
-                flag.unlink(missing_ok=True)
-            hint = "禁止提交。" if task["no_commit"] else ""
-            hint += "改动前先跑 baseline。" if evaluation.needs_baseline(policy, task) else ""
-            return f"门禁已登记 {task['skills']}。{hint}交付前运行 python -B \"{HERE}\" check。"
-        if not task or (task["session"] and task["session"] != session):
+            if not task and action != "start" and any(limits.values()):
+                # Remember restrictions, never the prompt, until the first observed skill read.
+                save(flag, limits)
+        if action == "stop":
+            flag.unlink(missing_ok=True)
+        owner = task and task.get("session") == session
+        if user_input and "automatic" in task and (cancel and owner or
+                prompt == f"取消门禁任务 {task['nonce'][:12]}"):
+            path.unlink()
+            return "已取消本次门禁任务，没有签发 PASS，不提交。"
+        if not approval and (action == "start" or (owner and limits["no_commit"])):
+            if task.get("session") and not owner:
+                raise ValueError("工作树已有另一会话的任务，请先核对归属。")
+            if not user_input:
+                limits.update(load(flag))
+            if not task and not policy:
+                task["automatic"] = policy
+            gate.start(root, policy, task, skills, session, limits["readonly"], lambda state: save(path, state),
+                       staged="0-review" in skills and limits["staged"], no_commit=limits["no_commit"])
+            flag.unlink(missing_ok=True)
+            return guidance(task, policy)
+        if not task or (task["session"] and not owner):
             return ""
         if task["readonly"] and action == "edit":
             return "当前任务只读，禁止写入"
@@ -156,16 +183,16 @@ def native(data):
                 return "确认未生效，请核对本次候选编号、理由和现场。"
             save(path, task)
             return "已记录指定例外，处理剩余候选后重新运行 check。"
-        elif action == "reviewer" and "0-review" in task["skills"] and "before" in task:
+        if action == "reviewer" and "0-review" in task["skills"] and "before" in task:
             gate.reviewed(task, data["agent_id"], data["last_assistant_message"])
             save(path, task)
         elif action == "stop":
             try:
                 gate.guard(root, policy, task)
             except ValueError as error:
-                if message.startswith("【未交付】") or data.get("continuationActive"):
+                if message.lstrip().startswith("【未交付】") or data.get("continuationActive"):
                     return ""
-                return f"{error}。补验后再交付，确实受阻以【未交付】开头说明缺口。"
+                return f"{error}。{guidance(task, policy)}确实受阻以【未交付】开头说明缺口。"
             if data.get("fullyIdle", True):
                 path.unlink()
     return ""
@@ -188,13 +215,16 @@ def main():
     begin.add_argument("--readonly", action="store_true")
     begin.add_argument("--scope", action="append", metavar="PATH", help="锁定写入范围，可重复指定仓库相对路径")
     begin.add_argument("--no-commit", action="store_true", help="允许验收和收尾，禁止提交")
+    for name in ("verify", "browser", "benchmark"):
+        begin.add_argument("--" + name, type=command, help="自动任务补充缺少的验收命令")
+    sub.add_parser("auto-commit", help="Git 全局钩子，仅复查活动任务").add_argument("git_args", nargs=argparse.REMAINDER)
     sub.add_parser("scan", help="只做预检，不执行项目必验、不放行")
     for name in ("hook", "disable", "commit", "baseline", "check", "status", "finish", "cancel"):
         sub.add_parser(name)
     args = parser.parse_args()
     action = args.action
     if action == "config":
-        command_line = f'python -B "{HERE.as_posix()}" hook'
+        command_line = events.command(Path(__file__).absolute(), "hook")
         print(json.dumps(events.config(command_line, args.client), indent=2))
         return 0
     if action == "hook":
@@ -203,11 +233,18 @@ def main():
             reason = native(data)
         except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
             reason = f"门禁异常 {error}"
+            if events.decode(data)[0] == "start":
+                print(json.dumps(events.reject(data, reason)))
+                return 0
         print(json.dumps(events.reply(data, reason)))
         return 0
     root = snapshot.root(Path.cwd())
     directory = folder(root)
     path = directory / "task.json"
+    if action == "auto-commit":
+        if not path.exists() and not (directory / "busy").exists():
+            return 0
+        action = "commit"
     with exclusive(directory):
         policy = load(directory / "policy.json")
         task = load(path)
@@ -216,13 +253,19 @@ def main():
                 raise ValueError("已有进行中的任务")
             install(root, directory, args)
             return 0
-        if not policy:
-            raise ValueError("当前工作树未启用门禁")
+        if not policy and task:
+            policy = task["automatic"]
+        if not policy and "automatic" not in task:
+            raise ValueError("当前工作树没有活动技能任务或固定门禁")
         if action == "begin":
             if set(args.skills) - events.SKILLS:
                 raise ValueError("未知技能")
             gate.start(root, policy, task, set(args.skills), "", args.readonly, lambda state: save(path, state),
                        scope=args.scope, no_commit=args.no_commit)
+            commands = {name: value for name in ("verify", "browser", "benchmark") if (value := getattr(args, name))}
+            if commands:
+                gate.add_commands(task, policy, commands)
+                save(path, task)
         elif not task:
             raise ValueError("缺少任务基线")
         elif action in {"baseline", "check", "scan"}:
@@ -237,6 +280,8 @@ def main():
                 evaluation.check(root, policy, task, scan_only=action == "scan")
             save(path, task)
         elif action in {"commit", "finish", "cancel"}:
+            if action == "cancel" and "automatic" in task:
+                raise ValueError("自动任务由用户在原会话发送「取消门禁任务」关闭")
             if action == "finish" and task["session"]:
                 raise ValueError("客户端任务由 Stop 复查后关闭")
             if action != "cancel":

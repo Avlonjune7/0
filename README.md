@@ -30,9 +30,17 @@
 
 六个受管技能各自说明目标、思路和判断原则。[代码裁判](skills/me-tools/scripts/delivery/evaluation.py)扫描实际文件、测量并验证结果。[交付门禁](skills/me-tools/references/delivery.md)依据裁决和当前现场决定能否提交或收尾。
 
-例如全仓优化即使项目测试通过，裁判识别出重复实现或重复说明，仍会列出位置并判为 REVIEW。先处理候选，例外由用户逐项确认并说明理由。预检通过才执行项目必验，提交与收尾复查写入范围、命令、退出码和快照。只有 PASS 能放行。
+安装一次后，在 Git 工作树调用受管技能时自动登记，提交和收尾核对同一份验收结果。新文档重复等候选需处理，存量文档重复仅提示。无活动任务的普通提交照常进行。明确启用项目固定门禁的仓库仍要求每次提交通过验收。
 
-**需要按项目启用**。Git 钩子拦截未验提交，Codex 和 Antigravity 钩子负责自动登记和收尾复查。分发不改客户端设置，也不会自动接管其他仓库。未接入时保留原工作流，不能宣称门禁已生效。
+**本机接入**。先按下方说明分发技能。使用 Git 2.56+，在本仓运行[钩子管理脚本](scripts/delivery_hooks.py)，先预览，再安装并复查。
+
+```powershell
+python -B scripts/delivery_hooks.py
+python -B scripts/delivery_hooks.py --install
+python -B scripts/delivery_hooks.py --check
+```
+
+[Codex](https://developers.openai.com/codex/hooks/) 需在新会话用 `/hooks` 核对并信任新增定义。[Antigravity](https://antigravity.google/docs/hooks/) 使用自己的原生配置。`--check` 只核对配置。用隔离 Git 项目验证漏验续跑和拒绝提交。撤销用 `python -B scripts/delivery_hooks.py --remove`，先结束活动任务。日常技能分发不改钩子配置。
 
 ## 安装与维护
 

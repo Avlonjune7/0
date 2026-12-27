@@ -10,6 +10,7 @@ RUN = re.compile(
     r"systemctl|pip|uv|pwsh|powershell|\.[/\\]\S+)\s+"
 )
 FENCE = re.compile(r"^`{3,}|^~{3,}")
+UI_BLUEPRINT = re.compile(r"skills/me-ui/(?:brands/[^/]+/DESIGN|(?:styles|layouts)/[^/]+)\.md")
 
 
 def _blocks(content):
@@ -55,6 +56,9 @@ class Scanner:
             self.signatures.append(sha256(b"".join(sorted((old_digest, digest)))).hexdigest())
 
     def add(self, name: str, content: str):
+        # Only omit the template corpus from duplicate matching, not document inventory.
+        if UI_BLUEPRINT.fullmatch(name.replace("\\", "/")):
+            return
         for kind, number, block in _blocks(content):
             block = " ".join(block.split())
             if kind == "command":

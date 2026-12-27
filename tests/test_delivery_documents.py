@@ -12,6 +12,18 @@ class DocumentScannerTest(unittest.TestCase):
     def setUp(self):
         self.scan = Scanner()
 
+    def test_only_ui_blueprint_paths_skip_matching(self):
+        text = "请先核实安装包的版本，然后备份已有的数据文件。"
+        for name in ("skills/me-ui/brands/demo/DESIGN.md", "skills/me-ui/layouts/demo.md",
+                     r"skills\me-ui\styles\demo.md"):
+            self.scan.add(name, text)
+        self.scan.add("README.md", text)
+        self.assertEqual(self.scan.pairs, [])
+        for name in ("docs/styles/demo.md", "skills/me-ui/brands/demo/setup.md",
+                     "skills/me-ui/styles/docs/demo.md", "project/skills/me-ui/layouts/demo.md"):
+            self.scan.add(name, text)
+            self.assertIn(["README.md:1", f"{name}:1"], self.scan.pairs)
+
     def test_exact_wrapped_and_nearby_instructions(self):
         text = "部署步骤要求先核实本机的安装目录，确保已有数据库完成备份，然后运行更新脚本，等待自动检查完毕。"
         self.scan.add("a.md", text + "\n\n" + text)

@@ -113,7 +113,7 @@ def _pairs(report, kind):
         yield (paths, digest), " ↔ ".join(pair)
 
 
-def compare(before: dict, after: dict, *, docs_only=False) -> tuple[list[str], list[str]]:
+def compare(before: dict, after: dict, *, docs_only=False, notices=None) -> tuple[list[str], list[str]]:
     failures, review = [], []
     for stage, report in (("基线", before), ("交付", after)):
         if not report or (not docs_only and not any(v["lines"] for v in report["counts"].values())):
@@ -122,12 +122,21 @@ def compare(before: dict, after: dict, *, docs_only=False) -> tuple[list[str], l
             failures.append(f"{stage}未能扫描：{'、'.join(report['unreadable'])}")
     if failures:
         return failures, review
+    existing_docs = 0
+    examples = []
     for kind, label in (("source", "源码"), ("doc", "文档")):
         old = Counter(key for key, _ in _pairs(before, kind))
         for key, location in _pairs(after, kind):
             existing = old[key] > 0
             old[key] -= 1
+            if existing and kind == "doc":
+                existing_docs += 1
+                if len(examples) < 3:
+                    examples.append(location)
+                continue
             review.append(Finding(f"{'原有' if existing else '新增'}{label}疑似重复 {location}", *key[0]))
+    if existing_docs and notices is not None:
+        notices.append(f"原有文档疑似重复 {existing_docs} 处，定位示例 {'、'.join(examples)}")
     for name in sorted(set(before["documents"]) - set(after["documents"])):
         review.append(Finding(f"{name} 文档删除或清空，核对独有内容去向", name))
     if before["counts"]["source"]["lines"] and not after["counts"]["source"]["lines"]:

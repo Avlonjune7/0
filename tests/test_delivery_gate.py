@@ -402,3 +402,135 @@ class DeliveryGateTest(unittest.TestCase):
         self.hook("UserPromptSubmit", prompt=f"确认保留 {new} 仅核对结构")
         self.cli("check")
         self.assertEqual(self.hook("Stop"), {})
+
+    def auto(self):
+        self.env["GIT_CONFIG_GLOBAL"] = str(self.root.parent / "config")
+        self.git("config", "--global", "hook.delivery-judge.command",
+                 f'"{Path(sys.executable).as_posix()}" -I -B "{JUDGE.as_posix()}" auto-commit')
+        self.git("config", "--global", "hook.delivery-judge.event", "prepare-commit-msg")
+
+    def test_global_git_hook_leaves_normal_work_alone_but_checks_active_task(self):
+        self.auto()
+        for prompt in ("解释一下 $me-docs", "怎么用 $0-optimize", "普通改动", "$me-ui 是什么？"):
+            self.assertEqual(self.hook("UserPromptSubmit", prompt=prompt), {})
+            self.assertEqual(self.hook("Stop"), {})
+        self.write("engine.py", "LIMIT = 2")
+        self.git("add", ".")
+        self.commit(0)
+        self.head = self.git("rev-parse", "HEAD")
+        result = self.hook("UserPromptSubmit", prompt="$me-docs")
+        self.assertIn("verify.py", str(result))
+        self.write("engine.py", "LIMIT = 3")
+        self.git("add", ".")
+        self.commit()
+        self.cli("finish", code=1)
+        self.cli("cancel", code=1)
+        self.assertEqual(self.hook("Stop", last_assistant_message="done")["decision"], "block")
+        self.cli("check")
+        self.write("engine.py", "LIMIT = 4")
+        self.git("add", ".")
+        self.commit()
+        self.cli("check")
+        self.commit(0)
+        self.assertEqual(self.hook("Stop"), {})
+        self.cli("status", code=1)
+        self.write("engine.py", "LIMIT = 5")
+        self.git("add", ".")
+        self.commit(0)
+
+    def test_manual_policy_remains_strict_with_global_hook(self):
+        self.auto()
+        self.enable()
+        self.write("engine.py", "LIMIT = 4")
+        self.git("add", ".")
+        self.commit()
+        self.git("restore", "--source=HEAD", "--staged", "--worktree", "engine.py")
+        self.hook("UserPromptSubmit", prompt="$me-tools")
+        self.cli("begin", "--verify", self.verify, code=1)
+        self.write("engine.py", "LIMIT = 3")
+        self.git("add", ".")
+        self.cli("check")
+        self.commit(0)
+        self.assertEqual(self.hook("Stop"), {})
+
+    def test_auto_task_never_launches_commands_from_client_or_git(self):
+        self.auto()
+        self.write("verify.py", "open('ran.zip','w').close()")
+        self.hook("UserPromptSubmit", prompt="$me-tools")
+        self.assertEqual(self.hook("Stop")["decision"], "block")
+        self.git("commit", "--allow-empty", "-m", "no", code=1)
+        self.assertFalse((self.root / "ran.zip").exists())
+        self.cli("check")
+        self.assertTrue((self.root / "ran.zip").exists())
+        self.assertEqual(self.hook("Stop"), {})
+
+    def test_unknown_entry_needs_a_real_task_command_and_locks_it(self):
+        self.git("mv", "verify.py", "accept.py")
+        self.git("commit", "-qm", "custom")
+        self.hook("UserPromptSubmit", prompt="$me-tools")
+        self.assertIn("--verify", self.cli("check", code=1))
+        self.cli("begin", "--verify", json.dumps([sys.executable, "-B", "accept.py"]))
+        self.cli("begin", "--verify", self.verify, code=1)
+        self.write("engine.py", "LIMIT = 0")
+        self.cli("check", code=1)
+        self.write("engine.py", "LIMIT = 5")
+        self.cli("check")
+        self.assertEqual(self.hook("Stop"), {})
+
+    def test_auto_readonly_and_history_notices(self):
+        text = "请先核实安装包的版本，然后备份已有的数据文件。"
+        self.write("README.md", text)
+        self.write("guide.md", text)
+        self.git("add", ".")
+        self.git("commit", "-qm", "duplicate")
+        self.hook("UserPromptSubmit", prompt="只核对说明，不改文件")
+        self.hook("PreToolUse", tool_name="Bash", tool_input={"command": "cat skills/me-docs/SKILL.md"})
+        result = json.loads(self.cli("check"))
+        self.assertTrue(result["readonly"])
+        self.assertEqual(result["runs"], {})
+        self.assertIn("原有文档", str(result["notices"]))
+        self.assertEqual(self.hook("Stop"), {})
+        self.hook("UserPromptSubmit", prompt="$me-docs")
+        self.write("extra.md", text)
+        self.git("add", ".")
+        self.assertIn("新增文档", self.cli("check", code=2))
+
+    def test_auto_owner_cancellation_and_benchmark(self):
+        self.auto()
+        self.hook("UserPromptSubmit", prompt="$0-optimize")
+        self.cli("begin", "--benchmark", self.verify)
+        self.cli("baseline")
+        self.cli("check")
+        self.cli("hook", data=json.dumps(dict(hook_event_name="UserPromptSubmit", session_id="other",
+                                              cwd=str(self.root), prompt="取消门禁任务")))
+        self.cli("status")
+        self.assertIn("没有签发", str(self.hook("UserPromptSubmit", prompt="取消门禁任务")))
+        self.cli("status", code=1)
+        self.assertEqual(self.hook("Stop"), {})
+
+    def test_auto_task_conflict_recovery_and_bounded_continuation(self):
+        self.hook("UserPromptSubmit", prompt="$me-docs")
+        result = json.loads(self.cli("status", code=1).splitlines()[-1])
+
+        def other(prompt):
+            data = dict(hook_event_name="UserPromptSubmit", session_id="other", prompt=prompt, cwd=str(self.root))
+            return json.loads(self.cli("hook", data=json.dumps(data)))
+
+        self.assertEqual(other("$0-optimize")["decision"], "block")
+        self.assertEqual(self.hook("Stop")["decision"], "block")
+        self.assertFalse(self.hook("Stop", stop_hook_active=True)["continue"])
+        other("取消门禁任务 0000")
+        self.assertIn(result["task_id"], self.cli("status", code=1))
+        other("取消门禁任务 " + result["task_id"])
+        self.assertEqual(self.hook("Stop"), {})
+
+    def test_agy_automatic_registration_does_not_capture_children(self):
+        def send(event, **kwargs):
+            data = dict(hookEventName=event, cwd=str(self.root), conversationId="agy", **kwargs)
+            return json.loads(self.cli("hook", data=json.dumps(data)))
+        self.assertEqual(send("PreInvocation", rootConversationId="parent", lastUserInput="/me-docs"), {})
+        self.assertEqual(send("Stop"), {})
+        self.assertIn("injectSteps", send("PreInvocation", lastUserInput="/me-docs"))
+        self.assertEqual(send("Stop")["decision"], "continue")
+        self.cli("check")
+        self.assertEqual(send("Stop"), {})

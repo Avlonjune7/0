@@ -5,6 +5,7 @@ import json
 import re
 import subprocess
 import time
+import sys
 
 from . import checks, optimize, snapshot
 
@@ -17,6 +18,13 @@ def fingerprint(policy):
     for path in paths:
         digest.update(sha256(path.read_bytes()).digest())
     return digest.hexdigest()
+
+
+def automatic(files):
+    # Discover an entry from the baseline only. Native hooks never execute project commands.
+    entry = next((name for name in ("scripts/verify.py", "verify.py") if name in files), None)
+    return {"verify": [sys.executable, "-B", entry] if entry else None,
+            "benchmark": None, "browser": None, "archives": [], "expect": [], "forbid": []}
 
 
 def initial(root, task, *, fresh):
@@ -124,6 +132,8 @@ def plan(policy, task, tested):
         if not policy.get("browser"):
             raise ValueError("缺少 browser 验收入口")
         commands["browser"] = policy["browser"]
+    if not policy.get("verify"):
+        raise ValueError("未识别项目必验，核对项目指引后用 begin --verify 指定真实命令（JSON 参数数组）")
     commands["verify"] = policy["verify"]
     return commands
 
@@ -178,6 +188,7 @@ def check(root, policy, task, *, scan_only=False):
                 name = Path(arg).as_posix()
                 if name in before["files"] and before["files"][name] != tested["files"].get(name):
                     review.append(f"验收入口有变化 {name}")
+    notices = []
     if skills & {"me-docs", "0-optimize"}:
         docs_only = "0-optimize" not in skills
         after = task["after"] = optimize.scan(root, files, docs_only=docs_only)
@@ -185,7 +196,12 @@ def check(root, policy, task, *, scan_only=False):
             review.append("文档检查登记晚于现场变化，无法比对原参数与文档基线")
         else:
             review.extend(checks.stale_options(root, files, task["options"]))
-        errors, concerns = optimize.compare(task.get("metrics", after), after, docs_only=docs_only)
+        original = task.get("metrics")
+        if not original:
+            if not docs_only:
+                fail.append("缺少优化基线")
+            original = optimize.scan(root, [], docs_only=True)
+        errors, concerns = optimize.compare(original, after, docs_only=docs_only, notices=notices)
         fail.extend(errors)
         review.extend(concerns)
     if "0-review" in skills:
@@ -205,7 +221,7 @@ def check(root, policy, task, *, scan_only=False):
     if tested != snapshot.capture(root) or task["rules"] != fingerprint(policy):
         fail.append("扫描期间版本或裁判发生变化")
     findings = pending(task, tested, review)
-    task.update(tested=tested, runs={}, fail=fail, review=findings,
+    task.update(tested=tested, runs={}, notices=notices, fail=fail, review=findings,
                 result="FAIL" if fail else "REVIEW" if findings else "READY")
     if scan_only or task["result"] != "READY":
         return

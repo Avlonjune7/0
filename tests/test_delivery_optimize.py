@@ -33,10 +33,12 @@ class OptimizationJudgeTest(unittest.TestCase):
         after = self.snapshot(files)
         self.assertNotIn(paragraph, json.dumps(after, ensure_ascii=False))
         self.assertEqual(after["duplicates"]["doc"], [["README.md:1", "docs/deploy.md:2"]])
-        failures, review = compare(before, after)
+        notices = []
+        failures, review = compare(before, after, notices=notices)
         self.assertFalse(failures)
         self.assertTrue(any("源码" in reason for reason in review))
-        self.assertTrue(any("文档" in reason for reason in review))
+        self.assertFalse(any("文档" in reason for reason in review))
+        self.assertEqual(notices, ["原有文档疑似重复 1 处，定位示例 README.md:1 ↔ docs/deploy.md:2"])
         files["billing/b.py"] = "return shared.total(items)"
         files["docs/deploy.md"] = "参见 README"
         self.assertEqual(compare(before, self.snapshot(files)), ([], []))
@@ -75,12 +77,36 @@ class OptimizationJudgeTest(unittest.TestCase):
         text = "请先核实安装包的版本，然后备份已有的数据文件。"
         before = self.snapshot({"a.md": text, "b.md": text, "c.md": "only"})
         after = self.snapshot({"a.md": "# title\n" + text, "b.md": text, "c.md": ""})
-        findings = compare(before, after)[1]
-        self.assertIn("原有文档疑似重复 a.md:2 ↔ b.md:1", findings)
+        notices = []
+        findings = compare(before, after, notices=notices)[1]
+        self.assertEqual(notices, ["原有文档疑似重复 1 处，定位示例 a.md:2 ↔ b.md:1"])
+        self.assertEqual(len(findings), 1)
         self.assertTrue(any("c.md" in message for message in findings))
         new = text.replace("安装包", "客户端")
         findings = compare(before, self.snapshot({"a.md": new, "b.md": new}))[1]
         self.assertIn("新增文档疑似重复 a.md:1 ↔ b.md:1", findings)
+
+    def test_existing_doc_summary_does_not_hide_extra_copy(self):
+        text = "请先核实安装包的版本，然后备份已有的数据文件。"
+        before = self.snapshot({"a.md": "\n\n".join([text] * 100)})
+        after = self.snapshot({"a.md": "\n\n".join([text] * 101)})
+        notices = []
+        errors, findings = compare(before, after, docs_only=True, notices=notices)
+        self.assertFalse(errors)
+        self.assertEqual(findings, ["新增文档疑似重复 a.md:1 ↔ a.md:201"])
+        self.assertEqual(len(notices), 1)
+        self.assertIn("原有文档疑似重复 99 处", notices[0])
+        self.assertEqual(notices[0].count("↔"), 3)
+        self.assertEqual(compare(before, before), ([], []))
+
+    def test_blueprint_removal_and_emptying_still_require_review(self):
+        names = ["skills/me-ui/brands/demo/DESIGN.md", "skills/me-ui/layouts/demo.md"]
+        before = self.snapshot(dict.fromkeys(names, "请先核实安装包的版本，然后备份已有的数据文件。"))
+        self.assertEqual(before["documents"], names)
+        self.assertEqual(before["duplicates"]["doc"], [])
+        after = self.snapshot({names[0]: ""})
+        self.assertEqual(compare(before, after, docs_only=True)[1],
+                         [f"{name} 文档删除或清空，核对独有内容去向" for name in names])
 
     def test_semantic_risk_and_fake_assertions(self):
         before = self.snapshot({"main.py": "def cost(xs, ys): return [sum(xs)*y for y in ys]",

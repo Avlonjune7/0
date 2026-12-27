@@ -7,7 +7,7 @@ from . import evaluation, snapshot
 
 def invalidate(task):
     task["result"] = "PENDING"
-    for field in ("review", "fail", "runs", "after", "tested", "packages"):
+    for field in ("review", "fail", "runs", "after", "tested", "packages", "notices"):
         task.pop(field, None)
 
 
@@ -35,6 +35,7 @@ def start(root, policy, task, skills, session, readonly, persist, *, staged=Fals
         persist(task)
         return
 
+    task.setdefault("nonce", secrets.token_hex(16))
     # Persist the stronger requirements before doing any fallible scan.
     invalidate(task)
     task.update(write_scope=scope or previous, no_commit=no_commit,
@@ -43,8 +44,10 @@ def start(root, policy, task, skills, session, readonly, persist, *, staged=Fals
     persist(task)
     fresh = "before" not in task
     if fresh:
-        task.update(nonce=secrets.token_hex(16), before=snapshot.capture(root),
-                    rules=evaluation.fingerprint(policy), reviewers={})
+        before = snapshot.capture(root)
+        if "automatic" in task:
+            policy.update(evaluation.automatic(before["files"]))
+        task.update(before=before, rules=evaluation.fingerprint(policy), reviewers={})
     if staged:
         task["scope"] = task["before"]["staged"]
         task["reviewers"].clear()
@@ -52,6 +55,20 @@ def start(root, policy, task, skills, session, readonly, persist, *, staged=Fals
     invalidate(task)
     task["registered"] = True
     persist(task)
+
+
+def add_commands(task, policy, commands):
+    if not commands:
+        return
+    if "automatic" not in task or task["rules"] != evaluation.fingerprint(policy):
+        raise ValueError("不能改写项目策略或沿用旧版裁判")
+    for name, argv in commands.items():
+        if policy.get(name) and policy[name] != argv:
+            raise ValueError(f"不能替换已锁定的 {name} 命令")
+    if any(not policy.get(key) for key in commands):
+        policy.update(commands)
+        task["rules"] = evaluation.fingerprint(policy)
+        invalidate(task)
 
 
 def reviewed(task, agent, message):

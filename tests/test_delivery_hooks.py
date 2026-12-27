@@ -1,0 +1,112 @@
+"""Real Git commits and isolated client configuration, without touching user hooks."""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts/delivery_hooks.py"
+
+
+class DeliveryHooksTest(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory(prefix="hook home ")
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.global_file = self.home / ".gitconfig"
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        self.env.update(HOME=tmp.name, USERPROFILE=tmp.name, GIT_CONFIG_NOSYSTEM="1",
+                        GIT_CONFIG_GLOBAL=str(self.global_file), PYTHONUTF8="1")
+        self.clients = [self.home / ".codex", self.home / ".gemini/config"]
+        for client in self.clients:
+            scripts = client / "skills/me-tools/scripts"
+            (scripts / "delivery").mkdir(parents=True)
+            shutil.copy(ROOT / "skills/me-tools/scripts/delivery/events.py", scripts / "delivery")
+            (scripts / "judge.py").write_text(
+                "import sys, pathlib\n"
+                "assert sys.flags.isolated and sys.dont_write_bytecode\n"
+                "assert sys.argv[1] == 'auto-commit' and len(sys.argv) >= 3\n"
+                "pathlib.Path('invoked').write_text('yes')\n"
+                "sys.exit(int(pathlib.Path('deny').exists()))\n", encoding="utf-8")
+        self.files = [client / "hooks.json" for client in self.clients]
+
+    def invoke(self, *args, success=True):
+        result = subprocess.run(args, cwd=self.home, env=self.env, capture_output=True, encoding="utf-8")
+        self.assertEqual(result.returncode == 0, success, result.stdout + result.stderr)
+        return result.stdout
+
+    def hooks(self, *args, **kwargs):
+        return self.invoke(sys.executable, "-B", SCRIPT, *args, **kwargs)
+
+    def snapshot(self):
+        return [p.read_bytes() if p.exists() else None for p in [*self.files, self.global_file]]
+
+    def test_coexist_commit_and_remove(self):
+        personal = [{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "true"}]}]}},
+                    {"personal": {"Stop": [{"type": "command", "command": "true"}]}}]
+        for path, data in zip(self.files, personal):
+            path.write_text(json.dumps(data))
+        self.invoke("git", "init", "-q")
+        for name, value in [("core.hooksPath", ".personal"), ("hook.other.event", "prepare-commit-msg"),
+                            ("hook.other.command", "touch other-ran")]:
+            self.invoke("git", "config", "--global", name, value)
+        before = self.snapshot()
+        self.hooks()
+        self.hooks("--check", success=False)
+        self.assertEqual(before, self.snapshot())
+        self.hooks("--install")
+        self.hooks("--check")
+        installed = self.snapshot()
+        self.hooks("--install")
+        self.assertEqual(installed, self.snapshot())
+        commit = ["git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                  "commit", "--allow-empty", "-m", "sample"]
+        self.invoke(*commit)
+        for name in ("invoked", "other-ran"):
+            self.assertTrue((self.home / name).is_file())
+        (self.home / "deny").touch()
+        self.invoke(*commit, "--no-verify", success=False)
+        self.hooks("--remove")
+        self.assertEqual([json.loads(p.read_bytes()) for p in self.files], personal)
+        self.assertEqual(self.invoke("git", "config", "--global", "core.hooksPath").strip(), ".personal")
+        self.assertIn("other", self.invoke("git", "hook", "list", "prepare-commit-msg"))
+        self.invoke(*commit)
+        removed = self.snapshot()
+        self.hooks("--remove")
+        self.assertEqual(removed, self.snapshot())
+
+    def test_conflicts_rejected_before_changes(self):
+        self.invoke("git", "config", "--global", "hook.delivery-judge.command", "personal")
+        before = self.snapshot()
+        self.hooks("--install", success=False)
+        self.assertEqual(before, self.snapshot())
+        self.global_file.unlink()
+        self.hooks("--install")
+        agy = self.files[1]
+        agy.write_bytes(agy.read_bytes().replace(b" -B ", b" -X dev -B "))
+        before = self.snapshot()
+        for action in ("--install", "--remove", "--check"):
+            self.hooks(action, success=False)
+            self.assertEqual(before, self.snapshot())
+
+    def test_failure_rolls_back_and_duplicate_registration_is_rejected(self):
+        self.files[0].write_bytes(b'{"user": true}')
+        before = self.snapshot()
+        lock = self.global_file.with_suffix(".lock")
+        lock.touch()
+        self.hooks("--install", success=False)
+        self.assertEqual(before, self.snapshot())
+        lock.unlink()
+        self.hooks("--install")
+        path = self.files[0]
+        data = json.loads(path.read_bytes())
+        data["hooks"]["Stop"] *= 2
+        path.write_text(json.dumps(data))
+        before = self.snapshot()
+        self.hooks("--install", success=False)
+        self.hooks("--remove", success=False)
+        self.assertEqual(before, self.snapshot())
