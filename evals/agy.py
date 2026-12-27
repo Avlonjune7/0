@@ -2,6 +2,11 @@
 import json
 from pathlib import Path
 import subprocess
+import sys
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts.skill_catalog import SKILLS
 
 
 def parse(stream):
@@ -39,7 +44,7 @@ def parse(stream):
             if name == "read_file" and (not path or not tool.get("output")):
                 raise ValueError("incomplete read")
             command = name + " " + (path if path else json.dumps(args, ensure_ascii=False))
-            commands[step["step_index"]] = dict(command=command, aggregated_output=tool.get("output") or "",
+            commands[step["step_index"]] = dict(command=command, tool=name, aggregated_output=tool.get("output") or "",
                                                  exit_code=0 if name == "read_file" else None)
         elif kind == "result":
             result = event["result"]
@@ -65,10 +70,20 @@ def parse(stream):
     return list(commands.values()), result["response"], usage
 
 
-def execute(root: Path, cli: str, model: str, effort: str, prompt: str):
+def execute(root: Path, cli: str, model: str, effort: str, prompt: str, *, local=False):
     prefix = "/0-learn " if prompt.startswith("/0-learn ") else ""
     prompt = prefix + "只读环境，文件用 read_file 工具查阅，终端不可用，不写入。\n" + prompt[len(prefix):]
     args = [cli, "--no-server", "--sandbox", "--mode", "plan", "--model", model, "--effort", effort,
-            "--output-format", "stream-json", "--print-timeout", "120s", "-p", prompt]
-    result = subprocess.run(args, cwd=root, stdin=subprocess.DEVNULL, capture_output=True, timeout=150, check=True)
+            "--output-format", "stream-json", "--print-timeout", "120s"]
+    if local:
+        # Print mode cannot ask for read access outside the workspace. Scope the exception
+        # to this process and to physical, managed directories only.
+        base = Path.home() / ".agents/skills"
+        paths = [base / name for name in SKILLS]
+        if any(not p.is_dir() or p.resolve(strict=True) != p for p in paths):
+            raise ValueError("missing or redirected local skill")
+        rules = [f"read_file({p})" for p in paths]
+        args.extend(["--settings", json.dumps({"permissions": {"allow": rules}})])
+    result = subprocess.run([*args, "-p", prompt], cwd=root, stdin=subprocess.DEVNULL,
+                            capture_output=True, timeout=150, check=True)
     return parse(result.stdout)

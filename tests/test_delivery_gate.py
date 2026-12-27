@@ -115,7 +115,7 @@ class DeliveryGateTest(unittest.TestCase):
 
     def test_minimal_install_never_imports_a_scanner(self):
         self.env["GIT_CONFIG_GLOBAL"] = str(self.root.parent / "config")
-        scripts = self.root.parent / ".codex/skills/me-tools/scripts"
+        scripts = self.root.parent / ".agents/skills/me-tools/scripts"
         (scripts / "delivery").mkdir(parents=True)
         shutil.copyfile(JUDGE, scripts / "judge.py")
         shutil.copyfile(JUDGE.parent / "delivery/privacy.py", scripts / "delivery/privacy.py")

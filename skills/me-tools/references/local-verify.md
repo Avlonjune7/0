@@ -14,4 +14,4 @@
 | --- | --- |
 | 隔离未提交改动，仅验指定版本 | `dev run --snapshot <版本> -- <命令>`，需 Git 历史改用 `--checkout <版本>` |
 | 一次性构建、浏览器配置、解包或下载验证 | 用 `dev run -- <命令>` 或 `dev verify` 自动回收的 `TEMP` / `DEV_TEMP`，仅需长期保存的发行包放 `D:\code\releases\<项目>\<版本>` |
-| 验 Linux 运行态、安装脚本或 `systemd` | 用本机 WSL2 `Debian`（Debian 13 x86-64，已开 `systemd`），在 `/tmp` 或 `/srv/ai-tests` 隔离目录、端口与数据，只清理本次资源 |
+| 验 Linux 运行态、安装脚本或 `systemd` | 用本机 WSL 2 `Debian`（Debian 13 x86-64，已开 `systemd`），在 `/tmp` 或 `/srv/ai-tests` 隔离目录、端口与数据，只清理本次资源 |

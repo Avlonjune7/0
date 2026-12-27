@@ -4,10 +4,10 @@
 
 ## 独立扫描
 
-在可信 Git 工作树中运行。示例按 Codex 安装位置给出，其他客户端用本技能下的 `scripts/judge.py`。
+在可信 Git 工作树中运行。示例使用共享安装目录，其他布局用本技能下的 `scripts/judge.py`。
 
 ```powershell
-$judge = Join-Path $HOME '.codex/skills/me-tools/scripts/judge.py'
+$judge = Join-Path $HOME '.agents/skills/me-tools/scripts/judge.py'
 python -B $judge scan me-docs
 python -B $judge scan me-ui
 python -B $judge scan 0-optimize --against-head
@@ -22,7 +22,7 @@ python -B $judge scan --archive dist/app.zip
 
 ## 提交保护
 
-Git 钩子只检查实际提交中的私有路径，无法判断归属。动手前核对分支、暂存和工作区差异，记下已有暂存路径的索引条目。提交前复查现场和本次差异。仅当目标文件全部改动都属于本次且验收通过时，才按完整路径提交。新文件先单独添加。下面假设已有暂存 `notes.txt`，本次只改 `src/api.py`。
+Git `prepare-commit-msg` hook 只检查本次提交的私有路径，无法判断归属。动手前核对分支、暂存区（index）和工作树（working tree）的差异，记下原有暂存条目。提交前复查现场和本次差异。仅当目标文件全部改动都属于本次且验收通过时，才按完整路径提交。新文件先单独添加。下面假设已有暂存 `notes.txt`，本次只改 `src/api.py`。
 
 ```powershell
 git status --short --branch

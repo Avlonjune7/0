@@ -10,6 +10,7 @@ import tempfile
 
 PREFIX = "hook.delivery-judge."
 EVENT = "prepare-commit-msg"
+JUDGE = ".agents/skills/me-tools/scripts/judge.py"
 
 
 def command(judge, action):
@@ -105,7 +106,8 @@ def git_plan(home):
     version = re.search(r"(\d+)\.(\d+)", git("--version"))
     if not version or tuple(map(int, version.groups())) < (2, 56):
         raise ValueError("需要 Git 2.56+")
-    cmd = command(home / ".codex/skills/me-tools/scripts/judge.py", "auto-commit")
+    cmd = command(home / JUDGE, "auto-commit")
+    previous = command(home / ".codex/skills/me-tools/scripts/judge.py", "auto-commit")
     expected = {PREFIX + "command": cmd, PREFIX + "event": EVENT}
     args = ["config", "get", "--global", "--null", "--all", "--show-names", "--regexp"]
     rows = git(*args, "--includes", r"^hook\.", optional=True).split("\0")
@@ -116,12 +118,17 @@ def git_plan(home):
             own.append((key, value))
         elif key.endswith(".command") and "me-tools/scripts/judge.py" in value.lower().replace("\\", "/"):
             raise ValueError(f"重复 Git 钩子 {key}")
+    installed = None
     if own:
         direct = git(*args, "--no-includes", r"^hook\.", optional=True).split("\0")
-        if sorted(own) != sorted(expected.items()) or any(k + "\n" + v not in direct for k, v in own):
+        installed = dict(own).get(PREFIX + "command")
+        valid = {**expected, PREFIX + "command": installed}
+        if (installed not in (cmd, previous) or sorted(own) != sorted(valid.items())
+                or any(k + "\n" + v not in direct for k, v in own)):
             raise ValueError(f"Git 配置冲突 {PREFIX}")
-    print(f"{PREFIX}event={EVENT} {'OK' if own else 'missing'}  {cmd}")
-    return expected, bool(own)
+    status = "OK" if installed == cmd else "migration needed" if installed else "missing"
+    print(f"{PREFIX}event={EVENT} {status}  {cmd}")
+    return expected, installed
 
 
 def write(path, old, new):
@@ -155,13 +162,14 @@ def main():
     home = Path.home()
     plans = [client_plan(home / ".codex", "codex"),
              client_plan(home / ".gemini/config", "agy")]
-    expected, registered = git_plan(home)
+    expected, installed = git_plan(home)
+    key = PREFIX + "command"
     if args.check or args.install:
-        judge = home / ".codex/skills/me-tools/scripts/judge.py"
+        judge = home / JUDGE
         if not judge.is_file() or b"check_private_index" not in judge.read_bytes():
             raise ValueError("请先分发含 Git 提交保护的 me-tools")
     if args.check:
-        return int(not registered or any(old != new for _, old, new in plans))
+        return int(installed != expected[key] or any(old != new for _, old, new in plans))
     if not (args.install or args.remove):
         print("仅预览。--install 保留 Git 保护，移除旧流程钩子。")
         return 0
@@ -171,7 +179,12 @@ def main():
             if old != new:
                 write(path, old, new)
                 undo.append((write, (path, new, old)))
-        if registered == args.remove:
+        if args.install and installed and installed != expected[key]:
+            # Switch a known registration in place, without a gap in commit protection.
+            git("config", "set", "--global", "--fixed-value", "--value", installed, key, expected[key])
+        elif bool(installed) == args.remove:
+            if installed:
+                expected[key] = installed
             pairs = list(expected.items())
             for key, value in reversed(pairs) if args.remove else pairs:
                 change(key, value, args.remove)

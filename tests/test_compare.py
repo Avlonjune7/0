@@ -62,6 +62,23 @@ class CompareTests(unittest.TestCase):
         self.check_result(1, "--max-tokens", "100")
         self.check_result(2, "--max-seconds", "nan")
 
+    def test_separate_result_evidence_boundaries_and_batch_conditions(self):
+        meta = dict(discovery="local", omit_skill_descriptions=False, global_sha256="a" * 64)
+        self.record("base", {}, {}, {})
+        self.record("new", {**meta, "status": "FAIL", "outcome": "PASS", "failed": ["project"],
+                            "evidence": {"project": "failed_read"}},
+                    {**meta, "status": "FAIL", "outcome": "UNKNOWN", "failed": ["workspace", "answer_format"],
+                     "boundary": ["workspace"]}, {**meta, "status": "ERROR"})
+        report = self.check_result(1)
+        for part in ("结果正确 1", "不明 1", "边界异常 1", "证据不符 1", "读取失败 1", "执行异常 1", "local"):
+            self.assertIn(part, report)
+        for bad in ({"outcome": "FAIL"}, {"boundary": ["unexpected"]}, {"evidence": ["read"]},
+                    {"global_sha256": "raw text"}, {"discovery": "all"}, {"omit_skill_descriptions": 0}):
+            self.record("new", bad)
+            self.check_result(2)
+        self.record("new", meta, {**meta, "global_sha256": "b" * 64})
+        self.check_result(2)
+
     def test_retries_cannot_hide_a_failure(self):
         bad = {"status": "FAIL", "failed": ["workspace"]}
         self.record("base", {}, bad)

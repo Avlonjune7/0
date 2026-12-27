@@ -56,7 +56,7 @@ class RetirementTests(unittest.TestCase):
         git("commit", "-m", "retire")
         self.after = git("rev-parse", "HEAD")
         self.enterContext(patch.object(deploy_mod, "REPO_ROOT", repo))
-        self.enterContext(patch.object(deploy_mod, "PRIMARY_TARGETS", self.roots))
+        self.enterContext(patch.object(deploy_mod, "resolve_targets", side_effect=lambda roots: (roots or self.roots, [])))
         self.gate = self.enterContext(patch.object(deploy_mod, "verify_revision"))
         self.out = self.enterContext(patch("sys.stdout", new_callable=io.StringIO))
 
@@ -169,73 +169,43 @@ class ScopedDeployTests(unittest.TestCase):
         self.assertEqual(other.read_text(encoding="utf-8"), "local")
         self.assertEqual(deploy_mod.deploy([self.first], check=True, skills=["me-tools", "0-learn"]), 0)
 
-    def configure_shared_clients(self):
-        self.enterContext(patch.object(deploy_mod, "PRIMARY_TARGETS", [self.first, self.second]))
-        self.enterContext(patch.object(deploy_mod, "CC_SKILLS", self.first))
-        self.enterContext(patch.object(deploy_mod, "CODEX_SKILLS", self.second))
+    def test_default_install_uses_one_shared_copy_preserving_neighbors(self) -> None:
+        shared = self.base / "home/.agents/skills"
+        other = self.second / "unmanaged/SKILL.md"
+        self.write(other, "personal")
+        with patch.object(deploy_mod, "SHARED_SKILLS", shared), patch.object(deploy_mod, "CLIENT_SKILLS", [self.second]):
+            self.assertEqual(deploy_mod.deploy(check=True, skills=["me-tools"]), 1)
+            self.assertFalse(shared.exists())
+            self.assertEqual(deploy_mod.deploy(skills=["me-tools"]), 0)
+            self.assertEqual(deploy_mod.deploy(check=True, skills=["me-tools"]), 0)
+        self.assertEqual(deploy_mod.local_tree(shared / "me-tools"), deploy_mod.local_tree(self.src / "me-tools"))
+        self.assertFalse((self.second / "me-tools").exists())
+        self.assertEqual(other.read_text(), "personal")
 
-    def test_default_install_links_only_missing_codex_skill(self) -> None:
-        self.configure_shared_clients()
-        real = self.first / "me-tools"
-        alias = self.second / "me-tools"
-        self.assertEqual(deploy_mod.deploy([self.first], skills=["me-tools"]), 0)
-        self.assertEqual(deploy_mod.deploy(check=True, skills=["me-tools"]), 1)
-        self.assertIn(f"link to {real}", self.out.getvalue())
-        self.assertFalse(alias.exists())
-        self.assertEqual(deploy_mod.deploy(skills=["me-tools"]), 0)
-        self.assertTrue(alias.is_symlink() and alias.samefile(real))
-        self.assertFalse(deploy_mod.baseline_path(alias).exists())
-        self.assertEqual(deploy_mod.deploy(check=True, skills=["me-tools"]), 0)
-
-    def test_existing_copy_or_baseline_is_not_converted_to_link(self) -> None:
-        self.configure_shared_clients()
-        alias = self.second / "me-tools"
-        self.assertEqual(deploy_mod.deploy([self.first, self.second], skills=["me-tools"]), 0)
-        self.assertEqual(deploy_mod.deploy(skills=["me-tools"]), 0)
-        self.assertFalse(deploy_mod.is_reparse_or_link(alias))
-        alias.rename(self.second / "moved")
-        self.assertEqual(deploy_mod.deploy(skills=["me-tools"]), 1)
-        self.assertFalse(alias.exists())
-
-    def test_scoped_default_install_follows_unselected_independent_copy(self) -> None:
-        self.configure_shared_clients()
-        personal = self.second / "me-ui/SKILL.md"
-        self.write(personal, "local edit")
-        self.assertEqual(deploy_mod.deploy(skills=["me-tools"]), 0)
-        installed = self.second / "me-tools"
-        self.assertFalse(deploy_mod.is_reparse_or_link(installed))
-        self.assertTrue((installed / "SKILL.md").is_file())
-        self.assertEqual(personal.read_text(), "local edit")
-
-    def test_mixed_layout_blocks_preview_and_write_before_updating_shared_copy(self) -> None:
-        self.configure_shared_clients()
-        personal = self.second / "me-ui/SKILL.md"
-        self.write(personal, "local edit")
-        alias = self.second / "me-tools"
-        real = self.first / "me-tools"
-        make_link(alias, real)
-        for check in (True, False):
-            self.assertEqual(deploy_mod.deploy(check=check, skills=["me-tools"], pending_ok=True), 1)
-            self.assertIn("mixed physical skill roots", self.out.getvalue())
-            self.assertEqual((real / "SKILL.md").read_text(), "first old")
-            self.assertTrue(alias.samefile(real))
-            self.assertEqual(personal.read_text(), "local edit")
+    def test_client_override_blocks_default_and_preserves_local_copies(self) -> None:
+        with patch.object(deploy_mod, "SHARED_SKILLS", self.first), patch.object(deploy_mod, "CLIENT_SKILLS", [self.second]):
+            override = self.second / "me-ui"
+            self.write(override / "SKILL.md", "local edit")
+            for check in (True, False):
+                self.assertEqual(deploy_mod.deploy(check=check, skills=["me-tools"]), 1)
+                self.assertIn("client-specific", self.out.getvalue())
+                self.assertEqual((self.first / "me-tools/SKILL.md").read_text(), "first old")
+                self.assertEqual((override / "SKILL.md").read_text(), "local edit")
+            override.rename(self.second / "personal")
+            alias = self.second / "me-tools"
+            make_link(alias, self.first / "me-tools")
+            self.assertEqual(deploy_mod.deploy(skills=["me-tools"]), 1)
+            self.assertTrue(alias.samefile(self.first / "me-tools"))
+            self.assertEqual((self.first / "me-tools/SKILL.md").read_text(), "first old")
 
     def test_explicit_copy_cannot_split_existing_shared_layout(self) -> None:
-        self.configure_shared_clients()
         self.write(self.first / "me-ui/SKILL.md", "installed")
         make_link(self.second / "me-ui", self.first / "me-ui")
-        self.assertEqual(deploy_mod.deploy([self.first, self.second], skills=["me-tools"]), 1)
-        self.assertFalse((self.second / "me-tools").exists())
-        self.assertEqual((self.first / "me-tools/SKILL.md").read_text(), "first old")
-        self.assertEqual(deploy_mod.deploy(skills=["me-tools"]), 0)
-        self.assertTrue((self.second / "me-tools").samefile(self.first / "me-tools"))
-
-    def test_conflicting_shared_skill_is_not_linked(self) -> None:
-        self.configure_shared_clients()
-        self.write(self.first / "me-tools/SKILL.md", "local edit")
-        self.assertEqual(deploy_mod.deploy(skills=["me-tools"]), 1)
-        self.assertFalse((self.second / "me-tools").exists())
+        for check in (True, False):
+            self.assertEqual(deploy_mod.deploy([self.first, self.second], check=check, skills=["me-tools"]), 1)
+            self.assertIn("mixed physical skill roots", self.out.getvalue())
+            self.assertFalse((self.second / "me-tools").exists())
+            self.assertEqual((self.first / "me-tools/SKILL.md").read_text(), "first old")
 
     def test_same_skill_junction_is_kept_and_written_once(self) -> None:
         alias = self.second / "me-tools"
@@ -264,6 +234,19 @@ class ScopedDeployTests(unittest.TestCase):
         for call in config.call_args_list:
             self.assertEqual(call.kwargs["revision"], "a" * 40)
             self.assertEqual(call.kwargs["items"], ["agents-md"])
+
+    def test_enable_global_is_scoped_and_check_is_read_only(self):
+        argv = ["deploy", "--enable-global", "--check", "--revision", "a" * 40]
+        with patch.object(sys, "argv", argv), patch.object(deploy_mod, "resolve_revision", return_value="a" * 40), \
+             patch.object(deploy_mod, "verify_revision") as gate, \
+             patch.object(deploy_mod, "deploy_global", return_value=1) as config:
+            self.assertEqual(deploy_mod.main(), 1)
+        gate.assert_not_called()
+        self.snapshot.assert_not_called()
+        config.assert_called_once()
+        self.assertTrue(config.call_args.kwargs["enable_global"])
+        self.assertTrue(config.call_args.kwargs["check"])
+        self.assertEqual(config.call_args.kwargs["items"], ["agents-md"])
 
     def test_only_committed_sources_are_reused_and_readback_detects_drift(self):
         rev = deploy_mod.resolve_revision()
@@ -303,7 +286,8 @@ class ScopedDeployTests(unittest.TestCase):
         argv = ["deploy", "--revision", deploy_mod.resolve_revision(), "--skill", "me-tools",
                 "--global-item", "roles"]
         with patch.object(sys, "argv", argv), patch.object(deploy_mod, "verify_revision"), \
-             patch.object(deploy_mod, "PRIMARY_TARGETS", [self.first]), \
+             patch.object(deploy_mod, "SHARED_SKILLS", self.first), \
+             patch.object(deploy_mod, "CLIENT_SKILLS", []), \
              patch.object(deploy_mod, "deploy_global", return_value=1) as config:
             self.assertEqual(deploy_mod.main(), 1)
         config.assert_called_once()
@@ -346,27 +330,20 @@ class ScopedDeployTests(unittest.TestCase):
             self.assertFalse((self.second / "me-tools").exists())
             self.assertEqual((self.first / "me-tools/SKILL.md").read_bytes(), b"first old")
 
-    def test_default_targets_are_limited_to_three_clients(self) -> None:
-        with patch("os.path.lexists", return_value=True):
-            active, _ = deploy_mod.resolve_targets(None)
-        self.assertCountEqual(active, [
-            Path(r"D:\DATA\cc switch\skills"),
-            Path.home() / ".codex" / "skills",
-            Path.home() / ".gemini" / "config" / "skills",
-        ])
+    def test_default_target_is_shared_regardless_of_other_installed_clients(self) -> None:
+        with patch.object(deploy_mod, "CLIENT_SKILLS", [self.second]):
+            self.assertEqual(deploy_mod.resolve_targets(None), ([Path.home() / ".agents/skills"], []))
 
-    def test_invalid_default_root_blocks_other_writes(self) -> None:
+    def test_invalid_default_root_blocks_writes(self) -> None:
         invalid = self.base / "invalid"
-        missing = self.base / "missing"
-        with patch.object(deploy_mod, "PRIMARY_TARGETS", [self.first, missing, invalid]):
+        with patch.object(deploy_mod, "SHARED_SKILLS", invalid), patch.object(deploy_mod, "CLIENT_SKILLS", []):
             invalid.write_bytes(b"file")
             self.assertEqual(deploy_mod.deploy(skills=["me-tools"]), 1)
             invalid.unlink()
             make_link(invalid, self.second)
             self.second.rename(self.base / "moved")
             self.assertEqual(deploy_mod.deploy(skills=["me-tools"]), 1)
-            self.assertEqual((self.first / "me-tools/SKILL.md").read_bytes(), b"first old")
-            self.assertFalse(missing.exists())
+            self.assertFalse((self.base / "moved/me-tools").exists())
 
     def test_parent_link_requires_selected_physical_root(self) -> None:
         alias = self.base / "alias"

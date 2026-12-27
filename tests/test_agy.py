@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -29,7 +30,8 @@ class AntigravityTest(unittest.TestCase):
         self.assertIn("--no-server", args)
         self.assertEqual(args[args.index("--mode") + 1], "plan")
         self.assertTrue(app.call_args.kwargs["check"])
-        self.assertEqual(commands, [dict(command="read_file demo.md", aggregated_output="5 lines", exit_code=0)])
+        self.assertEqual(commands, [dict(command="read_file demo.md", tool="read_file", aggregated_output="5 lines",
+                                         exit_code=0)])
         self.assertEqual(answer, "ok")
         self.assertEqual(usage, dict(input_tokens=10, cached_input_tokens=None, cache_read_tokens=90, output_tokens=None))
 
@@ -47,6 +49,24 @@ class AntigravityTest(unittest.TestCase):
         result = {**self.result["result"], "denied_actions": [{"action": "command"}]}
         with self.assertRaises(PermissionError):
             agy.parse(self.stream(self.init, dict(event="result", result=result)))
+
+    def test_optional_read_rules_are_per_process_and_limited_to_managed_skills(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(Path, "home", return_value=Path(tmp).resolve()):
+            root = Path.home() / ".agents/skills"
+            for name in (*agy.SKILLS, "personal"):
+                (root / name).mkdir(parents=True)
+            data = self.stream(self.init, self.result)
+            with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, data)) as app:
+                agy.execute(Path(tmp), "agy", "test", "low", "question", local=True)
+                args = app.call_args.args[0]
+                settings = json.loads(args[args.index("--settings") + 1])
+                expected = [f"read_file({root / name})" for name in agy.SKILLS]
+                self.assertEqual(settings, {"permissions": {"allow": expected}})
+                self.assertNotIn("--add-dir", args)
+                self.assertNotIn("--dangerously-skip-permissions", args)
+                (root / agy.SKILLS[0]).rmdir()
+                with self.assertRaises(ValueError):
+                    agy.execute(Path(tmp), "agy", "test", "low", "question", local=True)
 
     def test_native_skill_expansion_needs_the_matching_init_event(self):
         self.assertTrue(cases.prompt("T-21").startswith("$0-learn "))

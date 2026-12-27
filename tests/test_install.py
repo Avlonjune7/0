@@ -22,6 +22,31 @@ def worktree_global(*_args, **_kwargs) -> dict[str, bytes]:
 
 
 class InstallTest(unittest.TestCase):
+    def test_explicit_reactivation_preserves_personal_edits_and_reinstates_tracking(self):
+        with TemporaryDirectory() as tmp, patch("sys.stdout", new_callable=io.StringIO):
+            clients = Path(tmp) / "codex", Path(tmp) / "agy"
+            old = [b"", b"\xef\xbb\xbf\r\n"]
+            paths = [folder / "AGENTS.md" for folder in clients]
+            for path, initial in zip(paths, old, strict=True):
+                path.parent.mkdir()
+                path.write_bytes(initial)
+                install_mod.baseline_path(path).write_bytes(b"a" * 64)
+            files = {"global/AGENTS.md": b"chosen version\n"}
+            def sync(check=False):
+                return install_mod.deploy_global(*clients, items=["agents-md"], enable_global=True,
+                                                 check=check, read_global=lambda *_: files)
+            self.assertEqual(sync(check=True), 1)
+            self.assertEqual([p.read_bytes() for p in paths], old)
+            self.assertEqual(sync(), 0)
+            self.assertEqual(sync(check=True), 0)
+            for path in paths:
+                self.assertEqual(path.read_bytes(), files["global/AGENTS.md"])
+                self.assertEqual(install_mod.read_baseline(install_mod.baseline_path(path)),
+                                 install_mod.digest(path.read_bytes()))
+            paths[1].write_bytes(b"personal change")
+            self.assertEqual(sync(), 1)
+            self.assertEqual(paths[1].read_bytes(), b"personal change")
+
     def test_unverified_one_line_instructions_are_never_overwritten_by_explicit_enable(self):
         with TemporaryDirectory() as tmp, patch("sys.stdout", new_callable=io.StringIO) as out:
             clients = Path(tmp) / "codex", Path(tmp) / "agy"

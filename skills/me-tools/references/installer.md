@@ -10,7 +10,7 @@
 installer=$(curl -qfsS https://get.ktkk.net/demo) && bash -c "$installer"
 ```
 
-缺授权时按提示隐藏输入 GitHub 只读令牌。直接运行 `demo` 时，交互终端打开中文菜单，输入或输出被重定向时查询状态。脚本用子命令并检查退出码，非零表示失败。
+缺授权时按提示隐藏输入 GitHub 只读 PAT。直接运行 `demo` 时，交互终端打开中文菜单，输入或输出被重定向时查询状态。脚本用子命令并检查退出码，非零表示失败。
 
 | 用途 | 命令 |
 | --- | --- |
@@ -33,7 +33,7 @@ installer=$(curl -qfsS https://get.ktkk.net/demo) && bash -c "$installer"
 | 项 | 要求 |
 | --- | --- |
 | 进程 | 单一无状态 Linux amd64 可执行文件，无参启动，支持 systemd 动态用户，读 `LISTEN=127.0.0.1:端口` |
-| 健康 | `GET /api/version` 就绪时返回 200，JSON 的 `version` 与 `commit` 与签名清单一致；未就绪不得返回成功 |
+| 健康 | `GET /api/version` 就绪时返回 200，JSON 的 `version`、`commit` 均匹配签名清单。未就绪不得返回成功 |
 | 私有 Release | `vX.Y.Z` 含 `demo-linux-amd64`、`manifest.json`、`manifest.sig`（绑定仓库、版本、完整提交、平台、SHA-256、`test=false`） |
 | 运行目录 | `/opt/demo/<版本>` 仅放程序与清单，原子切 `current` 留 `previous`，拒绝同名服务/命令/未知目录 |
 

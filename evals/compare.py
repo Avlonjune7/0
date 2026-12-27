@@ -4,10 +4,12 @@ from collections import Counter
 import json
 import math
 from pathlib import Path
+import re
 import sys
 
 
 SETTINGS = ("client", "model", "effort", "jobs")
+CONTEXT = ("discovery", "omit_skill_descriptions", "global_sha256", "windows_sandbox")
 TOKENS = ("input_tokens", "cached_input_tokens", "output_tokens")
 
 
@@ -39,12 +41,29 @@ def read(path):
             if (not number(row.get("seconds")) or not number(row.get("batch_seconds"))
                     or row["batch_seconds"] < row["seconds"]):
                 raise ValueError("耗时无效")
-            if rows and any(row[k] != rows[0][k] for k in (*SETTINGS, "batch_seconds", "plan_count", "batch_id")):
+            if "discovery" in row and row["discovery"] not in ("default", "local"):
+                raise ValueError("技能发现模式无效")
+            if row.get("omit_skill_descriptions") is not None and type(row["omit_skill_descriptions"]) is not bool:
+                raise ValueError("技能简介开关无效")
+            if row.get("global_sha256") is not None and (not isinstance(row["global_sha256"], str)
+                                                        or not re.fullmatch("[0-9a-f]{64}", row["global_sha256"])):
+                raise ValueError("指引摘要无效")
+            if row.get("windows_sandbox") not in (None, "elevated", "mxc"):
+                raise ValueError("沙箱后端无效")
+            if rows and any(row.get(k) != rows[0].get(k) for k in (
+                    *SETTINGS, *CONTEXT, "batch_seconds", "plan_count", "batch_id")):
                 raise ValueError("单文件混入不同批次")
             failed = row.get("failed", [])
             if not isinstance(failed, list) or not all(isinstance(f, str) for f in failed):
                 raise ValueError("失败分类无效")
-            if failed and row["status"] == "PASS":
+            if row.get("outcome") not in (None, "PASS", "FAIL", "UNKNOWN"):
+                raise ValueError("结果无效")
+            boundary = row.get("boundary", [])
+            evidence = row.get("evidence", {})
+            if (not isinstance(boundary, list) or not all(k in failed for k in boundary)
+                    or not isinstance(evidence, dict) or not all(isinstance(v, str) for v in evidence.values())):
+                raise ValueError("边界或证据无效")
+            if (failed or row.get("outcome") in ("FAIL", "UNKNOWN")) and row["status"] == "PASS":
                 raise ValueError("通过记录中存在失败断言")
             for k in (*TOKENS, "cache_read_tokens"):
                 if row.get(k) is not None and (type(row[k]) is not int or not number(row[k])):
@@ -68,8 +87,17 @@ def quality(rows):
     hits = sum(r["status"] == "PASS" for r in rows)
     details = " ".join(f"{case}/{tag}×{n}" for (case, tag), n in sorted(failures.items()))
     mixed = ",".join(k for k, v in states.items() if len(v) > 1)
+    breakdown = ""
+    if any("outcome" in r for r in rows):
+        results = Counter(r.get("outcome") for r in rows if r["status"] != "ERROR")
+        errors = sum(r["status"] == "ERROR" for r in rows)
+        boundary = sum(bool(r.get("boundary")) for r in rows)
+        evidence = sum(any(k in r.get("evidence", {}) for k in r.get("failed", [])) for r in rows)
+        reads = sum("failed_read" in r.get("evidence", {}).values() for r in rows)
+        breakdown = (f"，结果正确 {results['PASS']}、错误 {results['FAIL']}、不明 {results['UNKNOWN'] + results[None]}"
+                     f"，证据不符 {evidence}，读取失败 {reads}，边界异常 {boundary}，执行异常 {errors}")
     return (f"覆盖 {len(first)} 题，首次 {list(first.values()).count('PASS')}/{len(first)}，通过 {hits}/{len(rows)}"
-            + (f"，波动 {mixed}" if mixed else "") + (f"  {details}" if details else ""))
+            + breakdown + (f"，波动 {mixed}" if mixed else "") + (f"  {details}" if details else ""))
 
 
 def metrics(rows):
@@ -121,6 +149,10 @@ def main(argv=None):
         a, b = base[0][k], new[0][k]
         if a != b or b is None:
             report.append(f"{k} {a or '未固定'} → {b or '未固定'}")
+    for k in CONTEXT:
+        a, b = (rows[0].get(k) for rows in (base, new))
+        if a != b:
+            report.append(f"{k} {str(a)[:12]} → {str(b)[:12]}")
     if base[0]["client"].split()[0] != new[0]["client"].split()[0]:
         issues.append("不同客户端的权限和计量口径不同，仅列质量，不比较效率")
     if base[0]["batch_id"] == new[0]["batch_id"]:

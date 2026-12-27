@@ -1,8 +1,10 @@
 # 0 · 个人 Agent 工作台
 
-直接说目标。Agent 先从上下文和项目里查清事实，沿用已有决定，自己处理可逆细节。仍有影响结果的取舍或缺少授权时，再集中确认。
+直接说目标。日常由[全局指引](global/AGENTS.md)提供个人偏好、授权边界和交付要求。Codex 和 Antigravity 共用 `~/.agents/skills`，按需加载六个技能。
 
 ## 日常使用
+
+下表按已加载全局指引的日常环境说明。维护期间临时停用时，涉及开工或提交可直接写明「仅规划，批准后等我说实施」或「验收通过后只提交本次改动」。
 
 | 你说 | 行为 |
 | --- | --- |
@@ -12,7 +14,7 @@
 | 改完先别提交 | 完成修改和验收，保留在工作区 |
 | 查列表为什么慢 / 把列表加速 | 只定位报告证据 / 实施并同条件对比耗时与结果 |
 | 只发 `$0-optimize` | 按[默认 Git 范围](skills/me-tools/references/git-scope.md)逐模块优化业务和配套文档，处理低风险问题并复测，报告覆盖与缺口 |
-| 只发 `$0-review` 或说「请独立评审这个项目」 | 按同一范围独立只读评审，逐模块核对实现、测试和说明。只说「帮我做个代码评审」走普通评审 |
+| `$0-review` | 按同一范围独立只读评审，逐模块核对实现、测试和说明。普通评审不委派。要独评时优先点名技能，单说「请独立评审」不保证客户端会启动评审员 |
 | `$0-optimize` 只诊断导出性能 | 只查导出链路，不改文件。只有明确指定 `main` 或远端基线时才对照相应版本或另开工作树 |
 | 把工具的更新命令改成 `update` | 一起验证新命令并更新 README 的示例，不另写更新手册 |
 | 只借鉴仪表盘的窄屏布局 | 只查相关布局段落，沿用项目的主题和组件 |
@@ -22,11 +24,11 @@
 
 独立工作按需批量执行或分给子代理。独评始终需要独立评审员，主会话核对跨模块影响和实查依据。
 
-[全局约定](global/AGENTS.md)保留个人偏好、授权边界和交付要求。各技能的适用和跳过条件见对应 `SKILL.md` 的 `description`。手动调用时按[结果清单](skills/me-tools/references/results.md)汇报，多个技能联用只看一份。自动选用不额外展开。
+技能的适用和跳过条件见各自 `SKILL.md` 的 `description`。手动调用时按[结果清单](skills/me-tools/references/results.md)汇报，多个技能联用只看一份。自动选用不额外展开。
 
-- **规划与持续执行**：有取舍时在 Codex 用 `@Plan`（默认批量提问，批准不自动开工）；需持续追踪时用 `/goal 按已确认计划实施，完成全部必验并本地交付`（推送/发版须明确写入授权）。无原生能力的客户端按[全局约定](global/AGENTS.md)执行。
+- **规划与持续执行**。有取舍时在 Codex 用 `@Plan`。需持续追踪时用 `/goal 按已确认计划实施，完成全部必验并本地交付`。推送和发版须明确授权。
 - **显式工作流**（Codex `$技能名`，Antigravity `/技能名`）：[`$0-optimize`](skills/0-optimize/SKILL.md)（结构、性能与可靠性优化）、[`$0-review`](skills/0-review/SKILL.md)（独立只读评审）、[`$0-learn`](skills/0-learn/SKILL.md)（会话复盘与沉淀）。
-- **按需专项技能**：[`me-docs`](skills/me-docs/SKILL.md)（建档、交接、规格与文档同步）、[`me-ui`](skills/me-ui/SKILL.md)（界面、UX、`DESIGN.md`、`shadcn/ui` 与 `ui-sdk`）、[`me-tools`](skills/me-tools/SKILL.md)（Windows 本机与 WSL2 验收、Git、构建打包、资源测量与 Debian 私有服务部署）。
+- **按需专项技能**。[`me-docs`](skills/me-docs/SKILL.md)（建档、交接、规格与文档同步）、[`me-ui`](skills/me-ui/SKILL.md)（界面、UX、`DESIGN.md`、`shadcn/ui` 与 `ui-sdk`）、[`me-tools`](skills/me-tools/SKILL.md)（Windows 本机与 WSL 2 验收、Git、构建打包、资源测量与 Debian 私有服务部署）。
 
 ## 验收与提交保护
 
@@ -69,15 +71,34 @@ if ($LASTEXITCODE -eq 0) { python -B scripts/deploy.py --revision "$revision" --
 
 - [总验收](scripts/verify.py) 包含 Ruff 无缓存静态检查、全模块单测和[技能审计](scripts/audit_skills.py)。[组件规则测试](skills/me-ui/references/components.md#tsx-检查示例)和设计规范测试需要 PATH 中可用的 `ast-grep` 和 `designmd`。本机 `dev` 由 `D:\code\envs` 独立维护。
 - [分发脚本](scripts/deploy.py) 的 `--check` 仅预览（0 一致，1 待同步、冲突或错误）。核对差异无冲突且获准后，沿用同一完整哈希和范围去掉 `--check`。脚本先在临时检出目录运行该提交的总验收，通过后复查目标、写入并自动回读。只在本次命令内复用提交快照。遇到失败先看实际差异，已写入的内容不会自动回滚。
-- 分发只管[清单](scripts/skill_catalog.py)内技能与已启用的[全局约定](global/AGENTS.md) / Codex 角色（[Explorer](agents/explorer.toml)、[Worker](agents/worker.toml)、[Reviewer](agents/reviewer.toml)），不删个人技能，不接管客户端设置。完整参数见 `python -B scripts/deploy.py --help`。
+- 仓库 `skills/` 是六个技能的源。默认只安装到 `$HOME\.agents\skills`，两端直接发现，无需 CC Switch 或客户端目录链接。其他技能独立管理。目录缺失时自动创建，已有同名文件冲突时先核对归属。
+- 分发范围还包括 Codex 角色（[Explorer](agents/explorer.toml)、[Worker](agents/worker.toml)、[Reviewer](agents/reviewer.toml)）和已启用的[全局指引](global/AGENTS.md)。默认跳过缺失或留空的全局文件，维护结束后由用户重新启用。完整参数见 `python -B scripts/deploy.py --help`。
 - 需要核对多端技能结构、策略与链接时，运行 `python -B scripts/audit_skills.py --skills-root A --skills-root B`，用实际技能目录替换 A、B，可继续追加。各端分别核对映射，共用的物理目录只审一次。目录一致性与技能审计均不能证明客户端已加载新版本。
-- 同一端的受管技能须位于同一物理根目录。Codex 沿用已有独立副本或共享布局，混用会阻止分发。局部分发也检查双向引用，需联合更新时用多个 `--skill` 重新预览。
+- 默认分发发现 `~/.codex/skills` 或 `~/.gemini/config/skills` 仍有[清单](scripts/skill_catalog.py)内同名项会停止。迁移先核实本地差异，备份并停用原分发来源。用 `--target "$HOME\.agents\skills"` 预览和安装到已建的共享目录，切换并核实 Git 保护后再移走旧副本或链接。保留其他技能。局部分发也检查双向引用，需联合更新时用多个 `--skill` 重新预览。
 - 官方 `shadcn`、`ui-sdk` 技能独立管理（`npx skills@latest update -g ui-sdk shadcn`）；CLI 独立安装（PowerShell 用 `designmd` 调用 [Google DESIGN.md](https://github.com/google-labs-code/design.md)）：
 
 ```powershell
 npm install -g shadcn@latest '@google/design.md@latest'
 shadcn --version
 designmd --version
+```
+
+</details>
+
+<details>
+<summary>重新启用两端全局 AGENTS.md</summary>
+
+确认恢复日常指引时，在仓库根目录预览。只选 Codex 和 Antigravity 的全局文件，不动技能和角色。
+
+```powershell
+$revision = git rev-parse --verify HEAD
+if ($LASTEXITCODE -eq 0) { python -B scripts/deploy.py --revision "$revision" --enable-global --check --verbose }
+```
+
+预览仅列出预期的待恢复文件且无冲突后，沿用同一完整提交号写入。脚本保留未受管的非空个人改动。重新开启会话核实加载来源。
+
+```powershell
+python -B scripts/deploy.py --revision "$revision" --enable-global
 ```
 
 </details>

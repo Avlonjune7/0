@@ -1,10 +1,10 @@
 """Sync committed 0-* / me-* skills and global agent config into local client directories.
 
 By default, syncs:
-1. Managed skill folders (existing skill roots and shared junctions), preserving unmanaged skills.
+1. Managed skills in ~/.agents/skills, preserving all other skills.
 2. Codex subagent roles (agents/*.toml).
 3. Enabled global AGENTS.md files (preserving missing or blank files).
-   Use --global-item agents-md to explicitly enable global/AGENTS.md on clients without blank opt-out.
+   Use --enable-global to restore only the two global files, including blank files.
 """
 import argparse
 from functools import cache
@@ -30,9 +30,8 @@ SKILLS = CATALOG["SKILLS"]
 HOME = Path.home()
 CODEX = HOME / ".codex"
 AGY = HOME / ".gemini" / "config"
-CC_SKILLS = Path(r"D:\DATA\cc switch\skills")
-CODEX_SKILLS = CODEX / "skills"
-PRIMARY_TARGETS = [CC_SKILLS, CODEX_SKILLS, AGY / "skills"]
+SHARED_SKILLS = HOME / ".agents" / "skills"
+CLIENT_SKILLS = (CODEX / "skills", AGY / "skills")
 GLOBAL_PATHS = ("global", "agents")
 GLOBAL_GROUPS = ("agents-md", "roles")
 SUMMARY_LIMIT = 20
@@ -192,6 +191,7 @@ def deploy_global(
     check: bool = False,
     revision: str = "HEAD",
     items: list[str] | None = None,
+    enable_global: bool = False,
     base: str | None = None,
     repo: Path | None = None,
     pending_ok: bool = False,
@@ -213,17 +213,22 @@ def deploy_global(
         src_bytes = files[rel]
         src_stamp = digest(src_bytes)
         marker = baseline_path(dst)
+        activate = False
         try:
             if os.path.lexists(dst) and (is_reparse_or_link(dst) or not dst.is_file()):
                 raise DeployError(f"expected an ordinary file: {dst}")
             local = dst.read_bytes() if dst.is_file() else None
             if rel == "global/AGENTS.md":
-                if local is None and items is None:
+                blank = not (local or b"").removeprefix(b"\xef\xbb\xbf").strip()
+                activate = enable_global and blank
+                if local is None and items is None and not activate:
                     print(f"SKIP: not enabled: {dst}")
                     continue
-                if local is not None and not local.removeprefix(b"\xef\xbb\xbf").strip():
+                if local is not None and blank and not activate:
                     print(f"SKIP: blank opt-out: {dst}")
                     continue
+                if enable_global and not src_bytes.removeprefix(b"\xef\xbb\xbf").strip():
+                    raise DeployError("cannot enable empty global instructions")
             local_stamps = global_file_stamps(rel, local)
             baseline = read_baseline(marker)
         except (OSError, RuntimeError) as exc:
@@ -235,7 +240,7 @@ def deploy_global(
             allowed = digest(previous[rel])
 
         if src_stamp not in local_stamps:
-            if (local is not None or baseline) and allowed not in local_stamps:
+            if not activate and (local is not None or baseline) and allowed not in local_stamps:
                 conflict = True
                 print(f"CONFLICT: local or unverified content preserved: {dst}")
                 continue
@@ -363,7 +368,11 @@ def safe_replace_dir(src, dst: Path, expected) -> None:
 def resolve_targets(explicit: list[Path] | None) -> tuple[list[Path], list[Path]]:
     if explicit is not None:
         return [p for p in explicit if p.is_dir()], [p for p in explicit if not p.is_dir()]
-    return [p for p in PRIMARY_TARGETS if os.path.lexists(p)], []
+    # A client-specific copy can shadow or duplicate a shared skill. Never overwrite it.
+    conflicts = [root / name for root in CLIENT_SKILLS for name in SKILLS if os.path.lexists(root / name)]
+    if conflicts:
+        raise DeployError("client-specific skills still present: " + ", ".join(map(str, conflicts)))
+    return [SHARED_SKILLS], []
 
 
 def validate_sources(trees) -> None:
@@ -489,11 +498,8 @@ def plan_destinations(
     return ordinary, aliases
 
 
-def plan_skill_layout(
-    active: list[Path], names: tuple[str, ...], destinations: dict[Path, str], *, default_targets: bool
-) -> dict[Path, Path]:
-    """Keep one physical skill root per client, including unselected installations."""
-    new_links = {}
+def validate_skill_layout(active: list[Path], names: tuple[str, ...]) -> None:
+    """Relative cross-skill links require one physical parent, even on scoped installs."""
     for root in sorted({client.resolve() for client in active}):
         parents = set()
         for name in SKILLS:
@@ -503,23 +509,10 @@ def plan_skill_layout(
                 if actual.name != name or not actual.is_dir():
                     raise DeployError(f"inconsistent skill mapping: {dst} -> {actual}")
                 parents.add(actual.parent)
-            elif os.path.lexists(baseline_path(dst)):
-                parents.add(root)
-        for name in names:
-            dst = root / name
-            if dst not in destinations or os.path.lexists(dst):
-                continue
-            shared = CC_SKILLS / name
-            if (default_targets and root == CODEX_SKILLS and shared in destinations
-                    and root != CC_SKILLS and parents <= {CC_SKILLS}):
-                new_links[dst] = shared
-                del destinations[dst]
-                parents.add(CC_SKILLS)
-            else:
+            elif name in names or os.path.lexists(baseline_path(dst)):
                 parents.add(root)
         if len(parents) > 1:
             raise DeployError(f"mixed physical skill roots for {root}: {sorted(map(str, parents))}")
-    return new_links
 
 
 def retire_skills(targets, names, *, check, revision, base, pending_ok=False, read_skills=None) -> int:
@@ -600,7 +593,7 @@ def deploy(
         if not active:
             raise DeployError("no active target skill directories found")
         destinations, aliases = plan_destinations(active, names)
-        new_links = plan_skill_layout(active, names, destinations, default_targets=targets is None)
+        validate_skill_layout(active, names)
         validate_cross_skill_deps(sources, active)
         changes = {}
         conflicts = []
@@ -632,9 +625,6 @@ def deploy(
                 report(f"{alias}: shares {actual}")
         for p in conflicts:
             print(f"CONFLICT: local or unverified content preserved: {p}")
-        for link, shared in new_links.items():
-            if shared not in conflicts:
-                report(f"+ {link}: link to {shared}")
         for dst, (diff, local, marker, baseline) in changes.items():
             if diff:
                 counts = [sum(line.startswith(m) for line in diff) for m in ("+", "~", "-")]
@@ -647,11 +637,6 @@ def deploy(
             stamp = fingerprint(src)
             if stamp != baseline:
                 save_baseline(marker, stamp)
-        if not check and not conflicts:
-            for link, shared in new_links.items():
-                if os.path.lexists(baseline_path(link)) or drift(sources[link.name], local_tree(shared)):
-                    raise DeployError(f"shared skill changed during sync: {link} -> {shared}")
-                link.symlink_to(shared, target_is_directory=True)
     except (OSError, UnicodeError, RuntimeError, tarfile.TarError) as exc:
         print(f"ERROR: {exc}")
         return 1
@@ -659,7 +644,7 @@ def deploy(
         print(f"{reports - SUMMARY_LIMIT} more entries. Use --verbose for all details.")
     if conflicts:
         return 1
-    pending = bool(new_links) or any(row[0] for row in changes.values())
+    pending = any(row[0] for row in changes.values())
     if not pending:
         scope = " (" + ", ".join(names) + ")" if skills else ""
         print(f"all {len(active)} active target(s) match the repository{scope}: " + ", ".join(str(p) for p in active))
@@ -694,7 +679,12 @@ def main() -> int:
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--skills-only", action="store_true", help=f"sync only the {len(SKILLS)} managed skill folders")
     mode.add_argument("--global-only", action="store_true", help="sync only Codex roles and enabled AGENTS.md")
+    mode.add_argument("--enable-global", action="store_true", help="enable both clients' AGENTS.md, including blank files")
     args = ap.parse_args()
+    if args.enable_global:
+        if args.global_item or args.skill or args.target or args.retire_skill:
+            ap.error("--enable-global only selects the two global AGENTS.md files")
+        args.global_item = ["agents-md"]
     if args.global_only and (args.target or args.skill or args.retire_skill):
         ap.error("skill options cannot be combined with --global-only")
     if args.retire_skill and args.skill:
@@ -728,7 +718,7 @@ def main() -> int:
         if run_skills:
             rc |= deploy(args.target, skills=args.skill, verbose=args.verbose or pending_ok, read_skills=read_skills, **options)
         if run_global and (not rc or check):
-            rc |= deploy_global(items=args.global_item, read_global=read_global, **options)
+            rc |= deploy_global(items=args.global_item, enable_global=args.enable_global, read_global=read_global, **options)
         if args.retire_skill and (not rc or check):
             rc |= retire_skills(args.target, args.retire_skill, read_skills=read_skills, **options)
         return rc

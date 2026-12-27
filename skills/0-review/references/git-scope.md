@@ -6,15 +6,15 @@
 
 | 目标 | 核对方法 |
 | --- | --- |
-| 已暂存内容相对 HEAD | `git --literal-pathspecs diff --cached --no-renames -- <路径>` |
-| 工作区相对索引 | `git --literal-pathspecs diff --no-renames -- <路径>` |
+| 已暂存（HEAD → index） | `git --literal-pathspecs diff --cached --no-renames -- <路径>` |
+| 未暂存（index → working tree） | `git --literal-pathspecs diff --no-renames -- <路径>` |
 | 对照固定内容 | 提交用 `git show <提交>:<路径>`，索引用 `git show :<路径>` |
 
 同一文件有两层变更时分别标明归属。不为评审暂存文件。
 
 ## Windows MXC 强制只读
 
-需要文件系统强制只读时，从只读主会话启动。以下示例只审暂存改动。
+需要文件系统强制只读时，从只读 session 启动。以下示例只审暂存改动。
 
 ```powershell
 codex -a never -c windows.sandbox=mxc exec -s read-only --disable apps --disable plugins -c mcp_servers.node_repl.enabled=false "用无历史 reviewer 独立评审已暂存内容相对 HEAD 的改动，先列路径，排除私有资料后逐文件核查。"

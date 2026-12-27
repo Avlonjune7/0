@@ -15,7 +15,7 @@
 | 原生命令有依赖 | 失败即停。PowerShell 7 用 `&&` 或判断 `$LASTEXITCODE`，分号只分隔命令 |
 | 只展示测试或构建日志的前几行 | 管道末端用 `Select-Object -First 10 -Wait`，随即保存 `$LASTEXITCODE`。缺少 `-Wait` 可能提前终止上游，丢失失败码和清理步骤 |
 | 执行策略禁止 `.ps1` | 调对应的 `.cmd`，如 `pnpm.cmd` |
-| Codex CLI 派活 | 用 `codex.cmd exec -C "<项目根>"`。指定仓外目录会影响桌面端归档 |
+| Codex CLI 非交互执行 | 用 `codex.cmd exec -C "<项目根>"`。指定仓外目录会影响桌面端归档 |
 | 需要可见交互终端 | `wt.exe -d "<目录>" pwsh -NoExit -Command "..."` |
 | 解压深层包可能超过 `MAX_PATH` | 选择短根目录，用 `tar.exe -xf` |
 | 多个 GitHub 账号下私有仓库推送报 `Repository not found` | 先查 `gh auth status` 和远端。确认 GCM 串号且推送已获授权后，单次用 `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push ...` |
@@ -23,7 +23,7 @@
 ## 打包与资源测量
 
 - 跨平台 `.zip` 用 `/` 相对路径，排除私有资料。验包时确认入口位置。Linux `.tar.gz` 显式设可执行文件 `0755`、普通文件 `0644`、`uid=gid=0`。
-- 用 `python -B <技能目录>/scripts/measure.py -- <可执行文件> [参数...]` 测已授权命令。透传标准输出和退出码，标准错误末行 JSON 仅计直接子进程（`direct_child`）。`measurement_ok` 为真才引用 CPU 秒数和峰值工作集，失败查 `measurement_error` 或 `launch_error`。
+- 用 `python -B <技能目录>/scripts/measure.py -- <可执行文件> [参数...]` 测已授权命令。透传 stdout 和退出码，stderr 末行 JSON 仅计直接子进程（`direct_child`）。`measurement_ok` 为真才引用 CPU 秒数和峰值工作集，失败查 `measurement_error` 或 `launch_error`。
 
 ## Git 中文路径、长路径与在线自更新
 

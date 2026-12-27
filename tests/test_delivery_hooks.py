@@ -22,7 +22,7 @@ class DeliveryHooksTest(unittest.TestCase):
         self.env.update(HOME=tmp.name, USERPROFILE=tmp.name, GIT_CONFIG_NOSYSTEM="1",
                         GIT_CONFIG_GLOBAL=str(self.global_file), PYTHONUTF8="1")
         self.clients = [self.home / ".codex", self.home / ".gemini/config"]
-        for client in self.clients:
+        for client in [*self.clients, self.home / ".agents"]:
             scripts = client / "skills/me-tools/scripts"
             scripts.mkdir(parents=True)
             (scripts / "judge.py").write_text(
@@ -103,6 +103,33 @@ class DeliveryHooksTest(unittest.TestCase):
         for action in ("--install", "--remove", "--check"):
             self.hooks(action, success=False)
             self.assertEqual(before, self.snapshot())
+
+    def test_migrate_only_the_known_previous_command(self):
+        module = runpy.run_path(str(SCRIPT))
+        prefix = module["PREFIX"]
+        def registered(suffix):
+            return self.invoke("git", "config", "--global", "--get-all", prefix + suffix).strip()
+        previous = module["command"](self.clients[0] / "skills/me-tools/scripts/judge.py", "auto-commit")
+        current = module["command"](self.home / module["JUDGE"], "auto-commit")
+        self.invoke("git", "config", "--global", prefix + "command", previous)
+        self.invoke("git", "config", "--global", prefix + "event", module["EVENT"])
+        self.hooks("--check", success=False)
+        self.assertEqual(registered("command"), previous)
+        judge = self.home / module["JUDGE"]
+        saved = judge.read_bytes()
+        judge.unlink()
+        self.hooks("--install", success=False)
+        self.assertEqual(registered("command"), previous)
+        judge.write_bytes(saved)
+        self.hooks("--install")
+        self.assertEqual(registered("command"), current)
+        self.assertEqual(registered("event"), module["EVENT"])
+        self.hooks("--check")
+        self.hooks("--install")
+        self.assertEqual(registered("command"), current)
+        self.invoke("git", "config", "--global", prefix + "command", previous)
+        self.hooks("--remove")
+        self.invoke("git", "config", "--global", "--get", prefix + "command", success=False)
 
     def test_failure_rolls_back_and_duplicate_registration_is_rejected(self):
         self.files[0].write_text(json.dumps(self.legacy(0)))

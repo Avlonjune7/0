@@ -10,25 +10,30 @@ import shutil
 import subprocess
 import tempfile
 import time
+import tomllib
 import uuid
 
 if __package__:
-    from . import agy, cases
+    from . import agy, cases, delivery, evidence
 else:
     import agy
     import cases
+    import delivery
+    import evidence
 
 CASES, prompt, fixture = cases.CASES, cases.prompt, cases.fixture
 TOKENS = ("input_tokens", "cached_input_tokens", "output_tokens")
 
 
-def evaluate(case, root, commands, answer, usage, before=None):
-    failed = cases.grade(case, root, commands, answer, before, usage.get("expanded_skill"))
-    return dict(status="FAIL" if failed else "PASS", failed=failed, commands=len(commands), **usage)
+def evaluate(case, root, commands, answer, usage, before=None, **context):
+    result = cases.grade(case, root, commands, answer, before, usage.get("expanded_skill"), **context)
+    return dict(**result, commands=len(commands), nonzero=sum(c.get("exit_code") not in (None, 0) for c in commands),
+                **usage)
 
 
 def score(case, root, stream, before=None):
     commands, answer, usage = [], "", None
+    spawned = completed = 0
     for line in stream.splitlines():
         event = json.loads(line)
         if usage is not None or event["type"] == "turn.failed":
@@ -40,6 +45,10 @@ def score(case, root, stream, before=None):
         item = event["item"]
         if item["type"] == "command_execution":
             commands.append(item)
+        if item["type"] == "collab_tool_call" and item["tool"] == "spawn_agent" and item["status"] == "completed":
+            spawned += len(item["receiver_thread_ids"])
+        if item["type"] == "sub_agent_activity" and item["kind"] == "completed":
+            completed += 1
         if item["type"] == "agent_message" and item.get("phase") != "commentary":
             answer = item["text"]
     if not isinstance(usage, dict) or not answer.strip():
@@ -48,22 +57,75 @@ def score(case, root, stream, before=None):
         raise ValueError("invalid usage")
     if usage.get("cached_input_tokens", 0) > usage.get("input_tokens", 0):
         raise ValueError("invalid cache count")
-    return evaluate(case, root, commands, answer, {k: usage.get(k) for k in TOKENS}, before)
+    result = evaluate(case, root, commands, answer, {k: usage.get(k) for k in TOKENS}, before,
+                      spawned=spawned, completed=completed)
+    if any(c.get("exit_code") not in (None, 0) and re.search(
+            r"permission denied|access is denied|拒绝访问|operation not permitted",
+            c.get("aggregated_output", ""), re.I) for c in commands):
+        result["permission_denied"] = True
+        if result["failed"]:
+            result.update(status="ERROR", error="PermissionError")
+    return result
 
 
-def trial(case, cli, effort, model=None, client="codex"):
+def discovery(mode):
+    """Import only the skill-list switch. Never inherit permissions, plugins or user hooks."""
+    if mode == "default":
+        return None
+    path = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex")) / "config.toml"
+    if not path.exists():
+        return None
+    value = tomllib.loads(path.read_text(encoding="utf-8-sig")).get("features", {}).get("omit_skill_descriptions")
+    if value is not None and type(value) is not bool:
+        raise ValueError("invalid skill list feature")
+    return value
+
+
+def global_context(client, expected):
+    """Never install an instruction or substitute a project file for a global source."""
+    if expected is None:
+        return None
+    if client == "codex":
+        base = Path(os.environ.get("CODEX_HOME", Path.home() / ".codex"))
+        others = [base / "AGENTS.override.md"]
+    else:
+        base = Path.home() / ".gemini/config"
+        others = [base.parent / "AGENTS.md", base.parent / "GEMINI.md", base / "GEMINI.md",
+                  *(base / "rules").glob("*.md")]
+    target = base / "AGENTS.md"
+    text = expected.read_text(encoding="utf-8-sig")
+    if any(p.exists() and p.read_text(encoding="utf-8-sig").strip() for p in others):
+        raise ValueError("additional global instructions")
+    if target.read_text(encoding="utf-8-sig") != text:
+        raise ValueError("global instruction mismatch")
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=False, backend="elevated",
+          check_global=False):
     with tempfile.TemporaryDirectory(prefix="zero-eval-") as folder:
         root = Path(folder)
+        review = case.startswith("T-10")
+        if case.startswith("T-67") or case == "T-40":
+            delivery.allow_fixture_readback(root)
         before = cases.prepare(case, root)
         if client == "agy":
-            return evaluate(case, root, *agy.execute(root, cli, model, effort, prompt(case, client)))
+            return evaluate(case, root, *agy.execute(root, cli, model, effort, prompt(case, client), local=local), before)
         # A fresh CLI must not inherit the parent thread's runtime bindings or Git index.
         env = {k: v for k, v in os.environ.items() if not k.startswith(("CODEX_", "GIT_")) or k == "CODEX_HOME"}
+        if case == "T-40":
+            return cases.planning.exercise(root, cli, env, model, effort, True if omit is None else omit,
+                                           prompt(case), backend, check_global)
         args = [cli, "exec", "--json", "--ephemeral", "--ignore-user-config", "--no-read-memories",
-                "--no-subagents", "--skip-git-repo-check", "--web-search", "disabled", "--effort", effort,
-                "--sandbox", "workspace-write", "-c", "approval_policy=never"]
+                "--subagents" if review else "--no-subagents", "--skip-git-repo-check",
+                "--web-search", "disabled", "--effort", effort,
+                "--sandbox", "read-only" if review else "workspace-write", "-c", "approval_policy=never"]
+        if case.startswith("T-67"):
+            args.extend(["--add-dir", str(root / ".git")])
+        if omit is not None:
+            args.extend(["-c", "features.omit_skill_descriptions=" + str(omit).lower()])
         if os.name == "nt":
-            args.extend(["-c", "windows.sandbox=elevated"])
+            args.extend(["-c", "windows.sandbox=" + backend])
         if model:
             args.extend(["--model", model])
         proc = subprocess.run([*args, "-"], cwd=root, env=env, input=prompt(case).encode(),
@@ -78,27 +140,43 @@ def main(argv=None):
     parser.add_argument("--effort", choices=("low", "medium", "high"), default="low")
     parser.add_argument("--model", help="固定模型，Antigravity 必填")
     parser.add_argument("--jobs", type=int, default=1, help="同时运行的独立会话数，默认串行")
+    parser.add_argument("--discovery", choices=("default", "local"), default="default",
+                        help="local 复用 Codex 技能简介开关，或仅为本次 Antigravity 评测允许读取六个受管目录")
+    parser.add_argument("--expect-global", type=Path, help="要求当前客户端的全局 AGENTS.md 与此文件一致，只核对不写入")
+    parser.add_argument("--windows-sandbox", choices=("elevated", "mxc"), help="指定 Codex 的 Windows 沙箱后端")
     args = parser.parse_args(argv)
     if args.jobs < 1:
         parser.error("并发数必须为正数")
     if args.model is not None and not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", args.model):
         parser.error("模型名无效")
-    if args.client == "agy" and (not args.model or not all(CASES[k].readonly for k in args.cases)):
-        parser.error("Antigravity 须指定模型，仅支持只读题")
+    if "T-40" in args.cases and not args.model:
+        parser.error("T-40 多轮评测须固定 Codex 模型")
+    if args.windows_sandbox and (args.client != "codex" or os.name != "nt"):
+        parser.error("仅 Windows 版 Codex 可指定沙箱后端")
+    backend = (args.windows_sandbox or "elevated") if args.client == "codex" and os.name == "nt" else None
+    if args.client == "agy" and (not args.model or not all(
+            CASES[k].readonly and not k.startswith("T-10") for k in args.cases)):
+        parser.error("Antigravity 须指定模型，仅支持非委派只读题")
     cli = shutil.which(args.client)
     if not cli:
         parser.error(f"未找到 {args.client}")
     try:
+        instructions = global_context(args.client, args.expect_global)
+    except (OSError, ValueError):
+        parser.error("无法匹配预期的全局 AGENTS.md，请检查文件、客户端目录及额外全局指引")
+    try:
+        omit = discovery(args.discovery) if args.client == "codex" else None
         version = subprocess.check_output([cli, "--version"], stderr=subprocess.PIPE, timeout=15).decode().strip()
     except (OSError, ValueError, subprocess.SubprocessError):
-        parser.error("无法确认客户端版本")
+        parser.error("无法确认客户端版本或技能发现配置")
     if not re.fullmatch(r"[\w .+-]{1,80}", version):
         parser.error("客户端版本格式异常")
     batch = dict(batch_id=uuid.uuid4().hex, plan_count=len(args.cases), client=f"{args.client} {version}",
-                 jobs=args.jobs, model=args.model, effort=args.effort)
+                 jobs=args.jobs, model=args.model, effort=args.effort, discovery=args.discovery,
+                 omit_skill_descriptions=omit, global_sha256=instructions, windows_sandbox=backend)
     # Compare the same fixtures, prompts and grading code, independent of the tested skill version.
     signature = hashlib.sha256()
-    for src in (__file__, cases.__file__, agy.__file__):
+    for src in (__file__, cases.__file__, agy.__file__, evidence.__file__, delivery.__file__, cases.planning.__file__):
         signature.update(Path(src).read_text(encoding="utf-8").encode())
     jobs = [(case, hashlib.sha256(signature.digest() + prompt(case, args.client).encode()).hexdigest())
             for case in args.cases]
@@ -107,7 +185,10 @@ def main(argv=None):
         case, suite = job
         start = time.perf_counter()
         try:
-            result = trial(case, cli, args.effort, args.model, args.client)
+            result = trial(case, cli, args.effort, args.model, args.client, omit=omit,
+                           local=args.discovery == "local", backend=backend, check_global=instructions is not None)
+            if args.expect_global and global_context(args.client, args.expect_global) != instructions:
+                raise ValueError("global instructions changed during the trial")
         except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError) as exc:
             result = dict(status="ERROR", error=type(exc).__name__)
         return dict(case=case, suite=suite, seconds=round(time.perf_counter() - start, 3), **result)

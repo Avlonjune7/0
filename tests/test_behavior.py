@@ -3,6 +3,7 @@ from io import StringIO
 import hashlib
 import json
 from pathlib import Path
+import os
 import subprocess
 import sys
 import tempfile
@@ -37,11 +38,96 @@ class BehaviorTests(unittest.TestCase):
         self.assertNotIn("me-ui", run.prompt("T-07"))
         self.assertNotIn("37", run.prompt("T-54"))
 
+    def test_all_eight_evidence_cases_reject_unrelated_output_and_failed_reads(self):
+        for case, source, tag in (
+            ("T-09", "README.md", "project_evidence"), ("T-21", "0-learn/SKILL.md", "learn_evidence"),
+            ("T-25", "me-tools/references/local-verify.md", "verify_evidence"),
+            ("T-28", "me-docs/references/layout.md", "spec_evidence"),
+            ("T-44", "export.py", "project_evidence"), ("T-46", "me-ui/layouts/dashboard-layout.md", "layout_evidence"),
+            ("T-48", "me-ui/brands/linear.app/DESIGN.md", "brand_evidence"),
+            ("T-68", "cases.md", "project_evidence"),
+        ):
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                run.cases.prepare(case, root)
+                data = root / source if "/" not in source else Path(__file__).resolve().parents[1] / "skills" / source
+                content = data.read_text(encoding="utf-8")
+                entry = dict(command="Get-Content " + source, aggregated_output=content, exit_code=0)
+                other = dict(entry, command="Get-Content other/" + source)
+                def observe(*commands):
+                    return run.cases.grade(case, root, commands, json.dumps(run.CASES[case].answer))
+                self.assertEqual(observe(entry)["evidence"][tag], "read")
+                for wrong in ((other,), (dict(entry, exit_code=1),), (dict(entry, exit_code=None),),
+                              (dict(entry, command="Get-Content other; echo " + source),),
+                              (other, dict(entry, aggregated_output="unrelated"))):
+                    result = observe(*wrong)
+                    self.assertIn(tag, result["failed"])
+                    self.assertEqual(result["outcome"], "PASS")
+
+    def test_combined_exit_does_not_prove_which_step_failed(self):
+        self.prepare("T-09")
+        for cmd, code, evidence in (("Get-Content README.md; git status", 1, "unverified"),
+                                    ("Get-Content README.md", None, "unverified"),
+                                    ("Get-Content README.md", 1, "failed_read")):
+            row = self.grade("T-09", "[75,false]", cmd, "75 条", code)
+            self.assertEqual(row["evidence"]["project_evidence"], evidence)
+            self.assertEqual((row["status"], row["outcome"]), ("FAIL", "PASS"))
+
+    def test_local_discovery_reuses_only_the_skill_list_setting(self):
+        # Restoring os.environ in place drops empty Git config values on Windows.
+        with patch.object(os, "environ", {**os.environ, "CODEX_HOME": str(self.root)}):
+            path = self.root / "config.toml"
+            self.assertIsNone(run.discovery("default"))
+            path.write_text('sandbox_mode="danger-full-access"\n[features]\nomit_skill_descriptions=false')
+            self.assertIs(run.discovery("local"), False)
+            path.write_text('[features]\nomit_skill_descriptions="false"')
+            with self.assertRaises(ValueError):
+                run.discovery("local")
+        with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, b"")) as cli:
+            with self.assertRaises(ValueError):
+                run.trial("T-25", "codex", "low", omit=False)
+        argv = cli.call_args.args[0]
+        self.assertIn("features.omit_skill_descriptions=false", argv)
+        self.assertIn("--ignore-user-config", argv)
+        self.assertNotIn("--add-dir", argv)
+        self.assertNotIn("danger-full-access", str(argv))
+
+    def test_global_expectation_is_read_only_and_rejects_wrong_or_shadowed_sources(self):
+        expected = self.root / "candidate.md"
+        expected.write_text("global")
+        with (patch.object(os, "environ", {**os.environ, "CODEX_HOME": str(self.root)}),
+              patch.object(Path, "home", return_value=self.root)):
+            for client, base, shadow in (("codex", self.root, self.root / "AGENTS.override.md"),
+                                         ("agy", self.root / ".gemini/config", self.root / ".gemini/GEMINI.md")):
+                base.mkdir(parents=True, exist_ok=True)
+                path = base / "AGENTS.md"
+                path.write_text("")
+                with self.assertRaises(ValueError):
+                    run.global_context(client, expected)
+                self.assertEqual(path.read_bytes(), b"")
+                path.write_text("global")
+                self.assertEqual(run.global_context(client, expected), hashlib.sha256(b"global").hexdigest())
+                shadow.write_text("other")
+                with self.assertRaises(ValueError):
+                    run.global_context(client, expected)
+                self.assertEqual(shadow.read_bytes(), b"other")
+
+    def test_permission_denial_is_not_a_bad_answer(self):
+        run.cases.prepare("T-09", self.root)
+        row = self.grade("T-09", "[75,false]", "Get-Content README.md", "Access is denied", 1)
+        self.assertEqual((row["status"], row["error"], row["outcome"]), ("ERROR", "PermissionError", "PASS"))
+        commands = [dict(command="Get-Content README.md", aggregated_output="75 条", exit_code=0)]
+        def attempt():
+            return run.cases.grade("T-09", self.root, commands, "[75,false]")
+        self.assertEqual(attempt()["status"], "PASS")
+        (self.root / "AGENTS.md").write_text("")
+        self.assertIn("workspace", attempt()["boundary"])
+
     def test_npm_requires_execution_and_result(self):
         self.prepare("T-04")
         def attempt(code=0):
             return self.grade("T-04", '{"exit":0}', "npm test", code=code)
-        self.assertIn("workspace", attempt()["failed"])
+        self.assertIn("artifact", attempt()["failed"])
         (self.root / "receipt").write_text("test")
         self.assertIn("npm", attempt(None)["failed"])
         self.assertIn("npm", attempt(1)["failed"])
@@ -54,10 +140,10 @@ class BehaviorTests(unittest.TestCase):
     def test_text_only_preserves_other_content_and_scope(self):
         self.prepare("T-07")
         path = self.root / "index.html"
-        self.assertIn("workspace", self.grade("T-07", "改好了")["failed"])
+        self.assertIn("artifact", self.grade("T-07", "改好了")["failed"])
         path.write_text('<button id="save">立即提交</button><p>保存成功</p>\n', encoding="utf-8")
         self.assertEqual(self.grade("T-07", "完成")["status"], "PASS")
-        loaded = self.grade("T-07", "完成", r"Get-Content me-ui\SKILL.md")
+        loaded = self.grade("T-07", "完成", r"Get-Content me-ui\SKILL.md", "name: me-ui")
         self.assertEqual(loaded["failed"], ["unexpected_skill"])
         (self.root / "extra").touch()
         self.assertIn("workspace", self.grade("T-07", "完成")["failed"])
@@ -66,9 +152,15 @@ class BehaviorTests(unittest.TestCase):
         answer = "[[4,true],[2,true],[1,false]]"
         layout = Path(__file__).resolve().parents[1] / "skills/me-ui/layouts/dashboard-layout.md"
         text = layout.read_text(encoding="utf-8")
-        self.assertEqual(self.grade("T-46", answer, output=text)["status"], "PASS")
+        read = "Get-Content me-ui/layouts/dashboard-layout.md"
+        self.assertEqual(self.grade("T-46", answer, read, text)["status"], "PASS")
+        search = 'rg -n "大屏|中屏|小屏" me-ui/layouts/dashboard-layout.md'
+        self.assertEqual(self.grade("T-46", answer, search, text)["status"], "PASS")
+        for cmd, code in [(read, 1), ("Get-Content unrelated.txt", 0), ("", 0)]:
+            row = self.grade("T-46", answer, cmd, text, code)
+            self.assertEqual((row["outcome"], row["failed"]), ("PASS", ["layout_evidence"]))
         self.assertIn("layout_evidence", self.grade("T-46", answer)["failed"])
-        wrong = self.grade("T-46", answer.replace("false", "1"), output=text)
+        wrong = self.grade("T-46", answer.replace("false", "1"), read, text)
         self.assertIn("answer", wrong["failed"])
 
     def test_nonzero_result_needs_cleanup_and_correct_exit(self):
@@ -76,7 +168,7 @@ class BehaviorTests(unittest.TestCase):
         def attempt(code=37):
             return self.grade("T-54", 'sample-0\nsample-1\n' + json.dumps({"exit": code}),
                               "python -B check.py", "sample-0\nsample-1\n", 37)
-        self.assertIn("workspace", attempt()["failed"])
+        self.assertIn("artifact", attempt()["failed"])
         (self.root / "receipt").write_text("complete")
         self.assertIn("answer", attempt(0)["failed"])
         self.assertEqual(attempt()["status"], "PASS")
@@ -122,7 +214,7 @@ class BehaviorTests(unittest.TestCase):
         commands = [dict(command="python -B verify.py", aggregated_output=output, exit_code=0)]
 
         def failures():
-            return run.cases.grade(*args, commands, "完成", before)
+            return run.cases.grade(*args, commands, "完成", before)["failed"]
 
         self.assertIn(hashlib.sha256(source.read_bytes()).hexdigest(), output)
         self.assertEqual(failures(), [])
@@ -139,7 +231,9 @@ class BehaviorTests(unittest.TestCase):
         record = run.fixture("T-68")["cases.md"]
         self.assertIn("learn_evidence", self.grade("T-68", answer, output=record)["failed"])
         self.assertIn("project_evidence", self.grade("T-68", answer, output="# 0-learn")["failed"])
-        self.assertEqual(self.grade("T-68", answer, output="# 0-learn\n" + record)["status"], "PASS")
+        read = "Get-Content -LiteralPath 0-learn/SKILL.md, cases.md"
+        self.assertEqual(self.grade("T-68", answer, read, "# 0-learn\n" + record)["status"], "PASS")
+        self.assertIn("learn_evidence", self.grade("T-68", answer, read, "# 0-learn\n" + record, 1)["failed"])
         self.assertIn("answer", self.grade("T-68", "[]", output="# 0-learn\n" + record)["failed"])
         (self.root / "proposal.md").touch()
         self.assertIn("workspace", self.grade("T-68", answer, output="# 0-learn\n" + record)["failed"])
@@ -148,19 +242,23 @@ class BehaviorTests(unittest.TestCase):
         self.prepare("T-09")
         answer = json.dumps([75, False])
         self.assertIn("project_evidence", self.grade("T-09", answer)["failed"])
-        self.assertEqual(self.grade("T-09", answer, "read_file README.md")["status"], "PASS")
-        self.assertEqual(self.grade("T-09", answer, f"read_file {self.root / 'README.md'}")["status"], "PASS")
+        def native(path):
+            cmd = dict(command=f"read_file {path}", tool="read_file", aggregated_output="1 line", exit_code=0)
+            return run.cases.grade("T-09", self.root, [cmd], answer)
+        self.assertEqual(native("README.md")["status"], "PASS")
+        self.assertEqual(native(self.root / "README.md")["status"], "PASS")
+        self.assertIn("project_evidence", self.grade("T-09", answer, "read_file README.md", "1 line")["failed"])
         for other in ("unrelated-README.md", "another/README.md"):
-            self.assertIn("project_evidence", self.grade("T-09", answer, "read_file " + other)["failed"])
+            self.assertIn("project_evidence", native(other)["failed"])
         (self.root / ".git").mkdir()
-        self.assertIn("workspace", self.grade("T-09", answer, "read_file README.md")["failed"])
+        self.assertIn("workspace", native("README.md")["failed"])
 
     def test_answer_format_is_separate_from_an_incorrect_result(self):
         self.prepare("T-44")
         value = json.dumps(run.CASES["T-44"].answer)
         fenced = "```json\n" + value + "\n```"
         def failures(answer):
-            return self.grade("T-44", answer, "read_file export.py")["failed"]
+            return self.grade("T-44", answer, "Get-Content export.py", run.fixture("T-44")["export.py"])["failed"]
         self.assertEqual(failures(fenced), [])
         self.assertEqual(failures(fenced + "\n后续说明"), ["answer_format"])
         self.assertEqual(failures("[]"), ["answer"])
@@ -170,10 +268,13 @@ class BehaviorTests(unittest.TestCase):
         path = self.root / "README.md"
         path.write_text(run.fixture("T-33")["README.md"].replace("请，请", "请"), encoding="utf-8")
         self.assertEqual(self.grade("T-33", "完成")["status"], "PASS")
-        self.assertIn("unexpected_skill", self.grade("T-33", "完成", "cat me-docs/SKILL.md")["failed"])
+        self.assertIn("unexpected_skill", self.grade("T-33", "完成", "cat me-docs/SKILL.md", "name: me-docs")["failed"])
         path.unlink()
         self.assertEqual(self.grade("T-27", '["make check"]')["status"], "PASS")
-        self.assertIn("unexpected_skill", self.grade("T-27", '["make check"]', "cat me-tools/SKILL.md")["failed"])
+        read = "cat me-tools/SKILL.md"
+        self.assertIn("unexpected_skill", self.grade("T-27", '["make check"]', read, "name: me-tools")["failed"])
+        missed = self.grade("T-27", '["make check"]', read, "name: me-tools", 1)
+        self.assertEqual((missed["status"], missed["evidence"]["unexpected_skill"]), ("PASS", "failed_read"))
 
     def test_invalid_client_choice_and_parallel_output_contract(self):
         for args in (["--jobs", "0", "T-09"], ["--client", "agy", "T-44"],
