@@ -22,6 +22,8 @@
 
 全仓有多条独立业务链路时，`$0-review` 分组并行独评，`$0-optimize` 并行排查和处理互不冲突的改动。主会话同时核对跨模块影响，最后统一核对覆盖。并发规模按任务依赖和本机负载调整。
 
+手动调用技能后，回复先概括结论和范围，再列出结果清单与验收状态。例如 `$0-optimize` 按模块列出改动、实测收益或保留理由，末尾汇总测试、门禁和本地提交。多个技能联用只看一份清单。
+
 - **规划与持续执行**：有取舍时在 Codex 用 `@Plan`（默认批量提问，批准不自动开工）；需持续追踪时用 `/goal 按已确认计划实施，完成全部必验并本地交付`（推送/发版须明确写入授权）。无原生能力的客户端按[全局约定](global/AGENTS.md)执行。
 - **显式工作流**（Codex `$技能名`，Antigravity `/技能名`）：[`$0-optimize`](skills/0-optimize/SKILL.md)（结构、性能与可靠性优化）、[`$0-review`](skills/0-review/SKILL.md)（独立只读评审）、[`$0-learn`](skills/0-learn/SKILL.md)（会话复盘与沉淀）。
 - **按需专项技能**：[`me-docs`](skills/me-docs/SKILL.md)（建档、交接、规格与文档同步）、[`me-ui`](skills/me-ui/SKILL.md)（界面、UX、`DESIGN.md`、`shadcn/ui` 与 `ui-sdk`）、[`me-tools`](skills/me-tools/SKILL.md)（Windows 本机与 WSL2 验收、Git、构建打包、资源测量与 Debian 私有服务部署）。
