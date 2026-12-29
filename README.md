@@ -5,10 +5,14 @@
 | 想做什么 | Codex | Antigravity | 会得到什么 |
 | --- | --- | --- | --- |
 | [独立评审](skills/0-review/SKILL.md) | `$0-review` | `/0-review` | 独立评审员只读核查代码、测试和说明，给出问题位置、影响和证据 |
-| [优化](skills/0-optimize/SKILL.md) | `$0-optimize` | `/0-optimize` | 直接实施低风险改进，复测并对比收益。只想看建议就加「只诊断」 |
+| [优化](skills/0-optimize/SKILL.md) | `$0-optimize` | `/0-optimize` | 优化源码和文档，整理目录、查找反复堆积的原因并复测。只想看建议就加「只诊断」 |
 | [复盘](skills/0-learn/SKILL.md) | `$0-learn` | `/0-learn` | 找出返工和等待的原因，默认只给建议。可以一并指定要写入的改进 |
 
 评审和优化默认按 [Git 范围](skills/me-tools/references/git-scope.md)逐模块处理，也可以直接在命令后写范围。**需要独立评审时，优先用表里的命令。** 只说「帮我评审」会走普通评审。
+
+新建 Go + Web 项目时，`go.mod` 放仓根，前端放 `web/`，按需建目录。接手已有项目先找准当前源码和构建、验收、交付入口。日常开发只回收本次临时资源。
+
+**每次优化都会整理当前项目。** 例如 `$0-optimize 只诊断 web/` 会只读检查该目录。优化时还会统计 Git 忽略的产物，修正有依据的冗余路径和生成脚本，比较复跑后的占用与重建成本。[回收工具](skills/me-tools/references/space.md)目前只处理能从保留原包重建、已结束且无占用的隔离 ZIP 演练副本。来源不明的旧文件、有效缓存、嵌入资源、发版证据和备份保留。保护范围限于该工具，不限制客户端的其他文件操作。
 
 [文档与交接](skills/me-docs/SKILL.md)、[界面与交互](skills/me-ui/SKILL.md)、[本机验收与部署](skills/me-tools/SKILL.md)按任务自动选用。
 

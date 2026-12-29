@@ -5,11 +5,12 @@ description: Windows 验收入口不足、隔离设计、覆盖或证据复用�
 
 # me-tools
 
-复用现有工具、兼容缓存和有效产物。缺必要开发工具或依赖时自行补齐，优先项目内或隔离安装。按委托范围同步已装技能。私有服务生产操作默认由用户执行。沿用原生目录，优先内存核对。临时产物自动回收，反复堆积先修生成脚本。
+复用现有工具、兼容缓存和有效产物，优先内存核对。缺必要开发工具或依赖时自行补齐，优先项目内或隔离安装。按委托范围同步已装技能。私有服务生产操作默认由用户执行。
 
 | 任务 | 按需查阅 |
 | --- | --- |
 | 专项扫描、隔离暂存 | [专项检查与提交保护](references/delivery.md) |
+| 仅 `0-optimize` 的目录占用与失效产物回收 | [空间工具](references/space.md) |
 | Windows 验收、覆盖与复用、`dev`、提交快照、WSL 2 | [本机验收](references/local-verify.md) |
 | 初始化、上级仓库和忽略规则 | [Git 接入](references/git-setup.md) |
 | Releases 项目仅推分支、发版或核对附件 | [交付范围与发版](references/server-deploy.md#交付范围与发版) · [版本校验](references/server-deploy.md#github-release-校验) |

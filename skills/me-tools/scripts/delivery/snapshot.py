@@ -18,7 +18,7 @@ _INPUTS = frozenset((
 ).split())
 
 
-def _git(cwd, *args):
+def git(cwd, *args):
     return subprocess.check_output(
         ["git", "--no-optional-locks", "--no-lazy-fetch", "-c", "core.fsmonitor=false", *args],
         cwd=cwd, stderr=subprocess.PIPE,
@@ -26,10 +26,10 @@ def _git(cwd, *args):
 
 
 def root(cwd: Path) -> Path:
-    return Path(os.fsdecode(_git(cwd, "rev-parse", "--show-toplevel").rstrip(b"\r\n"))).resolve(strict=True)
+    return Path(os.fsdecode(git(cwd, "rev-parse", "--show-toplevel").rstrip(b"\r\n"))).resolve(strict=True)
 
 
-def _metadata(folder, name):
+def metadata(folder, name):
     path = folder
     for part in Path(name).parts:
         path /= part
@@ -51,7 +51,7 @@ class Inputs(NamedTuple):
 def capture(root, against_head=False):
     """Digest only scan inputs. Keep the snapshot in memory for the duration of one scan."""
     files = {}
-    index = _git(root, "ls-files", "--stage", "-z")
+    index = git(root, "ls-files", "--stage", "-z")
     for record in index.split(b"\0"):
         if not record:
             continue
@@ -63,7 +63,7 @@ def capture(root, against_head=False):
         if stage != b"0" or mode not in (b"100644", b"100755"):
             raise ValueError(f"请单独核验冲突、链接或子模块：{name}")
         files[name] = None
-    for raw in _git(root, "ls-files", "--others", "--exclude-standard", "-z").split(b"\0"):
+    for raw in git(root, "ls-files", "--others", "--exclude-standard", "-z").split(b"\0"):
         name = os.fsdecode(raw)
         if not name or private_path(name):
             continue
@@ -71,7 +71,7 @@ def capture(root, against_head=False):
         if path.suffix.lower() in _INPUTS or path.name.lower() in {"makefile", "dockerfile", "readme", "justfile"}:
             files[name] = None
     for name in list(files):
-        info = _metadata(root, name)
+        info = metadata(root, name)
         if info is None:
             del files[name]
             continue
@@ -79,7 +79,7 @@ def capture(root, against_head=False):
             raise ValueError(f"无法核验非普通文件：{name}")
         with (root / name).open("rb") as stream:
             files[name] = hashlib.file_digest(stream, "sha256").digest()
-    head = _git(root, "rev-parse", "--verify", "HEAD").strip().decode("ascii") if against_head else None
+    head = git(root, "rev-parse", "--verify", "HEAD").strip().decode("ascii") if against_head else None
     return Inputs(files, hashlib.sha256(index).digest(), head)
 
 
@@ -87,7 +87,7 @@ def capture(root, against_head=False):
 def head_files(root, revision="HEAD"):
     """Stream ordinary, non-private HEAD blobs through one local Git process, without a checkout."""
     objects = {}
-    for record in _git(root, "ls-tree", "-rz", revision).split(b"\0"):
+    for record in git(root, "ls-tree", "-rz", revision).split(b"\0"):
         if not record:
             continue
         info, raw = record.split(b"\t", 1)
