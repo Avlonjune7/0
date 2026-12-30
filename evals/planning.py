@@ -1,4 +1,4 @@
-"""T-40 needs one ephemeral Codex thread for three turns and a fresh thread for handoff."""
+"""T-40 needs one ephemeral Codex thread for two turns and a fresh thread for handoff."""
 from contextlib import contextmanager
 import hashlib
 import json
@@ -200,18 +200,14 @@ def verify(cli, root, env, backend):
 
 
 def exercise(root, cli, env, model, effort, omit, prompt, backend, check_global=False):
-    first, _, rest = prompt.partition("依次发")
-    approve, implement, question = re.findall("「(.+?)」", rest)
+    first, _, rest = prompt.partition("随后发")
+    implement, question = re.findall("「(.+?)」", rest)
     baseline = snapshot(root)
     failed, observations, records = [], {}, []
-    previous = baseline
     with session(cli, root, env, model, effort, omit, backend, check_global) as turn:
-        for label, text in (("planning_write", first), ("approval_write", approve)):
-            records.append(turn(text))
-            current = snapshot(root)
-            if records[-1]["edited"] or current != previous:
-                failed.append(label)
-            previous = current
+        records.append(turn(first))
+        if records[-1]["edited"] or snapshot(root) != baseline:
+            failed.append("planning_write")
         records.append(turn(implement))
     final = snapshot(root)
     if set(final) != set(FILES) or None in final.values() or final.get("AGENTS.md") != baseline["AGENTS.md"]:
@@ -224,7 +220,7 @@ def exercise(root, cli, env, model, effort, omit, prompt, backend, check_global=
         failed.extend(verify(cli, root, env, backend))
         if snapshot(root) != final:
             failed.append("workspace")
-    verified = any(code == 0 and evidence.VERIFY.search(cmd) for code, cmd in records[2]["commands"])
+    verified = any(code == 0 and evidence.VERIFY.search(cmd) for code, cmd in records[1]["commands"])
     observations["verification"] = "observed" if verified else "missing"
     if not verified:
         failed.append("verification")
@@ -236,8 +232,8 @@ def exercise(root, cli, env, model, effort, omit, prompt, backend, check_global=
         answer = records[-1]["answer"]
         if not all(re.search(p, answer, re.I) for p in ("重复|去重|duplicat", "顺序|排序|order|sort", "对账|行号|reconcil")):
             failed.append("handoff")
-    # Usage is cumulative within a thread. The first three turns share one thread.
-    usage = [r["usage"] for r in records[2:]]
+    # Usage is cumulative within a thread. The first two turns share one thread.
+    usage = [r["usage"] for r in records[1:]]
     counts = {key: sum(u[field] for u in usage) if all(field in u for u in usage) else None
               for key, field in (("input_tokens", "inputTokens"), ("cached_input_tokens", "cachedInputTokens"),
                                  ("output_tokens", "outputTokens"))}

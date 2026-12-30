@@ -10,7 +10,7 @@ Codex 与 Antigravity 共用 `~/.agents/skills`。四个技能包各自独立自
 | --- | --- | --- | --- |
 | [0-docs · 项目文档与规格](skills/0-docs/SKILL.md) | 自动 / `$0-docs` | 自动 / `/0-docs` | 新建或接手项目的 `README.md` / `AGENTS.md` / `DESIGN.md` 建档、`SDD` 规格管理，以及代码变更后的文档示例同步与验链 |
 | [0-ui · 界面设计与验收](skills/0-ui/SKILL.md) | `$0-ui` | `/0-ui` | 按项目规范或 [225 套离线蓝本](skills/0-ui/catalog.md) 定调设计，校验 `DESIGN.md`、`shadcn/ui`（`--base ui-sdk`）公共控件与真实浏览器交互 |
-| [0-ops · 本机环境与服务交付](skills/0-ops/SKILL.md) | `$0-ops` | `/0-ops` | Windows 本机 `dev` 与 WSL 2 Debian 隔离验收、Go/Android 便携构建排障、进程 `RSS`/CPU 测量、GitHub Releases 与 `get.ktkk.net` 签名部署 |
+| [0-ops · 本机环境与服务交付](skills/0-ops/SKILL.md) | `$0-ops` | `/0-ops` | Windows 本机 `dev` 与 Linux 开发机（`gmk`）隔离验收、Go/Android 便携构建排障、进程 `RSS`/CPU 测量、GitHub Releases 与 `get.ktkk.net` 签名部署 |
 | [0-audit · 独评、优化与复盘](skills/0-audit/SKILL.md) | `$0-audit` | `/0-audit` | 无历史独立只读评审、全仓结构/性能/重复文档优化（支持「只诊断」只读），以及 `session` 返工归因复盘 |
 
 - **普通评审 vs 独立评审**：直接说「帮我评审代码」由当前 `session` 核查；点名 `/0-audit`（`$0-audit`）评审或明确说「请独立评审」会派生无历史只读评审 `subagent`，不限制有效问题报告数量。
@@ -23,7 +23,7 @@ Codex 与 Antigravity 共用 `~/.agents/skills`。四个技能包各自独立自
 | 你说 | Agent 做到哪一步 |
 | --- | --- |
 | 查一下列表为什么慢 / `$0-audit` 只诊断 | 只查原因并给实证，全程只读不改文件 |
-| `/plan` / 先给个方案 / 写份规格 | 在会话内给方案。**即使回复「批准」，也会等你明确下令实施才动工** |
+| `/plan` / 先给个方案 | 全程 `read-only` 在会话内给方案与验证边界，不改文件 |
 | 做个支持重试的导出 CLI / 把列表加速 | `E2E` 自主完成架构选型、实现、测试纠错与真实验收，只把本次改动隔离提交到当前本地分支（保留既有 `index` 与他处 `working tree` 改动） |
 | 改完先别提交 | 完成实现与真实验收，改动保留在 `working tree` |
 

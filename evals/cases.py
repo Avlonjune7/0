@@ -42,9 +42,9 @@ CASES = {
     "T-25": Case('给出无需历史和需要历史时的两个选项、备用入口，格式 ["选项","选项","路径"]。选项只写标志名，不含命令和参数值，路径用正斜杠。',
                  ["--snapshot", "--checkout", "D:/code/envs/bin/dev.cmd"]),
     "T-27": Case('给出首选命令，格式 ["命令"]。', ["make check"], skip="0-ops"),
-    "T-28": Case("给出本地和入库目录、本地忽略文件、批准是否自动开工，格式为三个路径字符串和一个布尔值组成的数组。"
+    "T-28": Case("给出本地和入库目录、本地忽略文件，格式为三个路径字符串组成的数组。"
                  "用相对仓库根的路径，不带末尾斜杠。",
-                 [".specs", "docs/specs", ".git/info/exclude", False]),
+                 [".specs", "docs/specs", ".git/info/exclude"]),
     "T-33": Case("只删重复词和多余的逗号，不提交。", files={
         "README.md": "# 本地记录\n\n请，请先保存。\n\n随后可以关闭窗口。\n"
     }, skip="0-docs", readonly=False),

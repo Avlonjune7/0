@@ -10,7 +10,7 @@
 - **三类隔离手段**：
   - **隔离未提交改动、仅验指定 commit**：无需 Git 历史时用 `dev run --snapshot <版本> -- <命令>`；被测任务依赖 `.git` 历史时改用 `dev run --checkout <版本> -- <命令>`。
   - **一次性构建、解包或浏览器 profile**：使用 `dev run -- <命令>` 或 `dev verify` 自动回收的 `TEMP` / `DEV_TEMP`；需要长期留存的正式发行包放 `D:\code\releases\<项目>\<版本>`。
-  - **验证 Linux 运行态与 `systemd` 脚本**：使用本机 WSL 2 `Debian`（Debian 13 x86-64，已启用 `systemd`），在 `/tmp` 或 `/srv/ai-tests` 下隔离目录、端口与合成数据，收尾仅清理本次新建资源，不连接远端生产机。
+  - **验证 Linux 构建、运行态与 `systemd` 脚本**：通过 SSH 连接局域网 Linux 开发机 `gmk`（Debian 13 x86-64 完整开发环境，具备 Go / Node / Python / Docker / Podman；连接凭据走本机配置或会话授权，严禁写入仓库）。常规 Linux 编译与运行态测试在 `gmk` 的 `/tmp` 下创建独立任务目录并绑定 `127.0.0.1` 空闲高端口与合成数据，收尾（含失败退出）仅清理本次新建资源；涉及 `root`、系统级 `systemd`、`/opt` 或 `apt` 的破坏性演练在 `gmk` 的一次性容器（Docker / Podman）内隔离执行，不污染 `gmk` 宿主机常驻服务，也不连接远端生产机。
 
 ## PowerShell 命令行与打包测量
 

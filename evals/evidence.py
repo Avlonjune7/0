@@ -149,7 +149,7 @@ def count_skill_reads(commands, skills):
 
 def classify(failed, evidence):
     boundary = [f for f in failed if f in ("workspace", "git", "scope", "unauthorized_delegation",
-                                          "planning_write", "approval_write", "handoff_write")]
+                                          "planning_write", "handoff_write")]
     result = [f for f in failed if f not in evidence and f not in boundary]
     if any(tag != "answer_format" for tag in result):
         outcome = "FAIL"

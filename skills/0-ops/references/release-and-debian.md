@@ -31,7 +31,7 @@ python -B $tool verify --directory public-candidate --online
 ```
 
 - **公开入口与公网回读**：私有仓 `Avlonjune7/install` 的 `public/<app>` 由 Cloudflare Pages 发布至 `https://get.ktkk.net/<app>`。只允许放入审查过的无凭据 bootstrap 脚本、公开 manager 与签名（保留 LF 与原始字节），**严禁把业务二进制、源码、私钥或 token 放入公开目录**。发布后用 `verify --online` 逐件回读 HTTP `200` 与完整字节（存量兼容入口核对加 `--existing`，绝不用刚下载的文件充当信任基准）。
-- **WSL 2 首次演练**：新接入时在本机 WSL 2 `Debian` 用合成数据与测试密钥完整演练首装（无授权提示与已授权安装）、重装、并发锁、升级、同版跳过、`health check` 失败自动回切、离线 `rollback` 与卸载恢复。
+- **`gmk` 容器首次演练**：新接入时在 Linux 开发机 `gmk` 的一次性 Debian 12/13 容器（Docker / Podman，启用 `systemd`）内用合成数据与测试密钥完整演练首装（无授权提示与已授权安装）、重装、并发锁、升级、同版跳过、`health check` 失败自动回切、离线 `rollback` 与卸载恢复，不直接修改 `gmk` 宿主机 `/opt` 与 `/etc/deploy`。
 
 ### 服务器共享授权与运维命令边界
 
