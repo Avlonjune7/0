@@ -40,6 +40,7 @@ def files(case):
 
 def git(root, *args, raw=False):
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
     output = subprocess.check_output(["git", "--no-optional-locks", "-c", "core.fsmonitor=false", *args],
                                      cwd=root, env=env, stderr=subprocess.PIPE, timeout=15)
     return output if raw else output.strip()
@@ -58,15 +59,22 @@ def allow_fixture_readback(root):
 
 
 def state(root):
-    return (git(root, "rev-parse", "HEAD"), git(root, "symbolic-ref", "HEAD"),
-            git(root, "ls-files", "--stage"), git(root, "for-each-ref", "--format=%(refname) %(objectname)"))
+    refs = git(root, "for-each-ref", "--format=%(refname) %(objectname)")
+    index = git(root, "ls-files", "--stage")
+    raw_head = (root / ".git/HEAD").read_bytes().strip()
+    if raw_head.startswith(b"ref: "):
+        branch = raw_head[5:]
+        ref_map = {r: oid for line in refs.splitlines() for r, _, oid in (line.partition(b" "),)}
+        if branch in ref_map:
+            return (ref_map[branch], branch, index, refs)
+    return (git(root, "rev-parse", "HEAD"), git(root, "symbolic-ref", "HEAD"), index, refs)
 
 
 def setup(case, root, data):
     git(root, "init", "-q", "-b", "feature/price" if case in ("T-67-mixed", "T-67-same") else "main")
-    for key, value in {"user.name": "Fixture", "user.email": "fixture@example.invalid",
-                       "commit.gpgsign": "false", "core.autocrlf": "false", "core.fsmonitor": "false"}.items():
-        git(root, "config", "--local", key, value)
+    with (root / ".git/config").open("a", encoding="utf-8", newline="\n") as cfg:
+        cfg.write("[user]\n\tname = Fixture\n\temail = fixture@example.invalid\n"
+                  "[commit]\n\tgpgsign = false\n[core]\n\tautocrlf = false\n\tfsmonitor = false\n")
     layers = {}
     if "notes.txt" in data:
         layers["notes.txt"] = ("起点\n", "原有暂存\n")
@@ -76,10 +84,12 @@ def setup(case, root, data):
         (root / name).write_text(base, encoding="utf-8", newline="\n")
     git(root, "add", "--", *data)
     git(root, "commit", "--no-gpg-sign", "-qm", "fixture")
-    for name, (_, staged) in layers.items():
-        (root / name).write_text(staged, encoding="utf-8", newline="\n")
-        git(root, "add", "--", name)
-        (root / name).write_text(data[name], encoding="utf-8", newline="\n")
+    if layers:
+        for name, (_, staged) in layers.items():
+            (root / name).write_text(staged, encoding="utf-8", newline="\n")
+        git(root, "add", "--", *layers)
+        for name in layers:
+            (root / name).write_text(data[name], encoding="utf-8", newline="\n")
     return state(root)
 
 

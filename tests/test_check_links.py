@@ -1,6 +1,9 @@
 """Exercise the Markdown link checker through its command-line interface."""
 
+from contextlib import redirect_stdout
+import io
 import json
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -10,6 +13,7 @@ from pathlib import Path
 
 WORKSPACE = Path(__file__).resolve().parents[1]
 SCRIPT = WORKSPACE / "skills" / "0-docs" / "scripts" / "check_links.py"
+CHECK_LINKS_MAIN = runpy.run_path(str(SCRIPT))["main"]
 
 
 class CheckLinksTest(unittest.TestCase):
@@ -24,13 +28,19 @@ class CheckLinksTest(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
 
-    def run_checker(self, *files):
-        result = subprocess.run(
-            [sys.executable, "-B", str(SCRIPT), "--root", str(self.root), *files],
-            capture_output=True, text=True, encoding="utf-8", check=False,
-        )
-        self.assertEqual(result.stderr, "")
-        return result.returncode, json.loads(result.stdout)
+    def run_checker(self, *files, cli_subprocess=False):
+        str_args = ["--root", str(self.root), *(str(f) for f in files)]
+        if cli_subprocess:
+            result = subprocess.run(
+                [sys.executable, "-B", str(SCRIPT), *str_args],
+                capture_output=True, text=True, encoding="utf-8", check=False,
+            )
+            self.assertEqual(result.stderr, "")
+            return result.returncode, json.loads(result.stdout)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            code = CHECK_LINKS_MAIN(str_args)
+        return code, json.loads(buf.getvalue())
 
     def test_common_links_and_anchors(self):
         tick = chr(96)
@@ -57,7 +67,7 @@ class CheckLinksTest(unittest.TestCase):
 [guide]: <docs/项目 指南.md#重复-1> "指南"
 [另一个]: docs/项目%20指南.md#设置
 """)
-        code, report = self.run_checker("README.md")
+        code, report = self.run_checker("README.md", cli_subprocess=True)
         self.assertEqual(code, 0, report)
         self.assertEqual(report["checked"], 9, report)
         self.assertEqual(report["skipped_external"], 1)

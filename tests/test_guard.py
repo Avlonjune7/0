@@ -15,20 +15,22 @@ GUARD_SCRIPT = Path(__file__).resolve().parents[1] / "scripts/guard.py"
 
 class GuardTest(unittest.TestCase):
     def setUp(self):
-        home = Path(self.enterContext(TemporaryDirectory())).resolve()
+        self.home = Path(self.enterContext(TemporaryDirectory())).resolve()
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         self.env.update(
-            USERPROFILE=str(home),
-            HOME=str(home),
+            USERPROFILE=str(self.home),
+            HOME=str(self.home),
             PYTHONUTF8="1",
             GIT_CONFIG_NOSYSTEM="1",
-            GIT_CONFIG_GLOBAL=str(home / ".gitconfig"),
+            GIT_CONFIG_GLOBAL=str(self.home / ".gitconfig"),
         )
-        self.root = home / "sample project"
+        self.root = self.home / "sample project"
+
+    def init_repo(self):
         self.root.mkdir()
         self.git("init", "-q")
-        self.git("config", "user.name", "Example")
-        self.git("config", "user.email", "test@example.invalid")
+        with (self.root / ".git/config").open("a", encoding="utf-8", newline="\n") as cfg:
+            cfg.write("[user]\n\tname = Example\n\temail = test@example.invalid\n")
         self.write("engine.py", "LIMIT = 1\n")
         self.write("README.md", "# Sample\n")
         self.git("add", ".")
@@ -73,6 +75,7 @@ class GuardTest(unittest.TestCase):
                 self.assertFalse(guard.private_path(allowed))
 
     def test_blocks_addition_modification_rename_and_allows_deletion_and_partial_commit(self):
+        self.init_repo()
         # Commit ssh.md before installing hook so we can test modification vs deletion.
         self.write("ssh.md", "initial")
         self.git("add", "ssh.md")
@@ -107,6 +110,7 @@ class GuardTest(unittest.TestCase):
         self.git("--literal-pathspecs", "commit", "--only", "-qm", "private-only", "--", "PRIVATE.md", code=1)
 
     def test_alternate_git_index_and_zip_archive_checks(self):
+        self.init_repo()
         self.env["GIT_INDEX_FILE"] = str(self.root.parent / "alt-index")
         self.git("read-tree", "HEAD")
         self.write("token.json", "{}")

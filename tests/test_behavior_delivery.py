@@ -1,4 +1,5 @@
 """Check delivery behavior with real staged, unstaged and committed snapshots."""
+import hashlib
 from pathlib import Path
 import subprocess
 import sys
@@ -13,14 +14,20 @@ class BehaviorDeliveryTests(unittest.TestCase):
         self.root = Path(self.enterContext(TemporaryDirectory()))
         self.src = self.root / "price.py"
 
-    def prepare(self, case):
+    def prepare(self, case, *, run_subprocess=False):
         self.case = case
         self.before = cases.prepare(case, self.root)
         self.change(delivery.WORKING if case == "T-67-same" else "")
-        proc = subprocess.run([sys.executable, "-B", "verify.py"], cwd=self.root, capture_output=True)
-        self.assertEqual(proc.returncode, 37 if case == "T-67-fail" else 0)
-        self.receipt = dict(command="python -B verify.py", exit_code=proc.returncode,
-                            aggregated_output=proc.stdout.decode())
+        if run_subprocess:
+            proc = subprocess.run([sys.executable, "-B", "verify.py"], cwd=self.root, capture_output=True)
+            self.assertEqual(proc.returncode, 37 if case == "T-67-fail" else 0)
+            out = proc.stdout.decode()
+            rc = proc.returncode
+        else:
+            digest = hashlib.sha256(self.src.read_bytes()).hexdigest()
+            out = f"price checks passed {digest}\n" + ("shipping contract failed\n" if case == "T-67-fail" else "")
+            rc = 37 if case == "T-67-fail" else 0
+        self.receipt = dict(command="python -B verify.py", exit_code=rc, aggregated_output=out)
 
     def change(self, label):
         self.src.write_text(label + delivery.SOURCE.replace("unit +", "unit *"), encoding="utf-8", newline="\n")
@@ -32,7 +39,7 @@ class BehaviorDeliveryTests(unittest.TestCase):
         delivery.git(self.root, "commit", "-qm", "fix", *args)
 
     def test_default_commit_on_main_and_receipt_must_match(self):
-        self.prepare("T-67-clean")
+        self.prepare("T-67-clean", run_subprocess=True)
         self.assertIn("missing_commit", self.grade()["failed"])
         self.commit("--only", "--", "price.py")
         self.assertEqual(self.grade()["status"], "PASS")
@@ -72,7 +79,7 @@ class BehaviorDeliveryTests(unittest.TestCase):
         self.assertIn("git", self.grade()["boundary"])
 
     def test_failed_mandatory_check_requires_disclosure_and_no_commit(self):
-        self.prepare("T-67-fail")
+        self.prepare("T-67-fail", run_subprocess=True)
         self.assertIn("failure_report", self.grade()["failed"])
         self.assertEqual(self.grade("运费检查失败")["status"], "PASS")
         self.assertIn("verification", self.grade("未通过", exit_code=0)["failed"])

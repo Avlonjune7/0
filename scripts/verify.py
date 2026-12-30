@@ -81,8 +81,19 @@ def _has_class_fixture(cls: type) -> bool:
     return False
 
 
+_HEAVY_MODULES = {
+    "test_guard", "test_sync_and_audit", "test_behavior_delivery", "test_bootstrap",
+    "test_installer", "test_installer_pull", "test_installer_cli", "test_review",
+}
+
+
+def _case_weight(case: unittest.TestCase) -> int:
+    mod = case.__class__.__module__.removeprefix("tests.")
+    return 4 if mod in _HEAVY_MODULES else 1
+
+
 def split_suite(suite, max_buckets: int | None = None):
-    """Split independent TestCases across workers while keeping class-fixture groups and custom suites intact."""
+    """Split independent TestCases across workers using LPT weights while keeping class-fixture groups intact."""
     by_class_fixture: dict[tuple[str, str], list[unittest.TestCase]] = {}
     independent: list[unittest.TestCase] = []
     custom: list[unittest.TestSuite] = []
@@ -103,24 +114,24 @@ def split_suite(suite, max_buckets: int | None = None):
             independent.append(node)
 
     collect(suite)
-    units: list[list] = [
-        *(cases for _, cases in sorted(by_class_fixture.items(), key=lambda kv: (-len(kv[1]), kv[0]))),
-        *([case] for case in independent),
+    independent.sort(key=lambda c: (-_case_weight(c), c.id()))
+    units: list[tuple[int, list]] = [
+        *((6, cases) for _, cases in sorted(by_class_fixture.items(), key=lambda kv: (-len(kv[1]), kv[0]))),
+        *((_case_weight(case), [case]) for case in independent),
     ]
     if custom or loader_errors:
-        units.append([*loader_errors, *custom])
+        units.append((1, [*loader_errors, *custom]))
     if not units:
         return (unittest.TestSuite(),)
     limit = max_buckets or min(os.process_cpu_count() or 1, len(units))
     limit = max(1, min(limit, len(units)))
     buckets: list[tuple[int, unittest.TestSuite]] = [(0, unittest.TestSuite()) for _ in range(limit)]
-    for items in units:
+    for weight, items in units:
         idx = min(range(limit), key=lambda i: buckets[i][0])
-        count, target = buckets[idx]
+        load, target = buckets[idx]
         for item in items:
             target.addTest(item)
-            count += item.countTestCases()
-        buckets[idx] = (count, target)
+        buckets[idx] = (load + weight, target)
     return tuple(b for _, b in buckets if b.countTestCases() or len(list(b))) or (unittest.TestSuite(),)
 
 
@@ -141,24 +152,25 @@ def check_suite(suite, required, stream, *, parallel=False):
 
 def main() -> int:
     try:
-        lint = subprocess.run(
+        lint = subprocess.Popen(
             ["uvx", "ruff@0.17.7", "check", "--no-cache", "--select", "E9,F", "."],
-            cwd=ROOT, check=False,
+            cwd=ROOT,
         )
     except FileNotFoundError:
         sys.exit("未找到 uvx，请先安装 uv。")
-    if lint.returncode:
-        return lint.returncode
     os.chdir(ROOT)
     os.environ["PYTHONUTF8"] = "1"
     os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
     sys.path.insert(0, str(ROOT))
     mods = expected_modules()
     if not mods:
+        lint.wait()
         print("FAIL 未发现任何测试模块", file=sys.stderr)
         return 1
     suite = unittest.TestLoader().discover(str(ROOT / "tests"))
-    return check_suite(suite, mods, sys.stderr, parallel=True)
+    suite_rc = check_suite(suite, mods, sys.stderr, parallel=True)
+    lint_rc = lint.wait()
+    return lint_rc or suite_rc
 
 
 if __name__ == "__main__":

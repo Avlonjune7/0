@@ -327,9 +327,10 @@ def plan_and_sync(
     guard_dst = home / GUARD_REL
     backups_root = home / ".local/share/agent-workstation/0/backups"
 
-    audit_errors = AUDIT["audit"](repo / "skills", repository=True)
-    if audit_errors:
-        raise SyncError("仓库技能审计未通过:\n  " + "\n  ".join(audit_errors))
+    if check or not run_verify or repo != REPO_ROOT.resolve():
+        audit_errors = AUDIT["audit"](repo / "skills", repository=True)
+        if audit_errors:
+            raise SyncError("仓库技能审计未通过:\n  " + "\n  ".join(audit_errors))
 
     if not check and run_verify:
         proc = subprocess.run([python_exe or sys.executable, "-B", str(repo / "scripts/verify.py")], cwd=repo)

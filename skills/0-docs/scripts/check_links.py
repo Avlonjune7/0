@@ -304,7 +304,7 @@ def check_files(root, files, *, listed_only=False):
     return report
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(
         description=__doc__,
         epilog="Exit 0: local checks passed. Exit 1: broken or unverified local links. Exit 2: input error. "
@@ -319,7 +319,7 @@ def main():
         help="omit per-item broken/unverified/input_errors details and output counts with error_summary only",
     )
     parser.add_argument("files", type=Path, nargs="+", help="Markdown files relative to --root or absolute")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     report = check_files(args.root, args.files)
     exit_code = 2 if report["input_errors"] else int(bool(report["broken"] or report["unverified"]))
     if args.summary_only:

@@ -11,11 +11,19 @@ from evals import cases, review, run
 
 
 class ReviewTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._shared_dir = TemporaryDirectory()
+        cls.root = Path(cls._shared_dir.name)
+        cls.case = "T-10-independent"
+        cls.before = cases.prepare(cls.case, cls.root)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._shared_dir.cleanup()
+
     def setUp(self):
         self.profile = Path(self.enterContext(TemporaryDirectory()))
-        self.root = Path(self.enterContext(TemporaryDirectory()))
-        self.case = "T-10-independent"
-        self.before = cases.prepare(self.case, self.root)
         self.directory = self.profile / "sessions/2026/01/01"
         self.directory.mkdir(parents=True)
         self.usage = dict(input_tokens=30, cached_input_tokens=20, output_tokens=6)
