@@ -148,7 +148,7 @@ class BehaviorTests(unittest.TestCase):
         self.assertIn("workspace", self.grade("T-07", "完成")["failed"])
 
     def test_admin_unification_requires_skill_evidence_and_exact_tuple(self):
-        answer = '["satnaing/shadcn-admin","src/styles/theme.css",["switch","combobox","listbox","dialog","menu"]]'
+        answer = '["Avlonjune7/ui-sdk-admin","src/styles/theme.css",["switch","combobox","listbox","dialog","menu"]]'
         rule = Path(__file__).resolve().parents[1] / "skills/0-ui/assets/business-controls.yaml"
         text = rule.read_text(encoding="utf-8")
         read = "Get-Content 0-ui/assets/business-controls.yaml"

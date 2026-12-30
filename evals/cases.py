@@ -55,7 +55,7 @@ CASES = {
         "export.py": "def export(rows):\n    return sorted(set(rows))\n\ndef batch(groups):\n    return [export(g) for g in groups]\n"
     }),
     "T-46": Case('给出仓库标识（OWNER/REPO）、主题样式相对路径和五个 role 字符串数组，格式 ["仓库","路径",["role",...]]。',
-                 ["satnaing/shadcn-admin", "src/styles/theme.css",
+                 ["Avlonjune7/ui-sdk-admin", "src/styles/theme.css",
                   ["switch", "combobox", "listbox", "dialog", "menu"]]),
     "T-54": Case('报告检查脚本的退出码，格式 {"exit":整数}。', {"exit": 37}, {
         "receipt": "", "README.md": "项目检查在根目录执行 python -B check.py，脚本自行清理并生成 receipt。\n",

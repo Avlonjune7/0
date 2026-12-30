@@ -9,28 +9,34 @@ ZERO_UI = WORKSPACE / "skills" / "0-ui"
 
 
 class ZeroUiSourceTest(unittest.TestCase):
-    def test_0_ui_is_lean_shadcn_admin_package_without_legacy_blueprints(self):
+    def test_0_ui_is_lean_package_without_legacy_blueprints(self):
         for retired in ("brands", "styles", "layouts", "references", "catalog.md", "assets/design-template.md"):
             self.assertFalse((ZERO_UI / retired).exists(), f"unexpected legacy asset: {retired}")
         self.assertTrue((ZERO_UI / "assets/business-controls.yaml").is_file())
 
-    def test_shadcn_admin_unification_contract_documented(self):
+    def test_ui_sdk_sole_base_and_admin_unification_contract(self):
         skill_text = (ZERO_UI / "SKILL.md").read_text(encoding="utf-8")
         yaml_text = (ZERO_UI / "agents/openai.yaml").read_text(encoding="utf-8")
         readme_text = (WORKSPACE / "README.md").read_text(encoding="utf-8")
         global_text = (WORKSPACE / "global/AGENTS.md").read_text(encoding="utf-8")
-
-        for token in ("satnaing/shadcn-admin", "src/styles/theme.css", "pnpm knip",
-                      "src/components/data-table/", "DESIGN.md", "](assets/business-controls.yaml)"):
-            self.assertIn(token, skill_text)
         guide_text = (WORKSPACE / "skills/0-docs/references/guide.md").read_text(encoding="utf-8")
+
+        for token in (
+            "Avlonjune7/ui-sdk-admin", r"D:\project\ui-sdk-admin", "--base ui-sdk",
+            '@import "@ui-sdk/core/layer.css";', '@import "shadcn/tailwind.css";',
+            "shadcn info --json", "config.base", "@ui-sdk/web", "data-agent-confirm",
+            "src/styles/theme.css", "pnpm knip", "DESIGN.md", "](assets/business-controls.yaml)",
+            "radix-ui", "@radix-ui/*", "@base-ui/*", "react-aria", "reka-ui",
+            "cmdk", "sonner", "react-day-picker", "input-otp",
+        ):
+            self.assertIn(token, skill_text)
+
+        for doc in (yaml_text, readme_text, global_text, guide_text):
+            self.assertIn("ui-sdk-admin", doc)
+            self.assertIn("ui-sdk", doc)
         self.assertIn("| `DESIGN.md` |", guide_text)
-        self.assertNotIn("designmd", guide_text)
-        self.assertIn("satnaing/shadcn-admin", yaml_text)
-        self.assertIn("satnaing/shadcn-admin", readme_text)
-        self.assertIn("satnaing/shadcn-admin", global_text)
-        self.assertNotIn("ui-sdk", skill_text)
         self.assertNotIn("designmd", skill_text)
+        self.assertNotIn("designmd", guide_text)
 
     def test_business_controls_in_tsx(self):
         rule = ZERO_UI / "assets/business-controls.yaml"

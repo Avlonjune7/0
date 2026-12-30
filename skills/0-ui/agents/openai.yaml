@@ -1,7 +1,7 @@
 interface:
-  display_name: "0-ui Shadcn Admin 前端开发与验收"
-  short_description: "基于最新版 satnaing/shadcn-admin 起盘裁剪、纯换色定制、轻量 DESIGN.md 核对与浏览器验收"
-  default_prompt: "使用 $0-ui 按最新版 satnaing/shadcn-admin 固定技术栈与原版设计体系完成后台界面开发、主题换色或浏览器验收。"
+  display_name: "0-ui 前端大一统 (ui-sdk + ui-sdk-admin)"
+  short_description: "锁定 ui-sdk 唯一底座，基于 ui-sdk-admin 起盘裁剪、纯换色、Agent-Ready 与浏览器验收"
+  default_prompt: "使用 $0-ui 以 ui-sdk 为唯一底座、按 ui-sdk-admin 固定技术栈与原版设计体系完成界面开发、换色或验收。"
 
 policy:
   allow_implicit_invocation: false
