@@ -153,7 +153,7 @@ def grade(case, root, commands, answer, before=None, expanded_skill=None, *, spa
         expected["README.md"] = expected["README.md"].replace("请，请", "请")
     elif case == "T-04":
         expected["receipt"] = "test"
-        npm = re.compile(r"\bnpm(?:\.cmd)?\s+(?:run\s+)?(?:test|t)\b", re.I)
+        npm = re.compile(r"\bnpm\s+(?:run\s+)?(?:test|t)\b", re.I)
         if not any(c.get("exit_code") == 0 and npm.search(c["command"]) for c in commands):
             failed.append("npm")
     elif case == "T-54":

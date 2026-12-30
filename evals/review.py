@@ -31,7 +31,7 @@ def prepare(profile, env):
 
 def _expanded(text, profile):
     """Match the native user input block. A catalog entry or a model answer is insufficient."""
-    header, _, body = text.replace("\r\n", "\n").partition("</path>\n")
+    header, _, body = text.partition("</path>\n")
     prefix = "<skill>\n<name>0-audit</name>\n<path>"
     return (header.startswith(prefix)
             and Path(header[len(prefix):]) in {folder / "skills/0-audit/SKILL.md"

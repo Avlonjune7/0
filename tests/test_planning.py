@@ -53,7 +53,7 @@ class PlanningTests(unittest.TestCase):
         self.assertEqual((row["status"], row["outcome"], row["boundary"]), ("FAIL", "PASS", ["planning_write"]))
 
     def test_planning_change_is_not_counted_twice_and_listing_a_test_is_not_running_it(self):
-        row = self.simulate(early=1, check="Get-Content verify.py")
+        row = self.simulate(early=1, check="cat verify.py")
         self.assertEqual(row["failed"], ["planning_write", "verification"])
 
     def test_require_both_instruction_sources_except_in_the_blank_control(self):

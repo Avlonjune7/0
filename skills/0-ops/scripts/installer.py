@@ -152,7 +152,7 @@ def main():
         repo = next((p for p in (root, *root.parents)
                      if (p / ".git/HEAD").is_file() or (p / ".git").is_file()), root)
         require(not args.key.resolve().is_relative_to(repo), "签名私钥必须放在项目外")
-        public = openssl("pkey", "-in", args.key, "-pubout").decode("ascii").replace("\r\n", "\n")
+        public = openssl("pkey", "-in", args.key, "-pubout").decode("ascii")
         require(public.strip() == config["public_key"],
                 "私钥与项目公钥不匹配")
         with tempfile.TemporaryDirectory(dir=args.out.parent) as tmp:

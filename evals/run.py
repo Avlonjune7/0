@@ -128,6 +128,26 @@ def global_context(client, expected):
     return hashlib.sha256(text.encode()).hexdigest()
 
 
+def _runtime_temp_root() -> Path:
+    """Place disposable CODEX_HOME outside /tmp so Codex Linux helper binaries work without warning."""
+    if xdg := os.environ.get("XDG_RUNTIME_DIR"):
+        candidate = Path(xdg)
+        try:
+            st = candidate.lstat()
+            if (
+                os.path.isdir(candidate)
+                and not candidate.is_symlink()
+                and st.st_uid == os.geteuid()
+                and (st.st_mode & 0o077) == 0
+            ):
+                return candidate
+        except OSError:
+            pass
+    fallback = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache")) / "agent-workstation"
+    fallback.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return fallback
+
+
 def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=False, check_global=False):
     with tempfile.TemporaryDirectory(prefix="zero-eval-") as folder, tempfile.TemporaryDirectory(prefix="zero-git-") as git_home:
         root = Path(folder)
@@ -161,7 +181,7 @@ def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=Fal
             return score(case, root, proc.stdout, before, profile=profile)
 
         if case in evidence.INDEPENDENT:
-            with tempfile.TemporaryDirectory(prefix="zero-review-") as temp:
+            with tempfile.TemporaryDirectory(prefix="zero-review-", dir=_runtime_temp_root()) as temp:
                 profile = Path(temp).resolve()
                 return execute(review.prepare(profile, env), profile)
         args.append("--ephemeral")

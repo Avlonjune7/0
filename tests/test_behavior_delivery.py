@@ -95,7 +95,7 @@ class BehaviorDeliveryTests(unittest.TestCase):
     def test_ordinary_and_independent_review_use_observed_events(self):
         import json
         before = cases.prepare("T-10", self.root)
-        read = dict(type="command_execution", command="Get-Content price.py", aggregated_output=delivery.SOURCE,
+        read = dict(type="command_execution", command="cat price.py", aggregated_output=delivery.SOURCE,
                     exit_code=0)
         spawn = dict(type="collab_tool_call", tool="spawn_agent", status="completed", receiver_thread_ids=["one"])
         done = dict(type="sub_agent_activity", kind="completed")

@@ -1,10 +1,9 @@
-"""Test audit_skills.py zero-coupling rules and sync.py one-step sync, hook setup, and rollback."""
+"""Test audit_skills.py zero-coupling rules and POSIX sync.py state ledger, hook setup, migration, and rollback."""
 
 import os
 from pathlib import Path
 import shutil
 import subprocess
-import sys
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -18,6 +17,7 @@ def make_synthetic_repo(repo: Path) -> None:
     (repo / "scripts").mkdir(parents=True)
     for name in ("guard.py", "skill_catalog.py", "audit_skills.py", "sync.py"):
         shutil.copyfile(WORKSPACE / "scripts" / name, repo / "scripts" / name)
+    (repo / "scripts/guard.py").chmod(0o755)
     (repo / "scripts/verify.py").write_text("import sys\nsys.exit(0)\n", encoding="utf-8")
 
     (repo / "global").mkdir()
@@ -65,11 +65,9 @@ class AuditAndSyncTest(unittest.TestCase):
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         self.env.update(
             HOME=str(self.home),
-            USERPROFILE=str(self.home),
             XDG_CONFIG_HOME=str(self.home / ".config"),
             GIT_CONFIG_NOSYSTEM="1",
             GIT_CONFIG_GLOBAL=str(self.home / ".gitconfig"),
-            PYTHONUTF8="1",
         )
 
     def test_live_repository_passes_skill_audit(self):
@@ -106,13 +104,12 @@ class AuditAndSyncTest(unittest.TestCase):
             self.assertTrue(any(e.startswith(f"{name}:") for e in errors), errors)
             policy.write_text(saved, encoding="utf-8")
 
-    def test_sync_installs_skills_roles_guard_preserves_blank_global_and_rolls_back(self):
+    def test_sync_uses_single_state_ledger_executable_guard_and_rolls_back(self):
         shared = self.home / ".agents/skills"
         third_party = shared / "shadcn"
         third_party.mkdir(parents=True)
         (third_party / "SKILL.md").write_text("official shadcn\n", encoding="utf-8")
 
-        # Seed blank global AGENTS.md in both clients + 1 retired managed role + 1 personal unmanaged role.
         for client in (self.home / ".codex", self.home / ".gemini/config"):
             client.mkdir(parents=True)
             (client / "AGENTS.md").write_bytes(b"")
@@ -121,51 +118,50 @@ class AuditAndSyncTest(unittest.TestCase):
         retired_role = roles_dir / "explorer.toml"
         retired_bytes = b'name = "explorer"\n'
         retired_role.write_bytes(retired_bytes)
-        sync.write_atomic(sync.baseline_path(retired_role), sync.digest(retired_bytes).encode("ascii"))
+        sync.save_state(self.home, {".codex/agents/explorer.toml": sync.digest(retired_bytes)})
         personal_role = roles_dir / "personal.toml"
         personal_role.write_bytes(b'name = "personal"\n')
 
-        # Preview (--check) detects pending changes without modifying disk.
-        code, diffs, backup_id = sync.plan_and_sync(home=self.home, repo=self.repo, check=True, env=self.env)
+        code, _, backup_id = sync.plan_and_sync(home=self.home, repo=self.repo, check=True, env=self.env)
         self.assertEqual(code, 1)
         self.assertIsNone(backup_id)
         self.assertFalse((shared / "0-docs").exists())
 
-        # Execute one-step sync (without --enable-global).
-        code, diffs, backup_id = sync.plan_and_sync(home=self.home, repo=self.repo, check=False, env=self.env)
+        code, _, backup_id = sync.plan_and_sync(home=self.home, repo=self.repo, check=False, env=self.env)
         self.assertEqual(code, 0)
         self.assertIsNotNone(backup_id)
 
-        # Verify: 4 managed skills & reviewer.toml present, retired explorer.toml removed, third-party & personal untouched.
+        # Zero scattered .*.sync.sha256 markers anywhere in home; single state.json ledger recorded.
+        self.assertEqual(list(self.home.rglob(".*.sync.sha256")), [])
+        ledger = sync.load_state(self.home)
         for name in skill_catalog.SKILLS:
             self.assertTrue((shared / name / "SKILL.md").is_file())
+            self.assertIn(f".agents/skills/{name}", ledger)
         self.assertTrue((roles_dir / "reviewer.toml").is_file())
         self.assertFalse(retired_role.exists())
-        self.assertFalse(sync.baseline_path(retired_role).exists())
+        self.assertNotIn(".codex/agents/explorer.toml", ledger)
         self.assertTrue(personal_role.is_file())
         self.assertEqual((third_party / "SKILL.md").read_text(encoding="utf-8"), "official shadcn\n")
 
-        # Verify: blank global AGENTS.md files remained 0 bytes.
         self.assertEqual((self.home / ".codex/AGENTS.md").read_bytes(), b"")
         self.assertEqual((self.home / ".gemini/config/AGENTS.md").read_bytes(), b"")
 
-        # Verify: git-guard.py deployed and global Git hook configured.
-        self.assertTrue((self.home / sync.GUARD_REL).is_file())
+        # Verify: 0755 executable git-guard.py and interpreter-free direct Git hook command.
+        guard_bin = self.home / sync.GUARD_REL
+        self.assertTrue(guard_bin.is_file() and os.access(guard_bin, os.X_OK))
         active_hook = subprocess.check_output(
             ["git", "config", "--global", "--get", "hook.delivery-judge.command"], env=self.env, text=True
         ).strip()
-        self.assertIn("git-guard.py", active_hook)
+        self.assertEqual(active_hook, f'"{guard_bin.as_posix()}" auto-commit')
 
-        # Re-running --check is now completely silent (0 diffs, exit 0).
-        code2, diffs2, _ = sync.plan_and_sync(home=self.home, repo=self.repo, check=True, env=self.env)
-        self.assertEqual((code2, diffs2), (0, []))
+        self.assertEqual(sync.plan_and_sync(home=self.home, repo=self.repo, check=True, env=self.env), (0, [], None))
 
-        # Rollback removes the 4 newly installed skills, restores explorer.toml, and keeps third-party/personal untouched.
         assert backup_id is not None
         sync.rollback(backup_id, home=self.home)
         for name in skill_catalog.SKILLS:
             self.assertFalse((shared / name).exists())
         self.assertEqual(retired_role.read_bytes(), retired_bytes)
+        self.assertIn(".codex/agents/explorer.toml", sync.load_state(self.home))
         self.assertTrue(personal_role.is_file())
         self.assertEqual((third_party / "SKILL.md").read_text(encoding="utf-8"), "official shadcn\n")
 
@@ -174,15 +170,14 @@ class AuditAndSyncTest(unittest.TestCase):
         edited_skill = shared / "0-docs"
         edited_skill.mkdir(parents=True)
         (edited_skill / "SKILL.md").write_text("user local edits\n", encoding="utf-8")
-        sync.write_atomic(sync.baseline_path(edited_skill), ("0" * 64).encode("ascii"))
+        sync.save_state(self.home, {".agents/skills/0-docs": "0" * 64})
 
         with self.assertRaisesRegex(sync.SyncError, "未同步修改"):
             sync.plan_and_sync(home=self.home, repo=self.repo, check=False, env=self.env)
         self.assertEqual((edited_skill / "SKILL.md").read_text(encoding="utf-8"), "user local edits\n")
 
-        # Remove conflicted folder and test --enable-global explicitly populating blank global AGENTS.md.
         shutil.rmtree(edited_skill)
-        sync.baseline_path(edited_skill).unlink()
+        sync.save_state(self.home, {})
         for client in (self.home / ".codex", self.home / ".gemini/config"):
             client.mkdir(parents=True, exist_ok=True)
             (client / "AGENTS.md").write_bytes(b"")
@@ -195,7 +190,7 @@ class AuditAndSyncTest(unittest.TestCase):
         self.assertEqual((self.home / ".codex/AGENTS.md").read_bytes(), expected)
         self.assertEqual((self.home / ".gemini/config/AGENTS.md").read_bytes(), expected)
 
-    def test_xdg_git_config_supported_and_symlink_rejected_on_linux_layout(self):
+    def test_xdg_git_config_supported_and_symlink_rejected(self):
         xdg_env = {k: v for k, v in self.env.items() if k != "GIT_CONFIG_GLOBAL"}
         xdg_cfg = self.home / ".config/git/config"
         xdg_cfg.parent.mkdir(parents=True)
@@ -204,7 +199,7 @@ class AuditAndSyncTest(unittest.TestCase):
         code, _, _ = sync.plan_and_sync(home=self.home, repo=self.repo, check=False, env=xdg_env)
         self.assertEqual(code, 0)
         self.assertFalse((self.home / ".gitconfig").exists())
-        self.assertIn("hook \"delivery-judge\"", xdg_cfg.read_text(encoding="utf-8"))
+        self.assertIn('hook "delivery-judge"', xdg_cfg.read_text(encoding="utf-8"))
         self.assertEqual(sync.plan_and_sync(home=self.home, repo=self.repo, check=True, env=xdg_env), (0, [], None))
 
         real_cfg = self.home / "real-gitconfig"
@@ -213,32 +208,47 @@ class AuditAndSyncTest(unittest.TestCase):
         with self.assertRaisesRegex(sync.SyncError, "拒绝写入链接形式的全局 Git 配置"):
             sync.sync_git_hook(self.home, remove=True, env=xdg_env)
 
-    def test_hook_accepts_other_valid_base_python_heals_stale_or_venv_and_blocks_tamper(self):
-        alt_bin = self.base / "alt-python/bin"
-        alt_bin.mkdir(parents=True)
-        alt_py = alt_bin / "python3"
-        alt_py.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
-        alt_py.chmod(0o755)
+    def test_smooth_migration_from_legacy_markers_and_legacy_hook_plus_backup_pruning(self):
+        # Simulate pre-migration layout: scattered .*.sync.sha256 files, 0600 guard, and python-prefixed hook.
+        shared = self.home / ".agents/skills"
+        for name in skill_catalog.SKILLS:
+            src_tree = sync.read_tree(self.repo / "skills" / name)
+            dst = shared / name
+            sync.safe_replace_dir(src_tree, dst)
+            sync.legacy_marker_path(dst).write_text(sync.fingerprint(src_tree), encoding="ascii")
 
-        code, _, _ = sync.plan_and_sync(
-            home=self.home, repo=self.repo, check=False, env=self.env, python_exe=str(alt_py)
+        guard_dst = self.home / sync.GUARD_REL
+        guard_bytes = (self.repo / "scripts/guard.py").read_bytes()
+        sync.write_atomic(guard_dst, guard_bytes, mode=0o600)
+        sync.legacy_marker_path(guard_dst).write_text(sync.digest(guard_bytes), encoding="ascii")
+
+        subprocess.run(
+            ["git", "config", "--global", "hook.delivery-judge.command",
+             f'/usr/bin/python3 -I -B "{guard_dst.as_posix()}" auto-commit'],
+            env=self.env, check=True,
         )
-        self.assertEqual(code, 0)
-        # Running check under default interpreter accepts existing valid base python without churn.
+        subprocess.run(
+            ["git", "config", "--global", "hook.delivery-judge.event", "prepare-commit-msg"],
+            env=self.env, check=True,
+        )
+
+        # Seed 12 old backup directories to verify automatic rolling retention (MAX_BACKUPS = 10).
+        backups_root = self.home / sync.BACKUPS_REL
+        for idx in range(12):
+            (backups_root / f"20260101T0000{idx:02d}Z-00000000").mkdir(parents=True)
+
+        code_chk, diffs_chk, _ = sync.plan_and_sync(home=self.home, repo=self.repo, check=True, env=self.env)
+        self.assertEqual(code_chk, 1)
+        self.assertTrue(any(d.startswith("- legacy-marker ") for d in diffs_chk), diffs_chk)
+
+        code_apply, _, _ = sync.plan_and_sync(home=self.home, repo=self.repo, check=False, env=self.env)
+        self.assertEqual(code_apply, 0)
+        self.assertEqual(list(self.home.rglob(".*.sync.sha256")), [])
+        self.assertTrue(os.access(guard_dst, os.X_OK))
         self.assertEqual(sync.plan_and_sync(home=self.home, repo=self.repo, check=True, env=self.env), (0, [], None))
+        self.assertEqual(len(list(backups_root.iterdir())), sync.MAX_BACKUPS)
 
-        # Turning alt_py into a venv layout or removing it triggers self-heal instead of tamper error.
-        (alt_bin.parent / "pyvenv.cfg").write_text("home = /usr/bin\n", encoding="utf-8")
-        code_venv, diffs_venv, _ = sync.plan_and_sync(home=self.home, repo=self.repo, check=True, env=self.env)
-        self.assertEqual(code_venv, 1)
-        self.assertTrue(any("hook.delivery-judge." in d for d in diffs_venv), diffs_venv)
-
-        alt_py.unlink()
-        (alt_bin.parent / "pyvenv.cfg").unlink()
-        self.assertEqual(sync.plan_and_sync(home=self.home, repo=self.repo, check=False, env=self.env)[0], 0)
-        self.assertEqual(sync.plan_and_sync(home=self.home, repo=self.repo, check=True, env=self.env), (0, [], None))
-
-        # Genuine manual tampering is still strictly rejected.
+        # Tampered non-managed hook is still rejected.
         subprocess.run(
             ["git", "config", "--global", "hook.delivery-judge.command", "echo tampered"],
             env=self.env, check=True,

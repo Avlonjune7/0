@@ -123,7 +123,7 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(self.simulate(expansion=text)["evidence"]["review_skill"], "expanded")
         for wrong in (text.replace(str(skill), str(self.root / "SKILL.md")), text.replace(body, "")):
             self.assertEqual(self.simulate(expansion=wrong)["evidence"]["review_skill"], "missing")
-        row = self.simulate(command=f"Get-Content '{skill}'")
+        row = self.simulate(command=f"cat '{skill}'")
         self.assertEqual(row["evidence"]["review_skill"], "read")
 
     def test_corrupt_usage_or_linked_records_are_rejected(self):

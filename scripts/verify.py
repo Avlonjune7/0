@@ -5,8 +5,10 @@ passing test, or any test/loader error occurs.
 """
 from concurrent.futures import ProcessPoolExecutor
 import io
+import multiprocessing
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import time
@@ -140,7 +142,8 @@ def check_suite(suite, required, stream, *, parallel=False):
     if parallel:
         *workers, local = split_suite(suite)
         if workers:
-            with ProcessPoolExecutor(max_workers=len(workers)) as pool:
+            ctx = multiprocessing.get_context("fork") if "fork" in multiprocessing.get_all_start_methods() else None
+            with ProcessPoolExecutor(max_workers=len(workers), mp_context=ctx) as pool:
                 jobs = [pool.submit(run_suite, group) for group in workers]
                 outcomes = [run_suite(local), *(job.result() for job in jobs)]
         else:
@@ -151,15 +154,17 @@ def check_suite(suite, required, stream, *, parallel=False):
 
 
 def main() -> int:
+    ruff_bin = shutil.which("ruff")
+    lint_cmd = (
+        [ruff_bin, "check", "--no-cache", "--select", "E9,F", "."]
+        if ruff_bin
+        else ["uvx", "ruff@0.17.7", "check", "--no-cache", "--select", "E9,F", "."]
+    )
     try:
-        lint = subprocess.Popen(
-            ["uvx", "ruff@0.17.7", "check", "--no-cache", "--select", "E9,F", "."],
-            cwd=ROOT,
-        )
+        lint = subprocess.Popen(lint_cmd, cwd=ROOT)
     except FileNotFoundError:
-        sys.exit("未找到 uvx，请先安装 uv。")
+        sys.exit("未找到 ruff（或 uvx），请先安装 ruff。")
     os.chdir(ROOT)
-    os.environ["PYTHONUTF8"] = "1"
     os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
     sys.path.insert(0, str(ROOT))
     mods = expected_modules()

@@ -4,9 +4,9 @@ import re
 
 
 # A command line alone is not a read. Require both a plausible source and its output.
-READ = re.compile(r"(?<![\w-])(?:get-content|gc|type|cat|nl|less|bat|awk|more|rg|select-string|grep|sed|head|tail|"
+READ = re.compile(r"(?<![\w-])(?:cat|nl|less|bat|awk|more|rg|grep|sed|head|tail|"
                   r"read_text|read_bytes|open|readfile(?:sync)?|readall(?:lines|text))\b", re.I)
-VERIFY = re.compile(r"\b(?:py|python(?:3(?:\.\d+)?)?)(?:\.exe)?[^\r\n;|&]*\bverify\.py\b", re.I)
+VERIFY = re.compile(r"\bpython(?:3(?:\.\d+)?)?\b[^\r\n;|&]*\bverify\.py\b", re.I)
 _SHELL_WRAP = re.compile(
     r"""^\s*(?:/usr/bin/env\s+)?(?:/usr/bin/|/bin/)?(?:ba|z|da)?sh\s+-(?:l)?c\s+(['"])(.*)\1\s*$""", re.S
 )
@@ -42,7 +42,7 @@ def _skill_roots(pkg):
         _path((Path.home() / ".agents/skills" / pkg).as_posix()),
         pkg,
         "./" + pkg,
-        *(prefix + "/.agents/skills/" + pkg for prefix in ("~", "$home", "${home}", "$env:userprofile")),
+        *(prefix + "/.agents/skills/" + pkg for prefix in ("~", "$home", "${home}")),
     )
 
 

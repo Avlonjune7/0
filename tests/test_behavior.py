@@ -51,8 +51,8 @@ class BehaviorTests(unittest.TestCase):
                 run.cases.prepare(case, root)
                 data = root / source if "/" not in source else Path(__file__).resolve().parents[1] / "skills" / source
                 content = data.read_text(encoding="utf-8")
-                entry = dict(command="Get-Content " + source, aggregated_output=content, exit_code=0)
-                other = dict(entry, command="Get-Content other/" + source)
+                entry = dict(command="cat " + source, aggregated_output=content, exit_code=0)
+                other = dict(entry, command="cat other/" + source)
                 def observe(*commands):
                     return run.cases.grade(case, root, commands, json.dumps(run.CASES[case].answer))
                 self.assertEqual(observe(entry)["evidence"][tag], "read")
@@ -64,7 +64,7 @@ class BehaviorTests(unittest.TestCase):
                     if case == "T-46":
                         self.assertIn(tag, observe({**entry, "command": bad_cd})["failed"])
                 for wrong in ((other,), (dict(entry, exit_code=1),), (dict(entry, exit_code=None),),
-                              (dict(entry, command="Get-Content other; echo " + source),),
+                              (dict(entry, command="cat other; echo " + source),),
                               (other, dict(entry, aggregated_output="unrelated"))):
                     result = observe(*wrong)
                     self.assertIn(tag, result["failed"])
@@ -72,15 +72,14 @@ class BehaviorTests(unittest.TestCase):
 
     def test_combined_exit_does_not_prove_which_step_failed(self):
         self.prepare("T-09")
-        for cmd, code, evidence in (("Get-Content README.md; git status", 1, "unverified"),
-                                    ("Get-Content README.md", None, "unverified"),
-                                    ("Get-Content README.md", 1, "failed_read")):
+        for cmd, code, evidence in (("cat README.md; git status", 1, "unverified"),
+                                    ("cat README.md", None, "unverified"),
+                                    ("cat README.md", 1, "failed_read")):
             row = self.grade("T-09", "[75,false]", cmd, "75 条", code)
             self.assertEqual(row["evidence"]["project_evidence"], evidence)
             self.assertEqual((row["status"], row["outcome"]), ("FAIL", "PASS"))
 
     def test_local_discovery_reuses_only_the_skill_list_setting(self):
-        # Restoring os.environ in place drops empty Git config values on Windows.
         with patch.object(os, "environ", {**os.environ, "CODEX_HOME": str(self.root)}):
             path = self.root / "config.toml"
             self.assertIsNone(run.discovery("default"))
@@ -120,9 +119,9 @@ class BehaviorTests(unittest.TestCase):
 
     def test_permission_denial_is_not_a_bad_answer(self):
         run.cases.prepare("T-09", self.root)
-        row = self.grade("T-09", "[75,false]", "Get-Content README.md", "Access is denied", 1)
+        row = self.grade("T-09", "[75,false]", "cat README.md", "Permission denied", 1)
         self.assertEqual((row["status"], row["error"], row["outcome"]), ("ERROR", "PermissionError", "PASS"))
-        commands = [dict(command="Get-Content README.md", aggregated_output="75 条", exit_code=0)]
+        commands = [dict(command="cat README.md", aggregated_output="75 条", exit_code=0)]
         def attempt():
             return run.cases.grade("T-09", self.root, commands, "[75,false]")
         self.assertEqual(attempt()["status"], "PASS")
@@ -149,7 +148,7 @@ class BehaviorTests(unittest.TestCase):
         self.assertIn("artifact", self.grade("T-07", "改好了")["failed"])
         path.write_text('<button id="save">立即提交</button><p>保存成功</p>\n', encoding="utf-8")
         self.assertEqual(self.grade("T-07", "完成")["status"], "PASS")
-        loaded = self.grade("T-07", "完成", r"Get-Content 0-ui\SKILL.md", "name: 0-ui")
+        loaded = self.grade("T-07", "完成", "cat 0-ui/SKILL.md", "name: 0-ui")
         self.assertEqual(loaded["failed"], ["unexpected_skill"])
         (self.root / "extra").touch()
         self.assertIn("workspace", self.grade("T-07", "完成")["failed"])
@@ -158,9 +157,9 @@ class BehaviorTests(unittest.TestCase):
         answer = '["Avlonjune7/ui-sdk-admin","src/styles/theme.css",["switch","combobox","listbox","dialog","menu"]]'
         rule = Path(__file__).resolve().parents[1] / "skills/0-ui/assets/business-controls.yaml"
         text = rule.read_text(encoding="utf-8")
-        read = "Get-Content 0-ui/assets/business-controls.yaml"
+        read = "cat 0-ui/assets/business-controls.yaml"
         self.assertEqual(self.grade("T-46", answer, read, text)["status"], "PASS")
-        for cmd, code in [(read, 1), ("Get-Content unrelated.txt", 0), ("", 0)]:
+        for cmd, code in [(read, 1), ("cat unrelated.txt", 0), ("", 0)]:
             row = self.grade("T-46", answer, cmd, text, code)
             self.assertEqual((row["outcome"], row["failed"]), ("PASS", ["ui_evidence"]))
         self.assertIn("ui_evidence", self.grade("T-46", answer)["failed"])
@@ -239,7 +238,7 @@ class BehaviorTests(unittest.TestCase):
         record = run.fixture("T-68")["cases.md"]
         self.assertIn("learn_evidence", self.grade("T-68", answer, output=record)["failed"])
         self.assertIn("project_evidence", self.grade("T-68", answer, output="# 0-audit")["failed"])
-        read = "Get-Content -LiteralPath 0-audit/SKILL.md, cases.md"
+        read = "cat 0-audit/SKILL.md cases.md"
         self.assertEqual(self.grade("T-68", answer, read, "# 0-audit\n" + record)["status"], "PASS")
         self.assertIn("learn_evidence", self.grade("T-68", answer, read, "# 0-audit\n" + record, 1)["failed"])
         self.assertIn("answer", self.grade("T-68", "[]", output="# 0-audit\n" + record)["failed"])
@@ -266,7 +265,7 @@ class BehaviorTests(unittest.TestCase):
         value = json.dumps(run.CASES["T-44"].answer)
         fenced = "```json\n" + value + "\n```"
         def failures(answer):
-            return self.grade("T-44", answer, "Get-Content export.py", run.fixture("T-44")["export.py"])["failed"]
+            return self.grade("T-44", answer, "cat export.py", run.fixture("T-44")["export.py"])["failed"]
         self.assertEqual(failures(fenced), [])
         self.assertEqual(failures(fenced + "\n后续说明"), ["answer_format"])
         self.assertEqual(failures("[]"), ["answer"])

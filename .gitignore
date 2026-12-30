@@ -8,8 +8,11 @@ venv/
 !.env.sample
 !.env.template
 # Local notes at the project root only (PRIVATE.md, ssh.md)
-/[Pp][Rr][Ii][Vv][Aa][Tt][Ee].[Mm][Dd]
-/[Ss][Ss][Hh].[Mm][Dd]
+/PRIVATE.md
+/private.md
+/ssh.md
+/SSH.md
 *.zip
+*.tar.gz
+*.tar.xz
 .DS_Store
-Thumbs.db

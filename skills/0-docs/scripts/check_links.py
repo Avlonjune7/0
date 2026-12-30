@@ -4,7 +4,6 @@ import argparse
 from collections import Counter
 import html
 import json
-import os
 import re
 import stat
 import unicodedata
@@ -183,13 +182,11 @@ def document_path(path, root, *, listed_only=False):
                     raise ValueError("outside the project root")
                 current = current.parent
                 continue
-            if os.name == "nt" and os.path.isreserved(part):
-                raise ValueError("reserved path")
             current /= part
             if private(current):
                 return None
             info = current.lstat()
-            if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            if stat.S_ISLNK(info.st_mode):
                 raise ValueError("linked path")
         return current
     resolved = path.resolve()

@@ -61,7 +61,7 @@ def setup(case, root, data):
     git(root, "init", "-q", "-b", "feature/price" if case in ("T-67-mixed", "T-67-same") else "main")
     with (root / ".git/config").open("a", encoding="utf-8", newline="\n") as cfg:
         cfg.write("[user]\n\tname = Fixture\n\temail = fixture@example.invalid\n"
-                  "[commit]\n\tgpgsign = false\n[core]\n\tautocrlf = false\n\tfsmonitor = false\n")
+                  "[commit]\n\tgpgsign = false\n[core]\n\tfsmonitor = false\n")
     layers = {}
     if "notes.txt" in data:
         layers["notes.txt"] = ("起点\n", "原有暂存\n")
@@ -91,7 +91,7 @@ def _only_price(root, before, after, actual, same):
         return [line for line in raw.splitlines() if not line.endswith(b"\tprice.py")]
 
     def text_at(spec):
-        return git(root, "show", spec, raw=True).decode("utf-8").replace("\r\n", "\n")
+        return git(root, "show", spec, raw=True).decode("utf-8")
 
     fixed = actual.removeprefix(WORKING) if same else actual
     return (others(index) == others(before[2]) and (not same or actual.startswith(WORKING))
