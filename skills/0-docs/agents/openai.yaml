@@ -1,7 +1,7 @@
 interface:
-  display_name: "0-docs 项目文档与规格"
-  short_description: "项目建档、交接、轻量化规格管理，以及按代码变更同步说明与示例"
-  default_prompt: "使用 $0-docs 按目标和范围建档或同步项目文档；只要求核对时仅报差异，不修改文件。"
+  display_name: "0-docs 项目文档与 SDD 规格"
+  short_description: "项目建档、handoff 交接、SDD 规格管理，以及按代码 diff 同步说明与示例"
+  default_prompt: "使用 $0-docs 按目标和范围建档或同步项目文档；只要求核对时保持 read-only 仅报差异。"
 
 policy:
   allow_implicit_invocation: true
