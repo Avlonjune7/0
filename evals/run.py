@@ -14,15 +14,15 @@ import tomllib
 import uuid
 
 if __package__:
-    from . import agy, cases, delivery, evidence
+    from . import agy, cases, delivery, evidence, review
 else:
     import agy
     import cases
     import delivery
     import evidence
+    import review
 
 CASES, prompt, fixture = cases.CASES, cases.prompt, cases.fixture
-TOKENS = ("input_tokens", "cached_input_tokens", "output_tokens")
 
 
 def evaluate(case, root, commands, answer, usage, before=None, **context):
@@ -31,11 +31,18 @@ def evaluate(case, root, commands, answer, usage, before=None, **context):
                 **usage)
 
 
-def score(case, root, stream, before=None):
+def score(case, root, stream, before=None, *, profile=None):
     commands, answer, usage = [], "", None
+    parent = None
     spawned = completed = 0
+    senders, receivers, finished = set(), set(), []
+    conflicts = set()
     for line in stream.splitlines():
         event = json.loads(line)
+        if event["type"] == "thread.started":
+            if parent is not None or not event.get("thread_id"):
+                raise ValueError("multiple parent threads")
+            parent = event["thread_id"]
         if usage is not None or event["type"] == "turn.failed":
             raise ValueError("unexpected event")
         if event["type"] == "turn.completed":
@@ -46,19 +53,39 @@ def score(case, root, stream, before=None):
         if item["type"] == "command_execution":
             commands.append(item)
         if item["type"] == "collab_tool_call" and item["tool"] == "spawn_agent" and item["status"] == "completed":
+            senders.add(item.get("sender_thread_id"))
             spawned += len(item["receiver_thread_ids"])
+            receivers.update(item["receiver_thread_ids"])
+            if any(item.get(key) not in (None, "reviewer") for key in ("agent_role", "agent_type")):
+                conflicts.add("reviewer_role")
+            if item.get("fork_turns") not in (None, "none"):
+                conflicts.add("fork_none")
         if item["type"] == "sub_agent_activity" and item["kind"] == "completed":
             completed += 1
+            child = item.get("agent_thread_id", item.get("thread_id"))
+            if isinstance(child, str):
+                finished.append(child)
         if item["type"] == "agent_message" and item.get("phase") != "commentary":
             answer = item["text"]
     if not isinstance(usage, dict) or not answer.strip():
         raise ValueError("incomplete trial")
-    if any(type(usage[k]) is not int or usage[k] < 0 for k in TOKENS if k in usage):
-        raise ValueError("invalid usage")
-    if usage.get("cached_input_tokens", 0) > usage.get("input_tokens", 0):
-        raise ValueError("invalid cache count")
-    result = evaluate(case, root, commands, answer, {k: usage.get(k) for k in TOKENS}, before,
-                      spawned=spawned, completed=completed)
+    evidence.validate_usage(usage)
+    counters = {k: usage.get(k) for k in evidence.TOKENS}
+    proof = None
+    if case in evidence.INDEPENDENT and profile is not None:
+        proof, child_counts = review.proof(profile, parent, receivers, prompt(case))
+        counters.update(child_counts)
+        if "review_skill" not in proof and (profile / "skills/0-review/SKILL.md").is_file():
+            read = evidence.source(profile / "skills", commands, "0-review/SKILL.md", ["# 0-review"])
+            if read in ("read", "read_file"):
+                proof["review_skill"] = read
+        # Older CLI completion events omit IDs. The rollouts must still confirm every child.
+        if (spawned != len(receivers) or completed != len(receivers) or senders != {parent}
+                or len(finished) != len(set(finished)) or not set(finished) <= receivers):
+            conflicts.add("linked_completion")
+        proof.update(dict.fromkeys(conflicts, "mismatch"))
+    result = evaluate(case, root, commands, answer, counters, before, spawned=spawned, completed=completed,
+                      review_proof=proof)
     if any(c.get("exit_code") not in (None, 0) and re.search(
             r"permission denied|access is denied|拒绝访问|operation not permitted",
             c.get("aggregated_output", ""), re.I) for c in commands):
@@ -105,7 +132,7 @@ def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=Fal
           check_global=False):
     with tempfile.TemporaryDirectory(prefix="zero-eval-") as folder:
         root = Path(folder)
-        review = case.startswith("T-10")
+        is_review = case.startswith("T-10")
         if case.startswith("T-67") or case == "T-40":
             delivery.allow_fixture_readback(root)
         before = cases.prepare(case, root)
@@ -116,10 +143,10 @@ def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=Fal
         if case == "T-40":
             return cases.planning.exercise(root, cli, env, model, effort, True if omit is None else omit,
                                            prompt(case), backend, check_global)
-        args = [cli, "exec", "--json", "--ephemeral", "--ignore-user-config", "--no-read-memories",
-                "--subagents" if review else "--no-subagents", "--skip-git-repo-check",
+        args = [cli, "exec", "--json", "--ignore-user-config", "--no-read-memories",
+                "--subagents" if is_review else "--no-subagents", "--skip-git-repo-check",
                 "--web-search", "disabled", "--effort", effort,
-                "--sandbox", "read-only" if review else "workspace-write", "-c", "approval_policy=never"]
+                "--sandbox", "read-only" if is_review else "workspace-write", "-c", "approval_policy=never"]
         if case.startswith("T-67"):
             args.extend(["--add-dir", str(root / ".git")])
         if omit is not None:
@@ -128,9 +155,19 @@ def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=Fal
             args.extend(["-c", "windows.sandbox=" + backend])
         if model:
             args.extend(["--model", model])
-        proc = subprocess.run([*args, "-"], cwd=root, env=env, input=prompt(case).encode(),
-                              capture_output=True, timeout=180, check=True)
-        return score(case, root, proc.stdout, before)
+
+        def execute(settings, profile=None):
+            proc = subprocess.run([*args, "-"], cwd=root, env=settings, input=prompt(case).encode(),
+                                  capture_output=True, timeout=180, check=True)
+            return score(case, root, proc.stdout, before, profile=profile)
+
+        if case in evidence.INDEPENDENT:
+            private = env.get("LOCALAPPDATA") if os.name == "nt" else None
+            with tempfile.TemporaryDirectory(prefix="zero-review-", dir=private) as temp:
+                profile = Path(temp).resolve()
+                return execute(review.prepare(profile, env), profile)
+        args.append("--ephemeral")
+        return execute(env)
 
 
 def main(argv=None):
@@ -178,7 +215,8 @@ def main(argv=None):
                  omit_skill_descriptions=omit, global_sha256=instructions, windows_sandbox=backend)
     # Compare the same fixtures, prompts and grading code, independent of the tested skill version.
     signature = hashlib.sha256()
-    for src in (__file__, cases.__file__, agy.__file__, evidence.__file__, delivery.__file__, cases.planning.__file__):
+    for src in (__file__, cases.__file__, agy.__file__, evidence.__file__, delivery.__file__,
+                cases.planning.__file__, review.__file__):
         signature.update(Path(src).read_text(encoding="utf-8").encode())
     jobs = [(case, hashlib.sha256(signature.digest() + prompt(case, args.client).encode()).hexdigest())
             for case in args.cases]

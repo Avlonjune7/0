@@ -2,6 +2,7 @@
 
 from hashlib import file_digest
 import json
+import os
 from pathlib import Path
 import re
 import runpy
@@ -40,25 +41,38 @@ def stale_options(root, files, before):
             for flag in sorted({s.decode() for s in OPTION.findall((root / name).read_bytes())} & removed)]
 
 
-def design(root, failures, reviews):
-    tool = shutil.which("designmd")
-    if not tool:
-        failures.append("缺少 designmd")
+def design(root, files, failures, reviews):
+    names = [name for name in files if Path(name).name == "DESIGN.md"]
+    if not names:
         return
-    result = subprocess.run([tool, "lint", "DESIGN.md"], cwd=root, capture_output=True, encoding="utf-8")
-    report = json.loads(result.stdout)
-    if result.returncode or report["summary"]["errors"]:
-        failures.append("DESIGN.md lint 失败")
-    if report["summary"]["warnings"]:
-        reviews.append("DESIGN.md lint 有警告")
-    if not any(f.get("rule") == "token-summary" and re.search(r"\b[1-9]\d* ", f["message"])
-               for f in report["findings"]):
-        reviews.append("DESIGN.md 未确认识别到设计 Token")
+    # A Windows npm shim also looks up node. Keep project directories off both search paths.
+    search = os.pathsep.join(p for p in os.get_exec_path() if Path(p).is_absolute()
+                             and not Path(p).resolve().is_relative_to(root))
+    tool = shutil.which("designmd", path=search)
+    if not tool or not Path(tool).is_absolute() or Path(tool).resolve().is_relative_to(root):
+        failures.extend(f"{name} 缺少项目外的 designmd" for name in names)
+        return
+    for name in names:
+        try:
+            # No project path in cmd.exe arguments. The option terminator makes "-" a positional stdin input.
+            data = snapshot.checked_input(root, Path(name)).read_bytes()
+            result = subprocess.run([tool, "lint", "--", "-"], cwd=Path(tool).parent,
+                                    env={**os.environ, "PATH": search}, input=data, capture_output=True, timeout=60)
+            report = json.loads(result.stdout)
+            if result.returncode or report["summary"]["errors"]:
+                failures.append(f"{name} lint 失败")
+            if report["summary"]["warnings"]:
+                reviews.append(f"{name} lint 有警告")
+            if not any(f.get("rule") == "token-summary" and re.search(r"\b[1-9]\d* ", f["message"])
+                       for f in report["findings"]):
+                reviews.append(f"{name} 未确认识别到设计 Token")
+        except (OSError, ValueError, subprocess.SubprocessError, TypeError, KeyError, AttributeError) as error:
+            failures.append(f"{name} designmd 检查失败 {error}")
 
 
 def _links(root, docs, failures, reviews):
     checker = runpy.run_path(str(SKILLS / "me-docs/scripts/check_links.py"))
-    report = checker["check_files"](root, docs)
+    report = checker["check_files"](root, docs, listed_only=True)
     for category in ("input_errors", "broken", "unverified"):
         reasons = reviews if category == "unverified" else failures
         for issue in report[category]:
@@ -138,7 +152,7 @@ def _archive(path):
             parts = name.removesuffix("/").casefold().split("/")
             if ("\\" in name or ":" in name or "\x00" in name
                     or any(not p or p.endswith((".", " ")) for p in parts)
-                    or ".git" in parts or any(private_path(p) for p in parts)):
+                    or ".git" in parts or private_path(name)):
                 raise ValueError("ZIP 路径不合法或含私有资料")
             key = "/".join(parts)
             mode = stat.S_IFMT(entry.external_attr >> 16)
@@ -177,22 +191,23 @@ def check(root: Path, files: list[str], skills: set[str], archives: list[Path]) 
 def _archives(root, archives):
     result = {}
     for name in archives:
-        path = root / name
-        if (name.anchor or ".." in name.parts or private_path(str(path))
-                or name.suffix.casefold() != ".zip" or path.resolve() != path.absolute() or not path.is_file()):
-            raise ValueError(f"ZIP 不存在或路径不安全 {name}")
+        if name.suffix.casefold() != ".zip":
+            raise ValueError(f"只接受 ZIP 文件：{name}")
+        path = snapshot.checked_input(root, name)
         with path.open("rb") as stream:
             result[name] = file_digest(stream, "sha256").digest()
     return result
 
 
-def inspect(root, skills, archives, against_head=False):
-    state = snapshot.capture(root, against_head) if skills else None
+def inspect(root, skills, archives, against_head=False, paths=()):
+    state = snapshot.capture(root, against_head, paths) if skills else None
     files = list(state.files) if state else []
     packages = _archives(root, archives)
     fail, review = check(root, files, skills, list(packages))
     notices = []
     report = dict(readonly=True, fail=fail, review=review, notices=notices)
+    if paths:
+        report["listed_files"] = files
     if skills & {"me-docs", "0-optimize"}:
         docs_only = "0-optimize" not in skills
         options = dict(docs_only=docs_only, strict=against_head and not docs_only)
@@ -206,9 +221,9 @@ def inspect(root, skills, archives, against_head=False):
         errors, concerns = optimize.compare(before, after, notices=notices, **options)
         fail.extend(errors)
         review.extend(concerns)
-    if "me-ui" in skills and "DESIGN.md" in files:
-        design(root, fail, review)
-    if (state and state != snapshot.capture(root, against_head)) or packages != _archives(root, archives):
+    if "me-ui" in skills:
+        design(root, files, fail, review)
+    if (state and state != snapshot.capture(root, against_head, paths)) or packages != _archives(root, archives):
         fail.append("扫描期间文件发生变化")
     report["result"] = "FAIL" if fail else "REVIEW" if review else "READY"
     return report

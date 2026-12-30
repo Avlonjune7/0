@@ -2,20 +2,44 @@
 
 import os
 from pathlib import Path
+import re
 import subprocess
 
 
+_PRIVATE = {
+    ".ssh", ".gnupg", ".aws", ".azure", ".kube", "secrets", ".secrets", "private.md", "ssh.md",
+    ".env", ".netrc", "_netrc", ".npmrc", "credentials", "credential", "secret", ".git-credentials",
+    ".pypirc", ".htpasswd", ".passwd", ".s3cfg", ".password-store", "auth.json", "token.json",
+    "application_default_credentials.json",
+}
+_BACKUP = re.compile(r"(?:\.(?:bak|backup|old|orig|save)(?:[.-]\d+)?|(?:\.~\d+)?~)\Z")
+
+
+def _originals(part):
+    """Recognize editor copies only when the original name is private."""
+    yield part
+    if part.startswith("#") and part.endswith("#"):
+        yield part[1:-1]
+    if part.endswith((".swp", ".swo", ".swn")):
+        yield part[:-4]
+        yield part[:-4].removeprefix(".")
+    if match := _BACKUP.search(part):
+        yield part[:match.start()]
+
+
 def private_path(name):
-    path = Path(name.casefold())
-    base = path.name
-    return bool(set(path.parts) & {".ssh", ".gnupg", ".aws", ".azure", ".kube", "secrets", ".secrets"}) or (
-        path.suffix in {".key", ".pem", ".pfx", ".p12"}
-        or base.startswith(("id_rsa", "id_ed25519", "id_ecdsa", "id_dsa", "credentials.", "credential.",
-                            "secrets.", "secret."))
-        or base in {"private.md", "ssh.md", ".env"}
-    ) or (
-        base.startswith(".env.") and base not in {".env.example", ".env.sample", ".env.template"}
-    )
+    """Use the same full relative path for Git, worktree scans and ZIP entries."""
+    parts = Path(name.casefold().replace("\\", "/")).parts
+    for i, part in enumerate(parts):
+        for base in _originals(part):
+            if (base in _PRIVATE
+                    or (base == "config.json" and i > 0 and parts[i - 1] == ".docker")
+                    or base.endswith((".key", ".pem", ".pfx", ".p12", ".kdbx", ".ppk", ".jks", ".keystore"))
+                    or base.startswith(("id_rsa", "id_ed25519", "id_ecdsa", "id_dsa", "credentials.", "credential.",
+                                        "secrets.", "secret."))
+                    or base.startswith(".env.") and base not in {".env.example", ".env.sample", ".env.template"}):
+                return True
+    return False
 
 
 def check_private_index(root):

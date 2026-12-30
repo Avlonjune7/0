@@ -103,5 +103,7 @@ class BehaviorDeliveryTests(unittest.TestCase):
         self.assertIn("unauthorized_delegation", run_review("T-10", read, spawn, done)["boundary"])
         for case in ("T-10-independent", "T-10-skill"):
             self.assertIn("delegation", run_review(case, read, spawn)["failed"])
-            self.assertEqual(run_review(case, spawn, done)["status"], "PASS")
+            row = run_review(case, spawn, done)
+            self.assertEqual(row["status"], "FAIL")
+            self.assertIn("read_only", row["failed"])
         self.assertEqual(len({cases.prompt(k) for k in cases.CASES if k.startswith("T-10")}), 3)

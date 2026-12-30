@@ -2,6 +2,7 @@
 
 import importlib.util
 import io
+import re
 from _winapi import CreateJunction
 from pathlib import Path
 import subprocess
@@ -23,6 +24,7 @@ def make_link(link: Path, target: Path) -> None:
 class RetirementTests(unittest.TestCase):
     def setUp(self):
         root = Path(self.enterContext(TemporaryDirectory())).resolve()
+        self.enterContext(patch.object(deploy_mod, "BACKUPS", root / "backups"))
         repo = root / "repo"
         self.shared, self.client, self.other = [root / name for name in ("shared", "client", "other")]
         self.roots = [self.shared, self.client, self.other]
@@ -78,6 +80,18 @@ class RetirementTests(unittest.TestCase):
         self.assertTrue(self.personal.is_file())
         self.assertEqual(self.invoke("--check"), 0)
 
+    def test_retired_copies_and_alias_rollback(self):
+        self.assertEqual(self.invoke(), 0)
+        token = re.search(r"Backup: ([a-f0-9]{64})", self.out.getvalue())[1]
+        self.assertEqual(self.invoke("--rollback", token, "--check"), 0, self.out.getvalue())
+        self.assertFalse(self.link.is_symlink())
+        self.assertEqual(self.invoke("--rollback", token), 0, self.out.getvalue())
+        self.assertTrue(self.link.is_symlink() and self.link.samefile(self.shared / "0-old"))
+        for root in (self.shared, self.other):
+            self.assertEqual((root / ".0-old.sync.sha256").read_text(),
+                             deploy_mod.fingerprint(deploy_mod.local_tree(root / "0-old")))
+        self.assertTrue(self.personal.is_file())
+
     def test_conflict_preserves_every_copy_and_link(self):
         self.assertEqual(self.invoke(rev=self.before), 1)
         marker = self.other / ".0-old.sync.sha256"
@@ -127,6 +141,7 @@ class RetirementTests(unittest.TestCase):
 class ScopedDeployTests(unittest.TestCase):
     def setUp(self) -> None:
         self.base = Path(self.enterContext(TemporaryDirectory(prefix="scoped-deploy-"))).resolve()
+        self.enterContext(patch.object(deploy_mod, "BACKUPS", self.base / "backups"))
         self.src = self.base / "repository"
         self.first = self.base / "a-client"
         self.second = self.base / "b-client"
@@ -487,7 +502,125 @@ class ScopedDeployTests(unittest.TestCase):
         self.assertTrue((fresh / "me-tools/references/example.md").is_file())
 
 
+class RecoveryTests(unittest.TestCase):
+    def setUp(self):
+        home = Path(self.enterContext(TemporaryDirectory())).resolve()
+        self.skills = home / "skills"
+        self.skills.mkdir()
+        self.backups = home / "backups"
+        self.codex, self.agy = home / "codex", home / "agy"
+        self.codex.mkdir()
+        self.agy.mkdir()
+        self.enterContext(patch.multiple(deploy_mod, CODEX=self.codex, AGY=self.agy, BACKUPS=self.backups,
+                                         SHARED_SKILLS=self.skills, CLIENT_SKILLS=[]))
+        self.enterContext(patch.object(deploy_mod, "resolve_revision", return_value="a" * 40))
+        self.enterContext(patch.object(deploy_mod, "verify_revision"))
+        self.enterContext(patch.object(deploy_mod, "snapshot_global", return_value={
+            "global/AGENTS.md": b"guide", "agents/reviewer.toml": b"role",
+        }))
+        self.enterContext(patch.object(deploy_mod, "snapshot", side_effect=lambda names, rev: {
+            name: {"SKILL.md": f"---\nname: {name}\n---\nnew".encode()} for name in names
+        }))
+        self.entry = self.skills / "me-tools/SKILL.md"
+        self.entry.parent.mkdir()
+        self.entry.write_bytes(b"old\r\n")
+        self.marker = deploy_mod.baseline_path(self.entry.parent)
+        self.old_marker = deploy_mod.fingerprint(deploy_mod.local_tree(self.entry.parent)).encode()
+        self.marker.write_bytes(self.old_marker)
+        self.scope = ["--skill", "me-tools", "--skill", "0-learn", "--global-item", "roles",
+                      "--global-item", "agents-md"]
+        self.guide = self.codex / "AGENTS.md"
+        self.guide.write_bytes(b" \r\n")
+
+    def cli(self, *flags, expect=0, scope=None):
+        args = ["deploy", "--revision", "a" * 40, *(self.scope if scope is None else scope), *flags]
+        with patch("sys.argv", args), patch("sys.stdout", new_callable=io.StringIO) as out:
+            self.assertEqual(deploy_mod.main(), expect, out.getvalue())
+        return out.getvalue()
+
+    def test_snapshot_binds_exact_bytes_scope_and_reviewed_target(self):
+        text = self.cli("--check", expect=1)
+        token = re.search(r"Snapshot: ([a-f0-9]{64})", text)[1]
+        self.assertFalse(self.backups.exists())
+        self.entry.write_bytes(b"old\n")  # Same normalized baseline, different approved bytes.
+        self.assertIn("preview again", self.cli("--snapshot", token, expect=1))
+        self.assertFalse(self.backups.exists())
+        self.assertFalse((self.skills / "0-learn").exists())
+        self.entry.write_bytes(b"old\r\n")
+        self.assertIn("preview again", self.cli("--snapshot", token, scope=["--skill", "me-tools"], expect=1))
+        self.assertIn("Backup: " + token, self.cli("--snapshot", token))
+        self.assertNotIn("Backup:", self.cli())
+        self.assertEqual(self.guide.read_bytes(), b" \r\n")
+        self.assertEqual(len(list(self.backups.iterdir())), 1)
+        self.cli("--rollback", token, scope=["--skill", "0-learn"], expect=1)
+        self.cli("--rollback", token, "--check")
+        self.assertTrue((self.skills / "0-learn").is_dir())
+        self.cli("--rollback", token)
+        self.assertFalse((self.skills / "0-learn").exists())
+        self.assertFalse((self.skills / ".0-learn.sync.sha256").exists())
+        self.assertEqual(self.entry.read_bytes(), b"old\r\n")
+        self.assertEqual(self.marker.read_bytes(), self.old_marker)
+        self.assertEqual(self.guide.read_bytes(), b" \r\n")
+        self.assertFalse((self.agy / "AGENTS.md").exists())
+        self.assertFalse((self.codex / "agents/reviewer.toml").exists())
+
+    def test_enable_restores_blank_and_missing_instructions(self):
+        self.scope = ["--enable-global"]
+        token = re.search(r"Backup: (\w+)", self.cli())[1]
+        self.assertEqual(self.guide.read_bytes(), b"guide")
+        self.cli("--rollback", token)
+        self.assertEqual(self.guide.read_bytes(), b" \r\n")
+        self.assertFalse((self.agy / "AGENTS.md").exists())
+
+    def test_rollback_preflights_entire_selection_before_writing(self):
+        token = re.search(r"Backup: (\w+)", self.cli())[1]
+        role = self.codex / "agents/reviewer.toml"
+        role.write_bytes(b"manual edit")
+        self.assertIn("CONFLICT", self.cli("--rollback", token, expect=1))
+        self.assertEqual(role.read_bytes(), b"manual edit")
+        self.assertTrue(self.entry.read_bytes().endswith(b"new"))
+        role.write_bytes(b"role")
+        backup = self.backups / (token + ".json")
+        backup.write_bytes(backup.read_bytes() + b" ")
+        self.assertIn("corrupt backup", self.cli("--rollback", token, expect=1))
+        self.assertTrue(self.entry.read_bytes().endswith(b"new"))
+
+    def test_interrupted_install_restores_only_writes_already_applied(self):
+        with patch.object(deploy_mod, "save_baseline", side_effect=OSError("interrupted")):
+            token = re.search(r"Backup: (\w+)", self.cli(expect=1))[1]
+        self.assertTrue(self.entry.read_bytes().endswith(b"new"))
+        self.assertEqual(self.marker.read_bytes(), self.old_marker)
+        self.cli("--rollback", token)
+        self.assertEqual(self.entry.read_bytes(), b"old\r\n")
+
+    def test_readback_requires_successful_baseline_writes(self):
+        with patch.object(deploy_mod, "save_baseline"):
+            self.assertIn("readback mismatch", self.cli(expect=1))
+
+    def test_private_inputs_and_redirected_backups_abort_before_install(self):
+        private = self.entry.parent / "ssh.md.bak"
+        private.write_bytes(b"synthetic")
+        read = Path.read_bytes
+
+        def guarded(path):
+            self.assertNotEqual(path, private)
+            return read(path)
+
+        with patch.object(Path, "read_bytes", guarded):
+            self.assertIn("private", self.cli(expect=1))
+        self.assertFalse(self.backups.exists())
+        private.unlink()
+        make_link(self.backups, self.agy)
+        self.cli(expect=1)
+        self.assertEqual(list(self.agy.iterdir()), [])
+        self.assertEqual(self.entry.read_bytes(), b"old\r\n")
+
+
 class CommittedSourceTests(unittest.TestCase):
+    def setUp(self):
+        backups = Path(self.enterContext(TemporaryDirectory())).resolve() / "backups"
+        self.enterContext(patch.object(deploy_mod, "BACKUPS", backups))
+
     def test_joint_preview_detects_local_drift_on_second_skill_without_repairing_it(self):
         with TemporaryDirectory() as tmp, patch("sys.stdout", new_callable=io.StringIO) as out:
             rev = deploy_mod.resolve_revision()

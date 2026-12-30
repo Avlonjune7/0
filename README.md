@@ -8,15 +8,15 @@
 | [优化](skills/0-optimize/SKILL.md) | `$0-optimize` | `/0-optimize` | 优化源码和文档，整理目录、查找反复堆积的原因并复测。只想看建议就加「只诊断」 |
 | [复盘](skills/0-learn/SKILL.md) | `$0-learn` | `/0-learn` | 找出返工和等待的原因，默认只给建议。可以一并指定要写入的改进 |
 
-评审和优化默认按 [Git 范围](skills/me-tools/references/git-scope.md)逐模块处理，也可以直接在命令后写范围。**需要独立评审时，优先用表里的命令。** 只说「帮我评审」会走普通评审。
+评审和优化默认按[项目范围](skills/me-tools/references/git-scope.md)逐模块处理，也可以直接在命令后写范围。无 Git 时按项目清单和入口核查，跳过占用统计与回收。**需要独立评审时，优先用表里的命令。** 只说「帮我评审」会走普通评审。评审员按任务约定只读。需要文件系统强制隔离时用[只读会话](skills/0-review/references/git-scope.md#windows-mxc-强制只读)。
 
-新建 Go + Web 项目时，`go.mod` 放仓根，前端放 `web/`，按需建目录。接手已有项目先找准当前源码和构建、验收、交付入口。日常开发只回收本次临时资源。
+新建 Go + Web 项目时，`go.mod` 放仓根，前端放 `web/`，按需建目录。交接时把项目采用的决定、原因和验收入口留在项目里。换到没装这些技能的电脑，也能按项目说明继续开发。日常开发只回收本次临时资源。
 
 **每次优化都会整理当前项目。** 例如 `$0-optimize 只诊断 web/` 会只读检查该目录。优化时还会统计 Git 忽略的产物，修正有依据的冗余路径和生成脚本，比较复跑后的占用与重建成本。[回收工具](skills/me-tools/references/space.md)目前只处理能从保留原包重建、已结束且无占用的隔离 ZIP 演练副本。来源不明的旧文件、有效缓存、嵌入资源、发版证据和备份保留。保护范围限于该工具，不限制客户端的其他文件操作。
 
 [文档与交接](skills/me-docs/SKILL.md)、[界面与交互](skills/me-ui/SKILL.md)、[本机验收与部署](skills/me-tools/SKILL.md)按任务自动选用。
 
-做界面时，说清谁要完成什么操作即可。可以让 AI 自由设计，也可以从[设计参考库](skills/me-ui/catalog.md)里只借一部分，例如「用圣杯布局，沿用本站配色」。原型优先验证关键交互，已有项目沿用原技术栈和公共组件。
+做界面时，说清谁要完成什么操作即可。可以让 AI 自由设计，也可以从[设计参考库](skills/me-ui/catalog.md)里只借一部分，例如「用圣杯布局，沿用本站配色」。原型优先验证关键交互，已有项目沿用原技术栈和公共组件。后台和前台的设计不同，可各自维护 `DESIGN.md`。
 
 ### 什么时候会动手
 
@@ -43,7 +43,7 @@
 
 项目验收按项目自己的要求执行。[文档、界面、源码和 ZIP 扫描](skills/me-tools/references/delivery.md)只报告问题。
 
-**Git 保护只检查提交中的文件路径。** 它拦截私有路径的新增和修改，允许删除。普通源码里误写的凭据不会被识别。
+**Git 保护只检查提交中的文件路径。** 它拦截私有路径的新增和修改，包括 `ssh.md.bak`、`.docker/config.json` 等，允许删除。普通源码里误写的凭据不会被识别。无 Git 项目用[专项扫描](skills/me-tools/references/delivery.md#独立扫描)的 `--file` 逐个指定文件。
 
 <details>
 <summary>启用或检查 Git 提交保护</summary>
@@ -69,23 +69,42 @@ Codex 和 Antigravity 共用 `$HOME\.agents\skills`，无需 CC Switch。修改�
 
 默认同步六个技能、Codex 的 [Explorer](agents/explorer.toml)、[Worker](agents/worker.toml)、[Reviewer](agents/reviewer.toml) 和已启用的[全局指引](global/AGENTS.md)。其他技能不受影响。
 
-先预览。退出码 `0` 表示已一致，`1` 可能是待同步、冲突或错误，看输出区分。
+先预览。退出码 `0` 表示已一致。`1` 时查看差异，出现冲突或错误先排障。无冲突的预览会输出 `Snapshot` 和 64 位编号。
 
 ```powershell
 $revision = git rev-parse --verify HEAD
 if ($LASTEXITCODE -eq 0) { python -B scripts/deploy.py --revision "$revision" --check --verbose }
 ```
 
-只有预期差异且无冲突时，在同一窗口沿用该提交号写入。
+只有预期差异且无冲突时，在同一窗口沿用该提交号和范围，输入刚预览的编号。源码版本、范围或目标文件变化时重新预览。
 
 ```powershell
-python -B scripts/deploy.py --revision "$revision"
+$snapshot = Read-Host '输入 Snapshot 编号'
+python -B scripts/deploy.py --revision "$revision" --snapshot "$snapshot"
 ```
 
-[分发脚本](scripts/deploy.py)先隔离验收该提交，再复查目标、写入并回读。失败时已写入的内容不会自动回滚。
+[分发脚本](scripts/deploy.py)先隔离验收该提交，再复查目标、备份、写入并回读。有改动时会输出 `Backup` 编号。备份在 `~/.local/share/agent-workstation/0/deploy/`，包含改动前的文件内容，未加密，请仅在本机保管。写入中断时可按下方步骤回退。
 
 - 只同步技能用 `--skills-only`。只选部分技能用 `--skill 技能名`，有关联时可重复指定。预览和写入使用相同范围。
 - 发现同名冲突，先检查 `~/.codex/skills` 和 `~/.gemini/config/skills`。核对归属、备份本地差异后再处理旧副本或链接。
+
+</details>
+
+<details>
+<summary>回退一次本机同步</summary>
+
+使用当次完整提交号、原范围选项和 `Backup` 编号。以下示例沿用上面的默认范围。先检查，核对清单后再执行。检测到安装后编辑时保留现场。
+
+```powershell
+$backup = Read-Host '输入 Backup 编号'
+python -B scripts/deploy.py --revision "$revision" --rollback "$backup" --check
+```
+
+预检退出码为 `0` 且恢复范围正确时执行。
+
+```powershell
+python -B scripts/deploy.py --revision "$revision" --rollback "$backup"
+```
 
 </details>
 

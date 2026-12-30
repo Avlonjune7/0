@@ -29,6 +29,27 @@ def root(cwd: Path) -> Path:
     return Path(os.fsdecode(git(cwd, "rev-parse", "--show-toplevel").rstrip(b"\r\n"))).resolve(strict=True)
 
 
+def has_git_metadata(cwd, *, stop=None):
+    """Even a broken pointer must go through Git. Never infer absence from a Git error."""
+    if stop is None and any(name in os.environ for name in (
+        "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+    )):
+        return True
+    for folder in (cwd, *cwd.parents):
+        if folder == stop:
+            break
+        if folder.name.casefold() == ".git":
+            return True
+        try:
+            (folder / ".git").lstat()
+        except FileNotFoundError:
+            if (folder / "HEAD").is_file() and (folder / "objects").is_dir():
+                return True
+        else:
+            return True
+    return False
+
+
 def metadata(folder, name):
     path = folder
     for part in Path(name).parts:
@@ -44,12 +65,25 @@ def metadata(folder, name):
 
 class Inputs(NamedTuple):
     files: dict[str, bytes]
-    index: bytes
+    index: bytes | None
     head: str | None
 
 
-def capture(root, against_head=False):
-    """Digest only scan inputs. Keep the snapshot in memory for the duration of one scan."""
+def checked_input(root, relative):
+    """Validate an explicitly named document, source file or archive before reading it."""
+    name = relative.as_posix()
+    path = root / relative
+    if (relative.anchor or ".." in relative.parts or ":" in name or private_path(str(path))
+            or ".git" in name.casefold().split("/") or (os.name == "nt" and os.path.isreserved(name))):
+        raise ValueError(f"清单路径不安全：{name}")
+    info = metadata(root, name)
+    if (not info or not stat.S_ISREG(info.st_mode) or path.resolve(strict=True) != path
+            or has_git_metadata(path.parent, stop=root)):
+        raise ValueError(f"清单路径不是本项目的普通文件：{name}")
+    return path
+
+
+def _worktree(root):
     files = {}
     index = git(root, "ls-files", "--stage", "-z")
     for record in index.split(b"\0"):
@@ -70,9 +104,26 @@ def capture(root, against_head=False):
         path = Path(name)
         if path.suffix.lower() in _INPUTS or path.name.lower() in {"makefile", "dockerfile", "readme", "justfile"}:
             files[name] = None
+    return files, hashlib.sha256(index).digest()
+
+
+def capture(root, against_head=False, paths=()):
+    """Digest only scan inputs. Keep the snapshot in memory for the duration of one scan."""
+    if paths:
+        if against_head or has_git_metadata(root):
+            raise ValueError("--file 只适用于无 Git 的项目，不能对照 HEAD")
+        files = {}
+        index = None
+        for path in paths:
+            checked_input(root, path)
+            files[path.as_posix()] = None
+    else:
+        files, index = _worktree(root)
     for name in list(files):
         info = metadata(root, name)
         if info is None:
+            if paths:
+                raise ValueError(f"清单文件消失：{name}")
             del files[name]
             continue
         if not stat.S_ISREG(info.st_mode):
@@ -80,7 +131,7 @@ def capture(root, against_head=False):
         with (root / name).open("rb") as stream:
             files[name] = hashlib.file_digest(stream, "sha256").digest()
     head = git(root, "rev-parse", "--verify", "HEAD").strip().decode("ascii") if against_head else None
-    return Inputs(files, hashlib.sha256(index).digest(), head)
+    return Inputs(files, index, head)
 
 
 @contextmanager

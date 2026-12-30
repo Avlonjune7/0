@@ -7,10 +7,14 @@ from pathlib import Path
 import re
 import sys
 
+if __package__:
+    from .evidence import CHILD_TOKENS, INDEPENDENT, TOKENS, independence_gaps
+else:
+    from evidence import CHILD_TOKENS, INDEPENDENT, TOKENS, independence_gaps
+
 
 SETTINGS = ("client", "model", "effort", "jobs")
 CONTEXT = ("discovery", "omit_skill_descriptions", "global_sha256", "windows_sandbox")
-TOKENS = ("input_tokens", "cached_input_tokens", "output_tokens")
 
 
 def number(value):
@@ -65,11 +69,14 @@ def read(path):
                 raise ValueError("边界或证据无效")
             if (failed or row.get("outcome") in ("FAIL", "UNKNOWN")) and row["status"] == "PASS":
                 raise ValueError("通过记录中存在失败断言")
-            for k in (*TOKENS, "cache_read_tokens"):
+            for k in (*TOKENS, *CHILD_TOKENS, "cache_read_tokens", "spawned", "completed"):
                 if row.get(k) is not None and (type(row[k]) is not int or not number(row[k])):
-                    raise ValueError("Token 无效")
-            if row.get("input_tokens") is not None and (row.get("cached_input_tokens") or 0) > row["input_tokens"]:
-                raise ValueError("缓存命中超过输入")
+                    raise ValueError("Token 或委派计数无效")
+            for inputs, cached, _ in (TOKENS, CHILD_TOKENS):
+                if row.get(inputs) is not None and (row.get(cached) or 0) > row[inputs]:
+                    raise ValueError("缓存命中超过输入")
+            if not row.get("spawned") and any(row.get(k) for k in CHILD_TOKENS):
+                raise ValueError("子代理用量缺少委派记录")
             rows.append(row)
     if not rows or rows[0]["plan_count"] != len(rows):
         raise ValueError("空文件或批次不完整")
@@ -101,18 +108,24 @@ def quality(rows):
 
 
 def metrics(rows):
-    def total(key):
-        if all(row.get(key) is not None for row in rows):
-            return sum(row[key] for row in rows)
+    def total(key, selection=rows):
+        if all(row.get(key) is not None for row in selection):
+            return sum(row[key] for row in selection)
 
     inputs, cached, outputs = map(total, TOKENS)
     uncached = inputs - cached if None not in (inputs, cached) else None
     tokens = inputs + outputs if None not in (inputs, outputs) else None
-    data = {"整批秒": rows[0]["batch_seconds"], "输入": inputs, "输出": outputs, "总 Token": tokens}
+    data = {"整批秒": rows[0]["batch_seconds"], "输入": inputs, "输出": outputs}
     if rows[0]["client"].startswith("agy "):
         data["原生缓存读取"] = total("cache_read_tokens")
     else:
         data.update({"缓存命中": cached, "未缓存输入": uncached})
+        delegated = [r for r in rows if r.get("spawned") or
+                     (r["case"] in INDEPENDENT and r.get("spawned") is None)]
+        ci, cc, co = (total(k, delegated) for k in CHILD_TOKENS)
+        data.update({"子代理输入": ci, "子代理缓存命中": cc, "子代理输出": co})
+        tokens = tokens + ci + co if None not in (tokens, ci, co) else None
+    data["总 Token"] = tokens
     return data
 
 
@@ -163,10 +176,18 @@ def main(argv=None):
         issues.append("题号、次数或指纹不一致，不比较效率 " + ", ".join(changed))
     if any(r["status"] == "ERROR" for r in base + new):
         issues.append("存在执行错误，不比较效率")
+    for label, rows in (("基线", base), ("本次", new)):
+        incomplete = [r for r in rows if r["status"] == "PASS" and r["case"] in INDEPENDENT
+                      and (not r.get("spawned") or r.get("completed") != r["spawned"]
+                           or independence_gaps(r["case"], r.get("evidence", {})))]
+        if incomplete:
+            issues.append(f"{label}有 {len(incomplete)} 项独立性证据不完整，不比较效率")
     if not issues:
         before, after = metrics(base), metrics(new)
         for k, old in before.items():
             value = after[k]
+            if k.startswith("子代理") and old == value == 0:
+                continue
             report.append(f"{k} {delta(old, value)}")
             cap, pct = limits.get(k, (None, None))
             if cap is not None and (value is None or value > cap):

@@ -4,7 +4,9 @@ import argparse
 from collections import Counter
 import html
 import json
+import os
 import re
+import stat
 import unicodedata
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -169,11 +171,28 @@ def find_links(lines):
                 yield line_no, match.group(), "reference definition not found"
 
 
-def document_path(path, root):
+def document_path(path, root, *, listed_only=False):
     """Exclude local notes by both supplied name and resolved path."""
     def private(p):
         return p.name.casefold() in {"private.md", "ssh.md"} and p.parent.resolve() == root
 
+    if listed_only:
+        current = root
+        for part in path.relative_to(root).parts:
+            if part == "..":
+                if current == root:
+                    raise ValueError("outside the project root")
+                current = current.parent
+                continue
+            if os.name == "nt" and os.path.isreserved(part):
+                raise ValueError("reserved path")
+            current /= part
+            if private(current):
+                return None
+            info = current.lstat()
+            if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                raise ValueError("linked path")
+        return current
     resolved = path.resolve()
     return None if private(path) or private(resolved) else resolved
 
@@ -199,13 +218,13 @@ def parse_local_target(target):
         return "unverified", "", "", "target could not be resolved or accessed"
 
 
-def inspect_target(source, target, root, anchor_cache, documents):
+def inspect_target(source, target, root, anchor_cache, documents, *, listed_only=False):
     status, path, fragment, reason = parse_local_target(target)
     if status != "local":
         return status, reason
     try:
         base = root if path.startswith("/") else source.parent
-        destination = document_path(base / path.lstrip("/"), root) if path else source
+        destination = document_path(base / path.lstrip("/"), root, listed_only=listed_only) if path else source
         if destination is None:
             return "private", None
         if not destination.is_relative_to(root):
@@ -223,6 +242,8 @@ def inspect_target(source, target, root, anchor_cache, documents):
         try:
             lines = documents.get(destination)
             if lines is None:
+                if listed_only:
+                    return "unverified", "anchor target outside the scanned Markdown inputs"
                 lines = prose_lines(destination.read_text(encoding="utf-8-sig"))
             anchor_cache[destination] = anchors(lines)
         except (OSError, UnicodeError):
@@ -232,9 +253,12 @@ def inspect_target(source, target, root, anchor_cache, documents):
     return "ok", None
 
 
-def check_files(root, files):
+def check_files(root, files, *, listed_only=False):
+    """A scoped scanner can restrict anchor checks to its preselected Markdown inputs."""
     report = {"files": [], "checked": 0, "skipped_external": 0, "skipped_private": 0, "broken": [], "unverified": [],
               "input_errors": [], "limits": LIMITS}
+    if listed_only:
+        report["limits"] = ("Only listed Markdown inputs are opened, including for anchors.", *LIMITS[1:])
     input_error_types = Counter()
     try:
         resolved_root = Path(root).resolve(strict=True)
@@ -248,7 +272,7 @@ def check_files(root, files):
         documents = {}
         for supplied in files:
             try:
-                source = document_path(resolved_root / supplied, resolved_root)
+                source = document_path(resolved_root / supplied, resolved_root, listed_only=listed_only)
                 if source is None:
                     report["skipped_private"] += 1
                     continue
@@ -267,7 +291,7 @@ def check_files(root, files):
                 status, reason = (
                     ("unverified", reason)
                     if reason
-                    else inspect_target(source, target, resolved_root, anchor_cache, documents)
+                    else inspect_target(source, target, resolved_root, anchor_cache, documents, listed_only=listed_only)
                 )
                 if status in {"external", "private"}:
                     report[f"skipped_{status}"] += 1

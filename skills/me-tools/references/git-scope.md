@@ -1,7 +1,8 @@
-# 优化与独评的 Git 范围
+# 优化与独评的项目范围
 
 用户指定对象时，只查该范围及其影响。对照远端或另开工作树须有明确要求。
 
-默认用 `git rev-parse --show-toplevel` 定位根目录，按当前分支的已跟踪文件划分模块。覆盖 HEAD 的完整内容、暂存区（index）与工作树（working tree）的变更。用 `git status --porcelain=v1 --untracked-files=no` 补查删除和改名，核对改名两端。排除私有资料，只报告误跟踪风险。未跟踪文件仅在明确指定时单独核对。
+- Git 项目用 `git rev-parse --show-toplevel` 定位根目录，按当前分支的已跟踪文件划分模块。覆盖 HEAD 的完整内容、暂存区（index）与工作树（working tree）的变更。用 `git --no-optional-locks -c core.fsmonitor=false status --porcelain=v1 --untracked-files=no` 补查删除和改名，核对改名两端。排除私有资料，只报告误跟踪风险。未跟踪文件仅在明确指定时单独核对。
+- 确认无 Git 时，以项目根和文件清单为界。缺清单时从项目说明与构建入口追到相关源码、测试和文档。排除私有资料、依赖、生成物和外部链接目标。Git 访问失败先排障，不扩大范围。
 
 主线程汇总各模块的实查依据和跨模块影响。仅扫描过的内容不算已查。遗漏先补查，确实受阻时报告部分完成，列明缺口与影响。

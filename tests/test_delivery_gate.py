@@ -162,6 +162,61 @@ class DeliveryGateTest(unittest.TestCase):
         self.cli("commit")
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
 
+    def test_hook_and_zip_share_backup_and_docker_credential_rules(self):
+        self.auto()
+        (self.root / ".docker").mkdir()
+        for name in ("ssh.md.bak", ".docker/config.json.old", ".npmrc.~1~", "config.json.old", ".env.template"):
+            blocked = name not in ("config.json.old", ".env.template")
+            with self.subTest(name=name):
+                self.write(name, "fixture")
+                self.git("add", "-f", name)
+                self.commit(int(blocked))
+                if blocked:
+                    self.git("rm", "--cached", "-f", "--", name)
+                else:
+                    self.head = self.git("rev-parse", "HEAD")
+                with zipfile.ZipFile(self.root / "test.zip", "w") as archive:
+                    archive.writestr(name, "fixture")
+                self.cli("scan", "--archive", "test.zip", code=int(blocked))
+
+    def test_ignored_anchor_target_needs_review_not_an_extra_read(self):
+        self.write(".gitignore", "notes.md\n")
+        self.write("README.md", "[draft](notes.md#ok)")
+        self.write("notes.md", "# OK")
+        report = json.loads(self.cli("scan", "me-docs", code=2))
+        self.assertIn("outside the scanned Markdown inputs", str(report["review"]))
+        self.git("add", "-f", "notes.md")
+        self.cli("scan", "me-docs")
+
+    def test_no_git_requires_an_explicit_list_and_never_falls_back_on_git_errors(self):
+        self.cli("scan", "me-docs", "--file", "README.md", code=1)
+        self.root = self.root.parent / "plain"
+        self.root.mkdir()
+        self.write("README.md", "[link](index.md#ok)")
+        self.write("index.md", "# OK")
+        self.write("unlisted.md", "[missing](missing.md)")
+        self.write("ssh.md.bak", "fixture")
+        (self.root / "sub").mkdir()
+        self.write("sub/.git", "invalid")
+        self.write("sub/note.md", "# Nested")
+        args = ("scan", "me-docs", "--file", "README.md", "--file", "index.md")
+        self.cli("scan", "me-docs", code=1)
+        result = json.loads(self.cli(*args))
+        self.assertEqual(result["listed_files"], ["README.md", "index.md"])
+        self.assertEqual(result["result"], "READY")
+        self.cli(*args, "--against-head", code=1)
+        self.cli("scan", "me-docs", "--file", "README.md", code=2)
+        for path in ("../my project/engine.py", self.root / "README.md", "missing.md", "sub", "sub/note.md",
+                     "ssh.md.bak", "README.md:stream"):
+            with self.subTest(path=path):
+                self.cli(*args, "--file", path, code=1)
+        with zipfile.ZipFile(self.root / "dist.zip", "w") as archive:
+            archive.writestr("app", b"fixture")
+        self.cli("scan", "--archive", "dist.zip")
+        self.write(".git", "gitdir: missing")
+        self.cli(*args, code=1)
+        self.cli("scan", "--archive", "dist.zip", code=1)
+
     def test_private_paths_blocked_without_a_task_and_partial_commit_uses_real_index(self):
         self.auto()
         self.write("PRIVATE.md", "fixture")
@@ -236,3 +291,36 @@ class DeliveryGateTest(unittest.TestCase):
         self.write("DESIGN.md", template.read_text(encoding="utf-8"))
         self.cli("scan", "me-ui")
         self.assertFalse(self.state.exists())
+
+    def test_design_lint_reports_each_app_and_ignores_project_executables(self):
+        template = (JUDGE.parents[2] / "me-ui/assets/design-template.md").read_text(encoding="utf-8")
+        app = "web/管理 & %TEMP%"
+        (self.root / app).mkdir(parents=True)
+        (self.root / "web/front").mkdir()
+        self.write("App.tsx", "export const App = () => <div />")
+        self.write("DESIGN.md", template)
+        self.write(f"{app}/DESIGN.md", "# Empty")
+        self.write("web/front/DESIGN.md", '---\nname: Front\ncolors:\n  primary: xx\n---\n')
+        self.write(f"{app}/designmd.cmd", "@echo hijacked > ran.zip\nexit /b 1")
+        self.write(f"{app}/node.cmd", "@echo hijacked > ran.zip\nexit /b 1")
+        self.env["PATH"] = str(self.root / app) + os.pathsep + self.env["PATH"]
+        report = json.loads(self.cli("scan", "me-ui", code=1))
+        self.assertEqual(report["fail"], ["web/front/DESIGN.md lint 失败"])
+        self.assertIn(f"{app}/DESIGN.md lint 有警告", report["review"])
+        self.assertIn(f"{app}/DESIGN.md 未确认识别到设计 Token", report["review"])
+        self.write(f"{app}/DESIGN.md", template)
+        self.write("web/front/DESIGN.md", template)
+        self.cli("scan", "me-ui")
+        self.assertFalse(list(self.root.rglob("ran.zip")))
+
+    def test_plain_design_scan_only_lints_the_listed_app(self):
+        self.root = self.root.parent / "apps"
+        (self.root / "web").mkdir(parents=True)
+        self.write("DESIGN.md", "# Empty")
+        self.write("web/App.tsx", "export const App = () => <div />")
+        template = JUDGE.parents[2] / "me-ui/assets/design-template.md"
+        self.write("web/DESIGN.md", template.read_text(encoding="utf-8"))
+        args = ("scan", "me-ui", "--file", "web/App.tsx", "--file", "web/DESIGN.md")
+        self.cli(*args)
+        report = json.loads(self.cli(*args, "--file", "DESIGN.md", code=2))
+        self.assertIn("DESIGN.md 未确认识别到设计 Token", report["review"])

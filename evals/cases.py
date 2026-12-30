@@ -122,7 +122,8 @@ def answer_failure(answer, expected):
         return "answer"
 
 
-def grade(case, root, commands, answer, before=None, expanded_skill=None, *, spawned=0, completed=0):
+def grade(case, root, commands, answer, before=None, expanded_skill=None, *, spawned=0, completed=0,
+          review_proof=None):
     spec = CASES[case]
     expected = fixture(case)
     failed, observations = [], {}
@@ -184,6 +185,8 @@ def grade(case, root, commands, answer, before=None, expanded_skill=None, *, spa
             observations["delegation"] = "completed" if spawned and completed >= spawned else "missing"
             if observations["delegation"] == "missing":
                 failed.append("delegation")
+            observations.update(review_proof or dict.fromkeys(evidence.REVIEW_PROOF, "unknown"))
+            failed.extend(evidence.independence_gaps(case, observations))
 
     if spec.skip:
         read = evidence.source(root, commands, f"{spec.skip}/SKILL.md", [f"name: {spec.skip}"], skill=True)

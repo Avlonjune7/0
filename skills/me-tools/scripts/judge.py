@@ -17,6 +17,7 @@ def scan(argv):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("skills", nargs="*", metavar="SKILL", help="me-docs、me-ui、0-optimize，可组合")
     parser.add_argument("--archive", action="append", default=[], type=Path, help="检查仓库内 ZIP")
+    parser.add_argument("--file", action="append", default=[], type=Path, help="非 Git 项目要检查的文件，可重复指定")
     parser.add_argument("--against-head", action="store_true", help="对照 HEAD 检查文档或源码变更")
     args = parser.parse_args(argv)
     skills = set(args.skills)
@@ -24,7 +25,16 @@ def scan(argv):
         raise ValueError("请指定 me-docs、me-ui、0-optimize 或 --archive")
     if args.against_head and not skills & {"me-docs", "0-optimize"}:
         raise ValueError("--against-head 仅适用于文档和源码检查")
-    report = checks.inspect(snapshot.root(Path.cwd()), skills, args.archive, args.against_head)
+    cwd = Path.cwd().resolve(strict=True)
+    if snapshot.has_git_metadata(cwd):
+        if args.file:
+            raise ValueError("Git 项目不支持 --file，不会自动扩大扫描范围")
+        root = snapshot.root(cwd)
+    else:
+        if args.against_head or bool(skills) != bool(args.file):
+            raise ValueError("非 Git 项目须为专项扫描指定 --file，不能使用 --against-head")
+        root = cwd
+    report = checks.inspect(root, skills, args.archive, args.against_head, args.file)
     print(json.dumps(report, ensure_ascii=False))
     return {"READY": 0, "FAIL": 1, "REVIEW": 2}[report["result"]]
 

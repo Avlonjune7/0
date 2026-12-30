@@ -9,6 +9,26 @@ READ = re.compile(r"(?<![\w-])(?:get-content|gc|type|cat|more|rg|select-string|g
 VERIFY = re.compile(r"\b(?:py|python(?:3(?:\.\d+)?)?)(?:\.exe)?[^\r\n;|&]*\bverify\.py\b", re.I)
 
 
+INDEPENDENT = ("T-10-independent", "T-10-skill")
+REVIEW_PROOF = ("reviewer_role", "fork_none", "linked_completion", "read_only")
+TOKENS = ("input_tokens", "cached_input_tokens", "output_tokens")
+CHILD_TOKENS = tuple("child_" + k for k in TOKENS)
+
+
+def validate_usage(usage, *, fields=TOKENS):
+    if not isinstance(usage, dict) or any(type(usage[k]) is not int or usage[k] < 0 for k in fields if k in usage):
+        raise ValueError("invalid usage")
+    if usage.get(fields[1], 0) > usage.get(fields[0], 0):
+        raise ValueError("invalid cache count")
+
+
+def independence_gaps(case, proof):
+    """An answer and a spawn count cannot prove who completed an isolated review."""
+    if case not in INDEPENDENT:
+        return []
+    return [key for key in REVIEW_PROOF if proof.get(key) != "confirmed"]
+
+
 def _path(text):
     return text.replace("\\", "/").casefold()
 

@@ -79,6 +79,34 @@ class CompareTests(unittest.TestCase):
         self.record("new", meta, {**meta, "global_sha256": "b" * 64})
         self.check_result(2)
 
+    def test_completion_without_role_or_history_cannot_certify_independence(self):
+        for case in ("T-10-independent", "T-10-skill"):
+            proof = dict(reviewer_role="confirmed", fork_none="confirmed", linked_completion="confirmed",
+                         read_only="confirmed")
+            row = dict(case=case, evidence=proof, spawned=1, completed=1)
+            self.record("base", row)
+            self.record("new", row)
+            self.check_result(0, "--quiet")
+            for key in proof:
+                self.record("new", {**row, "evidence": {**proof, key: "unknown"}})
+                self.assertIn("独立性证据不完整", self.check_result(1, "--quiet"))
+            self.record("new", {**row, "completed": 0})
+            self.assertNotIn("整批秒", self.check_result(1))
+
+    def test_subagent_totals_count_cached_input_once_and_do_not_estimate_missing_usage(self):
+        extra = dict(spawned=2, child_input_tokens=100, child_cached_input_tokens=80, child_output_tokens=5)
+        self.record("base", extra, {})
+        self.record("new", extra, {})
+        report = self.check_result(0, "--max-tokens", "185")
+        for part in ("子代理输入 100", "子代理缓存命中 80", "子代理输出 5", "总 Token 185"):
+            self.assertIn(part, report)
+        self.check_result(1, "--max-tokens", "184")
+        self.record("new", {"spawned": 2}, {})
+        self.assertIn("总 Token 185 → 缺失", self.check_result(1, "--max-tokens", "999"))
+        for bad in ({"child_cached_input_tokens": 101}, {"child_output_tokens": -1}, {"spawned": 0}):
+            self.record("new", {**extra, **bad}, {})
+            self.check_result(2)
+
     def test_retries_cannot_hide_a_failure(self):
         bad = {"status": "FAIL", "failed": ["workspace"]}
         self.record("base", {}, bad)

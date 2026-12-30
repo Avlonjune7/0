@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 with patch.object(sys, "path", [str(Path(__file__).resolve().parents[1] / "skills/me-tools/scripts"), *sys.path]):
     from delivery.snapshot import capture, head_files
+    from delivery import checks
 
 
 class SnapshotTest(unittest.TestCase):
@@ -106,7 +107,10 @@ class SnapshotTest(unittest.TestCase):
         self.write("ssh.md")
         self.write("credentials.json")
         self.write("scratch.bin")
-        self.git("add", "-f", "PrIvAtE.md", ".env.local")
+        self.write("ssh.md.bak")
+        (self.repo / ".docker").mkdir()
+        self.write(".docker/config.json")
+        self.git("add", "-f", "PrIvAtE.md", ".env.local", "ssh.md.bak")
         original = Path.open
 
         def guard(path, *args, **kwargs):
@@ -118,6 +122,37 @@ class SnapshotTest(unittest.TestCase):
         self.assertEqual(set(tested.files), {"a", "b"})
         self.assertEqual(before.files, tested.files)
         self.assertNotEqual(before.index, tested.index)
+
+    def test_plain_list_rechecks_contents_and_never_reads_unlisted_files(self):
+        folder = Path(self.enterContext(TemporaryDirectory())).resolve()
+        (folder / "one.py").write_text("x = 1")
+        (folder / "unknown.py").write_text("other")
+        original = Path.open
+
+        def guard(path, *args, **kwargs):
+            self.assertEqual(path.name, "one.py")
+            return original(path, *args, **kwargs)
+
+        def edit(*args):
+            (folder / "one.py").write_text("x = 2")
+            return [], []
+
+        with patch.object(os, "environ", self.env), patch.object(Path, "open", guard), \
+                patch.object(checks, "check", side_effect=edit):
+            result = checks.inspect(folder, {"0-optimize"}, [], paths=[Path("one.py")])
+        self.assertEqual(result["result"], "FAIL")
+        self.assertIn("扫描期间文件发生变化", result["fail"])
+
+    def test_plain_list_rejects_linked_parent(self):
+        folder = Path(self.enterContext(TemporaryDirectory())).resolve()
+        self.write("public.py")
+        try:
+            (folder / "linked").symlink_to(self.repo, target_is_directory=True)
+        except OSError:
+            self.skipTest("requires symlinks")
+        with patch.object(os, "environ", self.env), patch.object(Path, "open", side_effect=AssertionError), \
+                self.assertRaisesRegex(ValueError, "链接"):
+            capture(folder, paths=[Path("linked/public.py")])
 
     def test_deleted_files_disappear_from_scan(self):
         before = self.baseline()
