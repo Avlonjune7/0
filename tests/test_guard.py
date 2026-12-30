@@ -1,6 +1,5 @@
 """Exercise standalone scripts/guard.py against real Git commits and ZIP archives."""
 
-import json
 import os
 from pathlib import Path
 import subprocess
@@ -73,17 +72,9 @@ class GuardTest(unittest.TestCase):
             with self.subTest(allowed=allowed):
                 self.assertFalse(guard.private_path(allowed))
 
-    def test_legacy_client_hook_call_is_inert(self):
-        proc = subprocess.run(
-            [sys.executable, "-I", "-B", str(GUARD_SCRIPT), "hook"],
-            env=self.env, cwd=self.root, input=json.dumps({"hookEventName": "Stop"}),
-            capture_output=True, encoding="utf-8", timeout=10,
-        )
-        self.assertEqual((proc.returncode, proc.stdout.strip(), proc.stderr), (0, "{}", ""))
-
     def test_blocks_addition_modification_rename_and_allows_deletion_and_partial_commit(self):
         # Commit ssh.md before installing hook so we can test modification vs deletion.
-        self.write("ssh.md", "legacy")
+        self.write("ssh.md", "initial")
         self.git("add", "ssh.md")
         self.git("commit", "-qm", "tracked-before-guard")
         self.head = self.git("rev-parse", "HEAD")

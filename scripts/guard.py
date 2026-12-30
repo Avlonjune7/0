@@ -87,10 +87,6 @@ def check_zip_archive(archive_path: Path) -> None:
 
 
 def main(argv: list[str]) -> int:
-    if argv == ["hook"]:
-        # Inert response for any pre-migration client session still invoking legacy hooks.
-        print("{}")
-        return 0
     if argv[:1] in (["auto-commit"], ["commit"]):
         check_private_index(Path.cwd())
         return 0

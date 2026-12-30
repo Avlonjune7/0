@@ -8,7 +8,7 @@
 
 - **常驻层（极薄高信噪比）**：[global/AGENTS.md](global/AGENTS.md) 与 Codex `subagent` 角色 `agents/*.toml`，仅承载模型无法自知的个人偏好、授权红线与干净交付契约；唯一自动选用 skill 为 `0-docs`。
 - **按需技能层（跨包零耦合）**：`skills/` 下收拢为 `0-docs`、`0-ui`、`0-ops`、`0-audit` 四个自包含技能包，共用本机 `~/.agents/skills`。任何技能包严禁相对链接其他技能包。
-- **确定性控制面（单向依赖）**：[guard.py](scripts/guard.py) 独立拦截私有路径入库与归档泄露；[audit_skills.py](scripts/audit_skills.py) 静态校验策略对称、跨包零引用与链接 `anchor`；[verify.py](scripts/verify.py) 执行 Ruff 与全核全量单测；[sync.py](scripts/sync.py) 负责 `read-only` 巡检、自动备份、本机同步、旧包退役与 `rollback`。
+- **确定性控制面（单向依赖）**：[guard.py](scripts/guard.py) 独立拦截私有路径入库与归档泄露；[audit_skills.py](scripts/audit_skills.py) 静态校验策略对称、跨包零引用与链接 `anchor`；[verify.py](scripts/verify.py) 执行 Ruff 与全核全量单测；[sync.py](scripts/sync.py) 负责 `read-only` 巡检、自动备份、本机同步与 `rollback`。
 
 ## 跨模型从零复核（新旗舰模型或客户端大版本升级时）
 

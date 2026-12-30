@@ -13,7 +13,7 @@ import sys
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SKILLS_DIR = REPO_ROOT / "skills"
 CATALOG = runpy.run_path(str(Path(__file__).with_name("skill_catalog.py")))
-CHECK_LINKS = runpy.run_path(str(Path(__file__).with_name("check_links.py")))
+CHECK_LINKS = runpy.run_path(str(DEFAULT_SKILLS_DIR / "0-docs" / "scripts" / "check_links.py"))
 EXPECTED_SKILLS = CATALOG["SKILLS"]
 
 
@@ -106,6 +106,8 @@ def _audit_content(skills_dir: Path, *, repository: bool, stats: dict[str, int] 
         for required in ("AGENTS.md", "global/AGENTS.md", "README.md", "evals/triggers.md"):
             if not (repo_root / required).is_file():
                 errors.append(f"missing repository file: {repo_root / required}")
+    if not (skills_dir / "0-docs/scripts/check_links.py").is_file():
+        errors.append("0-docs: missing scripts/check_links.py")
 
     for name in EXPECTED_SKILLS:
         sdir = skills_dir / name

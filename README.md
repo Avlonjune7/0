@@ -48,7 +48,7 @@ python -B scripts/verify.py
 # 2. 只读巡检本机技能、角色与 Git 提交保护一致性（完全一致时静默返回 0）
 python -B scripts/sync.py --check
 
-# 3. 一键验收、备份旧版并同步到本机（自动退役旧 6 技能包，保留第三方技能）
+# 3. 一键验收、备份旧版并同步到本机（保留第三方技能）
 python -B scripts/sync.py
 ```
 

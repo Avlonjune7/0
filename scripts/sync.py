@@ -1,12 +1,10 @@
 """One-step sync, read-only health check, rollback, and Git commit-guard installer.
 
-Replaces the former two-step deploy.py, health.py, and delivery_hooks.py:
 - `python -B scripts/sync.py --check`: silent (exit 0) when local install & Git guard match;
   prints actionable differences and exits 1 otherwise.
 - `python -B scripts/sync.py`: runs repository gates, backs up affected originals under
-  ~/.local/share/agent-workstation/0/backups/<id>/, syncs the 4 managed skills, retires the
-  6 legacy skills (preserving unverified edits), syncs Codex roles, installs git-guard.py,
-  and configures the global Git 2.56+ prepare-commit-msg hook.
+  ~/.local/share/agent-workstation/0/backups/<id>/, syncs the 4 managed skills, syncs Codex
+  roles, installs git-guard.py, and configures the global Git 2.56+ prepare-commit-msg hook.
   Blank or missing local global AGENTS.md files are preserved untouched unless --enable-global
   is explicitly passed.
 """
@@ -33,16 +31,11 @@ GUARD = runpy.run_path(str(Path(__file__).with_name("guard.py")))
 AUDIT = runpy.run_path(str(Path(__file__).with_name("audit_skills.py")))
 
 SKILLS: tuple[str, ...] = CATALOG["SKILLS"]
-LEGACY_SKILLS: tuple[str, ...] = CATALOG["LEGACY_SKILLS"]
 PRIVATE_PATH = GUARD["private_path"]
 
 HOOK_PREFIX = "hook.delivery-judge."
 HOOK_EVENT = "prepare-commit-msg"
 GUARD_REL = ".local/share/agent-workstation/0/bin/git-guard.py"
-LEGACY_JUDGES = (
-    ".agents/skills/me-tools/scripts/judge.py",
-    ".codex/skills/me-tools/scripts/judge.py",
-)
 
 
 class SyncError(RuntimeError):
@@ -210,85 +203,6 @@ def hook_command(script_path: Path, action: str, python_exe: str | None = None) 
     return f'{python} -I -B "{target}" {action}'
 
 
-def _legacy_client_config(cmd: str, client: str) -> dict:
-    handler = {"type": "command", "command": cmd, "timeout": 60}
-    group = {"hooks": [handler]}
-    if client == "codex":
-        return {"hooks": {
-            "UserPromptSubmit": [group],
-            "PreToolUse": [{"matcher": "^(Bash|exec_command|read_file|apply_patch)$", **group}],
-            "SubagentStop": [{"matcher": "^reviewer$", **group}],
-            "Stop": [group],
-        }}
-    if client == "agy":
-        return {"delivery": {
-            "PreInvocation": [handler],
-            "PreToolUse": [{"matcher": "run_command|read_file|write_file|edit_file", **group}],
-            "Stop": [handler],
-        }}
-    raise ValueError(client)
-
-
-def _contains_legacy_judge(node) -> bool:
-    if isinstance(node, dict):
-        for k, v in node.items():
-            if k == "command" and isinstance(v, str) and "me-tools/scripts/judge.py" in v.lower().replace("\\", "/"):
-                return True
-            if _contains_legacy_judge(v):
-                return True
-    elif isinstance(node, list):
-        return any(_contains_legacy_judge(x) for x in node)
-    return False
-
-
-def _plan_legacy_hooks_json(client_root: Path, client: str, python_exe: str | None = None):
-    path = client_root / "hooks.json"
-    if not os.path.lexists(path):
-        return path, None, None
-    if is_reparse_or_link(path) or not path.is_file():
-        raise SyncError(f"拒绝处理链接或非常规 hooks.json: {path}")
-    original = path.read_bytes()
-
-    def unique_pairs(pairs):
-        out = dict(pairs)
-        if len(out) != len(pairs):
-            raise SyncError(f"hooks.json 含重复键: {path}")
-        return out
-
-    try:
-        data = json.loads(original.decode("utf-8"), object_pairs_hook=unique_pairs)
-    except (UnicodeError, ValueError) as exc:
-        raise SyncError(f"无法解析 {path}: {exc}") from exc
-
-    expected = _legacy_client_config(
-        hook_command(client_root / "skills/me-tools/scripts/judge.py", "hook", python_exe),
-        client,
-    )
-    section, groups = next(iter(expected.items()))
-    if not isinstance(data, dict) or not isinstance(data.get(section, {}), dict):
-        raise SyncError(f"配置结构冲突: {path}")
-    hooks = data.get(section)
-    found = False
-    if hooks:
-        for event, (group,) in groups.items():
-            entries = hooks.get(event, [])
-            if not isinstance(entries, list):
-                raise SyncError(f"事件结构冲突: {path} {event}")
-            if group in entries:
-                found = True
-                entries.remove(group)
-                if not entries:
-                    del hooks[event]
-        if found and not hooks:
-            del data[section]
-    if _contains_legacy_judge(data):
-        raise SyncError(f"存在非预期或重复的旧版交付钩子: {path}")
-    if not found:
-        return path, original, original
-    updated = (json.dumps(data, indent=2, ensure_ascii=False) + "\n").encode("utf-8") if data else None
-    return path, original, updated
-
-
 def _git_cmd(env: dict[str, str] | None, *args: str, optional: bool = False) -> str:
     proc = subprocess.run(["git", *args], capture_output=True, encoding="utf-8", env=env)
     if proc.returncode and not (optional and proc.returncode == 1 and not proc.stderr):
@@ -304,16 +218,13 @@ def sync_git_hook(
     env: dict[str, str] | None = None,
     python_exe: str | None = None,
 ) -> list[str]:
-    """Check, install/migrate, or remove the global Git 2.56+ prepare-commit-msg guard."""
+    """Check, install, or remove the global Git 2.56+ prepare-commit-msg guard."""
     ver = re.search(r"(\d+)\.(\d+)", _git_cmd(env, "--version"))
     if not ver or tuple(map(int, ver.groups())) < (2, 56):
         raise SyncError("Git 提交保护需要 Git 2.56+")
 
     guard_script = home / GUARD_REL
     target_cmd = hook_command(guard_script, "auto-commit", python_exe)
-    known_cmds = {target_cmd} | {
-        hook_command(home / rel, "auto-commit", python_exe) for rel in LEGACY_JUDGES
-    }
     expected = {} if remove else {HOOK_PREFIX + "command": target_cmd, HOOK_PREFIX + "event": HOOK_EVENT}
 
     query = ["config", "get", "--global", "--null", "--all", "--show-names", "--regexp"]
@@ -323,10 +234,7 @@ def sync_git_hook(
         key, _, val = row.partition("\n")
         if key.startswith(HOOK_PREFIX):
             own.append((key, val))
-        elif key.endswith(".command") and any(
-            token in val.lower().replace("\\", "/")
-            for token in ("me-tools/scripts/judge.py", "agent-workstation/0/bin/git-guard.py")
-        ):
+        elif key.endswith(".command") and "agent-workstation/0/bin/git-guard.py" in val.lower().replace("\\", "/"):
             raise SyncError(f"检测到其他名下的重复提交守卫钩子: {key}")
 
     direct = [
@@ -343,21 +251,13 @@ def sync_git_hook(
     if current and (
         set(current) != {HOOK_PREFIX + "command", HOOK_PREFIX + "event"}
         or current[HOOK_PREFIX + "event"] != HOOK_EVENT
-        or current[HOOK_PREFIX + "command"] not in known_cmds
+        or current[HOOK_PREFIX + "command"] != target_cmd
     ):
         raise SyncError("hook.delivery-judge 已被手动改为非受管命令，拒绝覆盖")
 
-    client_plans = [
-        _plan_legacy_hooks_json(home / ".codex", "codex", python_exe),
-        _plan_legacy_hooks_json(home / ".gemini/config", "agy", python_exe),
-    ]
-
     diffs: list[str] = []
     if current != expected:
-        diffs.append(f"~ git global {HOOK_PREFIX}* ({'remove' if remove else 'install/migrate'})")
-    for path, orig, updated in client_plans:
-        if orig != updated:
-            diffs.append(f"~ retire legacy client hook in {path}")
+        diffs.append(f"~ git global {HOOK_PREFIX}* ({'remove' if remove else 'install'})")
 
     if check or not diffs:
         return diffs
@@ -369,26 +269,12 @@ def sync_git_hook(
     if is_reparse_or_link(global_cfg):
         raise SyncError(f"拒绝写入链接形式的全局 Git 配置: {global_cfg}")
     saved_cfg = global_cfg.read_bytes() if global_cfg.exists() else None
-    applied_clients: list[tuple[Path, bytes | None]] = []
     try:
-        for path, orig, updated in client_plans:
-            if orig != updated:
-                if updated is None:
-                    path.unlink()
-                else:
-                    write_atomic(path, updated)
-                applied_clients.append((path, orig))
-        if current != expected:
-            if current:
-                _git_cmd(env, "config", "remove-section", "--global", HOOK_PREFIX[:-1])
-            for k, v in expected.items():
-                _git_cmd(env, "config", "set", "--global", k, v)
+        if current:
+            _git_cmd(env, "config", "remove-section", "--global", HOOK_PREFIX[:-1])
+        for k, v in expected.items():
+            _git_cmd(env, "config", "set", "--global", k, v)
     except Exception:
-        for path, orig in reversed(applied_clients):
-            if orig is None:
-                path.unlink(missing_ok=True)
-            else:
-                write_atomic(path, orig)
         if saved_cfg is None:
             global_cfg.unlink(missing_ok=True)
         else:
@@ -454,7 +340,7 @@ def plan_and_sync(
     shadows = [
         root / name
         for root in (codex_dir / "skills", agy_dir / "skills")
-        for name in (*SKILLS, *LEGACY_SKILLS)
+        for name in SKILLS
         if os.path.lexists(root / name)
     ]
     if shadows:
@@ -489,24 +375,8 @@ def plan_and_sync(
             diffs.append(f"+ skill {dst}")
             actions.append((f"skill:{name}", dst, marker, "absent", None, "dir", src_tree, src_fp))
 
-    # 2. Legacy v1 managed skills retirement in ~/.agents/skills
-    for legacy in LEGACY_SKILLS:
-        dst = shared_skills / legacy
-        marker = baseline_path(dst)
-        baseline = read_baseline(marker)
-        if os.path.lexists(dst):
-            cur_tree = read_tree(dst)
-            cur_fp = fingerprint(cur_tree)
-            if baseline is None or baseline != cur_fp:
-                raise SyncError(f"待退役旧技能存在本地未同步修改或非受管副本，已保留现场: {dst}")
-            diffs.append(f"- retire legacy skill {dst}")
-            actions.append((f"retire:{legacy}", dst, marker, "dir", cur_tree, "absent", None, None))
-        elif baseline is not None:
-            diffs.append(f"- clean orphan baseline {marker}")
-            actions.append((f"retire-baseline:{legacy}", dst, marker, "absent", None, "absent", None, None))
-
     if not skills_only:
-        # 3. Codex subagent roles
+        # 2. Codex subagent roles
         for role_src in sorted((repo / "agents").glob("*.toml")):
             src_bytes = role_src.read_bytes()
             src_stamp = digest(src_bytes)
@@ -535,7 +405,7 @@ def plan_and_sync(
                 diffs.append(f"+ role {dst}")
                 actions.append((f"role:{role_src.name}", dst, marker, "absent", None, "file", src_bytes, src_stamp))
 
-        # 4. Global AGENTS.md (preserve blank/missing by default unless --enable-global)
+        # 3. Global AGENTS.md (preserve blank/missing by default unless --enable-global)
         global_src = (repo / "global/AGENTS.md").read_bytes()
         if enable_global and not global_src.removeprefix(b"\xef\xbb\xbf").strip():
             raise SyncError("仓库 global/AGENTS.md 为空，无法执行 --enable-global")
@@ -567,7 +437,7 @@ def plan_and_sync(
             diffs.append(f"{'+' if cur_bytes is None else '~'} global {dst}")
             actions.append((f"global:{client_root.name}", dst, marker, old_kind, cur_bytes, "file", global_src, global_stamp))
 
-        # 5. Standalone git-guard.py binary & global Git 2.56+ hook
+        # 4. Standalone git-guard.py binary & global Git 2.56+ hook
         guard_src = (repo / "scripts/guard.py").read_bytes()
         guard_stamp = digest(guard_src)
         guard_marker = baseline_path(guard_dst)
@@ -624,7 +494,7 @@ def plan_and_sync(
             if marker and os.path.lexists(marker):
                 marker.unlink()
             if os.path.lexists(dst) or (marker and os.path.lexists(marker)):
-                raise SyncError(f"清理退役目标后回读仍存在: {dst}")
+                raise SyncError(f"清理目标后回读仍存在: {dst}")
         elif new_kind == "dir":
             safe_replace_dir(new_val, dst)
             assert isinstance(new_val, dict) and isinstance(new_stamp, str)
@@ -671,7 +541,7 @@ def rollback(
         exp_kind, exp_val = decode_entry(item["after"])
         if exp_kind == "absent":
             if os.path.lexists(dst):
-                raise SyncError(f"退役路径在同步后出现了新内容，拒绝回滚覆盖: {dst}")
+                raise SyncError(f"目标路径在同步后出现了新内容，拒绝回滚覆盖: {dst}")
         elif exp_kind == "dir":
             if not dst.is_dir() or not trees_equal(read_tree(dst), exp_val):
                 raise SyncError(f"目录在同步后已被修改，保留现场: {dst}")
