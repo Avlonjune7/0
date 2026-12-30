@@ -21,4 +21,4 @@
 codex -a never exec -s read-only --disable apps --disable plugins -c mcp_servers.node_repl.enabled=false "使用无历史 reviewer 独立 read-only 评审 index 相对 HEAD 的 diff，先列出 index 路径后逐文件核查。"
 ```
 
-若 `sandbox` 内运行 `git status` 或 `working tree` `diff` 报 `must be run in a work tree`，改用 `git --no-optional-locks -c core.fsmonitor=false diff --cached --name-only` 读取 `index` 路径、用 `git ls-files -m --` 列出 `working tree` 修改，并读取 `index` 快照与可读源文件直接比对；确实受 `sandbox` 限制无法核实处标「未验证」，不放宽 `sandbox` 写权限。
+确受 `sandbox` 权限隔离无法读取或核实的路径，在报告中如实标明「未验证」，绝不放宽或绕过 `sandbox` 写权限。

@@ -10,7 +10,7 @@ Codex 与 Antigravity 共用 `~/.agents/skills`。四个技能包各自独立自
 | --- | --- | --- | --- |
 | [0-docs · 项目文档与规格](skills/0-docs/SKILL.md) | 自动 / `$0-docs` | 自动 / `/0-docs` | 新建或接手项目的 `README.md` / `AGENTS.md` / `DESIGN.md` 建档（官网与开源项目按需含 `llms.txt`）、`SDD` 规格管理，以及代码变更后的文档同步与验链 |
 | [0-ui · 前端大一统 (`ui-sdk`)](skills/0-ui/SKILL.md) | `$0-ui` | `/0-ui` | 锁定 `ui-sdk` 唯一底座，基于 `ui-sdk-admin` 完整框架起盘裁剪、`src/styles/theme.css` 纯换色、轻量 `DESIGN.md`、Agent-Ready 与真实浏览器验收 |
-| [0-ops · 本机环境与服务交付](skills/0-ops/SKILL.md) | `$0-ops` | `/0-ops` | Linux 开发机（`gmk`）原生与容器隔离验收、Go/Android 便携构建排障、进程 `RSS`/CPU 测量、GitHub Releases 与 `get.ktkk.net` 签名部署 |
+| [0-ops · 本机环境与服务交付](skills/0-ops/SKILL.md) | `$0-ops` | `/0-ops` | Linux 开发机（`gmk`）原生与容器隔离验收、Go 交叉编译与 Android 无头构建、进程 `RSS`/CPU 测量、GitHub Releases 与 `get.ktkk.net` 签名部署 |
 | [0-audit · 独评、优化与复盘](skills/0-audit/SKILL.md) | `$0-audit` | `/0-audit` | 无历史独立只读评审、全仓结构/性能/重复文档优化（支持「只诊断」只读），以及 `session` 返工归因复盘 |
 
 - **普通评审 vs 独立评审**：直接说「帮我评审代码」由当前 `session` 核查；点名 `/0-audit`（`$0-audit`）评审或明确说「请独立评审」会派生无历史只读评审 `subagent`，不限制有效问题报告数量。

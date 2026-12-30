@@ -1,6 +1,6 @@
 interface:
   display_name: "0-ops 本机环境与服务交付"
-  short_description: "Linux 开发机 gmk 原生与容器隔离验收、便携构建排障、RSS/CPU 测量与 Debian 签名发版交付"
+  short_description: "Linux 开发机 gmk 原生与容器隔离验收、交叉/无头构建排障、RSS/CPU 测量与 Debian 签名发版交付"
   default_prompt: "使用 $0-ops 在已授权范围内处理本机验收、构建排障或发版校验，区分发布产物与生产状态。"
 
 policy:

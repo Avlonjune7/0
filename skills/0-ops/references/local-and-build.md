@@ -1,4 +1,4 @@
-# Linux `gmk` 本机验收、命令行与便携构建排障
+# Linux `gmk` 本机验收、命令行与交叉构建排障
 
 ## 本机与容器隔离验收
 
@@ -19,7 +19,7 @@
 - **按需初始化与 ignore 分工**：确认独立且无上级仓库后才运行 `git -C <根> init -b main`（不改全局身份、不自动建首 commit）。`.tmp/`、`.artifacts/`、依赖 cache、本机 `.env`、`/PRIVATE.md`、`/ssh.md` 与运行数据写入根 `.gitignore`；本机草稿 `.specs/` 与 `.handoff/` 先用 `git check-ignore -q` 检查，未忽略时写入 `git rev-parse --git-path info/exclude`。
 - **多 GitHub 账号推送串号**：多账号环境下 push 私有仓报 `Repository not found` 时，先查 `gh auth status` 与 remote 地址；确认是凭证串号且本次 push 已获准后，单次使用 `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push ...`。
 
-## Go 与 Android 便携构建排障
+## Go 交叉编译与 Android 无头构建
 
-- **Go + SQLite 便携 CGO**：便携 CGO / Zig 工具链先带完整编译链接参数跑真实读写 SQLite 定向用例（`go test -count=1`），Zig 缺标准库头文件时切换完整 GCC/Clang 工具链。
-- **Android 无 Studio 便携构建**：便携 JDK 与 `cmdline-tools` 解压至短目录，只装目标 `platforms` 与 `build-tools`（收尾清理临时解压目录）；国内网络通过临时 `--init-script` 在 `beforeSettings` 阶段将 `google()` 与 `mavenCentral()` 原地替换为阿里云镜像（不改含私有 repository 模块的配置），构建加 `--no-daemon`。
+- **Go CGO 与静态交叉编译**：复用本机 `~/.local/bin` 已预置的 `gcc`/`clang`/`ccache`、Linux 静态工具链（`x86_64-linux-musl-gcc`、`aarch64-linux-musl-cc`）与 Windows 交叉工具链（`x86_64-w64-mingw32-gcc`）；涉及 CGO（如 SQLite）变更时实跑真实读写定向用例（`go test -count=1`）。
+- **Android 无头构建**：复用本机 `~/.local/bin` 已预置的 `java`、`javac` 与 `gradle`；缺 Android SDK 时在 `/tmp` 按需拉取 `cmdline-tools` 仅装目标 `platforms` 与 `build-tools`（收尾清理临时目录）。国内网络通过临时 `--init-script` 在 `beforeSettings` 阶段将 `google()` 与 `mavenCentral()` 原地替换为阿里云镜像（不改含私有 repository 模块的配置），构建加 `--no-daemon`。
