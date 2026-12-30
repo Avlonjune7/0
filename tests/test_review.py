@@ -41,7 +41,7 @@ class ReviewTests(unittest.TestCase):
         events = [dict(type="thread.started", thread_id="main")]
         if command:
             events.append(dict(type="item.completed", item=dict(type="command_execution", command=command,
-                                                                exit_code=0, aggregated_output="# 0-review")))
+                                                                exit_code=0, aggregated_output="# 0-audit")))
         for name in receiver_ids:
             task = "/root/check" if name == "one" else "/root/other"
             options = dict(agent_type=requested, fork_turns=fork, message="private assignment")
@@ -107,11 +107,11 @@ class ReviewTests(unittest.TestCase):
         self.assertIsNone(row["child_input_tokens"])
 
     def test_only_the_correct_skill_path_and_body_prove_native_expansion(self):
-        skill = self.profile / "skills/0-review/SKILL.md"
+        skill = self.profile / "skills/0-audit/SKILL.md"
         skill.parent.mkdir(parents=True)
-        body = "---\nname: 0-review\n---\n\n# 0-review\n"
+        body = "---\nname: 0-audit\n---\n\n# 0-audit\n"
         skill.write_text(body)
-        text = f"<skill>\n<name>0-review</name>\n<path>{skill}</path>\n{body}</skill>"
+        text = f"<skill>\n<name>0-audit</name>\n<path>{skill}</path>\n{body}</skill>"
         self.assertEqual(self.simulate(expansion=text)["evidence"]["review_skill"], "expanded")
         for wrong in (text.replace(str(skill), str(self.root / "SKILL.md")), text.replace(body, "")):
             self.assertEqual(self.simulate(expansion=wrong)["evidence"]["review_skill"], "missing")

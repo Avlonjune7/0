@@ -16,7 +16,7 @@ class InstallerPullTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        self.skill = Path(__file__).resolve().parents[1] / "skills/me-tools"
+        self.skill = Path(__file__).resolve().parents[1] / "skills/0-ops"
         src = self.skill / "assets/installer/manager.py"
         self.m = types.ModuleType("pull")
         self.m.__file__ = str(src)

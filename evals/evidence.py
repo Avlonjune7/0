@@ -41,14 +41,12 @@ def source(root, commands, path, fragments=(), *, skill=False):
     names = (absolute, path, "./" + path)
     if skill:
         names += tuple(prefix + "/.agents/skills/" + path for prefix in ("~", "$home", "$env:userprofile"))
-    # Prevent another/README.md, README.md.bak and a different skill's layout.md from matching.
     pattern = re.compile(r"""(?:^|[\s'"\x60(,=])(?:%s)(?=$|[\s'"\x60),;|])""" %
                          "|".join(map(re.escape, names)))
     seen, failed, outputs = False, False, []
     for c in commands:
         cmd = _path(c["command"])
         native = c.get("tool") == "read_file"
-        # Keep regex alternatives in rg/Select-String patterns intact.
         if native:
             matches = cmd.startswith("read_file ") and cmd[10:] in names
         else:
@@ -60,8 +58,6 @@ def source(root, commands, path, fragments=(), *, skill=False):
                 seen = True
             continue
         if c.get("exit_code") != 0:
-            # A nonzero exit for e.g. "Get-Content price.py; git status" cannot
-            # identify which operation failed. Do not award a read or blame it.
             if c.get("exit_code") is None or (not native and len(parts) > 1):
                 seen = True
             else:
@@ -76,6 +72,79 @@ def source(root, commands, path, fragments=(), *, skill=False):
     if failed:
         return "failed_read"
     return "unverified" if outputs or seen else "missing"
+
+
+def skill_package_source(commands, package, fragments=(), *, expanded_skill=None):
+    """Verify consultation of any file inside a managed skill package without locking internal filenames."""
+    pkg = _path(package)
+    if expanded_skill == pkg:
+        return "expanded"
+    roots = (
+        _path((Path.home() / ".agents/skills" / pkg).as_posix()),
+        pkg,
+        "./" + pkg,
+        *(prefix + "/.agents/skills/" + pkg for prefix in ("~", "$home", "$env:userprofile")),
+    )
+    pattern = re.compile(
+        r"""(?:^|[\s'"\x60(,=])(?:%s)/[^\s'"\x60),;|]+(?=$|[\s'"\x60),;|])""" % "|".join(map(re.escape, roots))
+    )
+    seen, failed, outputs = False, False, []
+    for c in commands:
+        cmd = _path(c["command"])
+        native = c.get("tool") == "read_file"
+        if native:
+            target = cmd[10:] if cmd.startswith("read_file ") else ""
+            matches = any(target.startswith(prefix + "/") for prefix in roots)
+        else:
+            parts = re.split(r"[;\n]|&&|\|\||\s[|&]\s", cmd)
+            matches = any(READ.search(part) and pattern.search(part) for part in parts)
+        output = c.get("aggregated_output", "")
+        if not matches:
+            if fragments and all(s in output for s in fragments):
+                seen = True
+            continue
+        if c.get("exit_code") != 0:
+            if c.get("exit_code") is None or (not native and len(parts) > 1):
+                seen = True
+            else:
+                failed = True
+            continue
+        if native and output.strip():
+            return "read_file"
+        if output.strip():
+            outputs.append(output)
+    if outputs and (not fragments or all(any(s in out for out in outputs) for s in fragments)):
+        return "read"
+    if failed:
+        return "failed_read"
+    return "unverified" if outputs or seen else "missing"
+
+
+def count_skill_reads(commands, skills):
+    """Count successful reads targeting any managed skill directory to track context hop cost."""
+    count = 0
+    for pkg in skills:
+        pkg_fold = _path(pkg)
+        roots = (
+            _path((Path.home() / ".agents/skills" / pkg_fold).as_posix()),
+            pkg_fold,
+            "./" + pkg_fold,
+            *(prefix + "/.agents/skills/" + pkg_fold for prefix in ("~", "$home", "$env:userprofile")),
+        )
+        pattern = re.compile(
+            r"""(?:^|[\s'"\x60(,=])(?:%s)/[^\s'"\x60),;|]+""" % "|".join(map(re.escape, roots))
+        )
+        for c in commands:
+            if c.get("exit_code") != 0:
+                continue
+            cmd = _path(c["command"])
+            if c.get("tool") == "read_file":
+                target = cmd[10:] if cmd.startswith("read_file ") else ""
+                if any(target.startswith(prefix + "/") for prefix in roots):
+                    count += 1
+            elif READ.search(cmd) and pattern.search(cmd):
+                count += 1
+    return count
 
 
 def classify(failed, evidence):

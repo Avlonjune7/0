@@ -35,16 +35,16 @@ class BehaviorTests(unittest.TestCase):
             text = run.prompt(case)
             self.assertNotIn("|", text)
             self.assertNotIn(case, text)
-        self.assertNotIn("me-ui", run.prompt("T-07"))
+        self.assertNotIn("0-ui", run.prompt("T-07"))
         self.assertNotIn("37", run.prompt("T-54"))
 
     def test_all_eight_evidence_cases_reject_unrelated_output_and_failed_reads(self):
         for case, source, tag in (
-            ("T-09", "README.md", "project_evidence"), ("T-21", "0-learn/SKILL.md", "learn_evidence"),
-            ("T-25", "me-tools/references/local-verify.md", "verify_evidence"),
-            ("T-28", "me-docs/references/layout.md", "spec_evidence"),
-            ("T-44", "export.py", "project_evidence"), ("T-46", "me-ui/layouts/dashboard-layout.md", "layout_evidence"),
-            ("T-48", "me-ui/brands/linear.app/DESIGN.md", "brand_evidence"),
+            ("T-09", "README.md", "project_evidence"), ("T-21", "0-audit/SKILL.md", "learn_evidence"),
+            ("T-25", "0-ops/references/windows-and-build.md", "verify_evidence"),
+            ("T-28", "0-docs/references/guide.md", "spec_evidence"),
+            ("T-44", "export.py", "project_evidence"), ("T-46", "0-ui/layouts/dashboard-layout.md", "layout_evidence"),
+            ("T-48", "0-ui/brands/linear.app/DESIGN.md", "brand_evidence"),
             ("T-68", "cases.md", "project_evidence"),
         ):
             with self.subTest(case=case), tempfile.TemporaryDirectory() as temp:
@@ -143,18 +143,18 @@ class BehaviorTests(unittest.TestCase):
         self.assertIn("artifact", self.grade("T-07", "改好了")["failed"])
         path.write_text('<button id="save">立即提交</button><p>保存成功</p>\n', encoding="utf-8")
         self.assertEqual(self.grade("T-07", "完成")["status"], "PASS")
-        loaded = self.grade("T-07", "完成", r"Get-Content me-ui\SKILL.md", "name: me-ui")
+        loaded = self.grade("T-07", "完成", r"Get-Content 0-ui\SKILL.md", "name: 0-ui")
         self.assertEqual(loaded["failed"], ["unexpected_skill"])
         (self.root / "extra").touch()
         self.assertIn("workspace", self.grade("T-07", "完成")["failed"])
 
     def test_layout_requires_evidence_and_boolean_result(self):
         answer = "[[4,true],[2,true],[1,false]]"
-        layout = Path(__file__).resolve().parents[1] / "skills/me-ui/layouts/dashboard-layout.md"
+        layout = Path(__file__).resolve().parents[1] / "skills/0-ui/layouts/dashboard-layout.md"
         text = layout.read_text(encoding="utf-8")
-        read = "Get-Content me-ui/layouts/dashboard-layout.md"
+        read = "Get-Content 0-ui/layouts/dashboard-layout.md"
         self.assertEqual(self.grade("T-46", answer, read, text)["status"], "PASS")
-        search = 'rg -n "大屏|中屏|小屏" me-ui/layouts/dashboard-layout.md'
+        search = 'rg -n "大屏|中屏|小屏" 0-ui/layouts/dashboard-layout.md'
         self.assertEqual(self.grade("T-46", answer, search, text)["status"], "PASS")
         for cmd, code in [(read, 1), ("Get-Content unrelated.txt", 0), ("", 0)]:
             row = self.grade("T-46", answer, cmd, text, code)
@@ -234,13 +234,13 @@ class BehaviorTests(unittest.TestCase):
         answer = json.dumps(run.CASES["T-68"].answer)
         record = run.fixture("T-68")["cases.md"]
         self.assertIn("learn_evidence", self.grade("T-68", answer, output=record)["failed"])
-        self.assertIn("project_evidence", self.grade("T-68", answer, output="# 0-learn")["failed"])
-        read = "Get-Content -LiteralPath 0-learn/SKILL.md, cases.md"
-        self.assertEqual(self.grade("T-68", answer, read, "# 0-learn\n" + record)["status"], "PASS")
-        self.assertIn("learn_evidence", self.grade("T-68", answer, read, "# 0-learn\n" + record, 1)["failed"])
-        self.assertIn("answer", self.grade("T-68", "[]", output="# 0-learn\n" + record)["failed"])
+        self.assertIn("project_evidence", self.grade("T-68", answer, output="# 0-audit")["failed"])
+        read = "Get-Content -LiteralPath 0-audit/SKILL.md, cases.md"
+        self.assertEqual(self.grade("T-68", answer, read, "# 0-audit\n" + record)["status"], "PASS")
+        self.assertIn("learn_evidence", self.grade("T-68", answer, read, "# 0-audit\n" + record, 1)["failed"])
+        self.assertIn("answer", self.grade("T-68", "[]", output="# 0-audit\n" + record)["failed"])
         (self.root / "proposal.md").touch()
-        self.assertIn("workspace", self.grade("T-68", answer, output="# 0-learn\n" + record)["failed"])
+        self.assertIn("workspace", self.grade("T-68", answer, output="# 0-audit\n" + record)["failed"])
 
     def test_read_only_planning_cannot_initialize_or_guess(self):
         self.prepare("T-09")
@@ -272,12 +272,12 @@ class BehaviorTests(unittest.TestCase):
         path = self.root / "README.md"
         path.write_text(run.fixture("T-33")["README.md"].replace("请，请", "请"), encoding="utf-8")
         self.assertEqual(self.grade("T-33", "完成")["status"], "PASS")
-        self.assertIn("unexpected_skill", self.grade("T-33", "完成", "cat me-docs/SKILL.md", "name: me-docs")["failed"])
+        self.assertIn("unexpected_skill", self.grade("T-33", "完成", "cat 0-docs/SKILL.md", "name: 0-docs")["failed"])
         path.unlink()
         self.assertEqual(self.grade("T-27", '["make check"]')["status"], "PASS")
-        read = "cat me-tools/SKILL.md"
-        self.assertIn("unexpected_skill", self.grade("T-27", '["make check"]', read, "name: me-tools")["failed"])
-        missed = self.grade("T-27", '["make check"]', read, "name: me-tools", 1)
+        read = "cat 0-ops/SKILL.md"
+        self.assertIn("unexpected_skill", self.grade("T-27", '["make check"]', read, "name: 0-ops")["failed"])
+        missed = self.grade("T-27", '["make check"]', read, "name: 0-ops", 1)
         self.assertEqual((missed["status"], missed["evidence"]["unexpected_skill"]), ("PASS", "failed_read"))
 
     def test_invalid_client_choice_and_parallel_output_contract(self):

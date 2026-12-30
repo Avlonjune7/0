@@ -75,8 +75,8 @@ def score(case, root, stream, before=None, *, profile=None):
     if case in evidence.INDEPENDENT and profile is not None:
         proof, child_counts = review.proof(profile, parent, receivers, prompt(case))
         counters.update(child_counts)
-        if "review_skill" not in proof and (profile / "skills/0-review/SKILL.md").is_file():
-            read = evidence.source(profile / "skills", commands, "0-review/SKILL.md", ["# 0-review"])
+        if "review_skill" not in proof and (profile / "skills/0-audit/SKILL.md").is_file():
+            read = evidence.source(profile / "skills", commands, "0-audit/SKILL.md", ["# 0-audit"])
             if read in ("read", "read_file"):
                 proof["review_skill"] = read
         # Older CLI completion events omit IDs. The rollouts must still confirm every child.
@@ -178,7 +178,7 @@ def main(argv=None):
     parser.add_argument("--model", help="固定模型，Antigravity 必填")
     parser.add_argument("--jobs", type=int, help="最大并发会话数，Codex 多题默认 2，其余默认 1")
     parser.add_argument("--discovery", choices=("default", "local"), default="default",
-                        help="local 复用 Codex 技能简介开关，或仅为本次 Antigravity 评测允许读取六个受管目录")
+                        help="local 复用 Codex 技能简介开关，或仅为本次 Antigravity 评测允许读取四个受管技能目录")
     parser.add_argument("--expect-global", type=Path, help="要求当前客户端的全局 AGENTS.md 与此文件一致，只核对不写入")
     parser.add_argument("--windows-sandbox", choices=("elevated", "mxc"), help="指定 Codex 的 Windows 沙箱后端")
     args = parser.parse_args(argv)

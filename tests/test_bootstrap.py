@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 
-ENTRY = Path(__file__).resolve().parents[1] / "skills/me-tools/assets/installer/bootstrap.sh"
+ENTRY = Path(__file__).resolve().parents[1] / "skills/0-ops/assets/installer/bootstrap.sh"
 
 
 class BootstrapTest(unittest.TestCase):

@@ -9,11 +9,13 @@ from pathlib import Path
 
 
 WORKSPACE = Path(__file__).resolve().parents[1]
-SCRIPT = WORKSPACE / "skills" / "me-docs" / "scripts" / "check_links.py"
+SCRIPT = WORKSPACE / "scripts" / "check_links.py"
+SKILL_COPY = WORKSPACE / "skills" / "0-docs" / "scripts" / "check_links.py"
 
 
 class CheckLinksTest(unittest.TestCase):
     def setUp(self):
+        self.assertEqual(SCRIPT.read_bytes(), SKILL_COPY.read_bytes())
         self.fixture = tempfile.TemporaryDirectory()
         self.addCleanup(self.fixture.cleanup)
         self.root = Path(self.fixture.name) / "project"

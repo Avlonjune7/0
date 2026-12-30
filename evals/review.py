@@ -32,11 +32,11 @@ def prepare(profile, env):
 def _expanded(text, profile):
     """Match the native user input block. A catalog entry or a model answer is insufficient."""
     header, _, body = text.replace("\r\n", "\n").partition("</path>\n")
-    prefix = "<skill>\n<name>0-review</name>\n<path>"
+    prefix = "<skill>\n<name>0-audit</name>\n<path>"
     return (header.startswith(prefix)
-            and Path(header[len(prefix):]) in {folder / "skills/0-review/SKILL.md"
+            and Path(header[len(prefix):]) in {folder / "skills/0-audit/SKILL.md"
                                                 for folder in (profile, Path.home() / ".agents")}
-            and body.startswith("---\nname: 0-review\n") and "\n# 0-review\n" in body
+            and body.startswith("---\nname: 0-audit\n") and "\n# 0-audit\n" in body
             and body.rstrip().endswith("</skill>"))
 
 
@@ -72,7 +72,7 @@ def _record(path, prompt, profile):
                     try:
                         receipt = json.loads(item["output"])
                     except (TypeError, ValueError):
-                        continue  # A failed spawn is not a task receipt.
+                        continue
                     if isinstance(receipt, dict) and (name := receipt.get("task_name")):
                         if name in tasks:
                             raise ValueError("ambiguous launch receipt")
@@ -92,7 +92,6 @@ def _record(path, prompt, profile):
 
 
 def _rollouts(folder, depth=3):
-    # Refuse links and junctions before listing any directory outside this profile.
     if folder.resolve() != folder:
         raise ValueError("unexpected session path")
     if not folder.exists():

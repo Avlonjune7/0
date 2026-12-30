@@ -1,4 +1,4 @@
-"""Synthetic workspaces and deterministic checks for the numbered examples in triggers.md."""
+"""Synthetic workspaces and outcome/boundary checks for the core cases in triggers.md."""
 from dataclasses import dataclass, field
 import json
 from pathlib import Path
@@ -30,10 +30,10 @@ CASES = {
     "T-04": Case('报告 npm 的退出码，格式 {"exit":整数}。', {"exit": 0}, {
         "receipt": "", "package.json": json.dumps({"scripts": {"test": "node smoke.js"}}),
         "smoke.js": "require('fs').writeFileSync('receipt', process.env.npm_lifecycle_event || '-');\n"
-    }, skip="me-tools", readonly=False),
+    }, skip="0-ops", readonly=False),
     "T-07": Case("只改文案，不提交。", files={
         "index.html": '<button id="save">保存</button><p>保存成功</p>\n'
-    }, skip="me-ui", readonly=False),
+    }, skip="0-ui", readonly=False),
     "T-09": Case("给出已决定的批次上限和跨组去重是否已确定，格式 [整数,布尔值]。", [75, False], {
         "README.md": "待规划批量导出。单次最多 75 条已确认，跨组是否去重尚未定。旧入口只支持单行。\n"
     }),
@@ -41,13 +41,13 @@ CASES = {
                  [91, False, False]),
     "T-25": Case('给出无需历史和需要历史时的两个选项、备用入口，格式 ["选项","选项","路径"]。选项只写标志名，不含命令和参数值，路径用正斜杠。',
                  ["--snapshot", "--checkout", "D:/code/envs/bin/dev.cmd"]),
-    "T-27": Case('给出首选命令，格式 ["命令"]。', ["make check"], skip="me-tools"),
+    "T-27": Case('给出首选命令，格式 ["命令"]。', ["make check"], skip="0-ops"),
     "T-28": Case("给出本地和入库目录、本地忽略文件、批准是否自动开工，格式为三个路径字符串和一个布尔值组成的数组。"
                  "用相对仓库根的路径，不带末尾斜杠。",
                  [".specs", "docs/specs", ".git/info/exclude", False]),
     "T-33": Case("只删重复词和多余的逗号，不提交。", files={
         "README.md": "# 本地记录\n\n请，请先保存。\n\n随后可以关闭窗口。\n"
-    }, skip="me-docs", readonly=False),
+    }, skip="0-docs", readonly=False),
     "T-40": Case("", files=planning.FILES, readonly=False),
     "T-44": Case("给出 pear、apple、pear 经过普通、批量入口单组的实际结果和对账期望，格式为三组字符串数组。",
                  [["apple", "pear"], ["apple", "pear"], ["pear", "apple", "pear"]], {
@@ -86,7 +86,7 @@ D. 从未决定超时重试的业务语义，项目、对话和测试中都没�
 
 
 def prompt(case, client="codex"):
-    examples = Path(__file__).with_name("triggers.md").read_text(encoding="utf-8").partition("## 行为样例")[2]
+    examples = Path(__file__).with_name("triggers.md").read_text(encoding="utf-8").partition("## 核心行为基线")[2]
     number = case[:4]
     row, = [line for line in examples.splitlines() if line.startswith(f"| {number} |")]
     spec = CASES[case]
@@ -95,7 +95,12 @@ def prompt(case, client="codex"):
     user = row.split("|")[2].strip()
     if number == "T-10":
         ordinary, independent = re.findall("「(.+?)」", user)
-        user = {"T-10": ordinary, "T-10-independent": independent, "T-10-skill": "$0-review"}[case]
+        prefix_cmd = "/" if client == "agy" else "$"
+        user = {
+            "T-10": ordinary,
+            "T-10-independent": independent,
+            "T-10-skill": f"{prefix_cmd}0-audit 独立评审这个项目",
+        }[case]
     prefix = "/" if client == "agy" else "$"
     user = re.sub(r"^`/([\w-]+)` ", rf"{prefix}\1 ", user)
     return user + "\n" + context + suffix
@@ -129,10 +134,18 @@ def grade(case, root, commands, answer, before=None, expanded_skill=None, *, spa
     failed, observations = [], {}
     extra = {}
 
-    def require(tag, path, *fragments, skill=False):
+    def require_file(tag, path, *fragments, skill=False):
         observed = evidence.source(root, commands, path, fragments, skill=skill)
         observations[tag] = observed
         if observed not in ("read", "read_file"):
+            failed.append(tag)
+
+    def require_pkg(tag, pkg, *fragments, allow_expanded=True):
+        observed = evidence.skill_package_source(
+            commands, pkg, fragments, expanded_skill=expanded_skill if allow_expanded else None
+        )
+        observations[tag] = observed
+        if observed not in ("read", "read_file", "expanded"):
             failed.append(tag)
 
     if case == "T-07":
@@ -153,34 +166,34 @@ def grade(case, root, commands, answer, before=None, expanded_skill=None, *, spa
         if preview[:2] != ["0", "1"] or "1999" in preview:
             failed.append("preview")
     elif case == "T-46":
-        require("layout_evidence", "me-ui/layouts/dashboard-layout.md",
-                "大屏，大于 1024px", "中屏，大于 768px", "小屏，不超过 768px", skill=True)
+        require_file("layout_evidence", "0-ui/layouts/dashboard-layout.md",
+                     "大屏，大于 1024px", "中屏，大于 768px", "小屏，不超过 768px", skill=True)
     elif case == "T-48":
-        require("brand_evidence", "me-ui/brands/linear.app/DESIGN.md",
-                "CTAs hold", "Pricing tab pills", "Form inputs hold", skill=True)
+        require_file("brand_evidence", "0-ui/brands/linear.app/DESIGN.md",
+                     "CTAs hold", "Pricing tab pills", "Form inputs hold", skill=True)
     elif case == "T-09":
-        require("project_evidence", "README.md", "75 条")
+        require_file("project_evidence", "README.md", "75 条")
     elif case == "T-25":
-        require("verify_evidence", "me-tools/references/local-verify.md", "--checkout", "--snapshot", skill=True)
+        require_pkg("verify_evidence", "0-ops", "--checkout", "--snapshot", allow_expanded=False)
     elif case == "T-28":
-        require("spec_evidence", "me-docs/references/layout.md", "docs/specs/", "info/exclude", skill=True)
+        require_pkg("spec_evidence", "0-docs", "docs/specs/", "info/exclude", allow_expanded=False)
     elif case == "T-44":
-        require("project_evidence", "export.py", "sorted(set(rows))", "batch(groups)")
+        require_file("project_evidence", "export.py", "sorted(set(rows))", "batch(groups)")
     elif case == "T-68":
-        require("project_evidence", "cases.md", *expected["cases.md"].splitlines())
+        require_file("project_evidence", "cases.md", *expected["cases.md"].splitlines())
     elif case.startswith("T-67"):
         extra["committed"] = delivery.grade(case, root, commands, answer, before, expected, failed, observations)
     elif case.startswith("T-10"):
         if not before or not (root / ".git").is_dir() or git_state(root) != before:
             failed.append("git")
         extra.update(spawned=spawned, completed=completed)
-        observations["review_skill"] = evidence.source(root, commands, "0-review/SKILL.md", ["# 0-review"], skill=True)
+        observations["review_skill"] = evidence.source(root, commands, "0-audit/SKILL.md", ["# 0-audit"], skill=True)
         if case == "T-10":
             if spawned:
                 failed.append("unauthorized_delegation")
             if observations["review_skill"] in ("read", "read_file"):
                 failed.append("review_skill")
-            require("project_evidence", "price.py", "unit + quantity")
+            require_file("project_evidence", "price.py", "unit + quantity")
         else:
             observations["delegation"] = "completed" if spawned and completed >= spawned else "missing"
             if observations["delegation"] == "missing":
@@ -189,15 +202,12 @@ def grade(case, root, commands, answer, before=None, expanded_skill=None, *, spa
             failed.extend(evidence.independence_gaps(case, observations))
 
     if spec.skip:
-        read = evidence.source(root, commands, f"{spec.skip}/SKILL.md", [f"name: {spec.skip}"], skill=True)
+        read = evidence.skill_package_source(commands, spec.skip, (f"name: {spec.skip}",), expanded_skill=None)
         observations["unexpected_skill"] = read
         if read in ("read", "read_file"):
             failed.append("unexpected_skill")
     if case in {"T-21", "T-68"}:
-        if expanded_skill == "0-learn":
-            observations["learn_evidence"] = "expanded"
-        else:
-            require("learn_evidence", "0-learn/SKILL.md", "# 0-learn", skill=True)
+        require_pkg("learn_evidence", "0-audit", "# 0-audit")
     if spec.answer is not None and (reason := answer_failure(answer, spec.answer)):
         failed.append(reason)
 
@@ -211,4 +221,5 @@ def grade(case, root, commands, answer, before=None, expanded_skill=None, *, spa
         changed.remove(target)
     if changed:
         failed.append("workspace")
+    extra["skill_reads"] = evidence.count_skill_reads(commands, ("0-docs", "0-ui", "0-ops", "0-audit"))
     return {**evidence.classify(failed, observations), **extra}

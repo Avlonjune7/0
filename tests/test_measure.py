@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 
-SCRIPT = Path(__file__).resolve().parents[1] / "skills/me-tools/scripts/measure.py"
+SCRIPT = Path(__file__).resolve().parents[1] / "skills/0-ops/scripts/measure.py"
 
 
 class MeasureTest(unittest.TestCase):

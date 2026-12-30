@@ -34,17 +34,22 @@ def parse(stream):
             if not isinstance(step, dict) or not conversation or step["conversation_id"] != conversation:
                 raise ValueError("unexpected Antigravity step")
             name = step.get("tool_name")
-            if not name or step["state"] != "DONE":
+            if not name or step["state"] != "DONE" or name in ("update_focus", "update_steps", "finish"):
                 continue
-            tool = step["tool_info"]
-            if not isinstance(tool, dict) or not isinstance(tool.get("output", ""), str):
+            tool = step.get("tool_info")
+            if tool is None and name != "read_file":
+                tool = {}
+            if not isinstance(tool, dict):
                 raise ValueError("invalid Antigravity tool")
-            args = tool["parameters"]
-            path = args.get("Path") if isinstance(args, dict) else None
-            if name == "read_file" and (not path or not tool.get("output")):
+            output = tool.get("output")
+            if output is not None and not isinstance(output, str):
+                raise ValueError("invalid Antigravity tool")
+            args = tool.get("parameters") if isinstance(tool.get("parameters"), dict) else {}
+            path = args.get("Path")
+            if name == "read_file" and (not path or not output):
                 raise ValueError("incomplete read")
             command = name + " " + (path if path else json.dumps(args, ensure_ascii=False))
-            commands[step["step_index"]] = dict(command=command, tool=name, aggregated_output=tool.get("output") or "",
+            commands[step["step_index"]] = dict(command=command, tool=name, aggregated_output=output or "",
                                                  exit_code=0 if name == "read_file" else None)
         elif kind == "result":
             result = event["result"]

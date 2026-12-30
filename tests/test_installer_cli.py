@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 
-CLI = Path(__file__).resolve().parents[1] / "skills/me-tools/assets/installer/manager.py"
+CLI = Path(__file__).resolve().parents[1] / "skills/0-ops/assets/installer/manager.py"
 
 
 class InstallerCliTest(unittest.TestCase):

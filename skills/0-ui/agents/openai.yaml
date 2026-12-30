@@ -1,0 +1,7 @@
+interface:
+  display_name: "0-ui 界面设计与验收"
+  short_description: "检索离线蓝本，制定或核对 DESIGN.md，验证 shadcn/ui (ui-sdk) 控件与浏览器交互"
+  default_prompt: "使用 $0-ui 处理指定的界面设计或验收任务，沿用项目既有规范与技术栈，按需局部查阅对应蓝本。"
+
+policy:
+  allow_implicit_invocation: false

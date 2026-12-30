@@ -1,17 +1,19 @@
-"""Audit structure, policies, and links for managed 0-* and me-* skills.
+"""Audit structure, invocation policies, zero cross-skill coupling, and Markdown links.
 
-Can audit either the repository (--repo-root) or one or more installed skills roots (--skills-root).
+Can audit either the repository (--repo-root) or installed skill roots (--skills-root).
 """
+
 import argparse
+from pathlib import Path
+import posixpath
 import re
 import runpy
 import sys
-from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SKILLS_DIR = REPO_ROOT / "skills"
 CATALOG = runpy.run_path(str(Path(__file__).with_name("skill_catalog.py")))
-CHECK_LINKS = runpy.run_path(str(DEFAULT_SKILLS_DIR / "me-docs" / "scripts" / "check_links.py"))
+CHECK_LINKS = runpy.run_path(str(Path(__file__).with_name("check_links.py")))
 EXPECTED_SKILLS = CATALOG["SKILLS"]
 
 
@@ -27,6 +29,38 @@ def _check_local_links(repo_root: Path, md_files: list[str]) -> list[str]:
     return errors
 
 
+def _check_package_self_contained(skill_name: str, skill_dir: Path) -> list[str]:
+    """Enforce zero cross-skill or outside-package relative Markdown links."""
+    errors: list[str] = []
+    prose_lines = CHECK_LINKS["prose_lines"]
+    find_links = CHECK_LINKS["find_links"]
+    parse_local_target = CHECK_LINKS["parse_local_target"]
+    for md_path in sorted(skill_dir.rglob("*.md")):
+        rel_md = md_path.relative_to(skill_dir).as_posix()
+        rel_dir = posixpath.dirname(rel_md)
+        try:
+            lines = prose_lines(md_path.read_text(encoding="utf-8-sig"))
+        except (OSError, UnicodeError) as exc:
+            errors.append(f"{skill_name}/{rel_md}: cannot read UTF-8 ({exc})")
+            continue
+        for line_no, raw_target, reason in find_links(lines):
+            if reason:
+                continue
+            status, path_str, _, _ = parse_local_target(raw_target)
+            if status != "local" or not path_str:
+                continue
+            if path_str.startswith("/"):
+                errors.append(f"{skill_name}/{rel_md}:{line_no}: root-relative link escapes skill package ({raw_target})")
+                continue
+            joined = posixpath.join(rel_dir, path_str) if rel_dir else path_str
+            norm = posixpath.normpath(joined)
+            if norm == ".." or norm.startswith("../"):
+                errors.append(
+                    f"{skill_name}/{rel_md}:{line_no}: cross-skill or outside-package link forbidden ({raw_target})"
+                )
+    return errors
+
+
 def parse_frontmatter(text: str) -> dict[str, str]:
     m = re.match(r"\A---[ \t]*\n(.*?)\n---[ \t]*\n", text, re.S)
     if not m:
@@ -37,6 +71,15 @@ def parse_frontmatter(text: str) -> dict[str, str]:
             k, v = line.split(":", 1)
             out[k.strip()] = v.strip()
     return out
+
+
+def _installed_root(client: Path) -> Path:
+    paths = [(client / name).resolve(strict=True) for name in EXPECTED_SKILLS]
+    root = paths[0].parent
+    for name, path in zip(EXPECTED_SKILLS, paths):
+        if str(path) != str(root / name) or not path.is_dir():
+            raise ValueError(f"{name}: inconsistent skill mapping {path}, expected {root / name}")
+    return root
 
 
 def audit(
@@ -53,26 +96,17 @@ def audit(
     return _audit_content(skills_dir, repository=repository, stats=stats)
 
 
-def _installed_root(client: Path) -> Path:
-    # Only a complete, name-preserving mapping can share a link boundary.
-    paths = [(client / name).resolve(strict=True) for name in EXPECTED_SKILLS]
-    root = paths[0].parent
-    for name, path in zip(EXPECTED_SKILLS, paths):
-        if str(path) != str(root / name) or not path.is_dir():
-            raise ValueError(f"{name}: inconsistent skill mapping {path}, expected {root / name}")
-    return root
-
-
 def _audit_content(skills_dir: Path, *, repository: bool, stats: dict[str, int] | None) -> list[str]:
     errors: list[str] = []
     repo_root = skills_dir.parent if repository else skills_dir
     if repository:
-        for entry in skills_dir.glob("*/SKILL.md"):
+        for entry in sorted(skills_dir.glob("*/SKILL.md")):
             if entry.parent.name not in EXPECTED_SKILLS:
                 errors.append(f"skill missing from catalog: {entry.parent.name}")
-        for required in ("AGENTS.md", "global/AGENTS.md", "evals/triggers.md"):
+        for required in ("AGENTS.md", "global/AGENTS.md", "README.md", "evals/triggers.md"):
             if not (repo_root / required).is_file():
                 errors.append(f"missing repository file: {repo_root / required}")
+
     for name in EXPECTED_SKILLS:
         sdir = skills_dir / name
         skill_md = sdir / "SKILL.md"
@@ -85,8 +119,7 @@ def _audit_content(skills_dir: Path, *, repository: bool, stats: dict[str, int] 
         fm = parse_frontmatter(text)
         if fm.get("name") != name:
             errors.append(f"{name}: frontmatter name mismatch ({fm.get('name')!r})")
-        desc = fm.get("description", "")
-        if not desc:
+        if not fm.get("description", ""):
             errors.append(f"{name}: missing description")
 
         implicit = name in CATALOG["IMPLICIT_SKILLS"]
@@ -110,21 +143,22 @@ def _audit_content(skills_dir: Path, *, repository: bool, stats: dict[str, int] 
                 elif stats is not None and p.suffix == ".md":
                     stats[f"{name}/{p.relative_to(sdir).as_posix()}"] = len(p.read_text(encoding="utf-8"))
 
-    md_files = []
+        errors.extend(_check_package_self_contained(name, sdir))
+
+    md_files: list[str] = []
     if repository:
-        for rel in ("AGENTS.md", "global/AGENTS.md"):
+        for rel in ("AGENTS.md", "global/AGENTS.md", "README.md"):
             path = repo_root / rel
             if path.is_file():
                 md_files.append(rel)
                 if stats is not None:
                     stats[rel] = len(path.read_text(encoding="utf-8"))
-        for extra in ("README.md", "evals/triggers.md"):
-            if (repo_root / extra).is_file():
-                md_files.append(extra)
+        if (repo_root / "evals/triggers.md").is_file():
+            md_files.append("evals/triggers.md")
     for name in EXPECTED_SKILLS:
         sdir = skills_dir / name
         if sdir.is_dir():
-            md_files += [p.relative_to(repo_root).as_posix() for p in sdir.rglob("*.md")]
+            md_files += [p.relative_to(repo_root).as_posix() for p in sorted(sdir.rglob("*.md"))]
 
     if md_files:
         errors.extend(_check_local_links(repo_root, md_files))
@@ -132,13 +166,14 @@ def _audit_content(skills_dir: Path, *, repository: bool, stats: dict[str, int] 
     return errors
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     roots = ap.add_mutually_exclusive_group()
     roots.add_argument("--skills-root", type=Path, action="append", help="audit installed skills (repeatable)")
     roots.add_argument("--repo-root", type=Path, help="audit a repository and its required entry files")
     ap.add_argument("--stats", action="store_true", help="print character count for each audited markdown file")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
+
     repository = args.repo_root is not None
     if repository:
         clients = [args.repo_root.resolve() / "skills"]
@@ -146,7 +181,7 @@ def main() -> int:
         clients = args.skills_root
     else:
         clients = [DEFAULT_SKILLS_DIR]
-        repository = (REPO_ROOT / "scripts" / "deploy.py").is_file() or (REPO_ROOT / ".git").exists()
+        repository = (REPO_ROOT / "scripts" / "sync.py").is_file() or (REPO_ROOT / ".git").exists()
 
     results = {}
     failed = False
@@ -169,7 +204,7 @@ def main() -> int:
             for error in errors:
                 print(f"FAIL: {client}: {error}")
         else:
-            print(f"OK: audited {len(EXPECTED_SKILLS)} skills in {client} (policies, structure, and links all clean)")
+            print(f"OK: audited {len(EXPECTED_SKILLS)} skills in {client} (self-contained, policies, and links clean)")
     return int(failed)
 
 

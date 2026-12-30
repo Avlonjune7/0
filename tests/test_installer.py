@@ -10,7 +10,7 @@ import unittest
 from unittest.mock import Mock, patch, call
 
 
-TOOL = Path(__file__).resolve().parents[1] / "skills/me-tools/scripts/installer.py"
+TOOL = Path(__file__).resolve().parents[1] / "skills/0-ops/scripts/installer.py"
 
 
 class InstallerTest(unittest.TestCase):
