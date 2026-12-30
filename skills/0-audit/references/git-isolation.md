@@ -1,4 +1,4 @@
-# 混合变更与 Windows 强制只读隔离
+# 混合变更与强制只读隔离
 
 ## 区分 `working tree`、`index` 与 commit
 
@@ -12,11 +12,17 @@
 
 同一文件同时存在 `index` 与 `working tree` 两层 `diff` 时，在报告中分别标明问题归属层。
 
-## Windows MXC 文件系统强制 `read-only`
+## 操作系统级文件系统强制 `read-only`
 
 当需要操作系统级 `sandbox` 强制保证零写入时，从 `read-only` `session` 启动并核实 `parent thread` 与 `reviewer` `subagent` 的实际 `sandbox` 策略及可写路径（无法确认 `read-only` 隔离时如实说明限制，不静默降级为可写执行）。只审 `index` 改动示例：
 
+```bash
+# Linux 原生 Landlock / Bubblewrap 只读沙箱
+codex -a never exec -s read-only --disable apps --disable plugins -c mcp_servers.node_repl.enabled=false "使用无历史 reviewer 独立 read-only 评审 index 相对 HEAD 的 diff，先列出 index 路径后逐文件核查。"
+```
+
 ```powershell
+# Windows MXC 只读沙箱
 codex -a never -c windows.sandbox=mxc exec -s read-only --disable apps --disable plugins -c mcp_servers.node_repl.enabled=false "使用无历史 reviewer 独立 read-only 评审 index 相对 HEAD 的 diff，先列出 index 路径后逐文件核查。"
 ```
 

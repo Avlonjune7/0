@@ -10,7 +10,7 @@ disable-model-invocation: true
 
 | 触发场景 | 读写边界 | 执行规程 |
 | --- | --- | --- |
-| **独立评审**（点名评审，或要求「独立评审」） | **全程 `read-only`** | 按「1. 独立评审」派生无历史 `read-only` `subagent`；同文件混合 `index` / `working tree` 变更或 Windows MXC 强制 `sandbox` 查 [混合变更与只读隔离](references/git-isolation.md) |
+| **独立评审**（点名评审，或要求「独立评审」） | **全程 `read-only`** | 按「1. 独立评审」派生无历史 `read-only` `subagent`；同文件混合 `index` / `working tree` 变更或系统级强制 `sandbox` 查 [混合变更与只读隔离](references/git-isolation.md) |
 | **项目优化**（点名优化，或加「只诊断」） | 「只诊断」全程 `read-only`；直接委托优化时实施并验收 | 按「2. 全仓优化与诊断」治理构建堆积源、排查结构/性能/文档 SSOT 并同条件复测 |
 | **`session` 复盘**（复盘耗时或返工案例） | **默认 `read-only` 提案**；仅明确委托时落盘 | 按「3. `session` 复盘」做四分类归因与多变量效率核算 |
 

@@ -65,6 +65,7 @@ class AuditAndSyncTest(unittest.TestCase):
         self.env.update(
             HOME=str(self.home),
             USERPROFILE=str(self.home),
+            XDG_CONFIG_HOME=str(self.home / ".config"),
             GIT_CONFIG_NOSYSTEM="1",
             GIT_CONFIG_GLOBAL=str(self.home / ".gitconfig"),
             PYTHONUTF8="1",
@@ -192,6 +193,24 @@ class AuditAndSyncTest(unittest.TestCase):
         expected = (self.repo / "global/AGENTS.md").read_bytes()
         self.assertEqual((self.home / ".codex/AGENTS.md").read_bytes(), expected)
         self.assertEqual((self.home / ".gemini/config/AGENTS.md").read_bytes(), expected)
+
+    def test_xdg_git_config_supported_and_symlink_rejected_on_linux_layout(self):
+        xdg_env = {k: v for k, v in self.env.items() if k != "GIT_CONFIG_GLOBAL"}
+        xdg_cfg = self.home / ".config/git/config"
+        xdg_cfg.parent.mkdir(parents=True)
+        xdg_cfg.write_text("[init]\n\tdefaultBranch = main\n", encoding="utf-8")
+
+        code, _, _ = sync.plan_and_sync(home=self.home, repo=self.repo, check=False, env=xdg_env)
+        self.assertEqual(code, 0)
+        self.assertFalse((self.home / ".gitconfig").exists())
+        self.assertIn("hook \"delivery-judge\"", xdg_cfg.read_text(encoding="utf-8"))
+        self.assertEqual(sync.plan_and_sync(home=self.home, repo=self.repo, check=True, env=xdg_env), (0, [], None))
+
+        real_cfg = self.home / "real-gitconfig"
+        xdg_cfg.replace(real_cfg)
+        xdg_cfg.symlink_to(real_cfg)
+        with self.assertRaisesRegex(sync.SyncError, "拒绝写入链接形式的全局 Git 配置"):
+            sync.sync_git_hook(self.home, remove=True, env=xdg_env)
 
 
 if __name__ == "__main__":

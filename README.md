@@ -14,7 +14,7 @@ Codex 与 Antigravity 共用 `~/.agents/skills`。四个技能包各自独立自
 | [0-audit · 独评、优化与复盘](skills/0-audit/SKILL.md) | `$0-audit` | `/0-audit` | 无历史独立只读评审、全仓结构/性能/重复文档优化（支持「只诊断」只读），以及 `session` 返工归因复盘 |
 
 - **普通评审 vs 独立评审**：直接说「帮我评审代码」由当前 `session` 核查；点名 `/0-audit`（`$0-audit`）评审或明确说「请独立评审」会派生无历史只读评审 `subagent`，不限制有效问题报告数量。
-- **工程与满血性能默认偏好**：所有前端交互底座唯一锁定 `ui-sdk`；新建管理后台统一基于 `ui-sdk-admin` 完整框架（本机 `D:\project\ui-sdk-admin` 或 `Avlonjune7/ui-sdk-admin`，保留固定技术栈与原版设计体系，默认只换 `src/styles/theme.css` 主题配色，Go + Web 项目前端置 `web/`）；独立离线小工具用零构建原生 HTML/CSS/JS（复杂交互用 `@ui-sdk/web`）；存量项目沿用既有技术栈与公共组件。大规模编译、测试与独立排查默认吃满本机全核并发，不预留桌面余量。
+- **工程与满血性能默认偏好**：所有前端交互底座唯一锁定 `ui-sdk`；新建管理后台统一基于 `ui-sdk-admin` 完整框架（本机 `~/project/ui-sdk-admin`、`D:\project\ui-sdk-admin` 或 `Avlonjune7/ui-sdk-admin`，保留固定技术栈与原版设计体系，默认只换 `src/styles/theme.css` 主题配色，Go + Web 项目前端置 `web/`）；独立离线小工具用零构建原生 HTML/CSS/JS（复杂交互用 `@ui-sdk/web`）；存量项目沿用既有技术栈与公共组件。大规模编译、测试与独立排查默认吃满本机全核并发，不预留桌面余量。
 
 ### 授权阶梯（什么时候会动手）
 
@@ -39,9 +39,9 @@ python -B scripts/guard.py --archive dist/app.zip
 
 ## 安装与同步
 
-日常维护只用 [verify.py](scripts/verify.py) 与 [sync.py](scripts/sync.py) 两条命令（在仓库根目录用 PowerShell 7 执行）：
+日常维护只用 [verify.py](scripts/verify.py) 与 [sync.py](scripts/sync.py) 两条命令（在仓库根目录用 Bash 或 PowerShell 7 执行）：
 
-```powershell
+```bash
 # 1. 运行全仓门禁（Ruff + 跨包零耦合技能审计 + 全核全量单测）
 python -B scripts/verify.py
 

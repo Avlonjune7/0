@@ -12,7 +12,11 @@ import tempfile
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets/installer"
 SITE = "https://get.ktkk.net/"
-OPENSSL = Path(r"D:\code\cli\git\ucrt64\bin\openssl.exe")
+OPENSSL = (
+    Path(r"D:\code\cli\git\ucrt64\bin\openssl.exe")
+    if os.name == "nt"
+    else Path(shutil.which("openssl") or "/usr/bin/openssl")
+)
 
 
 def require(condition, message):
@@ -149,7 +153,8 @@ def main():
         require(args.out.parent.is_dir(), f"请先创建有效的输出父目录：{args.out.parent}")
         require(not os.path.lexists(args.out), "输出目录已存在，拒绝覆盖")
         root = args.config.resolve().parent
-        repo = next((p for p in (root, *root.parents) if (p / ".git").exists()), root)
+        repo = next((p for p in (root, *root.parents)
+                     if (p / ".git/HEAD").is_file() or (p / ".git").is_file()), root)
         require(not args.key.resolve().is_relative_to(repo), "签名私钥必须放在项目外")
         public = openssl("pkey", "-in", args.key, "-pubout").decode("ascii").replace("\r\n", "\n")
         require(public.strip() == config["public_key"],

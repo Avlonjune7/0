@@ -203,6 +203,17 @@ def hook_command(script_path: Path, action: str, python_exe: str | None = None) 
     return f'{python} -I -B "{target}" {action}'
 
 
+def _global_gitconfig_path(home: Path, env: dict[str, str] | None) -> Path:
+    cfg_env = env or os.environ
+    if explicit := cfg_env.get("GIT_CONFIG_GLOBAL"):
+        return Path(explicit)
+    dot = home / ".gitconfig"
+    if os.path.lexists(dot):
+        return dot
+    xdg = Path(cfg_env.get("XDG_CONFIG_HOME") or (home / ".config")) / "git/config"
+    return xdg if os.path.lexists(xdg) else dot
+
+
 def _git_cmd(env: dict[str, str] | None, *args: str, optional: bool = False) -> str:
     proc = subprocess.run(["git", *args], capture_output=True, encoding="utf-8", env=env)
     if proc.returncode and not (optional and proc.returncode == 1 and not proc.stderr):
@@ -265,7 +276,7 @@ def sync_git_hook(
     if not remove and (is_reparse_or_link(guard_script) or not guard_script.is_file()):
         raise SyncError(f"缺少独立守卫脚本，无法挂载 Git 钩子: {guard_script}")
 
-    global_cfg = Path((env or os.environ).get("GIT_CONFIG_GLOBAL") or (home / ".gitconfig"))
+    global_cfg = _global_gitconfig_path(home, env)
     if is_reparse_or_link(global_cfg):
         raise SyncError(f"拒绝写入链接形式的全局 Git 配置: {global_cfg}")
     saved_cfg = global_cfg.read_bytes() if global_cfg.exists() else None

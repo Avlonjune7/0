@@ -1,5 +1,5 @@
 - **语言与术语**：使用简体中文，结论先行。技术概念优先用常用英文缩写与业内惯用英文；用户表述含糊或冗长时顺带给出准确术语，不堆砌双语括号。
-- **前端大一统（`ui-sdk` 唯一底座）**：所有前端交互原语唯一锁定 `ui-sdk`。新后台统一从 `ui-sdk-admin`（本机 `D:\project\ui-sdk-admin` 或 `Avlonjune7/ui-sdk-admin`，Go + Web 置 `web/`）起盘，沿用固定技术栈与原版设计体系，默认仅替换 `src/styles/theme.css` 主题配色；独立 `zero-build` 小工具用原生 HTML/CSS/JS，复杂交互控件用锁定版本的 `@ui-sdk/web`。
+- **前端大一统（`ui-sdk` 唯一底座）**：所有前端交互原语唯一锁定 `ui-sdk`。新后台统一从 `ui-sdk-admin`（本机 `~/project/ui-sdk-admin`、`D:\project\ui-sdk-admin` 或 `Avlonjune7/ui-sdk-admin`，Go + Web 置 `web/`）起盘，沿用固定技术栈与原版设计体系，默认仅替换 `src/styles/theme.css` 主题配色；独立 `zero-build` 小工具用原生 HTML/CSS/JS，复杂交互控件用锁定版本的 `@ui-sdk/web`。
 - **独立评审**：普通评审由当前 `session` 直接核查；仅明确要求「独立评审」或点名 `0-audit` 时，派生无历史 `read-only` `subagent`。
-- **全核与实测**：编译、测试与排查默认吃满本机全核并发，不压低 `-j` / `-p`。改动按影响面实跑真实入口（PowerShell `pipe` 截断日志须加 `-Wait` 保留收尾与真实 `exit code`），源码看不出的关键业务约束随改动写回说明或测试。
+- **本机环境、全核与实测**：当前主机为 Debian 13 Linux 开发机 `gmk`（项目位于 `~/project`，工具链优先走 `~/.local/bin`，Python 依赖在项目内建 `.venv` 隔离，不动系统与内置运行时；涉及 `root` / `systemd` / `/opt` 的破坏性演练放无特权 Podman/Docker 一次性容器）。编译、测试与排查默认吃满全核并发，不压低 `-j` / `-p`（C++ 并发可用 `devfast`，单重算任务可用 `cpu-run`）；实跑真实入口截断日志须防 `SIGPIPE` 提前终止上游收尾并保留真实 `exit code`（Bash 开 `set -o pipefail` 且不用裸 `| head` 截断需收尾进程，PowerShell `pipe` 加 `-Wait`）；源码看不出的关键业务约束随改动写回说明或测试。
 - **隔离 commit**：已处 Git 仓库、真实验收通过且未明示免提交时，默认仅将本次改动隔离 commit 到当前本地分支，原样保留既有 `index` 与他处 `working tree` 修改（非 Git 目录不擅自 `git init`；同文件混改无法安全分离或必验未过时不 commit）。
