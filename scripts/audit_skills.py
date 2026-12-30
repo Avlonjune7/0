@@ -89,8 +89,8 @@ def _audit_content(skills_dir: Path, *, repository: bool, stats: dict[str, int] 
         if not desc:
             errors.append(f"{name}: missing description")
 
-        is_workflow = name not in CATALOG["IMPLICIT_SKILLS"]
-        if fm.get("disable-model-invocation", "false") != str(is_workflow).lower():
+        implicit = name in CATALOG["IMPLICIT_SKILLS"]
+        if fm.get("disable-model-invocation", "false") != str(not implicit).lower():
             errors.append(f"{name}: disable-model-invocation conflicts with invocation policy")
 
         yaml_path = sdir / "agents" / "openai.yaml"
@@ -98,7 +98,7 @@ def _audit_content(skills_dir: Path, *, repository: bool, stats: dict[str, int] 
             errors.append(f"{name}: missing agents/openai.yaml")
         else:
             ytext = yaml_path.read_text(encoding="utf-8")
-            expected_implicit = "false" if is_workflow else "true"
+            expected_implicit = str(implicit).lower()
             if not CATALOG["has_invocation_policy"](ytext, expected_implicit):
                 errors.append(f"{name}: openai.yaml must set allow_implicit_invocation: {expected_implicit}")
 

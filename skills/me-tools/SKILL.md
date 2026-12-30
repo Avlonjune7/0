@@ -1,11 +1,12 @@
 ---
 name: me-tools
-description: Windows 本机验收入口、dev 工具、提交隔离、证据复用与 WSL 2，Git 接入、环境排障、构建打包、资源测量、GitHub Releases 和 Debian 私有服务交付。只写项目验收标准、现成测试已足够或普通推送时跳过。靠 Releases 更新的项目仅推分支也适用。
+description: 点名 me-tools 时，处理 Windows 本机 dev 隔离验收、Git 接入、构建排障、资源测量、GitHub Releases 和 Debian 私有服务交付。
+disable-model-invocation: true
 ---
 
 # me-tools
 
-复用现有工具、兼容缓存和有效产物，优先内存核对。缺必要开发工具或依赖时自行补齐，优先项目内或隔离安装。按委托范围同步已装技能。私有服务生产操作默认由用户执行。
+优先用项目入口、兼容缓存和有效产物。缺少必要依赖时优先在项目内或隔离安装。私有服务生产操作默认由用户执行。
 
 | 任务 | 按需查阅 |
 | --- | --- |
@@ -17,4 +18,4 @@ description: Windows 本机验收入口、dev 工具、提交隔离、证据复�
 | Debian 私有服务安装、升级、恢复与交付 | [部署约定](references/server-deploy.md)，涉及 `get.ktkk.net` 模板或管理命令查[安装工具](references/installer.md) |
 | PATH、PowerShell、打包、测量与自更新 | [Windows 和 CLI](references/windows-and-cli.md) |
 | Go + SQLite、便携 Zig、Android | [构建排障](references/build-quirks.md) |
-| 用户点名执行后汇报 | [结果清单](references/results.md) |
+| 汇报结果 | [结果清单](references/results.md) |

@@ -118,18 +118,29 @@ class DeployAuditTest(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             skills = Path(tmp)
             make_audit_skills(skills)
-            entry = skills / "0-review/SKILL.md"
-            original = entry.read_text(encoding="utf-8")
-            for field in ("", "disable-model-invocation: false"):
-                with self.subTest(field=field):
-                    entry.write_text(original.replace("disable-model-invocation: true", field), encoding="utf-8")
-                    self.assertTrue(any("0-review: disable-model-invocation" in e for e in audit_mod.audit(skills)))
+            for name in ("0-review", "me-ui", "me-tools"):
+                entry = skills / name / "SKILL.md"
+                original = entry.read_text(encoding="utf-8")
+                for field in ("", "disable-model-invocation: false"):
+                    with self.subTest(name=name, field=field):
+                        entry.write_text(original.replace("disable-model-invocation: true", field), encoding="utf-8")
+                        self.assertTrue(any(f"{name}: disable-model-invocation" in e for e in audit_mod.audit(skills)))
+
+    def test_only_me_docs_allows_implicit_invocation(self):
+        with TemporaryDirectory() as tmp:
+            skills = Path(tmp)
+            make_audit_skills(skills)
+            for name in audit_mod.EXPECTED_SKILLS:
+                policy = skills / name / "agents/openai.yaml"
+                wrong = "false" if name == "me-docs" else "true"
+                policy.write_text(f"policy:\n  allow_implicit_invocation: {wrong}\n", encoding="utf-8")
+            self.assertEqual({e.split(":")[0] for e in audit_mod.audit(skills)}, set(audit_mod.EXPECTED_SKILLS))
 
     def test_implicit_skill_requires_direct_implicit_policy(self):
         with TemporaryDirectory() as tmp:
             skills = Path(tmp)
             make_audit_skills(skills)
-            policy = skills / "me-tools" / "agents" / "openai.yaml"
+            policy = skills / "me-docs" / "agents" / "openai.yaml"
             for fields in (
                 "  # allow_implicit_invocation: true\n  allow_implicit_invocation: false",
                 "  nested:\n    allow_implicit_invocation: true",
@@ -137,7 +148,7 @@ class DeployAuditTest(unittest.TestCase):
             ):
                 with self.subTest(fields=fields):
                     policy.write_text(f"policy:\n{fields}\n", encoding="utf-8")
-                    self.assertTrue(any("me-tools: openai.yaml" in e for e in audit_mod.audit(skills)))
+                    self.assertTrue(any("me-docs: openai.yaml" in e for e in audit_mod.audit(skills)))
 
     def test_unmanaged_directory_does_not_enable_automatic_install(self):
         with TemporaryDirectory() as tmp:
@@ -319,9 +330,9 @@ class DeployAuditTest(unittest.TestCase):
             skills = repo / "skills"
             make_audit_repo(repo)
 
-            me_ui = skills / "me-ui" / "SKILL.md"
-            me_ui_text = "---\nname: me-ui\ndescription: concise semantic trigger\n---\n" + ("a" * 1600)
-            me_ui.write_text(me_ui_text, encoding="utf-8")
+            implicit = skills / "me-docs" / "SKILL.md"
+            implicit_text = "---\nname: me-docs\ndescription: concise semantic trigger\n---\n" + ("a" * 1600)
+            implicit.write_text(implicit_text, encoding="utf-8")
 
             manual_md = skills / "0-learn" / "SKILL.md"
             manual_text = "---\nname: 0-learn\ndescription: learn\ndisable-model-invocation: true\n---\n" + ("b" * 2600)
@@ -335,7 +346,7 @@ class DeployAuditTest(unittest.TestCase):
 
             stats: dict[str, int] = {}
             self.assertEqual(audit_mod.audit(skills, repository=True, stats=stats), [])
-            self.assertEqual(stats["me-ui/SKILL.md"], len(me_ui_text))
+            self.assertEqual(stats["me-docs/SKILL.md"], len(implicit_text))
             self.assertEqual(stats["0-learn/SKILL.md"], len(manual_text))
             self.assertEqual(stats["me-ui/references/workflow.md"], 5100)
             self.assertEqual(stats["global/AGENTS.md"], 1500)

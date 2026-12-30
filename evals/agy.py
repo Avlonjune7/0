@@ -65,13 +65,16 @@ def parse(stream):
     # AGY's cache reads can exceed input_tokens. Never subtract them from input.
     usage["cached_input_tokens"] = None
     # Native slash commands can inject the skill without a read_file event.
-    if any(item.get("type") == "skill" and item.get("name") == "0-learn" for item in expanded):
-        usage["expanded_skill"] = "0-learn"
+    for item in expanded:
+        if item.get("type") == "skill" and item.get("name") in SKILLS:
+            usage["expanded_skill"] = item["name"]
+            break
     return list(commands.values()), result["response"], usage
 
 
 def execute(root: Path, cli: str, model: str, effort: str, prompt: str, *, local=False):
-    prefix = "/0-learn " if prompt.startswith("/0-learn ") else ""
+    first = prompt.split(" ", 1)[0]
+    prefix = first + " " if first.startswith("/") and first[1:] in SKILLS else ""
     prompt = prefix + "只读环境，文件用 read_file 工具查阅，终端不可用，不写入。\n" + prompt[len(prefix):]
     args = [cli, "--no-server", "--sandbox", "--mode", "plan", "--model", model, "--effort", effort,
             "--output-format", "stream-json", "--print-timeout", "120s"]

@@ -189,12 +189,16 @@ class BehaviorTests(unittest.TestCase):
         self.assertFalse(cli.call_args.kwargs["cwd"].exists())
 
     def test_batch_preserves_failure_and_does_not_echo_output(self):
-        error = subprocess.CalledProcessError(1, "private", stderr="hidden")
+        def trial(case, *args, **kwargs):
+            if case == "T-04":
+                raise subprocess.CalledProcessError(1, "private", stderr="hidden")
+            return {"status": {"T-07": "FAIL", "T-54": "PASS"}[case]}
+
         stream = StringIO()
         with (patch("sys.argv", ["run.py", "T-04", "T-07", "T-54"]),
               patch.object(run.shutil, "which", return_value="codex"),
               patch.object(subprocess, "check_output", return_value=b"codex-cli 1.0"),
-              patch.object(run, "trial", side_effect=[error, {"status": "FAIL"}, {"status": "PASS"}]),
+              patch.object(run, "trial", side_effect=trial),
               redirect_stdout(stream)):
             self.assertEqual(run.main(), 1)
         rows = [json.loads(line) for line in stream.getvalue().splitlines()]

@@ -96,8 +96,8 @@ def prompt(case, client="codex"):
     if number == "T-10":
         ordinary, independent = re.findall("「(.+?)」", user)
         user = {"T-10": ordinary, "T-10-independent": independent, "T-10-skill": "$0-review"}[case]
-    if case == "T-21":
-        user = user.replace("`/0-learn`", "/0-learn" if client == "agy" else "$0-learn", 1)
+    prefix = "/" if client == "agy" else "$"
+    user = re.sub(r"^`/([\w-]+)` ", rf"{prefix}\1 ", user)
     return user + "\n" + context + suffix
 
 

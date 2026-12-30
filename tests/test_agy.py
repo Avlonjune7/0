@@ -68,8 +68,18 @@ class AntigravityTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     agy.execute(Path(tmp), "agy", "test", "low", "question", local=True)
 
+    def test_manual_cases_keep_the_native_command_first(self):
+        for case, name in (("T-21", "0-learn"), ("T-25", "me-tools"), ("T-46", "me-ui"), ("T-48", "me-ui")):
+            with self.subTest(case=case):
+                self.assertTrue(cases.prompt(case).startswith(f"${name} "))
+                init = {**self.init, "init": {"expanded_commands": [{"type": "skill", "name": name}]}}
+                data = self.stream(init, self.result)
+                with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, data)) as app:
+                    _, _, usage = agy.execute(Path.cwd(), "agy", "test", "low", cases.prompt(case, "agy"))
+                self.assertTrue(app.call_args.args[0][-1].startswith(f"/{name} 只读环境"))
+                self.assertEqual(usage["expanded_skill"], name)
+
     def test_native_skill_expansion_needs_the_matching_init_event(self):
-        self.assertTrue(cases.prompt("T-21").startswith("$0-learn "))
         self.assertFalse(cases.prompt("T-68", "agy").startswith("/"))
         self.step["step_update"]["tool_info"]["parameters"]["Path"] = "cases.md"
         for kind, name, expected in (("skill", "0-learn", "PASS"), ("skill", "other", "FAIL"),
