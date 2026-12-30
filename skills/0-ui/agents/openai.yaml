@@ -4,4 +4,4 @@ interface:
   default_prompt: "使用 $0-ui 以 ui-sdk 为唯一底座、按 ui-sdk-admin 固定技术栈与原版设计体系完成界面开发、换色或验收。"
 
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true

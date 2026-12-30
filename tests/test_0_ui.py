@@ -32,9 +32,11 @@ class ZeroUiSourceTest(unittest.TestCase):
             self.assertIn(token, skill_text)
         self.assertNotIn(r"D:\project", skill_text)
 
-        for doc in (yaml_text, readme_text, global_text, guide_text):
+        for doc in (yaml_text, readme_text, guide_text):
             self.assertIn("ui-sdk-admin", doc)
             self.assertIn("ui-sdk", doc)
+        for leaked in ("0-ui", "0-audit", "ui-sdk-admin", "ui-sdk"):
+            self.assertNotIn(leaked, global_text)
         self.assertIn("| `DESIGN.md` |", guide_text)
         self.assertNotIn("designmd", skill_text)
         self.assertNotIn("designmd", guide_text)

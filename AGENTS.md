@@ -6,7 +6,7 @@
 
 **把简单留给人，把复杂交给程序和 AI。** 人负责目标、重大业务取舍与授权；一旦给出交付目标，AI 默认 E2E 自主完成方案、架构、选型、开发调试、真实验收与本地隔离 commit；确定性校验与硬红线交给程序。
 
-- **常驻层（极薄纯增量）**：[global/AGENTS.md](global/AGENTS.md) 与无历史独评角色 [reviewer.toml](agents/reviewer.toml)，仅承载双端默认 Harness 未知的个人偏好与隔离交付契约；唯一自动选用 skill 为 `0-docs`。
+- **常驻层（极薄纯增量）**：[global/AGENTS.md](global/AGENTS.md) 与无历史独评角色 [reviewer.toml](agents/reviewer.toml)，仅承载双端默认 Harness 未知的个人偏好与隔离交付契约；自动选用 skill 为 `0-docs` 与 `0-ui`。
 - **按需技能层（跨包零耦合）**：`skills/` 下收拢为 `0-docs`、`0-ui`、`0-ops`、`0-audit` 四个自包含技能包，共用本机 `~/.agents/skills`。任何技能包严禁相对链接其他技能包。
 - **确定性控制面（单向依赖）**：[guard.py](scripts/guard.py) 独立拦截私有路径入库与归档泄露；[audit_skills.py](scripts/audit_skills.py) 静态校验策略对称、跨包零引用与链接 `anchor`；[verify.py](scripts/verify.py) 执行 Ruff 与全核全量单测；[sync.py](scripts/sync.py) 负责 `read-only` 巡检、自动备份、本机同步与 `rollback`。
 

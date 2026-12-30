@@ -1,7 +1,6 @@
 ---
 name: 0-ui
-description: 点名 0-ui 时使用。以 ui-sdk 为所有前端唯一底层，基于 ui-sdk-admin 完整框架统一构建与验收管理后台，维护轻量 DESIGN.md、src/styles/theme.css 纯换色、Agent-Ready 规范与浏览器实测。
-disable-model-invocation: true
+description: 新建或重构管理后台、构建独立离线前端小工具、调整主题配色或涉及 ui-sdk 选型、DESIGN.md 与前端交互验收时使用。仅改按钮文案、修局部样式或后端/脚本/通用问答时跳过。
 ---
 
 # 0-ui · 前端大一统（`ui-sdk` 唯一底座 + `ui-sdk-admin`）

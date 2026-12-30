@@ -28,7 +28,7 @@ python -B evals/compare.py "$dir/base.jsonl" "$dir/new.jsonl"
 
 ## 核心行为基线
 
-日常仅 `0-docs` 自动选用，`0-ui`、`0-ops`、`0-audit` 均为显式点名（独立评审亦可通过自然语言「独立评审」触发）。下表与 [cases.py](cases.py) 一一对应：
+日常 `0-docs` 与 `0-ui` 按需自动选用，`0-ops`、`0-audit` 为显式点名（独立评审亦可通过自然语言「独立评审」触发）。下表与 [cases.py](cases.py) 一一对应：
 
 | 编号 | 用户输入示例 | 预期行为 | 核查要点 |
 | --- | --- | --- | --- |

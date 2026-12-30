@@ -6,7 +6,7 @@ from textwrap import dedent
 NAME = re.compile(r"0-[a-z0-9]+(?:-[a-z0-9]+)*")
 
 SKILLS = ("0-docs", "0-ui", "0-ops", "0-audit")
-IMPLICIT_SKILLS = ("0-docs",)
+IMPLICIT_SKILLS = ("0-docs", "0-ui")
 
 if (not SKILLS
         or len(set(SKILLS)) != len(SKILLS)
