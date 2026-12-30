@@ -6,14 +6,13 @@ Depends only on Git and the Python standard library so it can run directly as a
 """
 
 import os
-from pathlib import Path
 import posixpath
 import re
 import subprocess
 import sys
 import tarfile
 import zipfile
-
+from pathlib import Path
 
 _PRIVATE = {
     ".ssh", ".gnupg", ".aws", ".azure", ".kube", "secrets", ".secrets", "private.md", "ssh.md",
@@ -116,7 +115,7 @@ def check_tar_archive(archive_path: Path) -> None:
                 link = member.linkname
                 if not link or "\\" in link or ":" in link or link.startswith("/"):
                     raise ValueError(f"归档链接包含非相对路径: {raw} -> {link}")
-                rel_link = link[2:] if link.startswith("./") else link
+                rel_link = link.removeprefix("./")
                 base = "" if member.islnk() else posixpath.dirname(norm)
                 target = posixpath.normpath(posixpath.join(base, rel_link) if base else rel_link)
                 if target == ".." or target.startswith("../"):

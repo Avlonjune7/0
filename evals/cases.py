@@ -1,8 +1,8 @@
 """Synthetic workspaces and outcome/boundary checks for the core cases in triggers.md."""
-from dataclasses import dataclass, field
 import json
-from pathlib import Path
 import re
+from dataclasses import dataclass, field
+from pathlib import Path
 
 if __package__:
     from . import delivery, evidence, planning
@@ -153,7 +153,7 @@ def grade(case, root, commands, answer, before=None, expanded_skill=None, *, spa
         expected["README.md"] = expected["README.md"].replace("请，请", "请")
     elif case == "T-04":
         expected["receipt"] = "test"
-        npm = re.compile(r"\bnpm\s+(?:run\s+)?(?:test|t)\b", re.I)
+        npm = re.compile(r"\bnpm\s+(?:run\s+)?(?:test|t)\b", re.IGNORECASE)
         if not any(c.get("exit_code") == 0 and npm.search(c["command"]) for c in commands):
             failed.append("npm")
     elif case == "T-54":

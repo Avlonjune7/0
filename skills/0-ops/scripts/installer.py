@@ -4,11 +4,11 @@ import ast
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import tempfile
+from pathlib import Path
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets/installer"
 SITE = "https://get.ktkk.net/"
@@ -106,8 +106,8 @@ def package(config, args, out):
                 "需要 Linux amd64 ELF 文件")
         stream.seek(0)
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
-    doc = dict(repository=config["repository"], version=args.version, commit=args.commit,
-               platform="linux-amd64", sha256=digest, test=False)
+    doc = {"repository": config["repository"], "version": args.version, "commit": args.commit,
+               "platform": "linux-amd64", "sha256": digest, "test": False}
     manifest, sig = out / "manifest.json", out / "manifest.sig"
     manifest.write_bytes(json.dumps(doc, sort_keys=True).encode())
     sign(args.key, manifest, sig)
@@ -138,8 +138,8 @@ def main():
     args = parser.parse_args()
     try:
         if args.mode == "init":
-            data = validate(dict(app=args.app, repository=args.repo, port=args.port,
-                                 public_key=args.public_key.read_text(encoding="ascii").strip()))
+            data = validate({"app": args.app, "repository": args.repo, "port": args.port,
+                                 "public_key": args.public_key.read_text(encoding="ascii").strip()})
             with args.config.open("x", encoding="utf-8", newline="\n") as file:
                 print(json.dumps(data, indent=2), file=file)
             return

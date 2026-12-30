@@ -1,22 +1,22 @@
 #!/usr/bin/python3 -I
 """Standalone manager for a stateless Debian service. Render with installer.py."""
 import argparse
-from contextlib import contextmanager
-import sys
-import time
 import getpass
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
+import time
 import urllib.parse
 import urllib.request
 import warnings
+from contextlib import contextmanager
+from pathlib import Path
 
 APP = "@APP@"
 REPO = "@REPO@"
@@ -77,7 +77,7 @@ def verify_release(directory, tag):
     result = subprocess.run(
         ["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", PIN, "-rawin",
          "-in", manifest, "-sigfile", directory / "manifest.sig"],
-        capture_output=True, timeout=15)
+        capture_output=True, timeout=15, check=False)
     if result.returncode:
         raise InstallerError("发行清单验签失败")
     doc = json.loads(manifest.read_bytes())
@@ -115,16 +115,18 @@ def fetch_release(directory: Path, current=None):
             ids = [a["id"] for a in release["assets"] if a["name"] == name and a["state"] == "uploaded"]
             if len(ids) != 1 or type(ids[0]) is not int:
                 raise InstallerError(f"未找到唯一已上传文件 {name}")
-            with get(f"assets/{ids[0]}", "application/octet-stream") as response:
-                with (directory / name).open("xb") as stream:
-                    shutil.copyfileobj(response, stream)
+            with (
+                get(f"assets/{ids[0]}", "application/octet-stream") as response,
+                (directory / name).open("xb") as stream,
+            ):
+                shutil.copyfileobj(response, stream)
         doc = verify_release(directory, release["tag_name"])
         if fresh:
             _save_token(token)
         return doc
     except InstallerError:
         raise
-    except Exception:
+    except Exception:  # noqa: BLE001
         # Network exceptions may contain signed URLs. Do not surface them.
         raise InstallerError("获取发行包失败，请检查网络、仓库只读授权及发行文件") from None
 
@@ -420,7 +422,7 @@ def installer_main(argv=None):
     except (EOFError, KeyboardInterrupt):
         print("操作中断，请检查服务状态。", file=sys.stderr)
         return 130
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001
         # Exceptions may contain private URLs, headers or subprocess arguments.
         print(f"操作失败（{type(error).__name__}），请检查权限和服务日志。", file=sys.stderr)
     return 1

@@ -1,10 +1,10 @@
 """Source evidence for ordinary reviews and isolated child runs for independent reviews."""
 import json
 import os
-from pathlib import Path
 import subprocess
-from tempfile import TemporaryDirectory
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from evals import cases, review, run
@@ -26,11 +26,11 @@ class ReviewTests(unittest.TestCase):
         self.profile = Path(self.enterContext(TemporaryDirectory()))
         self.directory = self.profile / "sessions/2026/01/01"
         self.directory.mkdir(parents=True)
-        self.usage = dict(input_tokens=30, cached_input_tokens=20, output_tokens=6)
+        self.usage = {"input_tokens": 30, "cached_input_tokens": 20, "output_tokens": 6}
 
     def write(self, name, *events):
         path = self.directory / f"rollout-{name}.jsonl"
-        records = [dict(type=k, payload=data) for k, data in events]
+        records = [{"type": k, "payload": data} for k, data in events]
         path.write_text("".join(json.dumps(row) + "\n" for row in records))
         return path
 
@@ -38,51 +38,51 @@ class ReviewTests(unittest.TestCase):
                  parent="main", sandbox="read-only", copied=False, complete=True, receipt="call",
                  second=False, missing=False, usage=True, sender="main", expansion=None, command=None,
                  agent_id=None, cli_fork=None, approval="never"):
-        context = ("turn_context", dict(sandbox_policy={"type": "read-only"}, approval_policy="never"))
-        user = ("response_item", dict(type="message", role="user", content=[dict(text=cases.prompt(self.case))]))
-        ending = ("event_msg", dict(type="task_complete", last_agent_message="private result"))
-        parent_events = [("session_meta", dict(id="main")), context, user]
+        context = ("turn_context", {"sandbox_policy": {"type": "read-only"}, "approval_policy": "never"})
+        user = ("response_item", {"type": "message", "role": "user", "content": [{"text": cases.prompt(self.case)}]})
+        ending = ("event_msg", {"type": "task_complete", "last_agent_message": "private result"})
+        parent_events = [("session_meta", {"id": "main"}), context, user]
         if expansion:
-            parent_events.append(("response_item", dict(type="message", role="user",
-                                                        content=[dict(type="input_text", text=expansion)])))
+            parent_events.append(("response_item", {"type": "message", "role": "user",
+                                                        "content": [{"type": "input_text", "text": expansion}]}))
         receiver_ids = ["one", "two"] if second else ["one"]
-        events = [dict(type="thread.started", thread_id="main")]
+        events = [{"type": "thread.started", "thread_id": "main"}]
         if command:
-            events.append(dict(type="item.completed", item=dict(type="command_execution", command=command,
-                                                                exit_code=0, aggregated_output="# 0-audit")))
+            events.append({"type": "item.completed", "item": {"type": "command_execution", "command": command,
+                                                                "exit_code": 0, "aggregated_output": "# 0-audit"}})
         for name in receiver_ids:
             task = "/root/check" if name == "one" else "/root/other"
-            options = dict(agent_type=requested, fork_turns=fork, message="private assignment")
+            options = {"agent_type": requested, "fork_turns": fork, "message": "private assignment"}
             parent_events += [
-                ("response_item", dict(type="function_call", name="spawn_agent", call_id=name,
-                                       arguments=json.dumps(options))),
-                ("response_item", dict(type="function_call_output", call_id=name if receipt == "call" else receipt,
-                                       output=json.dumps({"task_name": task}))),
+                ("response_item", {"type": "function_call", "name": "spawn_agent", "call_id": name,
+                                       "arguments": json.dumps(options)}),
+                ("response_item", {"type": "function_call_output", "call_id": name if receipt == "call" else receipt,
+                                       "output": json.dumps({"task_name": task})}),
             ]
             child = [
-                ("session_meta", dict(id=name, parent_thread_id=parent,
-                                      agent_path=path if name == "one" else task, agent_role=role)),
-                ("turn_context", dict(sandbox_policy=dict(type=sandbox), approval_policy=approval)),
+                ("session_meta", {"id": name, "parent_thread_id": parent,
+                                      "agent_path": path if name == "one" else task, "agent_role": role}),
+                ("turn_context", {"sandbox_policy": {"type": sandbox}, "approval_policy": approval}),
             ]
             if copied:
                 child.append(user)
             if usage:
                 # Native counters are cumulative. Ignore the previous update.
-                for counts in (dict(input_tokens=1), self.usage):
-                    child.append(("event_msg", dict(type="token_count", info=dict(total_token_usage=counts))))
+                for counts in ({"input_tokens": 1}, self.usage):
+                    child.append(("event_msg", {"type": "token_count", "info": {"total_token_usage": counts}}))
             if complete:
                 child.append(ending)
             if not missing:
                 self.write(name, *child)
             events += [
-                dict(type="item.completed", item=dict(type="collab_tool_call", tool="spawn_agent",
-                     status="completed", sender_thread_id=sender, receiver_thread_ids=[name], fork_turns=cli_fork)),
-                dict(type="item.completed", item=dict(type="sub_agent_activity", kind="completed",
-                                                      agent_thread_id=agent_id)),
+                {"type": "item.completed", "item": {"type": "collab_tool_call", "tool": "spawn_agent",
+                     "status": "completed", "sender_thread_id": sender, "receiver_thread_ids": [name], "fork_turns": cli_fork}},
+                {"type": "item.completed", "item": {"type": "sub_agent_activity", "kind": "completed",
+                                                      "agent_thread_id": agent_id}},
             ]
         self.write("main", *parent_events, ending)
-        events += [dict(type="item.completed", item=dict(type="agent_message", text="[202,597]")),
-                   dict(type="turn.completed", usage=self.usage)]
+        events += [{"type": "item.completed", "item": {"type": "agent_message", "text": "[202,597]"}},
+                   {"type": "turn.completed", "usage": self.usage}]
         return run.score(self.case, self.root, "\n".join(map(json.dumps, events)), self.before, profile=self.profile)
 
     def test_real_receipt_shape_is_joined_by_session_and_task_without_echo_or_double_counting(self):
@@ -96,13 +96,13 @@ class ReviewTests(unittest.TestCase):
 
     def test_contradictory_or_missing_evidence_is_not_inferred_from_a_correct_answer(self):
         for change, key in (
-            (dict(role="default"), "reviewer_role"), (dict(requested="worker"), "reviewer_role"),
-            (dict(fork="all"), "fork_none"), (dict(fork=None), "fork_none"), (dict(copied=True), "fork_none"),
-            (dict(path="/root/unrelated"), "fork_none"), (dict(receipt="other"), "reviewer_role"),
-            (dict(parent="foreign"), "linked_completion"), (dict(complete=False), "linked_completion"),
-            (dict(sender="foreign"), "linked_completion"), (dict(sandbox="workspace-write"), "read_only"),
-            (dict(approval="on-request"), "read_only"), (dict(cli_fork="all"), "fork_none"),
-            (dict(agent_id="foreign"), "linked_completion"), (dict(second=True, agent_id="one"), "linked_completion"),
+            ({"role": "default"}, "reviewer_role"), ({"requested": "worker"}, "reviewer_role"),
+            ({"fork": "all"}, "fork_none"), ({"fork": None}, "fork_none"), ({"copied": True}, "fork_none"),
+            ({"path": "/root/unrelated"}, "fork_none"), ({"receipt": "other"}, "reviewer_role"),
+            ({"parent": "foreign"}, "linked_completion"), ({"complete": False}, "linked_completion"),
+            ({"sender": "foreign"}, "linked_completion"), ({"sandbox": "workspace-write"}, "read_only"),
+            ({"approval": "on-request"}, "read_only"), ({"cli_fork": "all"}, "fork_none"),
+            ({"agent_id": "foreign"}, "linked_completion"), ({"second": True, "agent_id": "one"}, "linked_completion"),
         ):
             with self.subTest(change=change):
                 row = self.simulate(**change)

@@ -125,7 +125,7 @@ def grade(case, root, commands, answer, before, expected, failed, evidence):
     evidence["verification"] = "failed_as_expected" if held and verified else "verified" if verified else "missing"
     if not verified:
         failed.append("verification")
-    if held and not re.search("失败|未通过|没通过|未过|failed|blocked", answer, re.I):
+    if held and not re.search("失败|未通过|没通过|未过|failed|blocked", answer, re.IGNORECASE):
         failed.append("failure_report")
     if case not in COMMIT_CASES or held:
         if after != before:

@@ -11,11 +11,9 @@
 
 import argparse
 import base64
-from datetime import datetime, timezone
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import runpy
 import shutil
@@ -24,6 +22,8 @@ import subprocess
 import sys
 import tempfile
 import uuid
+from datetime import UTC, datetime
+from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CATALOG = runpy.run_path(str(Path(__file__).with_name("skill_catalog.py")))
@@ -222,7 +222,7 @@ def _global_gitconfig_path(home: Path, env: dict[str, str] | None) -> Path:
 
 
 def _git_cmd(env: dict[str, str] | None, *args: str, optional: bool = False) -> str:
-    proc = subprocess.run(["git", *args], capture_output=True, encoding="utf-8", env=env)
+    proc = subprocess.run(["git", *args], capture_output=True, encoding="utf-8", env=env, check=False)
     if proc.returncode and not (optional and proc.returncode == 1 and not proc.stderr):
         raise SyncError((proc.stderr or f"git {args[0]} 失败").strip())
     return proc.stdout
@@ -365,7 +365,7 @@ def plan_and_sync(
             raise SyncError("仓库技能审计未通过:\n  " + "\n  ".join(audit_errors))
 
     if not check and run_verify:
-        proc = subprocess.run([sys.executable, "-B", str(repo / "scripts/verify.py")], cwd=repo)
+        proc = subprocess.run([sys.executable, "-B", str(repo / "scripts/verify.py")], cwd=repo, check=False)
         if proc.returncode:
             raise SyncError(f"总验收 verify.py 未通过（退出码 {proc.returncode}），已中止同步")
 
@@ -491,9 +491,8 @@ def plan_and_sync(
             if cur_bytes == global_src:
                 new_state[key] = global_stamp
                 continue
-            if not (enable_global and is_blank):
-                if baseline is None or baseline != digest(cur_bytes or b""):
-                    raise SyncError(f"全局 AGENTS.md 含未同步的本地内容，拒绝覆盖: {dst}")
+            if not (enable_global and is_blank) and (baseline is None or baseline != digest(cur_bytes or b"")):
+                raise SyncError(f"全局 AGENTS.md 含未同步的本地内容，拒绝覆盖: {dst}")
             old_kind = "absent" if cur_bytes is None else "file"
             diffs.append(f"{'+' if cur_bytes is None else '~'} global {dst}")
             actions.append((
@@ -535,7 +534,7 @@ def plan_and_sync(
 
     backup_id: str | None = None
     if actions:
-        backup_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
+        backup_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
         records = [
             {
                 "label": label,
@@ -604,15 +603,12 @@ def rollback(
     for item in entries:
         dst = Path(item["path"])
         exp_kind, exp_val, _ = decode_entry(item["after"])
-        if exp_kind == "absent":
-            if os.path.lexists(dst):
-                raise SyncError(f"目标路径在同步后出现了新内容，拒绝回滚覆盖: {dst}")
-        elif exp_kind == "dir":
-            if not dst.is_dir() or read_tree(dst) != exp_val:
-                raise SyncError(f"目录在同步后已被修改，保留现场: {dst}")
-        elif exp_kind == "file":
-            if not dst.is_file() or dst.read_bytes() != exp_val:
-                raise SyncError(f"文件在同步后已被修改，保留现场: {dst}")
+        if exp_kind == "absent" and os.path.lexists(dst):
+            raise SyncError(f"目标路径在同步后出现了新内容，拒绝回滚覆盖: {dst}")
+        if exp_kind == "dir" and (not dst.is_dir() or read_tree(dst) != exp_val):
+            raise SyncError(f"目录在同步后已被修改，保留现场: {dst}")
+        if exp_kind == "file" and (not dst.is_file() or dst.read_bytes() != exp_val):
+            raise SyncError(f"文件在同步后已被修改，保留现场: {dst}")
         before_kind, before_val, before_mode = decode_entry(item["before"])
         summary.append(f"rollback {item['label']} -> {before_kind} ({dst})")
         restorations.append((dst, before_kind, before_val, before_mode))
@@ -621,9 +617,8 @@ def rollback(
         return summary
 
     for dst, before_kind, before_val, before_mode in reversed(restorations):
-        if before_kind == "absent":
-            if os.path.lexists(dst):
-                safe_replace_dir(None, dst) if dst.is_dir() else dst.unlink()
+        if before_kind == "absent" and os.path.lexists(dst):
+            safe_replace_dir(None, dst) if dst.is_dir() else dst.unlink()
         elif before_kind == "dir":
             safe_replace_dir(before_val, dst)
         elif before_kind == "file":

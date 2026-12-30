@@ -1,11 +1,11 @@
 """离线比较两个完整的行为评测批次，默认只对质量、覆盖和证据异常返回非零。"""
 import argparse
-from collections import Counter
 import json
 import math
-from pathlib import Path
 import re
 import sys
+from collections import Counter
+from pathlib import Path
 
 if __package__:
     from .evidence import CHILD_TOKENS, INDEPENDENT, TOKENS, independence_gaps

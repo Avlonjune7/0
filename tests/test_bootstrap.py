@@ -1,9 +1,8 @@
 """Exercise the rendered entry without contacting a host or invoking a package manager."""
-from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-
+from pathlib import Path
 
 ENTRY = Path(__file__).resolve().parents[1] / "skills/0-ops/assets/installer/bootstrap.sh"
 
@@ -65,7 +64,7 @@ run
         with tempfile.TemporaryDirectory() as directory:
             Path(directory, "template").write_text(script, encoding="utf-8", newline="\n")
             result = subprocess.run(["bash", "-c", fixture], cwd=directory, timeout=30,
-                                    capture_output=True, encoding="utf-8", errors="replace")
+                                    capture_output=True, encoding="utf-8", errors="replace", check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.count("ran interactive"), 1)
         for message in ("签名验证失败", "下载 demo-manager.sig 失败", "仅支持 Debian"):

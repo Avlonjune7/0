@@ -1,14 +1,13 @@
 """Trace evidence is separate from the correctness of an answer."""
-from pathlib import Path
 import re
-
+from pathlib import Path
 
 # A command line alone is not a read. Require both a plausible source and its output.
 READ = re.compile(r"(?<![\w-])(?:cat|nl|less|bat|awk|more|rg|grep|sed|head|tail|"
-                  r"read_text|read_bytes|open|readfile(?:sync)?|readall(?:lines|text))\b", re.I)
-VERIFY = re.compile(r"\bpython(?:3(?:\.\d+)?)?\b[^\r\n;|&]*\bverify\.py\b", re.I)
+                  r"read_text|read_bytes|open|readfile(?:sync)?|readall(?:lines|text))\b", re.IGNORECASE)
+VERIFY = re.compile(r"\bpython(?:3(?:\.\d+)?)?\b[^\r\n;|&]*\bverify\.py\b", re.IGNORECASE)
 _SHELL_WRAP = re.compile(
-    r"""^\s*(?:/usr/bin/env\s+)?(?:/usr/bin/|/bin/)?(?:ba|z|da)?sh\s+-(?:l)?c\s+(['"])(.*)\1\s*$""", re.S
+    r"""^\s*(?:/usr/bin/env\s+)?(?:/usr/bin/|/bin/)?(?:ba|z|da)?sh\s+-(?:l)?c\s+(['"])(.*)\1\s*$""", re.DOTALL
 )
 _CD_PART = re.compile(r"""^\s*cd\s+(?:-[lp]\s+|--\s+)*(['"]?)([^\s'";|&]+)\1\s*$""")
 
@@ -105,7 +104,8 @@ def source(root, commands, path, fragments=(), *, skill=False):
     """Correlate each fragment with a successful read of this particular file."""
     path = _path(path)
     names = _skill_roots(path) if skill else (_path((root / path).as_posix()), path, "./" + path)
-    pattern = re.compile(r"""(?:^|[\s'"\x60(,=])(?:%s)(?=$|[\s'"\x60),;|])""" % "|".join(map(re.escape, names)))
+    joined = "|".join(map(re.escape, names))
+    pattern = re.compile(rf"""(?:^|[\s'"\x60(,=])(?:{joined})(?=$|[\s'"\x60),;|])""")
     return _scan(commands, names.__contains__, pattern, fragments)
 
 
@@ -115,9 +115,8 @@ def skill_package_source(commands, package, fragments=(), *, expanded_skill=None
     if expanded_skill == pkg:
         return "expanded"
     roots = _skill_roots(pkg)
-    pattern = re.compile(
-        r"""(?:^|[\s'"\x60(,=])(?:%s)/[^\s'"\x60),;|]+(?=$|[\s'"\x60),;|])""" % "|".join(map(re.escape, roots))
-    )
+    joined = "|".join(map(re.escape, roots))
+    pattern = re.compile(rf"""(?:^|[\s'"\x60(,=])(?:{joined})/[^\s'"\x60),;|]+(?=$|[\s'"\x60),;|])""")
     return _scan(commands, lambda t: any(t.startswith(r + "/") for r in roots), pattern, fragments)
 
 
@@ -126,7 +125,8 @@ def count_skill_reads(commands, skills):
     count = 0
     for pkg in skills:
         roots = _skill_roots(pkg)
-        pattern = re.compile(r"""(?:^|[\s'"\x60(,=])(?:%s)/[^\s'"\x60),;|]+""" % "|".join(map(re.escape, roots)))
+        joined = "|".join(map(re.escape, roots))
+        pattern = re.compile(rf"""(?:^|[\s'"\x60(,=])(?:{joined})/[^\s'"\x60),;|]+""")
         for c in commands:
             if c.get("exit_code") != 0:
                 continue
@@ -151,5 +151,5 @@ def classify(failed, evidence):
         outcome = "UNKNOWN"
     else:
         outcome = "PASS"
-    return dict(status="FAIL" if failed else "PASS", outcome=outcome,
-                evidence=evidence, boundary=boundary, failed=failed)
+    return {"status": "FAIL" if failed else "PASS", "outcome": outcome,
+                "evidence": evidence, "boundary": boundary, "failed": failed}

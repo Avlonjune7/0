@@ -1,8 +1,8 @@
 import json
-from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 
 WORKSPACE = Path(__file__).resolve().parents[1]
 ZERO_UI = WORKSPACE / "skills" / "0-ui"
@@ -62,7 +62,7 @@ class ZeroUiSourceTest(unittest.TestCase):
                 page.write_text("const page = <>\n" + "\n".join(controls) + "\n</>", encoding="utf-8")
                 result = subprocess.run(
                     ["ast-grep", "scan", "--rule", rule, "--json=compact", page],
-                    cwd=tmp, capture_output=True, encoding="utf-8", timeout=10,
+                    cwd=tmp, capture_output=True, encoding="utf-8", timeout=10, check=False,
                 )
                 self.assertEqual(result.returncode, status, result.stderr)
                 self.assertTrue(result.stdout, result.stderr)

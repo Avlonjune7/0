@@ -3,17 +3,17 @@
 Fails closed if test discovery is empty, any test_*.py module fails to execute at least one
 passing test, or any test/loader error occurs.
 """
-from concurrent.futures import ProcessPoolExecutor
 import io
 import multiprocessing
 import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import time
-from typing import NamedTuple
 import unittest
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -155,10 +155,11 @@ def check_suite(suite, required, stream, *, parallel=False):
 
 def main() -> int:
     ruff_bin = shutil.which("ruff")
+    rules = "E9,F,B,EXE,I,UP,PLW1510,C408,SIM102,SIM117,FURB167,FURB188"
     lint_cmd = (
-        [ruff_bin, "check", "--no-cache", "--select", "E9,F", "."]
+        [ruff_bin, "check", "--isolated", "--no-cache", "--select", rules, "."]
         if ruff_bin
-        else ["uvx", "ruff@0.17.7", "check", "--no-cache", "--select", "E9,F", "."]
+        else ["uvx", "ruff@0.17.7", "check", "--isolated", "--no-cache", "--select", rules, "."]
     )
     try:
         lint = subprocess.Popen(lint_cmd, cwd=ROOT)

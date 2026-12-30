@@ -1,8 +1,8 @@
 """Read-only Antigravity trials. Keep raw events in memory only."""
 import json
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -49,8 +49,8 @@ def parse(stream):
             if name == "read_file" and (not path or not output):
                 raise ValueError("incomplete read")
             command = name + " " + (path if path else json.dumps(args, ensure_ascii=False))
-            commands[step["step_index"]] = dict(command=command, tool=name, aggregated_output=output or "",
-                                                 exit_code=0 if name == "read_file" else None)
+            commands[step["step_index"]] = {"command": command, "tool": name, "aggregated_output": output or "",
+                                                 "exit_code": 0 if name == "read_file" else None}
         elif kind == "result":
             result = event["result"]
         else:
@@ -63,7 +63,7 @@ def parse(stream):
         raise ValueError("incomplete Antigravity trial")
     counts = result.get("usage", {})
     if not isinstance(counts, dict):
-        raise ValueError("invalid Antigravity usage")
+        raise TypeError("invalid Antigravity usage")
     usage = {key: counts.get(key) for key in ("input_tokens", "cache_read_tokens", "output_tokens")}
     if any(type(n) is not int or n < 0 for n in usage.values() if n is not None):
         raise ValueError("invalid Antigravity token count")

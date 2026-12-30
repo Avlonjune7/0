@@ -1,11 +1,11 @@
 """Test audit_skills.py zero-coupling rules and POSIX sync.py state ledger, hook setup, migration, and rollback."""
 
 import os
-from pathlib import Path
 import shutil
 import subprocess
-from tempfile import TemporaryDirectory
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from scripts import audit_skills, skill_catalog, sync
 

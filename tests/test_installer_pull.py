@@ -1,14 +1,14 @@
 import hashlib
 import io
 import json
-from pathlib import Path
 import runpy
 import subprocess
 import tempfile
 import types
 import unittest
-from unittest.mock import Mock, patch
 import urllib.request
+from pathlib import Path
+from unittest.mock import Mock, patch
 
 
 class InstallerPullTest(unittest.TestCase):
@@ -20,7 +20,7 @@ class InstallerPullTest(unittest.TestCase):
         src = self.skill / "assets/installer/manager.py"
         self.m = types.ModuleType("pull")
         self.m.__file__ = str(src)
-        exec(compile(src.read_bytes().replace(b"@PORT@", b"8080"), str(src), "exec"), vars(self.m))
+        exec(compile(src.read_bytes().replace(b"@PORT@", b"8080"), str(src), "exec"), vars(self.m))  # noqa: S102
         self.m.APP, self.m.REPO = "demo", "owner/demo"
         self.m.PIN = self.root / "release.pub"
         self.m.InstallerError = RuntimeError
@@ -36,10 +36,12 @@ class InstallerPullTest(unittest.TestCase):
         self.assertFalse(target.has_header("Authorization"))
 
     def test_no_echo_fallback_or_replacement(self):
-        with patch.object(self.m, "_private_path", side_effect=[None, FileNotFoundError()]), \
-                patch("getpass.getpass", side_effect=self.m.getpass.GetPassWarning):
-            with self.assertRaisesRegex(RuntimeError, "交互终端"):
-                self.m._read_token()
+        with (
+            patch.object(self.m, "_private_path", side_effect=[None, FileNotFoundError()]),
+            patch("getpass.getpass", side_effect=self.m.getpass.GetPassWarning),
+            self.assertRaisesRegex(RuntimeError, "交互终端"),
+        ):
+            self.m._read_token()
         self.m._save_token("first")
         with self.assertRaises(RuntimeError):
             self.m._save_token("other")
@@ -48,7 +50,7 @@ class InstallerPullTest(unittest.TestCase):
     def test_current_version_only_reads_metadata(self):
         self.m._read_token = lambda: ("existing", False)
         current = {"version": "v1.2.3"}
-        release = dict(draft=False, prerelease=False, tag_name=current["version"])
+        release = {"draft": False, "prerelease": False, "tag_name": current["version"]}
         with patch("urllib.request.build_opener") as opener:
             client = opener.return_value
             client.open.return_value = io.BytesIO(json.dumps(release).encode())
@@ -75,11 +77,11 @@ class InstallerPullTest(unittest.TestCase):
         run_ssl("genpkey", "-algorithm", "ED25519", "-out", "key")
         run_ssl("pkey", "-in", "key", "-pubout", "-out", "release.pub")
         binary = b"release"
-        doc = dict(repository=self.m.REPO, platform="linux-amd64", test=False, version="v1.2.3",
-                   commit="a" * 40, sha256=hashlib.sha256(binary).hexdigest())
+        doc = {"repository": self.m.REPO, "platform": "linux-amd64", "test": False, "version": "v1.2.3",
+                   "commit": "a" * 40, "sha256": hashlib.sha256(binary).hexdigest()}
         names = ["manifest.json", "manifest.sig", "demo-linux-amd64"]
-        assets = [dict(name=n, id=i, state="uploaded") for i, n in enumerate(names)]
-        release = dict(draft=False, prerelease=False, tag_name=doc["version"], assets=assets)
+        assets = [{"name": n, "id": i, "state": "uploaded"} for i, n in enumerate(names)]
+        release = {"draft": False, "prerelease": False, "tag_name": doc["version"], "assets": assets}
         self.m._read_token = lambda: ("secret", True)
         self.m._save_token = Mock()
         real_run = subprocess.run
@@ -87,9 +89,9 @@ class InstallerPullTest(unittest.TestCase):
         def verify(cmd, **kwargs):
             return real_run([exe, *cmd[1:]], **kwargs)
 
-        for i, changes in enumerate([dict(test=True), dict(repository="old/demo"),
-                                     dict(platform="linux-arm64"), dict(version="v0.0.1"),
-                                     dict(commit="short"), dict(sha256="bad"), None, {}]):
+        for i, changes in enumerate([{"test": True}, {"repository": "old/demo"},
+                                     {"platform": "linux-arm64"}, {"version": "v0.0.1"},
+                                     {"commit": "short"}, {"sha256": "bad"}, None, {}]):
             with self.subTest(changes=changes):
                 manifest = json.dumps(dict(doc, **(changes or {}))).encode()
                 (self.root / "manifest").write_bytes(manifest)

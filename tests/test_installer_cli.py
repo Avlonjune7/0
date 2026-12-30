@@ -1,9 +1,8 @@
 import io
+import unittest
 from contextlib import nullcontext, redirect_stderr, redirect_stdout
 from pathlib import Path
-import unittest
 from unittest.mock import Mock, patch
-
 
 CLI = Path(__file__).resolve().parents[1] / "skills/0-ops/assets/installer/manager.py"
 
@@ -11,9 +10,9 @@ CLI = Path(__file__).resolve().parents[1] / "skills/0-ops/assets/installer/manag
 class InstallerCliTest(unittest.TestCase):
     def setUp(self):
         self.actions = {name: Mock() for name in
-                        "install status version update doctor stop rollback restore uninstall".split()}
+                        ["install", "status", "version", "update", "doctor", "stop", "rollback", "restore", "uninstall"]}
         self.ns = {"__name__": "manager", "__file__": str(CLI)}
-        exec(compile(CLI.read_bytes().replace(b"@PORT@", b"8080"), str(CLI), "exec"), self.ns)
+        exec(compile(CLI.read_bytes().replace(b"@PORT@", b"8080"), str(CLI), "exec"), self.ns)  # noqa: S102
         self.ns.update(APP="demo", ACTIONS=self.actions)
         self.ns["_installer_lock"] = Mock(side_effect=nullcontext)
 

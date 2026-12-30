@@ -2,12 +2,12 @@
 
 import io
 import os
-from pathlib import Path
 import subprocess
 import tarfile
-from tempfile import TemporaryDirectory
 import unittest
 import zipfile
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from scripts import guard
 
@@ -43,7 +43,7 @@ class GuardTest(unittest.TestCase):
 
     def invoke(self, *args, code: int = 0):
         proc = subprocess.run(
-            args, env=self.env, cwd=self.root, capture_output=True, encoding="utf-8", errors="replace"
+            args, env=self.env, cwd=self.root, capture_output=True, encoding="utf-8", errors="replace", check=False
         )
         self.assertEqual(proc.returncode, code, (args, proc.stdout, proc.stderr))
         return proc.stdout.strip()
