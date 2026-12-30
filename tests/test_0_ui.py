@@ -21,8 +21,11 @@ class ZeroUiSourceTest(unittest.TestCase):
         global_text = (WORKSPACE / "global/AGENTS.md").read_text(encoding="utf-8")
 
         for token in ("satnaing/shadcn-admin", "src/styles/theme.css", "pnpm knip",
-                      "src/components/data-table/", "](assets/business-controls.yaml)"):
+                      "src/components/data-table/", "DESIGN.md", "](assets/business-controls.yaml)"):
             self.assertIn(token, skill_text)
+        guide_text = (WORKSPACE / "skills/0-docs/references/guide.md").read_text(encoding="utf-8")
+        self.assertIn("| `DESIGN.md` |", guide_text)
+        self.assertNotIn("designmd", guide_text)
         self.assertIn("satnaing/shadcn-admin", yaml_text)
         self.assertIn("satnaing/shadcn-admin", readme_text)
         self.assertIn("satnaing/shadcn-admin", global_text)

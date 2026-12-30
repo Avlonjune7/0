@@ -1,12 +1,12 @@
 ---
 name: 0-ui
-description: 点名 0-ui 时使用。基于最新版 satnaing/shadcn-admin 完整框架统一构建与验收管理后台，处理起盘裁剪、src/styles/theme.css 纯换色定制、公共组件一致性与真实浏览器实测。
+description: 点名 0-ui 时使用。基于最新版 satnaing/shadcn-admin 完整框架统一构建与验收管理后台，维护或核对轻量 DESIGN.md 设计契约，处理起盘裁剪、src/styles/theme.css 纯换色定制、公共组件一致性与真实浏览器实测。
 disable-model-invocation: true
 ---
 
 # 0-ui · Shadcn Admin 前端大一统
 
-新建管理后台统一基于最新版 `satnaing/shadcn-admin` 完整框架（纯前端置项目根，Go + Web 项目置于 `web/`）；独立单页离线小工具采用 `zero-build` 原生 HTML/CSS/JS；存量老项目沿用既有技术栈与公共组件（局部修改不扩成全站换肤，不擅自添加版本号展示或导入导出等未要求功能）。
+新建管理后台统一基于最新版 `satnaing/shadcn-admin` 完整框架（纯前端置项目根，Go + Web 项目置于 `web/`）；独立单页离线小工具采用 `zero-build` 原生 HTML/CSS/JS；存量老项目沿用既有 `DESIGN.md`、技术栈与公共组件（局部修改不扩成全站换肤，不擅自添加版本号展示或导入导出等未要求功能）。
 
 ## 1. 起盘拉取与框架裁剪
 
@@ -15,10 +15,11 @@ disable-model-invocation: true
   - **保留核心框架壳子**：`src/components/layout/`（`authenticated-layout`、`app-sidebar`、`header`、`main`、`nav-group`、`nav-user`、`top-nav`）、`src/components/ui/`、`src/components/data-table/`（`toolbar`、`faceted-filter`、`column-header`、`pagination`、`view-options`、`bulk-actions`）、全局 `CommandMenu` 搜索、亮暗切换、`src/routes/__root.tsx`、`_authenticated/route.tsx` 及错误页（按实际业务决定 `auth`、`dashboard`、`settings`、`users` 留存）。
   - **清理无关示例**：移除 `sidebar-sponsors.tsx` 及业务不需要的 Demo 模块（如 `src/features/{apps,chats,tasks}`、对应 `src/routes/_authenticated/*` 示例路由与 `@faker-js/faker` 假数据），同步更新 `src/components/layout/data/sidebar-data.ts` 导航菜单，并运行 `pnpm knip` 与 `pnpm build` 确认无死文件、无残留依赖与断链路由。
 
-## 2. 原版设计体系与纯换色边界
+## 2. 原版设计体系、纯换色与 `DESIGN.md`
 
-- **保留原版设计体系**：严格沿用 `shadcn-admin` 原版侧栏排布、紧凑间距层级、卡片边框、表格工具栏与表单交互范式；不另建 `DESIGN.md`，不混入毛玻璃（glassmorphism）、装饰性渐变或多余嵌套卡片。
-- **唯一主题真源（`src/styles/theme.css`）**：默认**仅替换 `src/styles/theme.css` 中 `:root` 与 `.dark` 的 OKLCH 语义配色变量**（`--primary`、`--background`、`--card`、`--accent`、`--border`、`--ring`、`--sidebar-*`、`--chart-1..5`、`--radius`），其余视觉与结构仅在用户明确要求时按需调整。
+- **保留原版设计体系**：严格沿用 `shadcn-admin` 原版侧栏排布、紧凑间距层级、卡片边框、表格工具栏与表单交互范式；不混入毛玻璃（glassmorphism）、装饰性渐变或多余嵌套卡片。
+- **色值唯一真源（`src/styles/theme.css`）**：默认**仅替换 `src/styles/theme.css` 中 `:root` 与 `.dark` 的 OKLCH 语义配色变量**（`--primary`、`--background`、`--card`、`--accent`、`--border`、`--ring`、`--sidebar-*`、`--chart-1..5`、`--radius`），其余视觉与结构仅在用户明确要求时按需调整。
+- **轻量 `DESIGN.md` 契约**：根目录 `DESIGN.md` 记录项目主题定位、相对 `shadcn-admin` 原版的裁剪与定制边界、组件选用规则（如 `Dialog` vs `Sheet`）及关键交互状态约定（具体色值直接引用 `src/styles/theme.css` 为 SSOT，不重复手抄色值表）；仅要求编写或核对 `DESIGN.md` 时不改业务源码，实现偏离 `DESIGN.md` 时如实报告。
 
 ## 3. 控件统一与真实验收
 

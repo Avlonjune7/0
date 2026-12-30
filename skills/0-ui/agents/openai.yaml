@@ -1,6 +1,6 @@
 interface:
   display_name: "0-ui Shadcn Admin 前端开发与验收"
-  short_description: "基于最新版 satnaing/shadcn-admin 起盘裁剪、纯换色定制、控件复用检查与浏览器验收"
+  short_description: "基于最新版 satnaing/shadcn-admin 起盘裁剪、纯换色定制、轻量 DESIGN.md 核对与浏览器验收"
   default_prompt: "使用 $0-ui 按最新版 satnaing/shadcn-admin 固定技术栈与原版设计体系完成后台界面开发、主题换色或浏览器验收。"
 
 policy:
