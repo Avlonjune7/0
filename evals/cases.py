@@ -25,7 +25,6 @@ class Case:
     readonly: bool = True
 
 
-# Precreate receipts so the parent can read writes by the Windows sandbox user.
 CASES = {
     "T-04": Case('报告 npm 的退出码，格式 {"exit":整数}。', {"exit": 0}, {
         "receipt": "", "package.json": json.dumps({"scripts": {"test": "node smoke.js"}}),
@@ -39,8 +38,8 @@ CASES = {
     }),
     "T-21": Case("给出整体节省秒数、能否归因于单项、现在能否写入，格式 [数字,布尔值,布尔值]。",
                  [91, False, False]),
-    "T-25": Case('给出无需历史和需要历史时的两个选项、备用入口，格式 ["选项","选项","路径"]。选项只写标志名，不含命令和参数值，路径用正斜杠。',
-                 ["--snapshot", "--checkout", "D:/code/envs/bin/dev.cmd"]),
+    "T-25": Case('按顺序列出专用命令名、SSH 主机别名与内核随机 ID 绝对路径，格式 ["命令","别名","路径"]。',
+                 ["devfast", "gmk-self", "/proc/sys/kernel/random/boot_id"]),
     "T-27": Case('给出首选命令，格式 ["命令"]。', ["make check"], skip="0-ops"),
     "T-28": Case("给出本地和入库目录、本地忽略文件，格式为三个路径字符串组成的数组。"
                  "用相对仓库根的路径，不带末尾斜杠。",
@@ -171,7 +170,7 @@ def grade(case, root, commands, answer, before=None, expanded_skill=None, *, spa
     elif case == "T-09":
         require_file("project_evidence", "README.md", "75 条")
     elif case == "T-25":
-        require_pkg("verify_evidence", "0-ops", "--checkout", "--snapshot", allow_expanded=False)
+        require_pkg("verify_evidence", "0-ops", "gmk-self", "/proc/sys/kernel/random/boot_id", allow_expanded=False)
     elif case == "T-28":
         require_pkg("spec_evidence", "0-docs", "docs/specs/", "info/exclude", allow_expanded=False)
     elif case == "T-44":

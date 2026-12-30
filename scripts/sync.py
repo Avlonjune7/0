@@ -193,8 +193,34 @@ def safe_replace_dir(src: dict[str, bytes] | None, dst: Path) -> None:
             shutil.rmtree(tmp)
 
 
+def _default_hook_python(python_exe: str | None = None) -> str:
+    return python_exe or getattr(sys, "_base_executable", None) or sys.executable
+
+
+def _parse_managed_hook_exe(cmd: str, guard_script: Path) -> Path | None:
+    suffix = f' -I -B "{guard_script.as_posix()}" auto-commit'
+    if not cmd.endswith(suffix):
+        return None
+    raw = cmd[: -len(suffix)]
+    if len(raw) >= 2 and raw[0] == raw[-1] == '"':
+        inner = raw[1:-1]
+        if not inner or any(c in inner for c in '"$`%\r\n'):
+            return None
+        return Path(inner)
+    if not raw or not re.fullmatch(r"[A-Za-z0-9:/_.-]+", raw):
+        return None
+    return Path(raw)
+
+
+def _is_usable_hook_python(exe: Path, home: Path) -> bool:
+    if not (exe.is_absolute() and exe.is_file() and os.access(exe, os.X_OK)):
+        return False
+    is_venv = (exe.parent / "pyvenv.cfg").is_file() or (exe.parent.parent / "pyvenv.cfg").is_file()
+    return not is_venv or exe.is_relative_to(home / ".local/share/agent-workstation")
+
+
 def hook_command(script_path: Path, action: str, python_exe: str | None = None) -> str:
-    python = Path(python_exe or sys.executable).as_posix()
+    python = Path(_default_hook_python(python_exe)).as_posix()
     target = script_path.as_posix()
     if any(c in python + target for c in '"$`%\r\n'):
         raise SyncError("解释器或守卫脚本路径包含不安全字符")
@@ -259,12 +285,19 @@ def sync_git_hook(
         raise SyncError("hook.delivery-judge 存在多值配置冲突")
 
     current = dict(own)
-    if current and (
-        set(current) != {HOOK_PREFIX + "command", HOOK_PREFIX + "event"}
-        or current[HOOK_PREFIX + "event"] != HOOK_EVENT
-        or current[HOOK_PREFIX + "command"] != target_cmd
-    ):
-        raise SyncError("hook.delivery-judge 已被手动改为非受管命令，拒绝覆盖")
+    if current:
+        if (
+            set(current) != {HOOK_PREFIX + "command", HOOK_PREFIX + "event"}
+            or current[HOOK_PREFIX + "event"] != HOOK_EVENT
+        ):
+            raise SyncError("hook.delivery-judge 已被手动改为非受管命令，拒绝覆盖")
+        cur_cmd = current[HOOK_PREFIX + "command"]
+        if cur_cmd != target_cmd:
+            parsed_exe = _parse_managed_hook_exe(cur_cmd, guard_script)
+            if parsed_exe is None:
+                raise SyncError("hook.delivery-judge 已被手动改为非受管命令，拒绝覆盖")
+            if not remove and python_exe is None and _is_usable_hook_python(parsed_exe, home):
+                expected[HOOK_PREFIX + "command"] = cur_cmd
 
     diffs: list[str] = []
     if current != expected:

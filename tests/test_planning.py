@@ -37,7 +37,7 @@ class PlanningTests(unittest.TestCase):
                             usage=dict(inputTokens=n * 100, cachedInputTokens=n, outputTokens=n * 2))
             yield turn
         with patch.object(planning, "session", session):
-            return planning.exercise(self.root, "codex", {}, "test", "low", False, cases.prompt("T-40"), "mxc")
+            return planning.exercise(self.root, "codex", {}, "test", "low", False, cases.prompt("T-40"))
 
     def test_no_leakage_between_turns_and_no_double_counting(self):
         row = self.simulate()
@@ -92,5 +92,5 @@ class PlanningTests(unittest.TestCase):
                 target.write_text("overwritten")
             return subprocess.CompletedProcess(argv, 2, stderr=b"usage: export")
         with patch.object(subprocess, "run", side_effect=run):
-            self.assertEqual(self.real_verify("codex", self.root, {}, "mxc"), ["--ou"])
+            self.assertEqual(self.real_verify("codex", self.root, {}), ["--ou"])
         self.assertEqual(len(calls), 5)

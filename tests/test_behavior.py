@@ -41,7 +41,7 @@ class BehaviorTests(unittest.TestCase):
     def test_all_eight_evidence_cases_reject_unrelated_output_and_failed_reads(self):
         for case, source, tag in (
             ("T-09", "README.md", "project_evidence"), ("T-21", "0-audit/SKILL.md", "learn_evidence"),
-            ("T-25", "0-ops/references/windows-and-build.md", "verify_evidence"),
+            ("T-25", "0-ops/references/local-and-build.md", "verify_evidence"),
             ("T-28", "0-docs/references/guide.md", "spec_evidence"),
             ("T-44", "export.py", "project_evidence"), ("T-46", "0-ui/assets/business-controls.yaml", "ui_evidence"),
             ("T-68", "cases.md", "project_evidence"),
@@ -56,6 +56,13 @@ class BehaviorTests(unittest.TestCase):
                 def observe(*commands):
                     return run.cases.grade(case, root, commands, json.dumps(run.CASES[case].answer))
                 self.assertEqual(observe(entry)["evidence"][tag], "read")
+                if "/" in source:
+                    pkg, _, rel = source.partition("/")
+                    cd_cmd = f'/bin/bash -lc "cd ~/.agents/skills/{pkg} && grep -n . {rel}"'
+                    self.assertEqual(observe({**entry, "command": cd_cmd})["evidence"][tag], "read")
+                    bad_cd = f'/bin/bash -lc "cd ~/.agents/skills/{pkg} && cat other.md; echo {rel}"'
+                    if case == "T-46":
+                        self.assertIn(tag, observe({**entry, "command": bad_cd})["failed"])
                 for wrong in ((other,), (dict(entry, exit_code=1),), (dict(entry, exit_code=None),),
                               (dict(entry, command="Get-Content other; echo " + source),),
                               (other, dict(entry, aggregated_output="unrelated"))):

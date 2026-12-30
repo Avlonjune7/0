@@ -6,11 +6,11 @@ disable-model-invocation: true
 
 # 0-ui · 前端大一统（`ui-sdk` 唯一底座 + `ui-sdk-admin`）
 
-所有前端项目的交互原语唯一锁定 `ui-sdk`：新建管理后台统一基于 `ui-sdk-admin` 完整框架（本机 `~/project/ui-sdk-admin`、`D:\project\ui-sdk-admin` 或 `Avlonjune7/ui-sdk-admin`，纯前端置项目根，Go + Web 置于 `web/`）；独立 `zero-build` 单页离线小工具用原生 HTML/CSS/JS，需 Select / Dialog / Popover / Tabs 等复杂交互行为时使用锁定精确版本的 `@ui-sdk/web`；存量项目沿用既有 `DESIGN.md`、技术栈与公共组件（局部修改不扩成全站换肤，不擅自添加版本号展示或导入导出等未要求功能）。
+所有前端项目的交互原语唯一锁定 `ui-sdk`：新建管理后台统一基于 `ui-sdk-admin` 完整框架（本机 `~/project/ui-sdk-admin` 或 `Avlonjune7/ui-sdk-admin`，纯前端置项目根，Go + Web 置于 `web/`）；独立 `zero-build` 单页离线小工具用原生 HTML/CSS/JS，需 Select / Dialog / Popover / Tabs 等复杂交互行为时使用锁定精确版本的 `@ui-sdk/web`；存量项目沿用既有 `DESIGN.md`、技术栈与公共组件（局部修改不扩成全站换肤，不擅自添加版本号展示或导入导出等未要求功能）。
 
 ## 1. 起盘拉取与留壳去假
 
-- **母版拉取**：优先从本机 `~/project/ui-sdk-admin`、`D:\project\ui-sdk-admin` 或浅克隆 `https://github.com/Avlonjune7/ui-sdk-admin.git` 起盘并移除原 `.git`，原样沿用其固定技术栈（`pnpm` + React 19 + Vite + TypeScript + Tailwind CSS v4 + `shadcn/ui` `--base ui-sdk` + TanStack Router / Query / Table + React Hook Form + Zod + Zustand）。
+- **母版拉取**：优先从本机 `~/project/ui-sdk-admin` 或浅克隆 `https://github.com/Avlonjune7/ui-sdk-admin.git` 起盘并移除原 `.git`，原样沿用其固定技术栈（`pnpm` + React 19 + Vite + TypeScript + Tailwind CSS v4 + `shadcn/ui` `--base ui-sdk` + TanStack Router / Query / Table + React Hook Form + Zod + Zustand）。
 - **裁剪验净**：保留核心框架壳子（`src/components/layout/`、`src/components/ui/`、`src/components/data-table/`、全局 `CommandMenu` 搜索、`ConfigDrawer` / 亮暗切换、`src/routes/__root.tsx`、`_authenticated/route.tsx` 及错误页），清理业务不需要的示例模块（如 `apps`、`chats`、`tasks` 及 `@faker-js/faker` 假数据），更新 `src/components/layout/data/sidebar-data.ts` 菜单后运行 `pnpm knip` 与 `pnpm build` 确认无死文件、无残留依赖与断链路由。
 
 ## 2. `ui-sdk` 唯一底座硬门禁

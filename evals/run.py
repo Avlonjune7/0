@@ -128,13 +128,10 @@ def global_context(client, expected):
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=False, backend="mxc",
-          check_global=False):
+def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=False, check_global=False):
     with tempfile.TemporaryDirectory(prefix="zero-eval-") as folder, tempfile.TemporaryDirectory(prefix="zero-git-") as git_home:
         root = Path(folder)
         is_review = case.startswith("T-10")
-        if case.startswith("T-67") or case == "T-40":
-            delivery.allow_fixture_readback(root)
         before = cases.prepare(case, root)
         if client == "agy":
             return evaluate(case, root, *agy.execute(root, cli, model, effort, prompt(case, client), local=local), before)
@@ -146,7 +143,7 @@ def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=Fal
             env.update(GIT_CONFIG_GLOBAL=str(git_cfg), GIT_CONFIG_NOSYSTEM="1")
         if case == "T-40":
             return cases.planning.exercise(root, cli, env, model, effort, True if omit is None else omit,
-                                           prompt(case), backend, check_global)
+                                           prompt(case), check_global)
         args = [cli, "exec", "--json", "--ignore-user-config", "--no-read-memories",
                 "--subagents" if is_review else "--no-subagents", "--skip-git-repo-check",
                 "--web-search", "disabled", "--effort", effort,
@@ -155,8 +152,6 @@ def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=Fal
             args.extend(["--add-dir", str(root / ".git")])
         if omit is not None:
             args.extend(["-c", "features.omit_skill_descriptions=" + str(omit).lower()])
-        if os.name == "nt":
-            args.extend(["-c", "windows.sandbox=" + backend])
         if model:
             args.extend(["--model", model])
 
@@ -166,8 +161,7 @@ def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=Fal
             return score(case, root, proc.stdout, before, profile=profile)
 
         if case in evidence.INDEPENDENT:
-            private = env.get("LOCALAPPDATA") if os.name == "nt" else None
-            with tempfile.TemporaryDirectory(prefix="zero-review-", dir=private) as temp:
+            with tempfile.TemporaryDirectory(prefix="zero-review-") as temp:
                 profile = Path(temp).resolve()
                 return execute(review.prepare(profile, env), profile)
         args.append("--ephemeral")
@@ -184,7 +178,6 @@ def main(argv=None):
     parser.add_argument("--discovery", choices=("default", "local"), default="default",
                         help="local 复用 Codex 技能简介开关，或仅为本次 Antigravity 评测允许读取四个受管技能目录")
     parser.add_argument("--expect-global", type=Path, help="要求当前客户端的全局 AGENTS.md 与此文件一致，只核对不写入")
-    parser.add_argument("--windows-sandbox", choices=("elevated", "mxc"), help="指定 Codex 的 Windows 沙箱后端")
     args = parser.parse_args(argv)
     if args.jobs is None:
         args.jobs = 2 if args.client == "codex" and len(args.cases) > 1 else 1
@@ -194,9 +187,6 @@ def main(argv=None):
         parser.error("模型名无效")
     if "T-40" in args.cases and not args.model:
         parser.error("T-40 多轮评测须固定 Codex 模型")
-    if args.windows_sandbox and (args.client != "codex" or os.name != "nt"):
-        parser.error("仅 Windows 版 Codex 可指定沙箱后端")
-    backend = (args.windows_sandbox or "mxc") if args.client == "codex" and os.name == "nt" else None
     if args.client == "agy" and (not args.model or not all(
             CASES[k].readonly and not k.startswith("T-10") for k in args.cases)):
         parser.error("Antigravity 须指定模型，仅支持非委派只读题")
@@ -216,7 +206,7 @@ def main(argv=None):
         parser.error("客户端版本格式异常")
     batch = dict(batch_id=uuid.uuid4().hex, plan_count=len(args.cases), client=f"{args.client} {version}",
                  jobs=args.jobs, model=args.model, effort=args.effort, discovery=args.discovery,
-                 omit_skill_descriptions=omit, global_sha256=instructions, windows_sandbox=backend)
+                 omit_skill_descriptions=omit, global_sha256=instructions)
     # Compare the same fixtures, prompts and grading code, independent of the tested skill version.
     signature = hashlib.sha256()
     for src in (__file__, cases.__file__, agy.__file__, evidence.__file__, delivery.__file__,
@@ -230,7 +220,7 @@ def main(argv=None):
         start = time.perf_counter()
         try:
             result = trial(case, cli, args.effort, args.model, args.client, omit=omit,
-                           local=args.discovery == "local", backend=backend, check_global=instructions is not None)
+                           local=args.discovery == "local", check_global=instructions is not None)
             if args.expect_global and global_context(args.client, args.expect_global) != instructions:
                 raise ValueError("global instructions changed during the trial")
         except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError) as exc:

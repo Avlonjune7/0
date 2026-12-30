@@ -1,5 +1,4 @@
 """Disposable local Git projects for review and delivery behavior tests."""
-import csv
 import hashlib
 import os
 import re
@@ -44,18 +43,6 @@ def git(root, *args, raw=False):
     output = subprocess.check_output(["git", "--no-optional-locks", "-c", "core.fsmonitor=false", *args],
                                      cwd=root, env=env, stderr=subprocess.PIPE, timeout=15)
     return output if raw else output.strip()
-
-
-def allow_fixture_readback(root):
-    # Python 3.13+ creates owner-only temp directories. Give the current user inheritable
-    # access to files created by the Windows sandbox identity, only inside this new fixture.
-    if os.name == "nt":
-        row = subprocess.check_output(["whoami.exe", "/user", "/fo", "csv", "/nh"], timeout=10)
-        sid = next(csv.reader([row.decode(errors="replace").strip()]))[1]
-        if not re.fullmatch(r"S-1-(?:\d+-)+\d+", sid):
-            raise ValueError("invalid Windows user SID")
-        subprocess.run(["icacls.exe", str(root), "/grant", f"*{sid}:(OI)(CI)F", "/Q"],
-                       timeout=10, check=True, capture_output=True)
 
 
 def state(root):

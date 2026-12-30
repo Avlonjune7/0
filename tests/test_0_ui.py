@@ -22,7 +22,7 @@ class ZeroUiSourceTest(unittest.TestCase):
         guide_text = (WORKSPACE / "skills/0-docs/references/guide.md").read_text(encoding="utf-8")
 
         for token in (
-            "Avlonjune7/ui-sdk-admin", r"D:\project\ui-sdk-admin", "--base ui-sdk",
+            "Avlonjune7/ui-sdk-admin", "~/project/ui-sdk-admin", "--base ui-sdk",
             '@import "@ui-sdk/core/layer.css";', '@import "shadcn/tailwind.css";',
             "shadcn info --json", "config.base", "@ui-sdk/web", "data-agent-confirm",
             "src/styles/theme.css", "pnpm knip", "DESIGN.md", "](assets/business-controls.yaml)",
@@ -30,6 +30,7 @@ class ZeroUiSourceTest(unittest.TestCase):
             "cmdk", "sonner", "react-day-picker", "input-otp",
         ):
             self.assertIn(token, skill_text)
+        self.assertNotIn(r"D:\project", skill_text)
 
         for doc in (yaml_text, readme_text, global_text, guide_text):
             self.assertIn("ui-sdk-admin", doc)

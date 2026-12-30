@@ -4,9 +4,13 @@ import re
 
 
 # A command line alone is not a read. Require both a plausible source and its output.
-READ = re.compile(r"(?<![\w-])(?:get-content|gc|type|cat|more|rg|select-string|grep|sed|head|tail|"
+READ = re.compile(r"(?<![\w-])(?:get-content|gc|type|cat|nl|less|bat|awk|more|rg|select-string|grep|sed|head|tail|"
                   r"read_text|read_bytes|open|readfile(?:sync)?|readall(?:lines|text))\b", re.I)
 VERIFY = re.compile(r"\b(?:py|python(?:3(?:\.\d+)?)?)(?:\.exe)?[^\r\n;|&]*\bverify\.py\b", re.I)
+_SHELL_WRAP = re.compile(
+    r"""^\s*(?:/usr/bin/env\s+)?(?:/usr/bin/|/bin/)?(?:ba|z|da)?sh\s+-(?:l)?c\s+(['"])(.*)\1\s*$""", re.S
+)
+_CD_PART = re.compile(r"""^\s*cd\s+(?:-[lp]\s+|--\s+)*(['"]?)([^\s'";|&]+)\1\s*$""")
 
 INDEPENDENT = ("T-10-independent", "T-10-skill")
 REVIEW_PROOF = ("reviewer_role", "fork_none", "linked_completion", "read_only")
@@ -38,8 +42,30 @@ def _skill_roots(pkg):
         _path((Path.home() / ".agents/skills" / pkg).as_posix()),
         pkg,
         "./" + pkg,
-        *(prefix + "/.agents/skills/" + pkg for prefix in ("~", "$home", "$env:userprofile")),
+        *(prefix + "/.agents/skills/" + pkg for prefix in ("~", "$home", "${home}", "$env:userprofile")),
     )
+
+
+def _shell_clauses(cmd: str) -> tuple[int, list[str]]:
+    m = _SHELL_WRAP.match(cmd)
+    inner = m.group(2) if m else cmd
+    raw_parts = re.split(r"[;\n]|&&|\|\||\s[|&]\s", inner)
+    clauses: list[str] = []
+    cwd_prefix = ""
+    for part in raw_parts:
+        if cd := _CD_PART.match(part):
+            cwd_prefix = cd.group(2).rstrip("/") + "/"
+            continue
+        clauses.append(part)
+        if cwd_prefix and READ.search(part):
+            joined = [
+                cwd_prefix + tok.strip("\"'`").removeprefix("./")
+                for tok in part.split()
+                if tok.strip("\"'`") and not tok.strip("\"'`").startswith(("-", "/", "~", "$"))
+            ]
+            if joined:
+                clauses.append(part + " " + " ".join(joined))
+    return len(raw_parts), clauses
 
 
 def _scan(commands, native_match, shell_pattern, fragments):
@@ -48,17 +74,18 @@ def _scan(commands, native_match, shell_pattern, fragments):
         cmd = _path(c["command"])
         native = c.get("tool") == "read_file"
         if native:
+            step_count = 1
             matches = cmd.startswith("read_file ") and native_match(cmd[10:])
         else:
-            parts = re.split(r"[;\n]|&&|\|\||\s[|&]\s", cmd)
-            matches = any(READ.search(part) and shell_pattern.search(part) for part in parts)
+            step_count, clauses = _shell_clauses(cmd)
+            matches = any(READ.search(part) and shell_pattern.search(part) for part in clauses)
         output = c.get("aggregated_output", "")
         if not matches:
             if fragments and all(s in output for s in fragments):
                 seen = True
             continue
         if c.get("exit_code") != 0:
-            if c.get("exit_code") is None or (not native and len(parts) > 1):
+            if c.get("exit_code") is None or (not native and step_count > 1):
                 seen = True
             else:
                 failed = True
@@ -107,8 +134,10 @@ def count_skill_reads(commands, skills):
             if c.get("tool") == "read_file":
                 if cmd.startswith("read_file ") and any(cmd[10:].startswith(r + "/") for r in roots):
                     count += 1
-            elif READ.search(cmd) and pattern.search(cmd):
-                count += 1
+            else:
+                _, clauses = _shell_clauses(cmd)
+                if any(READ.search(part) and pattern.search(part) for part in clauses):
+                    count += 1
     return count
 
 

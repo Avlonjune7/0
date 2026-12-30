@@ -12,11 +12,7 @@ import tempfile
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets/installer"
 SITE = "https://get.ktkk.net/"
-OPENSSL = (
-    Path(r"D:\code\cli\git\ucrt64\bin\openssl.exe")
-    if os.name == "nt"
-    else Path(shutil.which("openssl") or "/usr/bin/openssl")
-)
+OPENSSL = Path(shutil.which("openssl") or "/usr/bin/openssl")
 
 
 def require(condition, message):

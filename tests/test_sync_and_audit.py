@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -211,6 +212,39 @@ class AuditAndSyncTest(unittest.TestCase):
         xdg_cfg.symlink_to(real_cfg)
         with self.assertRaisesRegex(sync.SyncError, "拒绝写入链接形式的全局 Git 配置"):
             sync.sync_git_hook(self.home, remove=True, env=xdg_env)
+
+    def test_hook_accepts_other_valid_base_python_heals_stale_or_venv_and_blocks_tamper(self):
+        alt_bin = self.base / "alt-python/bin"
+        alt_bin.mkdir(parents=True)
+        alt_py = alt_bin / "python3"
+        alt_py.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
+        alt_py.chmod(0o755)
+
+        code, _, _ = sync.plan_and_sync(
+            home=self.home, repo=self.repo, check=False, env=self.env, python_exe=str(alt_py)
+        )
+        self.assertEqual(code, 0)
+        # Running check under default interpreter accepts existing valid base python without churn.
+        self.assertEqual(sync.plan_and_sync(home=self.home, repo=self.repo, check=True, env=self.env), (0, [], None))
+
+        # Turning alt_py into a venv layout or removing it triggers self-heal instead of tamper error.
+        (alt_bin.parent / "pyvenv.cfg").write_text("home = /usr/bin\n", encoding="utf-8")
+        code_venv, diffs_venv, _ = sync.plan_and_sync(home=self.home, repo=self.repo, check=True, env=self.env)
+        self.assertEqual(code_venv, 1)
+        self.assertTrue(any("hook.delivery-judge." in d for d in diffs_venv), diffs_venv)
+
+        alt_py.unlink()
+        (alt_bin.parent / "pyvenv.cfg").unlink()
+        self.assertEqual(sync.plan_and_sync(home=self.home, repo=self.repo, check=False, env=self.env)[0], 0)
+        self.assertEqual(sync.plan_and_sync(home=self.home, repo=self.repo, check=True, env=self.env), (0, [], None))
+
+        # Genuine manual tampering is still strictly rejected.
+        subprocess.run(
+            ["git", "config", "--global", "hook.delivery-judge.command", "echo tampered"],
+            env=self.env, check=True,
+        )
+        with self.assertRaisesRegex(sync.SyncError, "非受管命令"):
+            sync.plan_and_sync(home=self.home, repo=self.repo, check=True, env=self.env)
 
 
 if __name__ == "__main__":

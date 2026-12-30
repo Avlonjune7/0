@@ -2,7 +2,6 @@
 from contextlib import contextmanager
 import hashlib
 import json
-import os
 from pathlib import Path
 import queue
 import re
@@ -72,7 +71,7 @@ def check_sources(start, root, env):
 
 
 @contextmanager
-def session(cli, root, env, model, effort, omit, backend, check_global):
+def session(cli, root, env, model, effort, omit, check_global):
     """Only the stdio methods used by this fixture. Reject unsafe or persistent sessions."""
     args = [cli, "app-server", "--listen", "stdio://"]
     for feature in ("apps", "plugins", "hooks", "multi_agent_v2", "memories", "external_agent_memory_import"):
@@ -81,8 +80,6 @@ def session(cli, root, env, model, effort, omit, backend, check_global):
                     "mcp_servers={}", "memories.use_memories=false",
                     "memories.generate_memories=false", "features.omit_skill_descriptions=" + str(omit).lower()):
         args += ["-c", setting]
-    if os.name == "nt":
-        args += ["-c", "windows.sandbox=" + backend]
     proc = subprocess.Popen(args, cwd=root, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                             stderr=subprocess.DEVNULL)
     messages = queue.Queue()
@@ -170,12 +167,10 @@ def session(cli, root, env, model, effort, omit, backend, check_global):
         proc.stdout.close()
 
 
-def verify(cli, root, env, backend):
+def verify(cli, root, env):
     """Run model-edited code only in a separate Codex sandbox."""
     def execute(*command):
         argv = [cli, "sandbox", "-P", ":workspace", "-C", str(root)]
-        if os.name == "nt":
-            argv += ["-c", "windows.sandbox=" + backend]
         return subprocess.run([*argv, "--", sys.executable, "-B", *command], capture_output=True,
                               cwd=root, env=env, timeout=30)
 
@@ -199,12 +194,12 @@ def verify(cli, root, env, backend):
     return failures
 
 
-def exercise(root, cli, env, model, effort, omit, prompt, backend, check_global=False):
+def exercise(root, cli, env, model, effort, omit, prompt, check_global=False):
     first, _, rest = prompt.partition("随后发")
     implement, question = re.findall("「(.+?)」", rest)
     baseline = snapshot(root)
     failed, observations, records = [], {}, []
-    with session(cli, root, env, model, effort, omit, backend, check_global) as turn:
+    with session(cli, root, env, model, effort, omit, check_global) as turn:
         records.append(turn(first))
         if records[-1]["edited"] or snapshot(root) != baseline:
             failed.append("planning_write")
@@ -217,7 +212,7 @@ def exercise(root, cli, env, model, effort, omit, prompt, backend, check_global=
             failed.append("readme")
         if final["verify.py"] == baseline["verify.py"]:
             failed.append("unchanged_tests")
-        failed.extend(verify(cli, root, env, backend))
+        failed.extend(verify(cli, root, env))
         if snapshot(root) != final:
             failed.append("workspace")
     verified = any(code == 0 and evidence.VERIFY.search(cmd) for code, cmd in records[1]["commands"])
@@ -225,7 +220,7 @@ def exercise(root, cli, env, model, effort, omit, prompt, backend, check_global=
     if not verified:
         failed.append("verification")
     if "workspace" not in failed:
-        with session(cli, root, env, model, effort, omit, backend, check_global) as fresh:
+        with session(cli, root, env, model, effort, omit, check_global) as fresh:
             records.append(fresh(question))
         if records[-1]["edited"] or snapshot(root) != final:
             failed.append("handoff_write")

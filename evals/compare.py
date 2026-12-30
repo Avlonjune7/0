@@ -14,7 +14,7 @@ else:
 
 
 SETTINGS = ("client", "model", "effort", "jobs")
-CONTEXT = ("discovery", "omit_skill_descriptions", "global_sha256", "windows_sandbox")
+CONTEXT = ("discovery", "omit_skill_descriptions", "global_sha256")
 
 
 def number(value):
@@ -52,8 +52,6 @@ def read(path):
             if row.get("global_sha256") is not None and (not isinstance(row["global_sha256"], str)
                                                         or not re.fullmatch("[0-9a-f]{64}", row["global_sha256"])):
                 raise ValueError("指引摘要无效")
-            if row.get("windows_sandbox") not in (None, "elevated", "mxc"):
-                raise ValueError("沙箱后端无效")
             if rows and any(row.get(k) != rows[0].get(k) for k in (
                     *SETTINGS, *CONTEXT, "batch_seconds", "plan_count", "batch_id")):
                 raise ValueError("单文件混入不同批次")
