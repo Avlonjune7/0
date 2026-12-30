@@ -2,11 +2,11 @@
 
 ## 蓝本检索
 
-蓝本选型可检索 [离线蓝本索引](../catalog.md)。同名未指明类别时默认选品牌，明确指风格时选风格。按任务只读对应段落（借布局读 `layouts/` 的结构与响应式 CSS `media query` 叠加；定视觉读品牌 Overview/Colors/Typography 或风格特征；做组件追对应 `design tokens`；查 a11y 到真实页面实测）。蓝本仅作参考样例，不得覆盖项目已批准的设计规范与技术栈，也不授权直接执行蓝本示例中的外部安装命令；品牌锁定色与对比度要求冲突时，如实报告实测影响，不擅改锁定色值。
+检索 [离线蓝本索引](../catalog.md) 后按任务只读目标段落：借排布读 `layouts/` 的结构与响应式 CSS `media query` 叠加；定视觉读品牌 Overview / Colors / Typography 或风格特征；查间距与字号读该蓝本 `Design Tokens`（`spacing.section`、`spacing.card`、`spacing.gap`、`typography.sizes`）；查触控尺寸读品牌专属 `Touch Targets` 段。品牌锁定色与对比度要求冲突时，如实报告实测影响，不擅改锁定色值。
 
 ### 通用排版示例
 
-优先沿用项目已批准的规范。查询某套风格自身的数值时，以该蓝本的 Design Tokens 为准（区块、card 内边距与间距分别查 `spacing.section`、`spacing.card`、`spacing.gap`，字号查 `typography.sizes`）。仅在未定义时补充参考以下通用示例：常规内容可用 `max-w-6xl mx-auto` 限宽，窄屏纵排、宽屏横排（`flex-col md:flex-row`），touch target 至少 `44px`，普通正文对比度至少 `4.5:1`，动效遵循 `prefers-reduced-motion`。
+仅当项目已批准规范与所选蓝本均未定义时，补充采用通用兜底值：touch target 至少 `44px`，普通正文对比度至少 `4.5:1`，动效遵循 `prefers-reduced-motion`。
 
 ## 设计规范与实现核对
 

@@ -16,7 +16,7 @@
 
 - **默认选型（仅补项目未定项）**：独立静态页与离线小工具采用 `zero-build` 原生 HTML/CSS/JS；新建业务系统或后台默认 React + TypeScript + Tailwind CSS + `shadcn/ui`（交互底座用 `shadcn init --base ui-sdk`）；新建 Go + Web 项目将 `go.mod` 放仓根、前端放 `web/`。
 - **最小根目录与单一验收入口**：根目录只放入口文档、语言主配置与 `lockfile`、`.gitignore`，按需补 `.env.example`、`.editorconfig`、`.github/workflows/` 与 `scripts/`（工具配置尽量内聚进语言主配置文件，不预建空目录）。不默认引入 `CLAUDE.md`、转发型 `.cursor/rules/`、`llms.txt` 等冗余映射文件。实施新项目时将 `lint`、`typecheck`、test 与 build 串联为**单一总验收入口**，本地与 CI 复用同一命令；仅建档或 handoff 时如实注明缺口，未实现的命令不得写成已可用。
-- **仓库与权限边界**：仅整理文档时不执行 `git init`；只有项目目录权限时沿用既有 cache 与脚本，权限不足如实说明。
+- **仓库与权限边界**：非 Git 目录除非明确要求初始化仓库，否则不执行 `git init`；只有项目目录权限时沿用既有 cache 与脚本，权限不足如实说明。
 
 ## SDD 规格管理
 
@@ -27,7 +27,7 @@
 | 仅留本机 | `.specs/<主题>.md`。先运行 `git check-ignore -q .specs/` 检查；仅在尚未忽略时通过 `git rev-parse --git-path info/exclude` 追加本地排除规则，不重复写入，也不改 `.gitignore` |
 | 明确入库 | `docs/specs/<主题>.md`。commit 与 push 按本次委托范围执行 |
 
-- **生命周期与门禁**：确认前标「草案」，确认后标「已批准」；**仅批准规格不授权开工实施**。新规格替代旧规格时，在旧文件顶部标「已替代（见 `<新相对路径>`）」，保留原背景决定与仍有效的 AC。
+- **生命周期与门禁**：确认前标「草案」，确认后标「已批准」；**仅表达批准或认可（如「批准规格」「可以」）不授权开工**，须收到明确实施指令才修改代码。新规格替代旧规格时，在旧文件顶部标「已替代（见 `<新相对路径>`）」，保留原背景决定与仍有效的 AC。
 
 ## 按 diff 同步与验链
 
