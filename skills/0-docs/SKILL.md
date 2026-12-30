@@ -1,6 +1,6 @@
 ---
 name: 0-docs
-description: 为具体项目选型建档、编写 handoff 交接、管理 SDD 规格，并在代码改动使 README.md、AGENTS.md、DESIGN.md 或示例过期时同步。通用技术问答、仅读代码、纯文字润色、内部等价重构及单独初始化 Git 时跳过。
+description: 为具体项目选型建档、编写 handoff 交接、管理 SDD 规格，并在代码改动使 README.md、AGENTS.md 或示例过期时同步。通用技术问答、仅读代码、纯文字润色、内部等价重构及单独初始化 Git 时跳过。
 ---
 
 # 0-docs

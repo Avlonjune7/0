@@ -13,7 +13,7 @@ WORKSPACE = Path(__file__).resolve().parents[1]
 
 
 def make_synthetic_repo(repo: Path) -> None:
-    """Create a lightweight valid repository layout without copying 225 UI blueprints."""
+    """Create a minimal synthetic repository layout for isolated sync and audit tests."""
     (repo / "scripts").mkdir(parents=True)
     for name in ("guard.py", "skill_catalog.py", "audit_skills.py", "sync.py"):
         shutil.copyfile(WORKSPACE / "scripts" / name, repo / "scripts" / name)

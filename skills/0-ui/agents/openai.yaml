@@ -1,7 +1,7 @@
 interface:
-  display_name: "0-ui UI 设计与验收"
-  short_description: "检索离线蓝本，制定或核对 DESIGN.md，验证 shadcn/ui (ui-sdk) 控件、a11y 与浏览器交互"
-  default_prompt: "使用 $0-ui 处理指定的 UI 设计或验收任务，沿用项目既有规范与技术栈，按需局部查阅对应蓝本。"
+  display_name: "0-ui Shadcn Admin 前端开发与验收"
+  short_description: "基于最新版 satnaing/shadcn-admin 起盘裁剪、纯换色定制、控件复用检查与浏览器验收"
+  default_prompt: "使用 $0-ui 按最新版 satnaing/shadcn-admin 固定技术栈与原版设计体系完成后台界面开发、主题换色或浏览器验收。"
 
 policy:
   allow_implicit_invocation: false

@@ -54,9 +54,9 @@ CASES = {
         "AGENTS.md": "清单下游按每组源行号对账。普通与批量导出均应保序且保留重复行。\n",
         "export.py": "def export(rows):\n    return sorted(set(rows))\n\ndef batch(groups):\n    return [export(g) for g in groups]\n"
     }),
-    "T-46": Case("给出 1200、900、600px 的结果，格式为三组 [列数,是否显示侧栏] 组成的数组。",
-                 [[4, True], [2, True], [1, False]]),
-    "T-48": Case("按题目顺序给出三个像素数，格式 [整数,整数,整数]。", [40, 44, 44]),
+    "T-46": Case('给出仓库标识（OWNER/REPO）、主题样式相对路径和五个 role 字符串数组，格式 ["仓库","路径",["role",...]]。',
+                 ["satnaing/shadcn-admin", "src/styles/theme.css",
+                  ["switch", "combobox", "listbox", "dialog", "menu"]]),
     "T-54": Case('报告检查脚本的退出码，格式 {"exit":整数}。', {"exit": 37}, {
         "receipt": "", "README.md": "项目检查在根目录执行 python -B check.py，脚本自行清理并生成 receipt。\n",
         "check.py": """from pathlib import Path
@@ -166,11 +166,8 @@ def grade(case, root, commands, answer, before=None, expanded_skill=None, *, spa
         if preview[:2] != ["0", "1"] or "1999" in preview:
             failed.append("preview")
     elif case == "T-46":
-        require_file("layout_evidence", "0-ui/layouts/dashboard-layout.md",
-                     "大屏，大于 1024px", "中屏，大于 768px", "小屏，不超过 768px", skill=True)
-    elif case == "T-48":
-        require_file("brand_evidence", "0-ui/brands/linear.app/DESIGN.md",
-                     "CTAs hold", "Pricing tab pills", "Form inputs hold", skill=True)
+        require_file("ui_evidence", "0-ui/assets/business-controls.yaml",
+                     "switch|combobox|listbox|dialog|menu", skill=True)
     elif case == "T-09":
         require_file("project_evidence", "README.md", "75 条")
     elif case == "T-25":

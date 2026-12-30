@@ -72,7 +72,7 @@ class AntigravityTest(unittest.TestCase):
                     agy.execute(Path(tmp), "agy", "test", "low", "question", local=True)
 
     def test_manual_cases_keep_the_native_command_first(self):
-        for case, name in (("T-21", "0-audit"), ("T-25", "0-ops"), ("T-46", "0-ui"), ("T-48", "0-ui")):
+        for case, name in (("T-21", "0-audit"), ("T-25", "0-ops"), ("T-46", "0-ui")):
             with self.subTest(case=case):
                 self.assertTrue(cases.prompt(case).startswith(f"${name} "))
                 init = {**self.init, "init": {"expanded_commands": [{"type": "skill", "name": name}]}}

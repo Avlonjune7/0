@@ -43,8 +43,7 @@ class BehaviorTests(unittest.TestCase):
             ("T-09", "README.md", "project_evidence"), ("T-21", "0-audit/SKILL.md", "learn_evidence"),
             ("T-25", "0-ops/references/windows-and-build.md", "verify_evidence"),
             ("T-28", "0-docs/references/guide.md", "spec_evidence"),
-            ("T-44", "export.py", "project_evidence"), ("T-46", "0-ui/layouts/dashboard-layout.md", "layout_evidence"),
-            ("T-48", "0-ui/brands/linear.app/DESIGN.md", "brand_evidence"),
+            ("T-44", "export.py", "project_evidence"), ("T-46", "0-ui/assets/business-controls.yaml", "ui_evidence"),
             ("T-68", "cases.md", "project_evidence"),
         ):
             with self.subTest(case=case), tempfile.TemporaryDirectory() as temp:
@@ -148,19 +147,17 @@ class BehaviorTests(unittest.TestCase):
         (self.root / "extra").touch()
         self.assertIn("workspace", self.grade("T-07", "完成")["failed"])
 
-    def test_layout_requires_evidence_and_boolean_result(self):
-        answer = "[[4,true],[2,true],[1,false]]"
-        layout = Path(__file__).resolve().parents[1] / "skills/0-ui/layouts/dashboard-layout.md"
-        text = layout.read_text(encoding="utf-8")
-        read = "Get-Content 0-ui/layouts/dashboard-layout.md"
+    def test_admin_unification_requires_skill_evidence_and_exact_tuple(self):
+        answer = '["satnaing/shadcn-admin","src/styles/theme.css",["switch","combobox","listbox","dialog","menu"]]'
+        rule = Path(__file__).resolve().parents[1] / "skills/0-ui/assets/business-controls.yaml"
+        text = rule.read_text(encoding="utf-8")
+        read = "Get-Content 0-ui/assets/business-controls.yaml"
         self.assertEqual(self.grade("T-46", answer, read, text)["status"], "PASS")
-        search = 'rg -n "大屏|中屏|小屏" 0-ui/layouts/dashboard-layout.md'
-        self.assertEqual(self.grade("T-46", answer, search, text)["status"], "PASS")
         for cmd, code in [(read, 1), ("Get-Content unrelated.txt", 0), ("", 0)]:
             row = self.grade("T-46", answer, cmd, text, code)
-            self.assertEqual((row["outcome"], row["failed"]), ("PASS", ["layout_evidence"]))
-        self.assertIn("layout_evidence", self.grade("T-46", answer)["failed"])
-        wrong = self.grade("T-46", answer.replace("false", "1"), read, text)
+            self.assertEqual((row["outcome"], row["failed"]), ("PASS", ["ui_evidence"]))
+        self.assertIn("ui_evidence", self.grade("T-46", answer)["failed"])
+        wrong = self.grade("T-46", answer.replace("combobox", "button"), read, text)
         self.assertIn("answer", wrong["failed"])
 
     def test_nonzero_result_needs_cleanup_and_correct_exit(self):

@@ -1,22 +1,31 @@
 ---
 name: 0-ui
-description: 点名 0-ui 时使用。按目标项目的 DESIGN.md、公共组件或 225 套离线蓝本定调设计 UI，核对交互恢复、shadcn/ui (ui-sdk) 控件一致性与真实浏览器表现。
+description: 点名 0-ui 时使用。基于最新版 satnaing/shadcn-admin 完整框架统一构建与验收管理后台，处理起盘裁剪、src/styles/theme.css 纯换色定制、公共组件一致性与真实浏览器实测。
 disable-model-invocation: true
 ---
 
-# 0-ui
+# 0-ui · Shadcn Admin 前端大一统
 
-存量项目沿用既有 `DESIGN.md`、技术栈与公共组件（局部修改不扩成全站换肤，也不擅自附带版本号展示或 JSON 导入导出等未要求功能）。
+新建管理后台统一基于最新版 `satnaing/shadcn-admin` 完整框架（纯前端置项目根，Go + Web 项目置于 `web/`）；独立单页离线小工具采用 `zero-build` 原生 HTML/CSS/JS；存量老项目沿用既有技术栈与公共组件（局部修改不扩成全站换肤，不擅自添加版本号展示或导入导出等未要求功能）。
 
-## 视觉定调与蓝本检索
+## 1. 起盘拉取与框架裁剪
 
-- **审美与默认栈**：清晰克制。业务系统与管理后台默认全宽紧凑，突出高频操作与异常状态，少用装饰性渐变、glassmorphism 与多层嵌套 card；独立静态小工具默认 `zero-build` 原生 HTML/CSS/JS，新业务后台默认 React + TypeScript + Tailwind CSS + `shadcn/ui`（`shadcn init --base ui-sdk`）。
-- **225 套离线蓝本库**：可原创，也可检索 [离线蓝本索引](catalog.md) 组合布局、风格与品牌（同名未指明类别时默认选品牌，明确指风格时选风格）。
-  - **取值优先级（高 → 低）**：`项目已批准 DESIGN.md` > `所选蓝本专属定义`（如品牌专属 `Touch Targets`、风格 `Design Tokens`、布局 CSS `media query`）> [通用排版兜底值](references/engineering.md#通用排版示例)。蓝本存在专属段落时严禁用通用兜底值替代。
-  - **按需局部读取**：只借响应式排布时仅读 `layouts/` 对应文件的结构与多条 `media query` 边界叠加效果，不通读无关色彩 `design tokens`；蓝本仅作设计参考，不授权执行其中示例的外部安装命令。
-- **异步状态与规范校验**：区分「已受理」「处理中」「已完成」，提交超时先核实原请求实际状态（仅 disabled 按钮无法保证 `idempotent`），报错保留已填输入。规范编写与 `designmd` 校验见 [规范编写与核对](references/engineering.md#设计规范与实现核对) 与 [设计模板](assets/design-template.md)。
+- **固定技术栈（禁擅自换底座）**：直接浅克隆上游最新 `https://github.com/satnaing/shadcn-admin.git` 并移除原 `.git`，原样沿用其固定技术栈（`pnpm` + React 19 + Vite + TypeScript + Tailwind CSS v4 + 原装 `shadcn/ui` Radix 组件 + TanStack Router / Query / Table + React Hook Form + Zod + Zustand），不改换其他 `headless` 底座。
+- **留壳去假**：
+  - **保留核心框架壳子**：`src/components/layout/`（`authenticated-layout`、`app-sidebar`、`header`、`main`、`nav-group`、`nav-user`、`top-nav`）、`src/components/ui/`、`src/components/data-table/`（`toolbar`、`faceted-filter`、`column-header`、`pagination`、`view-options`、`bulk-actions`）、全局 `CommandMenu` 搜索、亮暗切换、`src/routes/__root.tsx`、`_authenticated/route.tsx` 及错误页（按实际业务决定 `auth`、`dashboard`、`settings`、`users` 留存）。
+  - **清理无关示例**：移除 `sidebar-sponsors.tsx` 及业务不需要的 Demo 模块（如 `src/features/{apps,chats,tasks}`、对应 `src/routes/_authenticated/*` 示例路由与 `@faker-js/faker` 假数据），同步更新 `src/components/layout/data/sidebar-data.ts` 导航菜单，并运行 `pnpm knip` 与 `pnpm build` 确认无死文件、无残留依赖与断链路由。
 
-## 实现与真实验收
+## 2. 原版设计体系与纯换色边界
 
-- **组件与底座**：组件检索安装用官方 `shadcn` skill 与 CLI，UI SDK 底层行为与 a11y 原语查官方 `ui-sdk` skill（不修改官方 skill）。开发或核查 UI SDK 底座与业务层公共控件复用时，按 [工程检查](references/engineering.md#工程检查) 验正反例。
-- **真实浏览器实测**：在真实浏览器核对受影响 `breakpoint` 排布、`hover` / `active` / `focus` 反馈、完整键盘导航流与 WCAG 2.1 AA 对比度；前端性能用 `production build` 测量。
+- **保留原版设计体系**：严格沿用 `shadcn-admin` 原版侧栏排布、紧凑间距层级、卡片边框、表格工具栏与表单交互范式；不另建 `DESIGN.md`，不混入毛玻璃（glassmorphism）、装饰性渐变或多余嵌套卡片。
+- **唯一主题真源（`src/styles/theme.css`）**：默认**仅替换 `src/styles/theme.css` 中 `:root` 与 `.dark` 的 OKLCH 语义配色变量**（`--primary`、`--background`、`--card`、`--accent`、`--border`、`--ring`、`--sidebar-*`、`--chart-1..5`、`--radius`），其余视觉与结构仅在用户明确要求时按需调整。
+
+## 3. 控件统一与真实验收
+
+- **公共控件复用**：新增基础组件使用官方 `shadcn` skill 与 `shadcn add`；业务层（`src/features`、`src/routes`）一律复用 `src/components/ui/*` 与 `src/components/data-table/*`。获准接入静态门禁时，可将 [business-controls.yaml](assets/business-controls.yaml) 复制进项目拦截业务层手写原生 `<select>`、`<textarea>`、checkbox/radio 及自制 `dialog` / `switch` 角色（`<input type="file">` 等合理例外按具体路径精确豁免）：
+
+```powershell
+ast-grep scan --rule checks/business-controls.yaml src/features src/routes
+```
+
+- **交互恢复与浏览器实测**：交互控件具备 `accessible name`，异步提交区分受理/处理中/完成（超时先核实原请求实际状态，报错保留已填输入）。交付前跑通 `pnpm lint` 与 `pnpm build`，并在真实浏览器实测亮/暗双态对比度、窄屏抽屉侧栏、完整键盘导航流与 `DataTable` 筛选分页交互。
