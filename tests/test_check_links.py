@@ -227,6 +227,16 @@ Outside
         self.assertEqual(code, 1, report)
         self.assertEqual([item["target"] for item in report["broken"]], ["missing.md"])
 
+    def test_llms_txt_supported_as_markdown_input_and_anchor_target(self):
+        self.write("docs/api.md", "# Auth API\n")
+        self.write("public/llms.txt", "# Product\n\n> Summary\n\n## Docs\n\n- [Auth](/docs/api.md#auth-api)\n- [External](https://example.invalid/docs)\n")
+        self.write("README.md", "[LLM Index](public/llms.txt#docs)\n")
+        code, report = self.run_checker("README.md", "public/llms.txt")
+        self.assertEqual(code, 0, report)
+        self.assertEqual(report["files"], ["README.md", "public/llms.txt"])
+        self.assertEqual(report["checked"], 2)
+        self.assertEqual(report["skipped_external"], 1)
+
     def test_error_summary_groups_by_error_type_and_summary_only_mode(self):
         self.write("target.md", "# Existing")
         self.write("source.py")

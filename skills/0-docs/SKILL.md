@@ -1,6 +1,6 @@
 ---
 name: 0-docs
-description: 为具体项目选型建档、编写 handoff 交接、管理 SDD 规格，并在代码改动使 README.md、AGENTS.md、DESIGN.md 或示例过期时同步。通用技术问答、仅读代码、纯文字润色、内部等价重构及单独初始化 Git 时跳过。
+description: 为具体项目选型建档、编写 handoff 交接、管理 SDD 规格，按需为官网或开源项目维护 llms.txt，并在代码改动使 README.md、AGENTS.md、DESIGN.md、llms.txt 或示例过期时同步。通用技术问答、仅读代码、纯文字润色、内部等价重构及单独初始化 Git 时跳过。
 ---
 
 # 0-docs
@@ -12,6 +12,6 @@ description: 为具体项目选型建档、编写 handoff 交接、管理 SDD �
 
 | 当前任务 | 查阅章节 |
 | --- | --- |
-| 新项目建档、handoff 补档、默认选型与最小根目录护栏 | [根目录分工与护栏](references/guide.md#根目录分工与护栏) |
+| 新项目建档、handoff 补档、官网/开源仓 `llms.txt` 与最小根目录护栏 | [根目录分工与护栏](references/guide.md#根目录分工与护栏) |
 | 编写、批准或替代业务规格（本机 `.specs/` vs 入库 `docs/specs/`） | [SDD 规格管理](references/guide.md#sdd-规格管理) |
 | 代码 `diff` 后反查同步说明与示例，或对照源码核查文档差异 | [按 diff 同步与验链](references/guide.md#按-diff-同步与验链) |

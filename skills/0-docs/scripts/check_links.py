@@ -214,6 +214,10 @@ def parse_local_target(target):
         return "unverified", "", "", "target could not be resolved or accessed"
 
 
+def is_markdown_doc(path: Path) -> bool:
+    return path.suffix.lower() in {".md", ".markdown"} or path.name.lower() in {"llms.txt", "llms-full.txt"}
+
+
 def inspect_target(source, target, root, anchor_cache, documents, *, listed_only=False):
     status, path, fragment, reason = parse_local_target(target)
     if status != "local":
@@ -232,7 +236,7 @@ def inspect_target(source, target, root, anchor_cache, documents, *, listed_only
         return "unverified", "target could not be resolved or accessed"
     if not fragment:
         return "ok", None
-    if not destination.is_file() or destination.suffix.lower() not in {".md", ".markdown"}:
+    if not destination.is_file() or not is_markdown_doc(destination):
         return "unverified", "anchor belongs to a non-Markdown target"
     if destination not in anchor_cache:
         try:
@@ -272,7 +276,7 @@ def check_files(root, files, *, listed_only=False):
                 if source is None:
                     report["skipped_private"] += 1
                     continue
-                if not source.is_relative_to(resolved_root) or source.suffix.lower() not in {".md", ".markdown"}:
+                if not source.is_relative_to(resolved_root) or not is_markdown_doc(source):
                     raise ValueError("expected a Markdown file inside the project root")
                 if source not in documents:
                     documents[source] = prose_lines(source.read_text(encoding="utf-8-sig"))
