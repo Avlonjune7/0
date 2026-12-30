@@ -111,7 +111,7 @@ def split_suite(suite, max_buckets: int | None = None):
         units.append([*loader_errors, *custom])
     if not units:
         return (unittest.TestSuite(),)
-    limit = max_buckets or min(12, os.process_cpu_count() or 1, len(units))
+    limit = max_buckets or min(os.process_cpu_count() or 1, len(units))
     limit = max(1, min(limit, len(units)))
     buckets: list[tuple[int, unittest.TestSuite]] = [(0, unittest.TestSuite()) for _ in range(limit)]
     for items in units:

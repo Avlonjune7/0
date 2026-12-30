@@ -5,6 +5,7 @@
 本节 `dev` 约定仅适用于这台 Windows 开发机的 `D:\project`（原生 Linux 主机或已有明确项目验收命令时直接跑项目入口，不套用 Windows `dev`）。
 
 - **查找入口与判断覆盖**：项目未写明验收命令时先运行 `dev plan`，确认覆盖项匹配需求后再运行 `dev verify` 或专项；若当前进程 `PATH` 找不到 `dev`，直接调用备用路径 `D:\code\envs\bin\dev.cmd`（仅工具本身异常时才跑 `dev doctor --deep`，不在缺 PATH 时盲目深查系统）。
+- **全核满血并发**：本机编译、测试与 `dev` 调度默认直取全部逻辑处理器满并发运行，不预留桌面流畅度余量，禁止人为压低 `-j`、`-p`、`GOMAXPROCS` 或测试 worker 数（仅在被测外部资源不支持并发或内存受限时按实际瓶颈控制）。
 - **证据复用判据**：运行时、解析库或配置变更后，按测试用例的实际依赖链路判断上次结果能否复用——重验受影响的运行时、解析层与下游入口，影响边界不清时直接跑总验收（不能仅凭文件时间戳、退出码 0 或同名产物宣称可复用）。
 - **三类隔离手段**：
   - **隔离未提交改动、仅验指定提交**：无需 Git 历史时用 `dev run --snapshot <版本> -- <命令>`；被测任务依赖 `.git` 历史时改用 `dev run --checkout <版本> -- <命令>`。
@@ -13,21 +14,21 @@
 
 ## PowerShell 命令行与打包测量
 
-- **工具安装与 PATH**：安装 CLI 工具优先用 WinGet；可自选目录的便携工具放 `D:\code\cli\<工具名>`。找不到命令时对比当前进程、用户与系统 `PATH`，重点检查 `D:\code\cli` 与 `D:\code\Portable\User`（临时补 `PATH` 只改当前进程）。配置 `pnpm` 时在目标终端与项目目录分别核对 `packageManager`、`pnpm --version` 与 `pnpm store path`。
+- **工具安装与 PATH**：安装 `CLI` 工具优先用 WinGet；可自选目录的便携工具放 `D:\code\cli\<工具名>`。找不到命令时对比当前进程、用户与系统 `PATH`，重点检查 `D:\code\cli` 与 `D:\code\Portable\User`（临时补 `PATH` 只改当前进程）。配置 `pnpm` 时在目标终端与项目目录分别核对 `packageManager`、`pnpm --version` 与 `pnpm store path`。
 - **PowerShell 7 常见陷阱**：
   - **依赖链短路**：有先后依赖的原生命令用 `&&` 或逐条检查 `$LASTEXITCODE`（分号 `;` 仅顺序执行，不会遇错即停）。
   - **截取前几行日志保留真实退出码**：在管道末端必须加 `-Wait`（例如 `<命令> | Select-Object -First 10 -Wait`）并紧接保存 `$LASTEXITCODE`。缺少 `-Wait` 会在读满前 N 行后提前关闭管道杀死上游进程，导致清理步骤丢失与假退出码。
-  - **脚本策略与长路径解压**：执行策略拦截 `.ps1` 时改调对应 `.cmd`（如 `pnpm.cmd`）；解压可能超 `MAX_PATH` 的深层归档时选短根目录并用 `tar.exe -xf`；Codex CLI 非交互执行用 `codex.cmd exec -C "<项目根>"`；打开可见交互终端用 `wt.exe -d "<目录>" pwsh -NoExit -Command "..."`。
+  - **脚本策略与长路径解压**：执行策略拦截 `.ps1` 时改调对应 `.cmd`（如 `pnpm.cmd`）；解压可能超 `MAX_PATH` 的深层归档时选短根目录并用 `tar.exe -xf`；Codex `CLI` 非交互执行用 `codex.cmd exec -C "<项目根>"`；打开可见交互终端用 `wt.exe -d "<目录>" pwsh -NoExit -Command "..."`。
 - **跨平台打包与进程资源测量**：
   - 跨平台 `.zip` 统一用 `/` 相对路径，核实入口层级并排除所有私有路径；Linux `.tar.gz` 显式设置可执行文件 `0755`、普通文件 `0644`、`uid=gid=0`。
-  - 测量命令的直接子进程（`direct_child`，不含孙进程）CPU 秒数与峰值工作集（`peak_rss_bytes`）：运行 `python -B <技能目录>/scripts/measure.py -- <可执行文件> [参数...]`（脚本脚本见 [measure.py](../scripts/measure.py)）。标准输出与退出码原样透传，仅当 `stderr` 末行 JSON 中 `measurement_ok` 为 `true` 时引用测量值。
+  - 测量直接子进程（不含孙进程）的 CPU 秒数与峰值 `RSS`：运行 `python -B <技能目录>/scripts/measure.py -- <可执行文件> [参数...]`（脚本见 [measure.py](../scripts/measure.py)，从 `stderr` 末行 JSON 读取 `cpu_sec` 与 `peak_rss_bytes`）。标准输出与退出码原样透传，仅当 `measurement_ok` 为 `true` 时引用测量值。
 - **Windows 在线自更新与长路径**：升级与回滚共用 EXE 原子替换逻辑，仅对旧进程退出瞬间的 `ACCESS_DENIED`、`SHARING_VIOLATION`、`LOCK_VIOLATION` 限时重试，超时保留原始错误，并用真实文件锁句柄与子进程实测升级和回滚。修改全局 Git 配置（如 `core.quotepath false`、`core.longpaths true`）前先用 `git config --show-origin --get <键>` 记录原值；系统注册表 `LongPathsEnabled` 需管理员权限与明确授权。
 
 ## Git 接入与多账号凭证
 
 1. **识别仓库边界**：用 `git -C <目录> rev-parse --show-toplevel` 判断是否已处于上级仓库或 worktree（属于上级仓则直接复用，不建嵌套子仓；命令报错时先区分无仓库、权限不足与 `.git` 损坏）。
 2. **按需初始化与忽略分工**：确认独立且无仓库后才运行 `git -C <根> init -b main`（不改全局身份、不自动建首提交）。`.tmp/`、`.artifacts/`、依赖缓存、本机 env、`/PRIVATE.md`、`/ssh.md` 与运行数据写入根 `.gitignore`；本机草稿 `.specs/` 与 `.handoff/` 先用 `git check-ignore -q` 检查，尚未忽略时写入 `git rev-parse --git-path info/exclude`。发现敏感文件已被跟踪时只报路径，不读内容、不擅改历史。
-3. **多 GitHub 账号推送串号**：获准连接远端时用 `git ls-remote` 验连通性，不覆盖既有同名远端。多账号环境下推送私有仓报 `Repository not found` 时，先查 `gh auth status` 与远端地址；确认是 Git Credential Manager 串号且本次推送已获授权后，单次使用 `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push ...`。
+3. **多 GitHub 账号推送串号**：获准连接远端时用 `git ls-remote` 验连通性，不覆盖既有同名远端。多账号环境下推送私有仓报 `Repository not found` 时，先查 `gh auth status` 与远端地址；确认是 `GCM` 串号且本次推送已获授权后，单次使用 `git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push ...`。
 
 ## Go 与 Android 便携构建排障
 
