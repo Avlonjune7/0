@@ -9,5 +9,5 @@
 
 | 内容 | 维护位置 |
 | --- | --- |
-| `.tmp/`、依赖、缓存、本机 env、`/PRIVATE.md`、`/ssh.md` 与运行数据 | 按技术栈补根 `.gitignore`，保留已有规则与例外 |
+| `.tmp/`、`.artifacts/`、依赖、缓存、本机 env、`/PRIVATE.md`、`/ssh.md` 与运行数据 | 按技术栈补根 `.gitignore`，保留已有规则与例外（需入库产物再显式跟踪） |
 | 本机草稿 `.specs/` 和交接目录 `.handoff/` | 用 `git rev-parse --git-path info/exclude` 定位本地排除文件，不改 `.gitignore` |
