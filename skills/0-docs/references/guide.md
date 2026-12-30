@@ -1,49 +1,35 @@
 # 项目建档、SDD 规格与同步手册
 
-源码、类型、Schema、OpenAPI、脚本与测试已明确表达的细节直接引用或自动生成，维护 SSOT，不手写第二份重复清单。
+源码、类型、Schema、脚本与测试已明确表达的细节直接引用或自动生成，维护 SSOT，不手写第二份重复清单。
 
 ## 根目录分工与护栏
 
-默认只维护最小核心文档，不预建 `docs/`、模块级 `README.md`、架构手册或验收报告（已有必要专题按原职责原地维护，不为统一目录搬迁；确需拆分大型运维或跨模块专题时与根入口双向互链）。
+默认只维护最小核心文档，不预建 `docs/`、模块级 `README.md`、`CLAUDE.md`、`.cursor/rules/`、`llms.txt` 等冗余文件（已有必要专题原地维护，大型跨模块专题确需拆分时与根入口双向互链）。
 
 | 文件 | 面向读者 | 必备内容与边界 |
 | --- | --- | --- |
-| `README.md` | 使用者 | 目标场景与限制、前提条件、最短可复制的安装/启动/更新命令（不带 shell 提示符或凭据）与成功判据；本地完整开发与 cache 细节链向 `AGENTS.md` |
-| `AGENTS.md` | 新 `session` AI | 项目定位与外部系统职责边界、关键业务路径的真实源码入口、业务不变量与信任校验层、已核实的启动/build/总验收命令与持久化数据保护边界 |
-| `DESIGN.md` | UI 开发 AI | **仅用于有 UI 的项目**（多端设计不同时分别维护）。记录已采纳的语义化 `design tokens`（Google `DESIGN.md` 头部 YAML + 中文边界说明）、公共组件来源、窄屏 `breakpoint`、键盘流与超时恢复约定 |
+| `README.md` | 使用者 | 适用场景与限制、前提条件、最短可复制的安装/启动/更新命令（不带提示符或凭据）与成功判据；开发细节链向 `AGENTS.md` |
+| `AGENTS.md` | 新 `session` AI | 职责边界、关键业务路径的真实源码入口、业务不变量、已核实的启动/build/单一总验收命令与持久化数据保护边界 |
+| `DESIGN.md` | UI 开发 AI | **仅用于有 UI 的项目**。记录语义化 `design tokens`（Google `DESIGN.md` 头部 YAML + 中文边界说明）、公共组件来源、窄屏 `breakpoint`、键盘流与超时恢复约定 |
 
-### 新项目默认选型与根目录护栏
-
-- **默认选型（仅补项目未定项）**：独立静态页与离线小工具采用 `zero-build` 原生 HTML/CSS/JS；新建业务系统或后台默认 React + TypeScript + Tailwind CSS + `shadcn/ui`（交互底座用 `shadcn init --base ui-sdk`）；新建 Go + Web 项目将 `go.mod` 放仓根、前端放 `web/`。
-- **最小根目录与单一验收入口**：根目录只放入口文档、语言主配置与 `lockfile`、`.gitignore`，按需补 `.env.example`、`.editorconfig`、`.github/workflows/` 与 `scripts/`（工具配置尽量内聚进语言主配置文件，不预建空目录）。不默认引入 `CLAUDE.md`、转发型 `.cursor/rules/`、`llms.txt` 等冗余映射文件。实施新项目时将 `lint`、`typecheck`、test 与 build 串联为**单一总验收入口**，本地与 CI 复用同一命令；仅建档或 handoff 时如实注明缺口，未实现的命令不得写成已可用。
-- **仓库与权限边界**：非 Git 目录除非明确要求初始化仓库，否则不执行 `git init`；只有项目目录权限时沿用既有 cache 与脚本，权限不足如实说明。
+- **默认选型（仅补项目未定项）**：独立静态页与离线小工具采用 `zero-build` 原生 HTML/CSS/JS；新建业务系统或后台默认 React + TypeScript + Tailwind CSS + `shadcn/ui`（`shadcn init --base ui-sdk`）；新建 Go + Web 项目将 `go.mod` 放仓根、前端放 `web/`。
+- **单一验收入口与仓库边界**：根目录仅放入口文档、语言主配置与 `lockfile`、`.gitignore`（按需补 `.env.example`、`.github/workflows/`、`scripts/`）。实施新项目时将 `lint`、`typecheck`、test 与 build 串为本地与 CI 共用的单一总验收入口（未实现的命令如实标明缺口）；非 Git 目录除非明确要求初始化仓库，否则不执行 `git init`。
 
 ## SDD 规格管理
 
-按独立业务路径定义目标与 AC（采用稳定编号如 `AC-1`），逐条写明**触发条件、可观察结果、关键失败路径与 `idempotent` 重试验证方式**（即重复请求不产生重复副作用，缺现成入口时注明实施阶段需补的最小用例）。代码与 commit 直接引用 AC 编号，不另建对照表。
+按独立业务路径定义目标与稳定编号 AC（如 `AC-1`），逐条写明**触发条件、可观察结果、关键失败路径与 `idempotent` 重试验证方式**。代码与 commit 直接引用 AC 编号，不另建对照表。
 
 | 保存范围 | 存储路径与忽略规则 |
 | --- | --- |
-| 仅留本机 | `.specs/<主题>.md`。先运行 `git check-ignore -q .specs/` 检查；仅在尚未忽略时通过 `git rev-parse --git-path info/exclude` 追加本地排除规则，不重复写入，也不改 `.gitignore` |
-| 明确入库 | `docs/specs/<主题>.md`。commit 与 push 按本次委托范围执行 |
+| 仅留本机 | `.specs/<主题>.md`。先用 `git check-ignore -q .specs/` 检查；尚未忽略时通过 `git rev-parse --git-path info/exclude` 追加本地排除规则，不重复写入，也不改 `.gitignore` |
+| 明确入库 | `docs/specs/<主题>.md` |
 
-- **生命周期**：确认前标「草案」，确认后标「已批准」；新规格替代旧规格时，在旧文件顶部标「已替代（见 `<新相对路径>`）」，保留原背景决定与仍有效的 AC。
+确认前标「草案」，确认后标「已批准」；新规格替代旧规格时在旧文件顶部标「已替代（见 `<新相对路径>`）」，保留原背景决定与仍有效的 AC。
 
 ## 按 diff 同步与验链
 
-对照任务起点与最终代码 `diff`，用旧参数名、旧默认值、alias 及入口名全局反查说明与示例（含本次未修改的文档）：
-
-| 实际变化 | 必须核对与同步的位置 |
-| --- | --- |
-| CLI flags、API 参数、配置 key、默认值或交互用法 | `README.md`、公开命令示例与已有接口说明 |
-| 模块职责迁移、业务规则、数据流或信任校验边界（即使对外 API 未变） | `AGENTS.md` 中的架构入口与约束说明、相关专题文档及回归测试 |
-| 构建脚本、依赖要求、cache 目录或产物路径 | `AGENTS.md` 与 `README.md` 中的安装、验收、部署命令及资源复用说明 |
-| 已获准变更的 UI 视觉、交互状态或公共组件规则 | 目标应用的 `DESIGN.md`、主题与公共组件说明（仅改实现而未获准改设计时，保留原 `DESIGN.md` 并报告偏差） |
-
-### 交付前验证
-
-1. 原文仍然准确时保持不动；过期说明原地更新，保留有效历史记录与已批规格。
-2. 实跑更新后的 `README.md` 命令示例或契约测试，确认新参数生效、已废弃 flags 或缩写被按预期拒绝。
+1. 对照最终代码 `diff`，用旧 flags、旧参数名、旧默认值、alias 与入口名全局反查（含本次未修改的文档），原地同步受影响的 `README.md`、`AGENTS.md` 与 `DESIGN.md`（仅改实现未获准改设计时保留原 `DESIGN.md` 并报告偏差；原文仍准确处保持不动）。
+2. 实跑更新后的公开命令示例或契约测试，确认新参数生效且废弃 flags / 缩写被按预期拒绝。
 3. 对新增、修改或重组涉及的全部 Markdown 及引用方校验相对链接与标题 `anchor`：
 
 ```powershell

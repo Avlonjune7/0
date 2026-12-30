@@ -376,11 +376,12 @@ def plan_and_sync(
             actions.append((f"skill:{name}", dst, marker, "absent", None, "dir", src_tree, src_fp))
 
     if not skills_only:
-        # 2. Codex subagent roles
-        for role_src in sorted((repo / "agents").glob("*.toml")):
+        # 2. Codex subagent roles (retire previously managed roles removed from repo/agents)
+        role_sources = {p.name: p for p in sorted((repo / "agents").glob("*.toml"))}
+        for name, role_src in role_sources.items():
             src_bytes = role_src.read_bytes()
             src_stamp = digest(src_bytes)
-            dst = codex_dir / "agents" / role_src.name
+            dst = codex_dir / "agents" / name
             marker = baseline_path(dst)
             baseline = read_baseline(marker)
             if os.path.lexists(dst):
@@ -391,19 +392,39 @@ def plan_and_sync(
                 if cur_stamp == src_stamp:
                     if baseline != src_stamp:
                         diffs.append(f"~ baseline {marker}")
-                        actions.append((f"role-baseline:{role_src.name}", dst, marker, "file", cur_bytes, "file", src_bytes, src_stamp))
+                        actions.append((f"role-baseline:{name}", dst, marker, "file", cur_bytes, "file", src_bytes, src_stamp))
                     continue
                 if baseline is not None and baseline != cur_stamp:
                     raise SyncError(f"本地角色文件已手改，拒绝覆盖: {dst}")
                 if baseline is None:
                     raise SyncError(f"本地已存在未受管角色文件，拒绝覆盖: {dst}")
                 diffs.append(f"~ role {dst}")
-                actions.append((f"role:{role_src.name}", dst, marker, "file", cur_bytes, "file", src_bytes, src_stamp))
+                actions.append((f"role:{name}", dst, marker, "file", cur_bytes, "file", src_bytes, src_stamp))
             else:
                 if baseline is not None:
                     raise SyncError(f"角色文件缺失但遗留基线: {marker}")
                 diffs.append(f"+ role {dst}")
-                actions.append((f"role:{role_src.name}", dst, marker, "absent", None, "file", src_bytes, src_stamp))
+                actions.append((f"role:{name}", dst, marker, "absent", None, "file", src_bytes, src_stamp))
+
+        roles_dst_dir = codex_dir / "agents"
+        if roles_dst_dir.is_dir() and not is_reparse_or_link(roles_dst_dir):
+            for marker in sorted(roles_dst_dir.glob(".*.toml.sync.sha256")):
+                role_name = marker.name[1:-len(".sync.sha256")]
+                if role_name in role_sources:
+                    continue
+                dst = roles_dst_dir / role_name
+                baseline = read_baseline(marker)
+                if os.path.lexists(dst):
+                    if is_reparse_or_link(dst) or not dst.is_file():
+                        raise SyncError(f"角色目标不是普通文件: {dst}")
+                    cur_bytes = dst.read_bytes()
+                    if baseline != digest(cur_bytes):
+                        raise SyncError(f"待移除角色文件存在本地手改，已保留现场: {dst}")
+                    diffs.append(f"- role {dst}")
+                    actions.append((f"role-remove:{role_name}", dst, marker, "file", cur_bytes, "absent", None, None))
+                else:
+                    diffs.append(f"- baseline {marker}")
+                    actions.append((f"role-baseline-remove:{role_name}", dst, marker, "absent", None, "absent", None, None))
 
         # 3. Global AGENTS.md (preserve blank/missing by default unless --enable-global)
         global_src = (repo / "global/AGENTS.md").read_bytes()

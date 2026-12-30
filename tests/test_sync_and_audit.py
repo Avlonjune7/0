@@ -27,8 +27,7 @@ def make_synthetic_repo(repo: Path) -> None:
     (repo / "evals/triggers.md").write_text("# 回归\n", encoding="utf-8")
 
     (repo / "agents").mkdir()
-    for role in ("explorer.toml", "reviewer.toml", "worker.toml"):
-        shutil.copyfile(WORKSPACE / "agents" / role, repo / "agents" / role)
+    shutil.copyfile(WORKSPACE / "agents/reviewer.toml", repo / "agents/reviewer.toml")
 
     for name in skill_catalog.SKILLS:
         sdir = repo / "skills" / name
@@ -111,10 +110,18 @@ class AuditAndSyncTest(unittest.TestCase):
         third_party.mkdir(parents=True)
         (third_party / "SKILL.md").write_text("official shadcn\n", encoding="utf-8")
 
-        # Seed blank global AGENTS.md in both clients (matching user's live opt-out setup).
+        # Seed blank global AGENTS.md in both clients + 1 retired managed role + 1 personal unmanaged role.
         for client in (self.home / ".codex", self.home / ".gemini/config"):
             client.mkdir(parents=True)
             (client / "AGENTS.md").write_bytes(b"")
+        roles_dir = self.home / ".codex/agents"
+        roles_dir.mkdir(parents=True)
+        retired_role = roles_dir / "explorer.toml"
+        retired_bytes = b'name = "explorer"\n'
+        retired_role.write_bytes(retired_bytes)
+        sync.write_atomic(sync.baseline_path(retired_role), sync.digest(retired_bytes).encode("ascii"))
+        personal_role = roles_dir / "personal.toml"
+        personal_role.write_bytes(b'name = "personal"\n')
 
         # Preview (--check) detects pending changes without modifying disk.
         code, diffs, backup_id = sync.plan_and_sync(home=self.home, repo=self.repo, check=True, env=self.env)
@@ -127,9 +134,13 @@ class AuditAndSyncTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIsNotNone(backup_id)
 
-        # Verify: 4 managed skills present, third-party shadcn untouched.
+        # Verify: 4 managed skills & reviewer.toml present, retired explorer.toml removed, third-party & personal untouched.
         for name in skill_catalog.SKILLS:
             self.assertTrue((shared / name / "SKILL.md").is_file())
+        self.assertTrue((roles_dir / "reviewer.toml").is_file())
+        self.assertFalse(retired_role.exists())
+        self.assertFalse(sync.baseline_path(retired_role).exists())
+        self.assertTrue(personal_role.is_file())
         self.assertEqual((third_party / "SKILL.md").read_text(encoding="utf-8"), "official shadcn\n")
 
         # Verify: blank global AGENTS.md files remained 0 bytes.
@@ -147,11 +158,13 @@ class AuditAndSyncTest(unittest.TestCase):
         code2, diffs2, _ = sync.plan_and_sync(home=self.home, repo=self.repo, check=True, env=self.env)
         self.assertEqual((code2, diffs2), (0, []))
 
-        # Rollback removes the 4 newly installed skills while keeping third-party shadcn untouched.
+        # Rollback removes the 4 newly installed skills, restores explorer.toml, and keeps third-party/personal untouched.
         assert backup_id is not None
         sync.rollback(backup_id, home=self.home)
         for name in skill_catalog.SKILLS:
             self.assertFalse((shared / name).exists())
+        self.assertEqual(retired_role.read_bytes(), retired_bytes)
+        self.assertTrue(personal_role.is_file())
         self.assertEqual((third_party / "SKILL.md").read_text(encoding="utf-8"), "official shadcn\n")
 
     def test_unverified_local_edit_blocks_sync_and_enable_global_is_explicit(self):

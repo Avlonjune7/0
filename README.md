@@ -53,7 +53,7 @@ python -B scripts/sync.py
 ```
 
 - **全局指引开关**：本机 `~/.codex/AGENTS.md` 与 `~/.gemini/config/AGENTS.md` 为空或不存在时，`sync.py` 默认尊重留空状态不覆盖；需要把仓内 [global/AGENTS.md](global/AGENTS.md) 正式写入双端时，运行 `python -B scripts/sync.py --enable-global`（也可随时手动复制或清空）。
-- **Codex `subagent` 角色**：默认同步 [explorer.toml](agents/explorer.toml)、[worker.toml](agents/worker.toml)、[reviewer.toml](agents/reviewer.toml)。
+- **Codex `subagent` 角色**：仅同步原生缺失的无历史独评角色 [reviewer.toml](agents/reviewer.toml)（`explorer` 与 `worker` 直接使用客户端原生内置角色）。
 - **一键回退**：每次产生变更的同步都会在 `~/.local/share/agent-workstation/0/backups/` 下生成带备份编号的完整快照，输出 `Backup: <编号>`。回退只需运行 `python -B scripts/sync.py --rollback <编号>`。
 - **外部独立工具**：本机验收依赖 Python 3.15、`uv` 及 PATH 中的 `ast-grep`、`designmd`；官方 UI 技能与 `CLI` 独立更新：
   ```powershell

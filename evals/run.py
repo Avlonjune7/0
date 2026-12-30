@@ -128,9 +128,9 @@ def global_context(client, expected):
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=False, backend="elevated",
+def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=False, backend="mxc",
           check_global=False):
-    with tempfile.TemporaryDirectory(prefix="zero-eval-") as folder:
+    with tempfile.TemporaryDirectory(prefix="zero-eval-") as folder, tempfile.TemporaryDirectory(prefix="zero-git-") as git_home:
         root = Path(folder)
         is_review = case.startswith("T-10")
         if case.startswith("T-67") or case == "T-40":
@@ -140,6 +140,10 @@ def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=Fal
             return evaluate(case, root, *agy.execute(root, cli, model, effort, prompt(case, client), local=local), before)
         # A fresh CLI must not inherit the parent thread's runtime bindings or Git index.
         env = {k: v for k, v in os.environ.items() if not k.startswith(("CODEX_", "GIT_")) or k == "CODEX_HOME"}
+        if case.startswith("T-67"):
+            git_cfg = Path(git_home) / ".gitconfig"
+            git_cfg.write_bytes(b"")
+            env.update(GIT_CONFIG_GLOBAL=str(git_cfg), GIT_CONFIG_NOSYSTEM="1")
         if case == "T-40":
             return cases.planning.exercise(root, cli, env, model, effort, True if omit is None else omit,
                                            prompt(case), backend, check_global)
@@ -192,7 +196,7 @@ def main(argv=None):
         parser.error("T-40 多轮评测须固定 Codex 模型")
     if args.windows_sandbox and (args.client != "codex" or os.name != "nt"):
         parser.error("仅 Windows 版 Codex 可指定沙箱后端")
-    backend = (args.windows_sandbox or "elevated") if args.client == "codex" and os.name == "nt" else None
+    backend = (args.windows_sandbox or "mxc") if args.client == "codex" and os.name == "nt" else None
     if args.client == "agy" and (not args.model or not all(
             CASES[k].readonly and not k.startswith("T-10") for k in args.cases)):
         parser.error("Antigravity 须指定模型，仅支持非委派只读题")

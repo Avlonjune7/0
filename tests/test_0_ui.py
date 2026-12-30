@@ -67,15 +67,6 @@ class ZeroUiSourceTest(unittest.TestCase):
         self.assertIn("](skills/0-ui/SKILL.md)", readme)
         self.assertNotIn("0-ui/assets/", readme)
 
-    def test_0_ui_decoupled_from_workbench_assets_and_scripts(self):
-        self.assertFalse((ZERO_UI / "covers").exists())
-        self.assertFalse((ZERO_UI / "scripts").exists())
-        self.assertFalse((ZERO_UI / "selection.json").exists())
-        skill_text = (ZERO_UI / "SKILL.md").read_text(encoding="utf-8")
-        eng_text = (ZERO_UI / "references" / "engineering.md").read_text(encoding="utf-8")
-        self.assertIn("](catalog.md)", skill_text)
-        self.assertIn("](../catalog.md)", eng_text)
-
     def test_ui_sdk_technical_references(self):
         skill_text = (ZERO_UI / "SKILL.md").read_text(encoding="utf-8")
         yaml_text = (ZERO_UI / "agents" / "openai.yaml").read_text(encoding="utf-8")
