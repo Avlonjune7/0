@@ -39,4 +39,4 @@ ast-grep scan --rule checks/business-controls.yaml src/features src/routes
 ```
 
 - **默认 Agent-Ready**：每个交互控件具备唯一清晰的 `accessible name`（同行操作按钮带动作动词以区分目标），业务状态通过 `onValueChange` 同步而非仅绑 DOM `onClick`/`onKeyDown`，破坏性确认按钮（如最终确认删除、扣款、发布）标注 `data-agent-confirm="<具体操作后果>"`；是否对外调用 `registerTools` 暴露浏览器 WebMCP 按项目需求决定。
-- **真实浏览器验收**：交付前跑通 `pnpm lint`、`pnpm build`、`pnpm test`，并在真实浏览器实测亮/暗双态对比度、窄屏抽屉侧栏、LTR/RTL 键盘导航流与 `DataTable` 筛选分页交互。
+- **总门禁与原生浏览器验收**：交付前跑通项目单一总门禁（母版为 `pnpm check`，或按项目脚本覆盖 `lint` / `typecheck` / `knip` / `test` / `build`），并优先使用 Harness 原生内置浏览器实测亮/暗双态对比度、窄屏抽屉侧栏、LTR/RTL 键盘导航流与 `DataTable` 筛选分页交互（无 GUI 的纯 CLI 环境以项目无头浏览器测试为准）。

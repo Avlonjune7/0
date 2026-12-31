@@ -25,7 +25,7 @@ class ZeroUiSourceTest(unittest.TestCase):
             "Avlonjune7/ui-sdk-admin", "~/project/ui-sdk-admin", "--base ui-sdk",
             '@import "@ui-sdk/core/layer.css";', '@import "shadcn/tailwind.css";',
             "shadcn info --json", "config.base", "@ui-sdk/web", "data-agent-confirm",
-            "src/styles/theme.css", "pnpm knip", "DESIGN.md", "](assets/business-controls.yaml)",
+            "src/styles/theme.css", "pnpm knip", "pnpm check", "DESIGN.md", "](assets/business-controls.yaml)",
             "radix-ui", "@radix-ui/*", "@base-ui/*", "react-aria", "reka-ui",
             "cmdk", "sonner", "react-day-picker", "input-otp",
         ):

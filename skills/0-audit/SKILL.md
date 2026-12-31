@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # 0-audit
 
-- **模式选择**：用户已说明任务模式（点名本技能评审即按独立评审处理，「只诊断」属项目优化）时直接执行。仅点名或只给范围时，先用 Harness 原生选择框（如 `request_user_input` / `ask_question`）问一次「请选择模式」，按下表顺序提供三个选项（不支持原生选择时用文字列出）；等待明确选择，跳过、关闭或未回复均不执行，不提前扫描项目或派生 `subagent`。
+- **模式选择**：用户已说明任务模式（点名本技能评审即按独立评审处理，「只诊断」属项目优化）时直接执行。仅点名或只给范围时，先用 Harness 原生选择框（如 `request_user_input_async` / `request_user_input` / `ask_question`）问一次「请选择模式」，按下表顺序提供三个选项（不支持原生选择时用文字列出）；等待明确选择，跳过、关闭或未回复均不执行，不提前扫描项目或派生 `subagent`。
 - **范围定界**：未指定局部范围时，Git 项目从 `git rev-parse --show-toplevel` 覆盖当前分支全部 `tracked` 文件（区分 `HEAD`、`index` 与 `working tree`，`untracked` 仅点名时查）；非 Git 目录沿项目说明与 build 入口核查。
 
 | 模式 | 读写边界 | 执行规程 |

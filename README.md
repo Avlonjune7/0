@@ -13,7 +13,7 @@ Codex 与 Antigravity 共用 `~/.agents/skills`。按[技能清单](scripts/skil
 | [0-ops](skills/0-ops/SKILL.md) | 本机构建、容器验收、资源测量、发布与私有服务交付 |
 | [0-audit](skills/0-audit/SKILL.md) | 独立评审、项目优化、只读诊断与会话复盘 |
 
-评审分工、编译并发与提交策略见[全局指引](global/AGENTS.md)。例如，普通评审可说「帮我评审代码」，指定独评可说「请独立评审」或 `$0-audit 评审这个项目`。
+沟通决策、评审分工、编译并发、局域网预览与提交策略见[全局指引](global/AGENTS.md)。例如，普通评审可说「帮我评审代码」，指定独评可说「请独立评审」或 `$0-audit 评审这个项目`。
 
 ### 授权范围
 
