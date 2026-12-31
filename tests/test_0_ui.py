@@ -1,5 +1,6 @@
 import json
 import os
+import shlex
 import subprocess
 import tempfile
 import unittest
@@ -7,6 +8,13 @@ from pathlib import Path
 
 WORKSPACE = Path(__file__).resolve().parents[1]
 ZERO_UI = WORKSPACE / "skills" / "0-ui"
+
+
+def bash_example(marker):
+    guide = (ZERO_UI / "SKILL.md").read_text(encoding="utf-8")
+    snippets = (part.partition("\n```")[0] for part in guide.split("```bash\n")[1:])
+    command, = (snippet for snippet in snippets if marker in snippet)
+    return command
 
 
 class ZeroUiSourceTest(unittest.TestCase):
@@ -24,11 +32,11 @@ class ZeroUiSourceTest(unittest.TestCase):
 
         for token in (
             "Avlonjune7/ui-sdk-admin", "~/project/ui-sdk-admin", "--base ui-sdk",
-            "@ui-sdk/core/layer.css", "Tailwind 之前", "内联", "node_modules/@ui-sdk/*/docs/llms.txt",
+            "@ui-sdk/core/layer.css", "node_modules/@ui-sdk/*/docs/llms.txt",
             "shadcn info --json", "config.base", "@ui-sdk/web", "data-agent-confirm",
-            "src/styles/theme.css", "pnpm knip", "pnpm check", "DESIGN.md", "](assets/business-controls.yaml)",
-            "完整继承框架层", "严禁通过零散挑组件",
-            "radix-ui", "@radix-ui/*", "@base-ui/*", "react-aria", "reka-ui",
+            "src/styles/theme.css", ":root", ".dark", "OKLCH", "pnpm check", "AGENTS.md", "DESIGN.md",
+            "lockfile", "src/components/ui/", "src/components/data-table/", "](assets/business-controls.yaml)",
+            "radix-ui", "@radix-ui/*", "@base-ui/*", "react-aria", "react-aria-components", "@react-aria/*", "reka-ui",
             "cmdk", "sonner", "react-day-picker", "input-otp",
         ):
             self.assertIn(token, skill_text)
@@ -41,14 +49,12 @@ class ZeroUiSourceTest(unittest.TestCase):
             self.assertNotIn("ui-sdk-admin", doc)
         for leaked in ("0-ui", "0-audit", "ui-sdk-admin", "ui-sdk"):
             self.assertNotIn(leaked, global_text)
-        self.assertIn("| `DESIGN.md` |", guide_text)
+        self.assertIn("`DESIGN.md`", guide_text)
         self.assertNotIn("designmd", skill_text)
         self.assertNotIn("designmd", guide_text)
 
     def test_new_project_exports_only_verified_commit_to_fresh_directory(self):
-        guide = (ZERO_UI / "SKILL.md").read_text(encoding="utf-8")
-        snippets = (part.partition("\n```")[0] for part in guide.split("```bash\n")[1:])
-        command, = (snippet for snippet in snippets if " archive " in snippet)
+        command = bash_example(" archive ")
         root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="ui archive ")))
         source, target = root / "source", root / "new project"
         source.mkdir()
@@ -101,21 +107,30 @@ class ZeroUiSourceTest(unittest.TestCase):
             '<input data-type="checkbox" />', '<div><Trigger role="menu" /></div>',
         ]
         with tempfile.TemporaryDirectory(prefix="ui controls ") as tmp:
-            page = Path(tmp) / "page.tsx"
+            root = Path(tmp)
+            (root / "checks").mkdir()
+            (root / "checks" / rule.name).write_bytes(rule.read_bytes())
+            command = shlex.split(bash_example("ast-grep scan"))
+            pages = ["src/features/page.tsx", "src/routes/page.tsx"]
+            for file in (*pages, "src/components/ui/select.tsx"):
+                path = root / file
+                path.parent.mkdir(parents=True)
+                path.write_text("const page = <select />", encoding="utf-8")
 
             def scan(controls, status):
-                page.write_text("const page = <>\n" + "\n".join(controls) + "\n</>", encoding="utf-8")
+                for page in pages:
+                    (root / page).write_text("const page = <>\n" + "\n".join(controls) + "\n</>", encoding="utf-8")
                 result = subprocess.run(
-                    ["ast-grep", "scan", "--rule", rule, "--json=compact", page],
+                    [*command, "--json=compact"],
                     cwd=tmp, capture_output=True, encoding="utf-8", timeout=10, check=False,
                 )
                 self.assertEqual(result.returncode, status, result.stderr)
                 self.assertTrue(result.stdout, result.stderr)
-                return [(hit["ruleId"], hit["range"]["start"]["line"]) for hit in json.loads(result.stdout)]
+                return [(hit["ruleId"], hit["file"], hit["range"]["start"]["line"]) for hit in json.loads(result.stdout)]
 
             self.assertCountEqual(
                 scan(invalid + allowed, 1),
-                [("business-controls", line) for line in range(1, len(invalid) + 1)],
+                [("business-controls", page, line) for page in pages for line in range(1, len(invalid) + 1)],
             )
             self.assertEqual(scan(allowed, 0), [])
 

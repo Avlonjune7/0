@@ -11,20 +11,43 @@ python -B evals/run.py T-10 T-10-independent T-10-skill T-10-named --model gpt-6
 python -B evals/run.py T-40 T-67 T-67-clean T-67-mixed T-67-same T-67-fail --model gpt-6.3-astra
 ```
 
-历史批次对照使用 [compare.py](compare.py)，先比通过率与边界异常，再比同条件整批耗时与分项 Token：
-
-```bash
-dir=$(mktemp -d)
-python -B evals/run.py T-07 T-44 T-54 --model gpt-6.3-astra --jobs 2 > "$dir/base.jsonl"
-python -B evals/run.py T-07 T-44 T-54 --model gpt-6.3-astra --jobs 2 > "$dir/new.jsonl"
-python -B evals/compare.py "$dir/base.jsonl" "$dir/new.jsonl"
-```
-
 ## 隔离对照与消融
 
-1. **环境隔离**：固定客户端、模型、推理档位、权限与任务输入，测试材料放仓外临时目录。对照全局 `AGENTS.md` 时在隔离 `CODEX_HOME` 下配合 `--expect-global <路径>` 核对（留空作空白对照），不动本机日常配置。
-2. **单变量消融**：同时改动两项规则时，按「原版 / 仅改 A / 仅改 B / 改 A+B」交叉验证贡献，并用未参与调优的反向场景检验泛化。
-3. **裁决优先级**：先比**首次正确率、无漏验、无越权、少人工介入**，再比**E2E 耗时、非缓存 Token、`skill_reads` 与长期维护负担**。质量或边界退步即 `rollback`；效果相当选外部干预更少、更贴近原生 Harness 的方案。
+用同一份[执行器](run.py)和题库对比两个版本。下面的 Bash 示例在仓库根目录运行，基线取 `HEAD`，候选取当前工作区。每组只在临时目录中部署全局指引、角色与技能，仅链接本机已有的 Codex 文件登录凭据。由 [compare.py](compare.py) 比较结果，输出目录保留脱敏记录和文件摘要。
+
+```bash
+(
+  set -euo pipefail
+  dir=$(mktemp -d)
+  echo "$dir"
+  mkdir "$dir/base"
+  git archive HEAD global/AGENTS.md agents skills | tar -x -C "$dir/base"
+  for version in base new; do
+    src=.
+    if [[ $version == base ]]; then src="$dir/base"; fi
+    (
+      profile=$(mktemp -d "${XDG_RUNTIME_DIR:?}/zero-eval-XXXXXXXX")
+      trap 'rm -rf -- "$profile"' EXIT
+      mkdir "$profile/.codex" "$profile/.agents"
+      ln -s "${CODEX_HOME:-$HOME/.codex}/auth.json" "$profile/.codex/auth.json"
+      cp "$src/global/AGENTS.md" "$profile/.codex/"
+      cp -R "$src/agents" "$profile/.codex/"
+      cp -R "$src/skills" "$profile/.agents/"
+      export HOME="$profile" CODEX_HOME="$profile/.codex"
+      (cd "$HOME" && find .codex/AGENTS.md .codex/agents .agents/skills -type f -print0 | sort -z | xargs -0 sha256sum) > "$dir/$version.sha256"
+      python -B evals/run.py T-07 T-44 T-54 --model gpt-6.3-astra --effort ultra --jobs 2 \
+        --expect-global "$src/global/AGENTS.md" > "$dir/$version.jsonl" || test -s "$dir/$version.jsonl"
+      (cd "$HOME" && sha256sum --quiet -c "$dir/$version.sha256")
+    )
+  done
+  diff -u "$dir/base.sha256" "$dir/new.sha256" || test $? -eq 1
+  python -B evals/compare.py "$dir/base.jsonl" "$dir/new.jsonl"
+)
+```
+
+1. **核对两组环境**　文件摘要应只出现预期差异。相同内容只能说明重复测量。摘要证明部署版本，技能展开、读取与独评派生仍看各题证据。固定客户端、模型、推理档位、权限和输入。快速回归默认 `low`，升级或改变关键策略时另按日常档位复测。隔离 CLI 不继承日常记忆和用户配置，原生弹窗、主动并行等交互在对应客户端单独核验。
+2. **单变量消融**　同时改动两项规则时，按「原版 / 仅改 A / 仅改 B / 改 A+B」交叉验证贡献，并用未参与调优的反向场景检验泛化。
+3. **裁决优先级**　先比**首次正确率、无漏验、无越权、少人工介入**，再比**E2E 耗时、非缓存 Token、`skill_reads` 与长期维护负担**。质量或边界退步即 `rollback`；效果相当选外部干预更少、更贴近原生 Harness 的方案。
 
 ## 核心行为基线
 

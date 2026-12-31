@@ -1,15 +1,23 @@
 """Exercise the rendered entry without contacting a host or invoking a package manager."""
+import runpy
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
-ENTRY = Path(__file__).resolve().parents[1] / "skills/0-ops/assets/installer/bootstrap.sh"
+TOOL = Path(__file__).resolve().parents[1] / "skills/0-ops/scripts/installer.py"
 
 
 class BootstrapTest(unittest.TestCase):
     def test_entry(self):
-        script = ENTRY.read_text(encoding="utf-8").replace("@APP@", "demo")
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        tool = runpy.run_path(str(TOOL))
+        tool["openssl"]("genpkey", "-algorithm", "Ed25519", "-out", root / "key")
+        public = tool["openssl"]("pkey", "-in", root / "key", "-pubout").decode().strip()
+        render = tool["render"]
+        render.__globals__["SITE"] = "https://mirror.invalid/release/"
+        entry, _ = render({"app": "demo", "repository": "org/demo", "port": 8080, "public_key": public})
+        script = entry.decode()
         script = (script.replace("/etc/os-release", "./os-release")
                   .replace("/run/systemd/system", ".")
                   .replace("/etc/ssl/certs/ca-certificates.crt", "./ca.crt")
@@ -36,17 +44,11 @@ python3() {
 base=$PWD
 curl() {
     local url=${@: -3:1} name=${!#}
-    [[ "$url" == "https://get.ktkk.net/$name" ]] || exit 46
+    [[ "$url" == "https://mirror.invalid/release/$name" ]] || exit 46
     cp "$base/$name" "$name"
 }
-openssl genpkey -algorithm Ed25519 -out key
-openssl pkey -in key -pubout -out pub
 echo test >demo-manager.py
 openssl pkeyutl -sign -inkey key -rawin -in demo-manager.py -out demo-manager.sig
-sed '/^@PUBLIC_KEY@$/ {
-    r pub
-    d
-}' template >entry
 run() { ( . ./entry ) <<<interactive; }
 run
 echo tampered >>demo-manager.py
@@ -61,10 +63,9 @@ run
 [[ $? == 1 ]] || exit 49
 ! compgen -G 'demo.*'
 """
-        with tempfile.TemporaryDirectory() as directory:
-            Path(directory, "template").write_text(script, encoding="utf-8", newline="\n")
-            result = subprocess.run(["bash", "-c", fixture], cwd=directory, timeout=30,
-                                    capture_output=True, encoding="utf-8", errors="replace", check=False)
+        (root / "entry").write_text(script, encoding="utf-8", newline="\n")
+        result = subprocess.run(["bash", "-c", fixture], cwd=root, timeout=30,
+                                capture_output=True, encoding="utf-8", errors="replace", check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.count("ran interactive"), 1)
         for message in ("签名验证失败", "下载 demo-manager.sig 失败", "仅支持 Debian"):

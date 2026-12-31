@@ -30,10 +30,10 @@ python -B "$tool" package --binary "$binary" --version v1.0.0 --commit "$commit"
 python -B "$tool" verify --directory public-candidate --online
 ```
 
-- **公开入口与公网回读**：私有仓 `Avlonjune7/install` 的 `public/<app>` 由 Cloudflare Pages 发布至 `https://get.ktkk.net/<app>`。只允许放入审查过的无凭据 bootstrap 脚本、公开 manager 与签名（保留 LF 与原始字节），**严禁把业务二进制、源码、私钥或 token 放入公开目录**。发布后用 `verify --online` 逐件回读 HTTP `200` 与完整字节（存量兼容入口核对加 `--existing`，绝不用刚下载的文件充当信任基准）。
+- **公开入口与公网回读**：私有仓 `Avlonjune7/install` 的 `public/<app>` 由 Cloudflare Pages 发布。公开 URL 由 [installer.py](../scripts/installer.py) 的 `SITE` 加项目名组成。只允许放入审查过的无凭据 bootstrap 脚本、公开 manager 与签名（保留 LF 与原始字节），**严禁把业务二进制、源码、私钥或 token 放入公开目录**。发布后用 `verify --online` 逐件回读 HTTP `200` 与完整字节（存量兼容入口核对加 `--existing`，绝不用刚下载的文件充当信任基准）。
 - **`gmk` 容器首次演练**：新接入时在 Linux 开发机 `gmk` 的一次性 Debian 12/13 容器（Docker / Podman，启用 `systemd`）内用合成数据与测试密钥完整演练首装（无授权提示与已授权安装）、重装、并发锁、升级、同版跳过、`health check` 失败自动回切、离线 `rollback` 与卸载恢复，不直接修改 `gmk` 宿主机 `/opt` 与 `/etc/deploy`。
 
 ### 服务器共享授权与运维命令边界
 
 - **最小权限 PAT 共享**：每台服务器在同一 GitHub 所有者与信任边界内共用一枚带有效期的 `fine-grained PAT`（仅勾选该机所需仓库与 `Contents: read`），保存在 `/etc/deploy/github.token`（`root` 持有，目录 `0700`、文件 `0600`），仅本机部署 manager 读写，严禁传给公开脚本、业务进程、CLI 参数、日志或备份。卸载单个服务保留 `/opt/<app>` 历史数据与共享 token。
-- **交付说明与用户生产操作**：`README.md` 顶部「快速安装」仅写系统要求、一条首装命令 `installer=$(curl -qfsS https://get.ktkk.net/demo) && bash -c "$installer"`、首次隐藏输入 `read-only` PAT 提示及常用管理子命令（`demo status / --version / doctor / logs / start / stop / restart / update / rollback / uninstall`，自动化获准场景传 `--yes`）。域名、`reverse proxy` 与 HTTPS 由用户在宝塔面板自行配置，不自动修改生产配置。
+- **交付说明与用户生产操作**：`README.md` 顶部「快速安装」仅写系统要求、一条首装命令 `installer=$(curl -qfsS "<公开URL>") && bash -c "$installer"`（交付时填入已回读的完整 URL）、首次隐藏输入 `read-only` PAT 提示及常用管理子命令（`demo status / --version / doctor / logs / start / stop / restart / update / rollback / uninstall`，自动化获准场景传 `--yes`）。域名、`reverse proxy` 与 HTTPS 由用户在宝塔面板自行配置，不自动修改生产配置。

@@ -28,7 +28,7 @@ Codex 与 Antigravity 共用 `~/.agents/skills`。按[技能清单](scripts/skil
 
 ## 提交保护
 
-全局 Git `prepare-commit-msg` 钩子直接运行独立纯标准库可执行守卫 [guard.py](scripts/guard.py)（`0755`，部署于 `~/.local/share/agent-workstation/0/bin/git-guard.py`），拦截 `PRIVATE.md`、`ssh.md`、`.env.*`（不含 `.env.example`）、`.docker/config.json`、密钥及编辑器备份副本的新增或修改入库，放行删除。可用 Git 2.56+ 的 `git hook list --show-scope prepare-commit-msg` 核对全局 `delivery-judge` 是否生效。独立校验发行 `.tar.gz` / `.tar.xz` / `.zip` 归档可运行：
+全局 Git `prepare-commit-msg` 钩子与发行归档共用 [guard.py](scripts/guard.py) 的 `private_path` 判定。私有路径的新增与修改会被拦截，删除放行。模板例外与编辑器备份的具体边界见[路径测试](tests/test_guard.py)。用 `git hook list --show-scope prepare-commit-msg`（Git 2.56+）核对全局 `delivery-judge`。独立校验归档可运行以下命令。
 
 ```bash
 python -B scripts/guard.py --archive dist/app.tar.gz dist/app.zip
@@ -36,18 +36,13 @@ python -B scripts/guard.py --archive dist/app.tar.gz dist/app.zip
 
 ## 安装与同步
 
-日常维护只用 [verify.py](scripts/verify.py) 与 [sync.py](scripts/sync.py) 两条命令（在仓库根目录用 Bash 执行）：
+在仓库根目录按目的选择一项。[同步脚本](scripts/sync.py)已包含[总验收](scripts/verify.py)，日常同步无需再单独跑一遍。
 
-```bash
-# 1. 运行全仓门禁（Ruff + 跨包零耦合技能审计 + 全核全量单测）
-python -B scripts/verify.py
-
-# 2. 只读巡检本机技能、角色与 Git 提交保护一致性（完全一致时静默返回 0）
-python -B scripts/sync.py --check
-
-# 3. 一键验收、备份旧版并同步到本机（保留第三方技能）
-python -B scripts/sync.py
-```
+| 目的 | 命令 |
+| --- | --- |
+| 仅验收，覆盖 Ruff、技能审计与全核全量单测 | `python -B scripts/verify.py` |
+| 只读巡检本机受管内容与 Git 钩子，一致时静默返回 0 | `python -B scripts/sync.py --check` |
+| 验收通过后备份并同步，保留第三方技能 | `python -B scripts/sync.py` |
 
 - **全局指引开关**：本机 `~/.codex/AGENTS.md` 与 `~/.gemini/config/AGENTS.md` 为空或不存在时，`sync.py` 默认尊重留空状态不覆盖；需要把仓内 [global/AGENTS.md](global/AGENTS.md) 正式写入双端时，运行 `python -B scripts/sync.py --enable-global`（也可随时手动复制或清空）。
 - **Codex `subagent` 角色**：仅同步原生缺失的无历史独评角色 [reviewer.toml](agents/reviewer.toml)（`explorer` 与 `worker` 直接使用客户端原生内置角色）。
