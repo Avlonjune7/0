@@ -2,7 +2,7 @@
 
 ## 发布范围与 GitHub Release 校验
 
-按项目约定与本次已获授权的范围确定终点（默认在本机完成 build 与已授权发布；仅当用户要求或缺少必要证据时等待远端 CI，网络超时先回读远端状态再决定限次退避重试）：
+默认在本机完成 build 与已授权发布；仅当用户要求或缺少必要证据时等待远端 CI（网络超时先回读远端状态再限次退避重试）：
 
 - **靠 Releases 更新的项目仅推代码**：核对目标分支后，预览与 `git push` **都必须带 `--no-follow-tags`**，防止误推本地 tag 触发版本混淆；回读 remote 分支 commit 一致即结束。
 - **正式发版与零下载 `digest` 校验**：从已验收的干净 commit 打正式 tag、签名并发布后，读取 [GitHub Release API](https://docs.github.com/en/rest/releases/releases#get-a-release-by-tag-name) 核对目标仓库、非 draft 正式状态、tag 指向的完整 commit SHA 及全部 `assets`（含 manifest 与 `.sig` 签名文件）：
@@ -36,4 +36,4 @@ python -B "$tool" verify --directory public-candidate --online
 ### 服务器共享授权与运维命令边界
 
 - **最小权限 PAT 共享**：每台服务器在同一 GitHub 所有者与信任边界内共用一枚带有效期的 `fine-grained PAT`（仅勾选该机所需仓库与 `Contents: read`），保存在 `/etc/deploy/github.token`（`root` 持有，目录 `0700`、文件 `0600`），仅本机部署 manager 读写，严禁传给公开脚本、业务进程、CLI 参数、日志或备份。卸载单个服务保留 `/opt/<app>` 历史数据与共享 token。
-- **交付说明与用户生产操作**：`README.md` 顶部「快速安装」仅写系统要求、一条首装命令 `installer=$(curl -qfsS https://get.ktkk.net/demo) && bash -c "$installer"`、首次隐藏输入 `read-only` PAT 提示及常用管理子命令（`demo status / --version / doctor / logs / start / stop / restart / update / rollback / uninstall`，自动化获准场景传 `--yes`）。域名、`reverse proxy` 与 HTTPS 由用户在宝塔面板自行配置，不自动修改生产配置，也不在 `README.md` 堆砌宝塔教程。
+- **交付说明与用户生产操作**：`README.md` 顶部「快速安装」仅写系统要求、一条首装命令 `installer=$(curl -qfsS https://get.ktkk.net/demo) && bash -c "$installer"`、首次隐藏输入 `read-only` PAT 提示及常用管理子命令（`demo status / --version / doctor / logs / start / stop / restart / update / rollback / uninstall`，自动化获准场景传 `--yes`）。域名、`reverse proxy` 与 HTTPS 由用户在宝塔面板自行配置，不自动修改生产配置。

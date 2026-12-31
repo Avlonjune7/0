@@ -6,33 +6,33 @@ disable-model-invocation: true
 
 # 0-audit
 
-- **模式选择**：用户已说明任务模式（点名本技能评审即独评，「只诊断」属项目优化）时直接执行。仅点名或只给范围时，先用 Harness 原生选择框（如 `request_user_input_async` 或 `request_user_input`）问一次「请选择模式」，按下表顺序提供三个选项。只有不支持原生选择时才用文字列出同样的选项。等待明确选择，跳过、关闭或未回复均不执行，不提前扫描项目或派生代理。
-- **范围定界**：指定目录、commit 或局部变更时只查该范围及直接调用链；未指定局部范围的 Git 项目从 `git rev-parse --show-toplevel` 覆盖当前分支全部 `tracked` 文件（含 `HEAD`、`index`、`working tree` 及删除/rename 两端，`untracked` 杂项仅点名时查；`.git` 损坏先报错，不当无 Git 目录扩扫）。非 Git 目录沿项目说明与 build 入口核查源码、测试与文档，排除第三方依赖与生成物。
+- **模式选择**：用户已说明任务模式（点名本技能评审即按独立评审处理，「只诊断」属项目优化）时直接执行。仅点名或只给范围时，先用 Harness 原生选择框（如 `request_user_input` / `ask_question`）问一次「请选择模式」，按下表顺序提供三个选项（不支持原生选择时用文字列出）；等待明确选择，跳过、关闭或未回复均不执行，不提前扫描项目或派生 `subagent`。
+- **范围定界**：未指定局部范围时，Git 项目从 `git rev-parse --show-toplevel` 覆盖当前分支全部 `tracked` 文件（区分 `HEAD`、`index` 与 `working tree`，`untracked` 仅点名时查）；非 Git 目录沿项目说明与 build 入口核查。
 
 | 模式 | 读写边界 | 执行规程 |
 | --- | --- | --- |
-| **独立评审** | **全程 `read-only`** | 按「1. 独立评审」执行；同文件混合 `index` / `working tree` 变更或系统级强制 `sandbox` 查 [混合变更与只读隔离](references/git-isolation.md) |
-| **项目优化** | 选择即实施并验收。明确「只诊断」时全程 `read-only` | 按「2. 全仓优化与诊断」治理构建堆积源、排查结构/性能/文档 SSOT 并同条件复测 |
+| **独立评审** | **全程 `read-only`** | 按「1. 独立评审」派生无历史 `read-only` `subagent`；同文件混合 `index` / `working tree` 变更或系统级强制 `sandbox` 查 [混合变更与只读隔离](references/git-isolation.md) |
+| **项目优化** | 选择即实施并验收。明确「只诊断」时全程 `read-only` | 按「2. 全仓优化与诊断」治理构建堆积源、收敛性能与文档 SSOT 并同条件复测 |
 | **会话复盘** | **默认 `read-only` 提案**；仅明确委托时落盘 | 按「3. `session` 复盘」做四分类归因与多变量效率核算 |
 
 ## 1. 独立评审（无历史隔离 · `read-only`）
 
-- **隔离委派**：Codex 委派 `reviewer` 角色并显式传 `fork_turns: "none"`；Antigravity 委派无历史 `read-only` `subagent`（如 `research`）。向评审员写明 `read-only`、仓库根与范围，只传原始需求、已批规格与客观入口，不注入主 `session` 推测；无法建立无历史只读隔离时如实说明缺口。一并委托修复时，等独评完成后由主 `session` 闭环修复。
+- **隔离委派**：Codex 委派 `reviewer` 角色并显式传 `fork_turns: "none"`；Antigravity 委派无历史 `read-only` `subagent`（如 `research`）。仅向评审员传递仓库根、审查范围、原始需求、已批规格与客观入口，不注入主 `session` 推测。
 - **核查与完整交付**：沿真实入口核对需求、已批 AC、文档（有 UI 时含 `DESIGN.md`）、实现与测试断言（识别纯 `mock` 或弱断言盲区）。**不设问题数量上限**——按 `P0`（阻塞/数据资金安全）、`P1`（功能或边界缺陷）、`P2`（高收益改进，空级省略）完整列出所有证据成立的问题（同根因合并说明，保留全部位置与触发条件），区分实现偏差、过期说明与未决问题。
 
 ## 2. 全仓优化与诊断
 
 保持业务语义与验收强度不变（「只诊断」禁跑任何写入或清理命令）：
 
-1. **构建持续堆积治理**：保护用户未提交 `working tree`、既有 `index`、有效 build cache 与运行数据。发现每次 build 持续新增中间产物时先修生成源，同条件连续复跑确认不再堆积；清理无引用 `tracked` 冗余副本后同步更新调用方与文档并补验交付。
-2. **结构、性能与文档收敛**：清理无用状态与重复逻辑；在相同负载下实测对比真实入口 E2E 耗时（Agent workflow 一并记录 input、`cache hit`、output token），变更缓存/去重/顺序前后实测空输入、重复输入、一次性 stream 与异常退出（适合时用 PBT 验不变量，收益不成立即 `rollback`）；将多处重复维护的正确说明收敛为 SSOT，保留各处独有历史与已批决定。
+1. **构建持续堆积治理**：保护未提交 `working tree`、既有 `index`、有效 build cache 与运行数据。发现每次 build 持续新增中间产物时先修生成源，同条件连续复跑确认不再堆积；清理无引用 `tracked` 冗余副本后同步更新调用方与文档并补验交付。
+2. **性能与 SSOT 收敛**：在相同负载下实测对比真实入口 E2E 耗时（Agent workflow 一并记录 input、`cache hit`、output token），收益不成立即 `rollback`；将多处重复维护的说明收敛为 SSOT，保留各处独有历史与已批决定。
 
 ## 3. `session` 复盘
 
-默认 `read-only` 提案（仅明确委托写入时落盘），已拒绝过的建议不重提：
+默认 `read-only` 提案（仅明确委托写入时落盘）：
 
 - **取证边界**：优先凭当前题面、指定案例文件或当前 `session` 可见 context 直接判定（凭实验设计或题面即可定性的结论直接作答，不翻查日志）。仅当用户要求回溯历史操作且当前可见信息缺客观记录时，才按 `thread` / `turn` 查阅当前 `session` 的 `transcript`，不跨仓扫描。
-- **返工四分类归因（基于当时可见 context，不把问题一概归为缺 prompt）**：
+- **返工四分类归因（基于当时可见 context，不一概归为缺 prompt）**：
   1. **补事实**：业务语义从未确定（项目中无依据）→ 澄清并写入规格或项目约束。
   2. **补入口**：规则已在仓内但 handoff 文档缺索引导致未找到 → 在 `AGENTS.md` 或入口文档补直达索引。
   3. **补回归**：当时已读到明确约定却实现错误且缺测试拦截 → 补回归测试、`typecheck` 或 `lint` 兜底。
