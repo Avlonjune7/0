@@ -7,6 +7,7 @@
 **把简单留给人，把复杂交给程序和 AI。** 人负责目标、重大业务取舍与授权；一旦给出交付目标，AI 默认 E2E 自主完成方案、架构、选型、开发调试、真实验收与本地隔离 commit；确定性校验与硬红线交给程序。
 
 - **常驻层（极薄纯增量）**：[global/AGENTS.md](global/AGENTS.md) 与无历史独评角色 [reviewer.toml](agents/reviewer.toml)，仅承载双端默认 Harness 未知的个人偏好与隔离交付契约。
+- **先核对原生配置**：曾漏查 Codex 的 `agents.default_subagent_reasoning_effort`，把子代理默认档位写进双端全局指引，导致 `explorer` 和 `worker` 指定档位时无法继承会话历史。调整客户端默认行为前，先核对当前版本的配置项，在隔离会话验证作用范围、角色优先级与显式覆盖。原生配置足够时，不再向常驻 prompt 添加同一规则。
 - **按需技能层（跨包零耦合）**：[技能清单](scripts/skill_catalog.py) 定义受管包及自动选用范围。各包自包含，双端共用本机 `~/.agents/skills`。任何技能包严禁相对链接其他技能包。
 - **确定性控制面（单向依赖）**：[guard.py](scripts/guard.py) 独立拦截私有路径入库与归档泄露；[audit_skills.py](scripts/audit_skills.py) 静态校验策略对称、跨包零引用与链接 `anchor`；[verify.py](scripts/verify.py) 执行 Ruff 与全核全量单测；[sync.py](scripts/sync.py) 负责 `read-only` 巡检、自动备份、本机同步与 `rollback`。
 
