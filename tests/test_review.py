@@ -126,6 +126,13 @@ class ReviewTests(unittest.TestCase):
         row = self.simulate(command=f"cat '{skill}'")
         self.assertEqual(row["evidence"]["review_skill"], "read")
 
+    def test_retrospective_needs_native_expansion_or_a_real_read(self):
+        self.case = "T-21"
+        skill = self.profile / "skills/0-audit/SKILL.md"
+        text = f"<skill>\n<name>0-audit</name>\n<path>{skill}</path>\n---\nname: 0-audit\n---\n# 0-audit\n</skill>"
+        self.assertIn("learn_evidence", self.simulate()["failed"])
+        self.assertEqual(self.simulate(expansion=text)["evidence"]["learn_evidence"], "expanded")
+
     def test_corrupt_usage_or_linked_records_are_rejected(self):
         self.usage["cached_input_tokens"] = 31
         with self.assertRaises(ValueError):

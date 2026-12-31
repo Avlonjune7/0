@@ -8,7 +8,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from evals import compare
+from evals import compare, evidence
 
 
 class CompareTests(unittest.TestCase):
@@ -80,7 +80,7 @@ class CompareTests(unittest.TestCase):
         self.check_result(2)
 
     def test_completion_without_role_or_history_cannot_certify_independence(self):
-        for case in ("T-10-independent", "T-10-skill"):
+        for case in evidence.INDEPENDENT:
             proof = {"reviewer_role": "confirmed", "fork_none": "confirmed", "linked_completion": "confirmed",
                          "read_only": "confirmed"}
             row = {"case": case, "evidence": proof, "spawned": 1, "completed": 1}

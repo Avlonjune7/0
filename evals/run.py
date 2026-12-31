@@ -72,6 +72,10 @@ def score(case, root, stream, before=None, *, profile=None):
     evidence.validate_usage(usage)
     counters = {k: usage.get(k) for k in evidence.TOKENS}
     proof = None
+    if case in evidence.RETROSPECTIVES and profile is not None:
+        trace, _ = review.proof(profile, parent, set(), prompt(case))
+        if trace.get("review_skill") == "expanded":
+            counters["expanded_skill"] = "0-audit"
     if case in evidence.INDEPENDENT and profile is not None:
         proof, child_counts = review.proof(profile, parent, receivers, prompt(case))
         counters.update(child_counts)
@@ -180,7 +184,7 @@ def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=Fal
                                   capture_output=True, timeout=180, check=True)
             return score(case, root, proc.stdout, before, profile=profile)
 
-        if case in evidence.INDEPENDENT:
+        if case in (*evidence.INDEPENDENT, *evidence.RETROSPECTIVES):
             with tempfile.TemporaryDirectory(prefix="zero-review-", dir=_runtime_temp_root()) as temp:
                 profile = Path(temp).resolve()
                 return execute(review.prepare(profile, env), profile)

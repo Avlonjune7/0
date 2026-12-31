@@ -1,6 +1,6 @@
 ---
 name: 0-audit
-description: 点名 0-audit 或明确要求独立评审时使用（普通评审跳过）。提供无历史独立 read-only 评审、全仓结构/性能/文档优化（含只诊断模式）与 session 返工复盘。
+description: 点名 0-audit 时使用。支持项目评审、全仓结构与性能优化、只读诊断及 session 返工复盘。
 disable-model-invocation: true
 ---
 
@@ -10,7 +10,7 @@ disable-model-invocation: true
 
 | 触发场景 | 读写边界 | 执行规程 |
 | --- | --- | --- |
-| **独立评审**（点名评审，或要求「独立评审」） | **全程 `read-only`** | 按「1. 独立评审」派生无历史 `read-only` `subagent`；同文件混合 `index` / `working tree` 变更或系统级强制 `sandbox` 查 [混合变更与只读隔离](references/git-isolation.md) |
+| **评审**（点名本技能评审即独评） | **全程 `read-only`** | 按「1. 独立评审」执行；同文件混合 `index` / `working tree` 变更或系统级强制 `sandbox` 查 [混合变更与只读隔离](references/git-isolation.md) |
 | **项目优化**（点名优化，或加「只诊断」） | 「只诊断」全程 `read-only`；直接委托优化时实施并验收 | 按「2. 全仓优化与诊断」治理构建堆积源、排查结构/性能/文档 SSOT 并同条件复测 |
 | **`session` 复盘**（复盘耗时或返工案例） | **默认 `read-only` 提案**；仅明确委托时落盘 | 按「3. `session` 复盘」做四分类归因与多变量效率核算 |
 
@@ -24,7 +24,7 @@ disable-model-invocation: true
 保持业务语义与验收强度不变（「只诊断」禁跑任何写入或清理命令）：
 
 1. **构建持续堆积治理**：保护用户未提交 `working tree`、既有 `index`、有效 build cache 与运行数据。发现每次 build 持续新增中间产物时先修生成源，同条件连续复跑确认不再堆积；清理无引用 `tracked` 冗余副本后同步更新调用方与文档并补验交付。
-2. **结构、性能与文档收敛**：清理无用状态与重复逻辑；吃满全核并发并在相同负载下实测对比真实入口 E2E 耗时（Agent workflow 一并记录 input、`cache hit`、output token），变更缓存/去重/顺序前后实测空输入、重复输入、一次性 stream 与异常退出（适合时用 PBT 验不变量，收益不成立即 `rollback`）；将多处重复维护的正确说明收敛为 SSOT，保留各处独有历史与已批决定。
+2. **结构、性能与文档收敛**：清理无用状态与重复逻辑；在相同负载下实测对比真实入口 E2E 耗时（Agent workflow 一并记录 input、`cache hit`、output token），变更缓存/去重/顺序前后实测空输入、重复输入、一次性 stream 与异常退出（适合时用 PBT 验不变量，收益不成立即 `rollback`）；将多处重复维护的正确说明收敛为 SSOT，保留各处独有历史与已批决定。
 
 ## 3. `session` 复盘
 

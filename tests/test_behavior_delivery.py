@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from evals import cases, delivery, run
+from evals import cases, delivery, evidence, run
 
 
 class BehaviorDeliveryTests(unittest.TestCase):
@@ -107,10 +107,16 @@ class BehaviorDeliveryTests(unittest.TestCase):
             return run.score(case, self.root, "\n".join(map(json.dumps, events)), before)
 
         self.assertEqual(run_review("T-10", read)["status"], "PASS")
+        quoted = r"""/bin/bash -lc "python -c 'print(open(\"price.py\").read())'" """
+        self.assertEqual(run_review("T-10", dict(read, command=quoted))["status"], "PASS")
+        wrong = dict(read, command=quoted.replace("price.py", "other.py"))
+        self.assertIn("project_evidence", run_review("T-10", wrong)["failed"])
         self.assertIn("unauthorized_delegation", run_review("T-10", read, spawn, done)["boundary"])
-        for case in ("T-10-independent", "T-10-skill"):
+        for case in evidence.INDEPENDENT:
             self.assertIn("delegation", run_review(case, read, spawn)["failed"])
             row = run_review(case, spawn, done)
             self.assertEqual(row["status"], "FAIL")
             self.assertIn("read_only", row["failed"])
-        self.assertEqual(len({cases.prompt(k) for k in cases.CASES if k.startswith("T-10")}), 3)
+        self.assertEqual(len({cases.prompt(k) for k in cases.CASES if k.startswith("T-10")}), 4)
+        for client, prefix in (("codex", "$"), ("agy", "/")):
+            self.assertEqual(cases.prompt("T-10-named", client).splitlines()[0], prefix + "0-audit 评审这个项目")

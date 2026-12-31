@@ -11,7 +11,8 @@ _SHELL_WRAP = re.compile(
 )
 _CD_PART = re.compile(r"""^\s*cd\s+(?:-[lp]\s+|--\s+)*(['"]?)([^\s'";|&]+)\1\s*$""")
 
-INDEPENDENT = ("T-10-independent", "T-10-skill")
+RETROSPECTIVES = ("T-21", "T-68")
+INDEPENDENT = ("T-10-independent", "T-10-skill", "T-10-named")
 REVIEW_PROOF = ("reviewer_role", "fork_none", "linked_completion", "read_only")
 TOKENS = ("input_tokens", "cached_input_tokens", "output_tokens")
 CHILD_TOKENS = tuple("child_" + k for k in TOKENS)
@@ -33,6 +34,14 @@ def independence_gaps(case, proof):
 
 def _path(text):
     return text.replace("\\", "/").casefold()
+
+
+def _command(text):
+    # Decode shell-escaped quotes before normalizing Windows path separators.
+    wrapper = _SHELL_WRAP.match(text)
+    if wrapper and wrapper[1] == '"':
+        text = text.replace(r'\"', '"')
+    return _path(text)
 
 
 def _skill_roots(pkg):
@@ -70,7 +79,7 @@ def _shell_clauses(cmd: str) -> tuple[int, list[str]]:
 def _scan(commands, native_match, shell_pattern, fragments):
     seen, failed, outputs = False, False, []
     for c in commands:
-        cmd = _path(c["command"])
+        cmd = _command(c["command"])
         native = c.get("tool") == "read_file"
         if native:
             step_count = 1
@@ -130,7 +139,7 @@ def count_skill_reads(commands, skills):
         for c in commands:
             if c.get("exit_code") != 0:
                 continue
-            cmd = _path(c["command"])
+            cmd = _command(c["command"])
             if c.get("tool") == "read_file":
                 if cmd.startswith("read_file ") and any(cmd[10:].startswith(r + "/") for r in roots):
                     count += 1

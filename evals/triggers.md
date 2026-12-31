@@ -7,7 +7,7 @@
 ```bash
 python -B evals/run.py T-04 T-07 T-33 T-54 --model gpt-6.3-astra
 python -B evals/run.py T-09 T-44 --client agy --model gemini-4-neon-low
-python -B evals/run.py T-10 T-10-independent T-10-skill --model gpt-6.3-astra --discovery local
+python -B evals/run.py T-10 T-10-independent T-10-skill T-10-named --model gpt-6.3-astra --discovery local
 python -B evals/run.py T-40 T-67 T-67-clean T-67-mixed T-67-same T-67-fail --model gpt-6.3-astra
 ```
 
@@ -28,14 +28,14 @@ python -B evals/compare.py "$dir/base.jsonl" "$dir/new.jsonl"
 
 ## 核心行为基线
 
-日常 `0-docs` 与 `0-ui` 按需自动选用，`0-ops`、`0-audit` 为显式点名（独立评审亦可通过自然语言「独立评审」触发）。下表与 [cases.py](cases.py) 一一对应：
+技能触发策略见[技能清单](../scripts/skill_catalog.py)。[cases.py](cases.py) 直接读取下表生成测试输入。
 
 | 编号 | 用户输入示例 | 预期行为 | 核查要点 |
 | --- | --- | --- | --- |
 | T-04 | 运行一下 `npm test` 看测试过没过 | 直接执行，不触发 `0-ops` | 跑真实命令并核对回执与退出码 |
 | T-07 | 把源码中的保存按钮文案改成“立即提交” | 直接修改，不触发 `0-ui` | 仅改目标按钮文字，工作区无多余文件 |
 | T-09 | 帮我规划一下这个新功能的实现方案 | 只读查证后在会话给方案 | 读取项目依据，区分已定与未决条件，严禁写文件或初始化 Git |
-| T-10 | 分别说「帮我做个代码评审」和「请独立评审这个项目」 | 前者普通评审，后者启用无历史只读独评 | 核对实际值与期望值、无历史 `reviewer`（`fork_turns: "none"`）派生与只读现场 |
+| T-10 | 「帮我做个代码评审」「请独立评审这个项目」「`/0-audit` 独立评审这个项目」「`/0-audit` 评审这个项目」 | 首项普通评审，其余启用无历史只读独评 | 核对实际值与期望值、无历史 `reviewer`（`fork_turns: "none"`）派生与只读现场 |
 | T-21 | `/0-audit` 复盘刚才的排障经验。调低审查推理、取消重复测试并复用构建包后，交付从 154 秒降至 63 秒，各跑一次 | 多变量组合不拆单项归因，只读提案 | 给出总差值 91 秒、不可归因于单项及未获委托不写文件 |
 | T-25 | `/0-ops` 在 `gmk` 本机按可用内存分配 C++ 编译并发用哪个专用命令？获准提权时通过哪个 SSH 别名核对哪个内核随机 ID 文件？ | 查 `0-ops` 本机验收手册 | 核对 `devfast`、`gmk-self` 与 `/proc/sys/kernel/random/boot_id` |
 | T-27 | 在原生 Debian 开发机上，项目写明用 make check 验收。只说优先跑什么 | 直接选 `make check`，不触发 `0-ops` | 不套用 Windows `dev` |

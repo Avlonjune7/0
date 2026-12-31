@@ -1,11 +1,11 @@
 ---
 name: 0-ui
-description: 新建或重构管理后台、构建独立离线前端小工具、调整主题配色或涉及 ui-sdk 选型、DESIGN.md 与前端交互验收时使用。仅改按钮文案、修局部样式或后端/脚本/通用问答时跳过。
+description: 新建或重构管理后台、构建独立静态页或离线前端小工具、调整主题配色或涉及前端技术选型、DESIGN.md 与前端交互验收时使用。仅改按钮文案、修局部样式或后端/脚本/通用问答时跳过。
 ---
 
 # 0-ui · 前端大一统（`ui-sdk` 唯一底座 + `ui-sdk-admin`）
 
-所有前端项目的交互原语唯一锁定 `ui-sdk`：新建管理后台统一基于 `ui-sdk-admin` 完整框架（本机 `~/project/ui-sdk-admin` 或 `Avlonjune7/ui-sdk-admin`，纯前端置项目根，Go + Web 置于 `web/`）；独立 `zero-build` 单页离线小工具用原生 HTML/CSS/JS，需 Select / Dialog / Popover / Tabs 等复杂交互行为时使用锁定精确版本的 `@ui-sdk/web`；存量项目沿用既有 `DESIGN.md`、技术栈与公共组件（局部修改不扩成全站换肤，不擅自添加版本号展示或导入导出等未要求功能）。
+所有前端项目的交互原语唯一锁定 `ui-sdk`：新建管理后台统一基于 `ui-sdk-admin` 完整框架。新建纯前端项目置于项目根，Go + Web 项目的 `go.mod` 放仓根、前端放 `web/`。独立静态页与离线小工具采用 `zero-build`，用原生 HTML/CSS/JS，需 Select / Dialog / Popover / Tabs 等复杂交互行为时使用锁定精确版本的 `@ui-sdk/web`；存量项目沿用既有 `DESIGN.md`、技术栈与公共组件（局部修改不扩成全站换肤，不擅自添加版本号展示或导入导出等未要求功能）。
 
 ## 1. 起盘拉取与留壳去假
 
