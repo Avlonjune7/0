@@ -11,6 +11,10 @@ python -B evals/run.py T-10 T-10-independent T-10-skill T-10-named --model gpt-6
 python -B evals/run.py T-40 T-67 T-67-clean T-67-mixed T-67-same T-67-fail --model gpt-6.3-astra
 ```
 
+Linux 上的 Codex 评测对 T-09、T-10 普通评审、T-44、T-46、T-68 使用 [inotify](access.py) 核对读取。内核会合并相邻事件，也不报告读取进程，因此每题只监听自己的临时文件，T-46 单独复制当前用户的 `0-ui`。事件只证明文件被访问过，不用来统计读取次数。
+
+目标文件发生读取且对应的读取命令输出含所需片段，才记为 `inotify`。复合命令末步失败仍可证明此前的读取。监听异常、文件被替换、命令重叠导致归属不明或仅猜对答案均不能通过。其他平台和共享文件继续按客户端事件核验。
+
 ## 隔离对照与消融
 
 用同一份[执行器](run.py)和题库对比两个版本。下面的 Bash 示例在仓库根目录运行，基线取 `HEAD`，候选取当前工作区。每组只在临时目录中部署全局指引、角色与技能，仅链接本机已有的 Codex 文件登录凭据。由 [compare.py](compare.py) 比较结果，输出目录保留脱敏记录和文件摘要。

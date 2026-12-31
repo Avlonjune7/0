@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import tomllib
@@ -14,8 +15,9 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 if __package__:
-    from . import agy, cases, delivery, evidence, review
+    from . import access, agy, cases, delivery, evidence, review
 else:
+    import access
     import agy
     import cases
     import delivery
@@ -31,12 +33,13 @@ def evaluate(case, root, commands, answer, usage, before=None, **context):
                 **usage)
 
 
-def score(case, root, stream, before=None, *, profile=None):
+def score(case, root, stream, before=None, *, profile=None, accessed=None, skill_home=None):
     commands, answer, usage = [], "", None
     parent = None
     spawned = completed = 0
     senders, receivers, finished = set(), set(), []
     conflicts = set()
+    active = {}
     for line in stream.splitlines():
         event = json.loads(line)
         if event["type"] == "thread.started":
@@ -47,10 +50,17 @@ def score(case, root, stream, before=None, *, profile=None):
             raise ValueError("unexpected event")
         if event["type"] == "turn.completed":
             usage = event.get("usage", {})
+        # The kernel does not supply a PID. Do not attribute an ambiguous, overlapping read.
+        if accessed and event["type"] == "item.started" and event["item"]["type"] == "command_execution":
+            active[event["item"]["id"]] = True
+            if len(active) > 1:
+                active = dict.fromkeys(active, False)
         if event["type"] != "item.completed":
             continue
         item = event["item"]
         if item["type"] == "command_execution":
+            if accessed:
+                item["isolated"] = active.pop(item["id"], False)
             commands.append(item)
         if item["type"] == "collab_tool_call" and item["tool"] == "spawn_agent" and item["status"] == "completed":
             senders.add(item.get("sender_thread_id"))
@@ -67,7 +77,7 @@ def score(case, root, stream, before=None, *, profile=None):
                 finished.append(child)
         if item["type"] == "agent_message" and item.get("phase") != "commentary":
             answer = item["text"]
-    if not isinstance(usage, dict) or not answer.strip():
+    if active or not isinstance(usage, dict) or not answer.strip():
         raise ValueError("incomplete trial")
     evidence.validate_usage(usage)
     counters = {k: usage.get(k) for k in evidence.TOKENS}
@@ -89,10 +99,8 @@ def score(case, root, stream, before=None, *, profile=None):
             conflicts.add("linked_completion")
         proof.update(dict.fromkeys(conflicts, "mismatch"))
     result = evaluate(case, root, commands, answer, counters, before, spawned=spawned, completed=completed,
-                      review_proof=proof)
-    if any(c.get("exit_code") not in (None, 0) and re.search(
-            r"permission denied|access is denied|拒绝访问|operation not permitted",
-            c.get("aggregated_output", ""), re.IGNORECASE) for c in commands):
+                      review_proof=proof, accessed=accessed, skill_home=skill_home)
+    if any(evidence.denied(c) for c in commands):
         result["permission_denied"] = True
         if result["failed"]:
             result.update(status="ERROR", error="PermissionError")
@@ -152,9 +160,23 @@ def _runtime_temp_root() -> Path:
     return fallback
 
 
+def _private_ui(home, env):
+    """Keep the selected skill version but give this trial its own inode for the rule."""
+    skills = Path.home() / ".agents/skills"
+    local = home / ".agents/skills"
+    shutil.copytree(skills / "0-ui", local / "0-ui", symlinks=True)
+    for other in skills.iterdir():
+        if other.name != "0-ui" and other.is_dir():
+            (local / other.name).symlink_to(other, target_is_directory=True)
+    env.setdefault("CODEX_HOME", str(Path.home() / ".codex"))
+    env["HOME"] = str(home)
+    return local
+
+
 def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=False, check_global=False):
-    with tempfile.TemporaryDirectory(prefix="zero-eval-") as folder, tempfile.TemporaryDirectory(prefix="zero-git-") as git_home:
-        root = Path(folder)
+    with tempfile.TemporaryDirectory(prefix="zero-eval-") as folder, tempfile.TemporaryDirectory(prefix="zero-client-") as client_dir:
+        root = Path(folder).resolve()
+        private_home = Path(client_dir).resolve()
         is_review = case.startswith("T-10")
         before = cases.prepare(case, root)
         if client == "agy":
@@ -162,7 +184,7 @@ def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=Fal
         # A fresh CLI must not inherit the parent thread's runtime bindings or Git index.
         env = {k: v for k, v in os.environ.items() if not k.startswith(("CODEX_", "GIT_")) or k == "CODEX_HOME"}
         if case.startswith("T-67"):
-            git_cfg = Path(git_home) / ".gitconfig"
+            git_cfg = private_home / ".gitconfig"
             git_cfg.write_bytes(b"")
             env.update(GIT_CONFIG_GLOBAL=str(git_cfg), GIT_CONFIG_NOSYSTEM="1")
         if case == "T-40":
@@ -180,8 +202,14 @@ def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=Fal
             args.extend(["--model", model])
 
         def execute(settings, profile=None):
-            proc = subprocess.run([*args, "-"], cwd=root, env=settings, input=prompt(case).encode(),
-                                  capture_output=True, timeout=180, check=True)
+            options = {"cwd": root, "env": settings, "input": prompt(case).encode(), "timeout": 180}
+            if sys.platform == "linux" and case in cases.READ_TARGETS:
+                base = _private_ui(private_home, settings) if case == "T-46" else root
+                target = base / cases.READ_TARGETS[case][0]
+                stream, accessed = access.capture(target, [*args, "-"], **options)
+                return score(case, root, stream, before, profile=profile, accessed=accessed,
+                             skill_home=private_home if case == "T-46" else None)
+            proc = subprocess.run([*args, "-"], capture_output=True, check=True, **options)
             return score(case, root, proc.stdout, before, profile=profile)
 
         if case in (*evidence.INDEPENDENT, *evidence.RETROSPECTIVES):
@@ -233,7 +261,7 @@ def main(argv=None):
                  "omit_skill_descriptions": omit, "global_sha256": instructions}
     # Compare the same fixtures, prompts and grading code, independent of the tested skill version.
     signature = hashlib.sha256()
-    for src in (__file__, cases.__file__, agy.__file__, evidence.__file__, delivery.__file__,
+    for src in (__file__, cases.__file__, access.__file__, agy.__file__, evidence.__file__, delivery.__file__,
                 cases.planning.__file__, review.__file__):
         signature.update(Path(src).read_text(encoding="utf-8").encode())
     jobs = [(case, hashlib.sha256(signature.digest() + prompt(case, args.client).encode()).hexdigest())
