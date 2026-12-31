@@ -6,12 +6,14 @@ disable-model-invocation: true
 
 # 0-ui · 前端大一统（`ui-sdk` 唯一底座 + `ui-sdk-admin`）
 
-所有前端项目的交互原语唯一锁定 `ui-sdk`：新建管理后台统一基于 `ui-sdk-admin` 完整框架。新建纯前端项目置于项目根，Go + Web 项目的 `go.mod` 放仓根、前端放 `web/`。独立静态页与离线小工具采用 `zero-build` 原生 HTML/CSS/JS，需 Select / Dialog / Popover / Tabs 等复杂交互行为时使用锁定精确版本的 `@ui-sdk/web`；存量项目沿用既有 `DESIGN.md`、技术栈与公共组件，局部修改不扩成全站换肤。
+所有前端项目的交互原语唯一锁定 `ui-sdk`，管理后台以 `ui-sdk-admin` 为唯一应用框架母版（新建纯前端项目置仓根；Go + Web 项目的 `go.mod` 放仓根、前端放 `web/`）。独立静态页与离线小工具采用 `zero-build` 原生 HTML/CSS/JS，需 Select / Dialog / Popover / Tabs 等复杂交互行为时使用锁定精确版本的 `@ui-sdk/web`。未委托框架迁移的存量项目日常维护沿用既有 `DESIGN.md`、技术栈与公共组件，局部修改不扩成全站换肤。
 
-## 1. 起盘拉取与留壳去假
+## 1. 框架完整继承与业务按需裁剪/迁移
 
-- **母版拉取**：优先从本机 `~/project/ui-sdk-admin` 或浅克隆 `https://github.com/Avlonjune7/ui-sdk-admin.git` 起盘并移除原 `.git`，原样沿用其固定技术栈（`pnpm` + React 19 + Vite + TypeScript + Tailwind CSS v4 + `shadcn/ui` `--base ui-sdk` + TanStack Router / Query / Table + React Hook Form + Zod + Zustand）。
-- **裁剪验净**：保留核心框架壳子（`src/components/layout/`、`src/components/ui/`、`src/components/data-table/`、全局 `CommandMenu` 搜索、`ConfigDrawer` / 亮暗切换、`src/routes/__root.tsx`、`_authenticated/route.tsx` 及错误页），清理业务不需要的示例模块（如 `apps`、`chats`、`tasks` 及 `@faker-js/faker` 假数据），更新 `src/components/layout/data/sidebar-data.ts` 菜单后运行 `pnpm knip` 与 `pnpm build` 确认无死文件、无残留依赖与断链路由。
+新建项目完整复制母版后裁剪，存量后台重构完整替换框架层后按需迁入业务——**两者最终必须共享完全一致的母版框架底座**；严禁通过零散挑组件、手写仿制样式或重新拼装来替代母版框架，业务差异优先通过配置、组合与扩展实现：
+
+- **母版拉取与框架整套继承**：从本机 `~/project/ui-sdk-admin` 或浅克隆 `https://github.com/Avlonjune7/ui-sdk-admin.git` 获取母版（移除原 `.git`），沿用固定技术栈（`pnpm` + React 19 + Vite + TypeScript + Tailwind CSS v4 + `shadcn/ui` `--base ui-sdk` + TanStack Router / Query / Table + React Hook Form + Zod + Zustand）。通过程序原样批量复制完整继承框架层（`src/styles/`、`src/context/`、`src/components/{layout,ui,data-table}/`、全局 `CommandMenu` / `ConfigDrawer` / `NotificationBell` / `ConfirmDialog` / `<Can>`、`src/lib/` 请求与错误底座、`src/stores/auth-store.ts`、`src/hooks/`、`src/routes/__root.tsx`、`_authenticated/route.tsx` 及 `errors`），减少 AI 重新手写壳层的偏差与上下文消耗。
+- **业务按需迁移与去假验净**：新建项目直接清理不需要的示例模块（如 `apps`、`chats`、`tasks` 等演示页、假数据及演示账号）；存量后台迁移将真实业务页面、表单、API、权限、路由与数据模型按需接入新框架层。更新 `src/components/layout/data/sidebar-data.ts` 菜单后运行 `pnpm knip` 与 `pnpm build`（或 `pnpm check`）确认无死文件、无残留依赖与断链路由。
 
 ## 2. `ui-sdk` 唯一底座硬门禁
 

@@ -26,6 +26,7 @@ class ZeroUiSourceTest(unittest.TestCase):
             '@import "@ui-sdk/core/layer.css";', '@import "shadcn/tailwind.css";',
             "shadcn info --json", "config.base", "@ui-sdk/web", "data-agent-confirm",
             "src/styles/theme.css", "pnpm knip", "pnpm check", "DESIGN.md", "](assets/business-controls.yaml)",
+            "完整继承框架层", "严禁通过零散挑组件",
             "radix-ui", "@radix-ui/*", "@base-ui/*", "react-aria", "reka-ui",
             "cmdk", "sonner", "react-day-picker", "input-otp",
         ):
