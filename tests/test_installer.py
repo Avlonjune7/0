@@ -1,14 +1,13 @@
 """Exercise the actual offline builder, verification gates and switch logic."""
-from contextlib import redirect_stdout, redirect_stderr
 import io
 import json
-from pathlib import Path
 import runpy
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import Mock, patch, call
-
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from unittest.mock import Mock, call, patch
 
 TOOL = Path(__file__).resolve().parents[1] / "skills/0-ops/scripts/installer.py"
 
@@ -78,7 +77,7 @@ class InstallerTest(unittest.TestCase):
             verify(self.data, self.public, online=True)
             self.assertEqual(sum(c.args[0][0] == "curl" for c in requests.call_args_list), 3)
         for wrong in [b"<html>home</html>200", b"404", (self.public/"demo").read_bytes()+b"302"]:
-            with patch("subprocess.check_output", side_effect=lambda cmd, **kw:
+            with patch("subprocess.check_output", side_effect=lambda cmd, wrong=wrong, **kw:
                        wrong if cmd[0] == "curl" else original(cmd, **kw)), self.assertRaises(ValueError):
                 verify(self.data, self.public, online=True)
         (self.public/"demo-manager.py").write_bytes(b"tampered")

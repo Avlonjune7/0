@@ -3,15 +3,17 @@
 Fails closed if test discovery is empty, any test_*.py module fails to execute at least one
 passing test, or any test/loader error occurs.
 """
-from concurrent.futures import ProcessPoolExecutor
 import io
+import multiprocessing
 import os
-from pathlib import Path
+import shutil
 import subprocess
 import sys
 import time
-from typing import NamedTuple
 import unittest
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -140,7 +142,8 @@ def check_suite(suite, required, stream, *, parallel=False):
     if parallel:
         *workers, local = split_suite(suite)
         if workers:
-            with ProcessPoolExecutor(max_workers=len(workers)) as pool:
+            ctx = multiprocessing.get_context("fork") if "fork" in multiprocessing.get_all_start_methods() else None
+            with ProcessPoolExecutor(max_workers=len(workers), mp_context=ctx) as pool:
                 jobs = [pool.submit(run_suite, group) for group in workers]
                 outcomes = [run_suite(local), *(job.result() for job in jobs)]
         else:
@@ -151,13 +154,17 @@ def check_suite(suite, required, stream, *, parallel=False):
 
 
 def main() -> int:
+    ruff_bin = shutil.which("ruff")
+    rules = "E9,F,B,EXE,I,UP,PLW1510,C408,SIM102,SIM117,FURB167,FURB188"
+    lint_cmd = (
+        [ruff_bin, "check", "--isolated", "--no-cache", "--select", rules, "."]
+        if ruff_bin
+        else ["uvx", "ruff@0.17.7", "check", "--isolated", "--no-cache", "--select", rules, "."]
+    )
     try:
-        lint = subprocess.Popen(
-            ["uvx", "ruff@0.17.7", "check", "--no-cache", "--select", "E9,F", "."],
-            cwd=ROOT,
-        )
+        lint = subprocess.Popen(lint_cmd, cwd=ROOT)
     except FileNotFoundError:
-        sys.exit("未找到 uvx，请先安装 uv。")
+        sys.exit("未找到 ruff（或 uvx），请先安装 ruff 或 uv。")
     os.chdir(ROOT)
     os.environ["PYTHONUTF8"] = "1"
     os.environ["PYTHONDONTWRITEBYTECODE"] = "1"

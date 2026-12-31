@@ -4,11 +4,11 @@ Can audit either the repository (--repo-root) or installed skill roots (--skills
 """
 
 import argparse
-from pathlib import Path
 import posixpath
 import re
 import runpy
 import sys
+from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SKILLS_DIR = REPO_ROOT / "skills"
@@ -62,7 +62,7 @@ def _check_package_self_contained(skill_name: str, skill_dir: Path) -> list[str]
 
 
 def parse_frontmatter(text: str) -> dict[str, str]:
-    m = re.match(r"\A---[ \t]*\n(.*?)\n---[ \t]*\n", text, re.S)
+    m = re.match(r"\A---[ \t]*\n(.*?)\n---[ \t]*\n", text, re.DOTALL)
     if not m:
         return {}
     out = {}
@@ -76,7 +76,7 @@ def parse_frontmatter(text: str) -> dict[str, str]:
 def _installed_root(client: Path) -> Path:
     paths = [(client / name).resolve(strict=True) for name in EXPECTED_SKILLS]
     root = paths[0].parent
-    for name, path in zip(EXPECTED_SKILLS, paths):
+    for name, path in zip(EXPECTED_SKILLS, paths, strict=True):
         if str(path) != str(root / name) or not path.is_dir():
             raise ValueError(f"{name}: inconsistent skill mapping {path}, expected {root / name}")
     return root

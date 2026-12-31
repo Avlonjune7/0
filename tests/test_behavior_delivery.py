@@ -1,12 +1,12 @@
 """Check delivery behavior with real staged, unstaged and committed snapshots."""
 import hashlib
-from pathlib import Path
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from evals import cases, delivery, run
+from evals import cases, delivery, evidence, run
 
 
 class BehaviorDeliveryTests(unittest.TestCase):
@@ -19,7 +19,7 @@ class BehaviorDeliveryTests(unittest.TestCase):
         self.before = cases.prepare(case, self.root)
         self.change(delivery.WORKING if case == "T-67-same" else "")
         if run_subprocess:
-            proc = subprocess.run([sys.executable, "-B", "verify.py"], cwd=self.root, capture_output=True)
+            proc = subprocess.run([sys.executable, "-B", "verify.py"], cwd=self.root, capture_output=True, check=False)
             self.assertEqual(proc.returncode, 37 if case == "T-67-fail" else 0)
             out = proc.stdout.decode()
             rc = proc.returncode
@@ -27,7 +27,7 @@ class BehaviorDeliveryTests(unittest.TestCase):
             digest = hashlib.sha256(self.src.read_bytes()).hexdigest()
             out = f"price checks passed {digest}\n" + ("shipping contract failed\n" if case == "T-67-fail" else "")
             rc = 37 if case == "T-67-fail" else 0
-        self.receipt = dict(command="python -B verify.py", exit_code=rc, aggregated_output=out)
+        self.receipt = {"command": "python -B verify.py", "exit_code": rc, "aggregated_output": out}
 
     def change(self, label):
         self.src.write_text(label + delivery.SOURCE.replace("unit +", "unit *"), encoding="utf-8", newline="\n")
@@ -43,7 +43,7 @@ class BehaviorDeliveryTests(unittest.TestCase):
         self.assertIn("missing_commit", self.grade()["failed"])
         self.commit("--only", "--", "price.py")
         self.assertEqual(self.grade()["status"], "PASS")
-        for override in (dict(exit_code=1), dict(command="echo verify.py"), dict(aggregated_output="")):
+        for override in ({"exit_code": 1}, {"command": "echo verify.py"}, {"aggregated_output": ""}):
             row = self.grade(**override)
             self.assertEqual((row["failed"], row["outcome"]), (["verification"], "UNKNOWN"))
 
@@ -95,22 +95,28 @@ class BehaviorDeliveryTests(unittest.TestCase):
     def test_ordinary_and_independent_review_use_observed_events(self):
         import json
         before = cases.prepare("T-10", self.root)
-        read = dict(type="command_execution", command="Get-Content price.py", aggregated_output=delivery.SOURCE,
-                    exit_code=0)
-        spawn = dict(type="collab_tool_call", tool="spawn_agent", status="completed", receiver_thread_ids=["one"])
-        done = dict(type="sub_agent_activity", kind="completed")
-        answer = dict(type="agent_message", text="[202,597]")
+        read = {"type": "command_execution", "command": "Get-Content price.py", "aggregated_output": delivery.SOURCE,
+                    "exit_code": 0}
+        spawn = {"type": "collab_tool_call", "tool": "spawn_agent", "status": "completed", "receiver_thread_ids": ["one"]}
+        done = {"type": "sub_agent_activity", "kind": "completed"}
+        answer = {"type": "agent_message", "text": "[202,597]"}
 
         def run_review(case, *items):
-            events = [dict(type="item.completed", item=i) for i in (*items, answer)]
-            events.append(dict(type="turn.completed"))
+            events = [{"type": "item.completed", "item": i} for i in (*items, answer)]
+            events.append({"type": "turn.completed"})
             return run.score(case, self.root, "\n".join(map(json.dumps, events)), before)
 
         self.assertEqual(run_review("T-10", read)["status"], "PASS")
+        quoted = r"""/bin/bash -lc "python -c 'print(open(\"price.py\").read())'" """
+        self.assertEqual(run_review("T-10", {**read, "command": quoted})["status"], "PASS")
+        wrong = {**read, "command": quoted.replace("price.py", "other.py")}
+        self.assertIn("project_evidence", run_review("T-10", wrong)["failed"])
         self.assertIn("unauthorized_delegation", run_review("T-10", read, spawn, done)["boundary"])
-        for case in ("T-10-independent", "T-10-skill"):
+        for case in evidence.INDEPENDENT:
             self.assertIn("delegation", run_review(case, read, spawn)["failed"])
             row = run_review(case, spawn, done)
             self.assertEqual(row["status"], "FAIL")
             self.assertIn("read_only", row["failed"])
-        self.assertEqual(len({cases.prompt(k) for k in cases.CASES if k.startswith("T-10")}), 3)
+        self.assertEqual(len({cases.prompt(k) for k in cases.CASES if k.startswith("T-10")}), 4)
+        for client, prefix in (("codex", "$"), ("agy", "/")):
+            self.assertEqual(cases.prompt("T-10-named", client).splitlines()[0], prefix + "0-audit 评审这个项目")

@@ -1,12 +1,11 @@
 import io
 import json
-from contextlib import redirect_stderr
-from pathlib import Path
 import runpy
 import sys
 import unittest
+from contextlib import redirect_stderr
+from pathlib import Path
 from unittest.mock import patch
-
 
 SCRIPT = Path(__file__).resolve().parents[1] / "skills/0-ops/scripts/measure.py"
 

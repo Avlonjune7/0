@@ -1,16 +1,15 @@
 """Check local Markdown file links and common GitHub-style heading anchors."""
 
 import argparse
-from collections import Counter
 import html
 import json
 import os
 import re
 import stat
 import unicodedata
+from collections import Counter
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
-
 
 LABEL = r"\[(?P<label>(?:\\.|[^\[\]\\\n]|\[[^\[\]\n]*\])*)\]"
 DESTINATION = r"(?P<target><[^<>\n]*>|(?:\\.|[^\s()<>\\]|\((?:\\.|[^\s()\\])*\))*)"

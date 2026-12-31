@@ -17,7 +17,7 @@ if (not SKILLS
 
 def has_invocation_policy(ytext: str, expected: str) -> bool:
     """Only direct policy keys count, never examples inside an indented scalar."""
-    blocks = re.findall(r"^policy:[ \t]*\n((?:[ \t]+.*\n?)*)", ytext, re.M)
+    blocks = re.findall(r"^policy:[ \t]*\n((?:[ \t]+.*\n?)*)", ytext, re.MULTILINE)
     fields = dedent(blocks[0]) if len(blocks) == 1 else ""
-    flags = re.findall(r"^allow_implicit_invocation:[ \t]+(\S+)[ \t]*(?:#.*)?$", fields, re.M)
+    flags = re.findall(r"^allow_implicit_invocation:[ \t]+(\S+)[ \t]*(?:#.*)?$", fields, re.MULTILINE)
     return flags == [expected]

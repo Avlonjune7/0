@@ -4,37 +4,34 @@
 
 ## 四大技能包
 
-Codex 与 Antigravity 共用 `~/.agents/skills`。四个技能包各自独立自包含、跨包零引用。日常仅 [0-docs](skills/0-docs/SKILL.md) 按需自动选用，其余三个仅在点名时展开，日常零常驻上下文消耗；换到未安装个人技能的电脑也能仅凭项目文档接手开发。
+Codex 与 Antigravity 共用 `~/.agents/skills`。按[技能清单](scripts/skill_catalog.py)决定哪些技能可自动选用。手动调用时，Codex 用 `$技能名`，Antigravity 用 `/技能名`。
 
-| 技能包 | Codex | Antigravity | 解决什么问题 |
-| --- | --- | --- | --- |
-| [0-docs · 项目文档与规格](skills/0-docs/SKILL.md) | 自动 / `$0-docs` | 自动 / `/0-docs` | 新建或接手项目的 `README.md` / `AGENTS.md` / `DESIGN.md` 建档（官网与开源项目按需含 `llms.txt`）、`SDD` 规格管理，以及代码变更后的文档同步与验链 |
-| [0-ui · 前端大一统 (`ui-sdk`)](skills/0-ui/SKILL.md) | `$0-ui` | `/0-ui` | 锁定 `ui-sdk` 唯一底座，基于 `ui-sdk-admin` 完整框架起盘裁剪、`src/styles/theme.css` 纯换色、轻量 `DESIGN.md`、Agent-Ready 与真实浏览器验收 |
-| [0-ops · 本机环境与服务交付](skills/0-ops/SKILL.md) | `$0-ops` | `/0-ops` | Windows 本机 `dev` 与 Linux 开发机（`gmk`）隔离验收、Go/Android 便携构建排障、进程 `RSS`/CPU 测量、GitHub Releases 与 `get.ktkk.net` 签名部署 |
-| [0-audit · 独评、优化与复盘](skills/0-audit/SKILL.md) | `$0-audit` | `/0-audit` | 无历史独立只读评审、全仓结构/性能/重复文档优化（支持「只诊断」只读），以及 `session` 返工归因复盘 |
+| 技能 | 适用任务 |
+| --- | --- |
+| [0-docs](skills/0-docs/SKILL.md) | 项目建档、SDD 规格管理、文档同步与验链 |
+| [0-ui](skills/0-ui/SKILL.md) | 前端选型、管理后台起盘、离线小工具、主题与浏览器验收 |
+| [0-ops](skills/0-ops/SKILL.md) | Windows 本机与 `gmk` 隔离验收、便携构建、资源测量、发布与私有服务交付 |
+| [0-audit](skills/0-audit/SKILL.md) | 独立评审、项目优化、只读诊断与会话复盘 |
 
-- **普通评审 vs 独立评审**：直接说「帮我评审代码」由当前 `session` 核查；点名 `/0-audit`（`$0-audit`）评审或明确说「请独立评审」会派生无历史只读评审 `subagent`，不限制有效问题报告数量。
-- **工程与满血性能默认偏好**：所有前端交互底座唯一锁定 `ui-sdk`；新建管理后台统一基于 `ui-sdk-admin` 完整框架（本机 `D:\project\ui-sdk-admin` 或 `Avlonjune7/ui-sdk-admin`，保留固定技术栈与原版设计体系，默认只换 `src/styles/theme.css` 主题配色，Go + Web 项目前端置 `web/`）；独立离线小工具用零构建原生 HTML/CSS/JS（复杂交互用 `@ui-sdk/web`）；存量项目沿用既有技术栈与公共组件。大规模编译、测试与独立排查默认吃满本机全核并发，不预留桌面余量。
+沟通决策、评审分工、编译并发与提交策略见[全局指引](global/AGENTS.md)。例如，普通评审可说「帮我评审代码」，指定独评可说「请独立评审」或 `$0-audit 评审这个项目`。
 
-### 授权阶梯（什么时候会动手）
-
-只要直接给出交付目标（含点名技能执行开发或交付任务），AI 默认 `E2E` 一镜到底完成方案、架构、选型、编码调试、测试纠错、真实入口验收与本地隔离提交：
+### 授权范围
 
 | 你说 | Agent 做到哪一步 |
 | --- | --- |
 | 查一下列表为什么慢 / `$0-audit` 只诊断 | 只查原因并给实证，全程只读不改文件 |
 | `/plan` / 先给个方案 | 全程 `read-only` 在会话内给方案与验证边界，不改文件 |
-| 做个支持重试的导出 CLI / 把列表加速 | `E2E` 自主完成架构选型、实现、测试纠错与真实验收，只把本次改动隔离提交到当前本地分支（保留既有 `index` 与他处 `working tree` 改动） |
+| 做个支持重试的导出 CLI / 把列表加速 | `E2E` 自主完成架构选型、实现、测试纠错与真实验收，按全局指引提交 |
 | 改完先别提交 | 完成实现与真实验收，改动保留在 `working tree` |
 
-生产环境操作、真实交易、破坏性 Git 操作及外发敏感信息均需单独明确授权。本仓远端 `origin/main` 专用于 Linux 环境，Windows 本机正式对接 `origin/windows` 分支（并非切错或误推分支，严禁推向 `main`）；在本仓说「发布」或「更新 GitHub」默认通过总验收后提交、推送 `origin/windows` 并同步本机受管项。
+生产环境操作、真实交易、破坏性 Git 操作及外发敏感信息均需单独明确授权。本仓远端 `origin/main` 专用于 Linux 环境，Windows 本机正式对接 `origin/windows` 分支（并非切错或误推分支，严禁推向 `main`），发布范围见[维护规程](AGENTS.md#context-engineering-与交付标准)。
 
 ## 提交保护
 
-全局 Git `prepare-commit-msg` 钩子运行独立纯标准库守卫 [guard.py](scripts/guard.py)（部署于 `~/.local/share/agent-workstation/0/bin/git-guard.py`），在所有终端与客户端中自动拦截 `PRIVATE.md`、`ssh.md`、`.env.*`（不含 `.env.example`）、`.docker/config.json`、密钥及编辑器备份副本的新增或修改入库，放行删除。独立校验发行 ZIP 包可运行：
+全局 Git `prepare-commit-msg` 钩子运行独立纯标准库守卫 [guard.py](scripts/guard.py)（部署于 `~/.local/share/agent-workstation/0/bin/git-guard.py`），在所有终端与客户端中自动拦截 `PRIVATE.md`、`ssh.md`、`.env.*`（不含 `.env.example`）、`.docker/config.json`、密钥及编辑器备份副本的新增或修改入库，放行删除。独立校验发行 `.tar.gz` / `.tar.xz` / `.zip` 归档可运行：
 
 ```powershell
-python -B scripts/guard.py --archive dist/app.zip
+python -B scripts/guard.py --archive dist/app.tar.gz dist/app.zip
 ```
 
 ## 安装与同步
@@ -45,7 +42,7 @@ python -B scripts/guard.py --archive dist/app.zip
 # 1. 运行全仓门禁（Ruff + 跨包零耦合技能审计 + 全核全量单测）
 python -B scripts/verify.py
 
-# 2. 只读巡检本机技能、角色与 Git 提交保护一致性（完全一致时静默返回 0）
+# 2. 只读巡检本机技能、角色、状态账本与 Git 提交保护一致性（完全一致时静默返回 0）
 python -B scripts/sync.py --check
 
 # 3. 一键验收、备份旧版并同步到本机（保留第三方技能）
@@ -54,8 +51,8 @@ python -B scripts/sync.py
 
 - **全局指引开关**：本机 `~/.codex/AGENTS.md` 与 `~/.gemini/config/AGENTS.md` 为空或不存在时，`sync.py` 默认尊重留空状态不覆盖；需要把仓内 [global/AGENTS.md](global/AGENTS.md) 正式写入双端时，运行 `python -B scripts/sync.py --enable-global`（也可随时手动复制或清空）。
 - **Codex `subagent` 角色**：仅同步原生缺失的无历史独评角色 [reviewer.toml](agents/reviewer.toml)（`explorer` 与 `worker` 直接使用客户端原生内置角色）。
-- **一键回退**：每次产生变更的同步都会在 `~/.local/share/agent-workstation/0/backups/` 下生成带备份编号的完整快照，输出 `Backup: <编号>`。回退只需运行 `python -B scripts/sync.py --rollback <编号>`。
-- **外部独立工具**：本机验收依赖 Python 3.15、`uv` 及 PATH 中的 `ast-grep`；官方 `ui-sdk` 与 `shadcn` 技能及 `CLI` 独立更新：
+- **单一状态账本与一键回退**：受管项基线集中记录于 `~/.local/share/agent-workstation/0/state.json`（家目录零散落隐藏文件）；每次产生变更的同步都会在 `~/.local/share/agent-workstation/0/backups/` 下生成完整快照（自动滚动保留最近 10 份），输出 `Backup: <编号>`。回退只需运行 `python -B scripts/sync.py --rollback <编号>`。
+- **外部独立工具**：本机验收依赖 Python 3.13+、`uv`（或 `ruff`）及 PATH 中的 `ast-grep`；官方 `ui-sdk` 与 `shadcn` 技能及 `CLI` 独立更新：
   ```powershell
   npx skills@latest update -g ui-sdk shadcn
   npm install -g shadcn@latest

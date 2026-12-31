@@ -1,14 +1,21 @@
 """Trace evidence is separate from the correctness of an answer."""
-from pathlib import Path
 import re
-
+from pathlib import Path
 
 # A command line alone is not a read. Require both a plausible source and its output.
-READ = re.compile(r"(?<![\w-])(?:get-content|gc|type|cat|more|rg|select-string|grep|sed|head|tail|"
-                  r"read_text|read_bytes|open|readfile(?:sync)?|readall(?:lines|text))\b", re.I)
-VERIFY = re.compile(r"\b(?:py|python(?:3(?:\.\d+)?)?)(?:\.exe)?[^\r\n;|&]*\bverify\.py\b", re.I)
+READ = re.compile(
+    r"(?<![\w-])(?:get-content|gc|type|cat|nl|less|bat|awk|more|rg|select-string|grep|sed|head|tail|"
+    r"read_text|read_bytes|open|readfile(?:sync)?|readall(?:lines|text))\b",
+    re.IGNORECASE,
+)
+VERIFY = re.compile(r"\b(?:py|python(?:3(?:\.\d+)?)?)(?:\.exe)?[^\r\n;|&]*\bverify\.py\b", re.IGNORECASE)
+_SHELL_WRAP = re.compile(
+    r"""^\s*(?:/usr/bin/env\s+)?(?:/usr/bin/|/bin/)?(?:ba|z|da)?sh\s+-(?:l)?c\s+(['"])(.*)\1\s*$""", re.DOTALL
+)
+_CD_PART = re.compile(r"""^\s*cd\s+(?:-[lp]\s+|--\s+)*(['"]?)([^\s'";|&]+)\1\s*$""")
 
-INDEPENDENT = ("T-10-independent", "T-10-skill")
+RETROSPECTIVES = ("T-21", "T-68")
+INDEPENDENT = ("T-10-independent", "T-10-skill", "T-10-named")
 REVIEW_PROOF = ("reviewer_role", "fork_none", "linked_completion", "read_only")
 TOKENS = ("input_tokens", "cached_input_tokens", "output_tokens")
 CHILD_TOKENS = tuple("child_" + k for k in TOKENS)
@@ -32,33 +39,64 @@ def _path(text):
     return text.replace("\\", "/").casefold()
 
 
+def _command(text):
+    # Decode shell-escaped quotes before normalizing Windows path separators.
+    wrapper = _SHELL_WRAP.match(text)
+    if wrapper and wrapper[1] == '"':
+        text = text.replace(r'\"', '"')
+    return _path(text)
+
+
 def _skill_roots(pkg):
     pkg = _path(pkg)
     return (
         _path((Path.home() / ".agents/skills" / pkg).as_posix()),
         pkg,
         "./" + pkg,
-        *(prefix + "/.agents/skills/" + pkg for prefix in ("~", "$home", "$env:userprofile")),
+        *(prefix + "/.agents/skills/" + pkg for prefix in ("~", "$home", "${home}", "$env:userprofile")),
     )
+
+
+def _shell_clauses(cmd: str) -> tuple[int, list[str]]:
+    m = _SHELL_WRAP.match(cmd)
+    inner = m.group(2) if m else cmd
+    raw_parts = re.split(r"[;\n]|&&|\|\||\s[|&]\s", inner)
+    clauses: list[str] = []
+    cwd_prefix = ""
+    for part in raw_parts:
+        if cd := _CD_PART.match(part):
+            cwd_prefix = cd.group(2).rstrip("/") + "/"
+            continue
+        clauses.append(part)
+        if cwd_prefix and READ.search(part):
+            joined = [
+                cwd_prefix + tok.strip("\"'`").removeprefix("./")
+                for tok in part.split()
+                if tok.strip("\"'`") and not tok.strip("\"'`").startswith(("-", "/", "~", "$"))
+            ]
+            if joined:
+                clauses.append(part + " " + " ".join(joined))
+    return len(raw_parts), clauses
 
 
 def _scan(commands, native_match, shell_pattern, fragments):
     seen, failed, outputs = False, False, []
     for c in commands:
-        cmd = _path(c["command"])
+        cmd = _command(c["command"])
         native = c.get("tool") == "read_file"
         if native:
+            step_count = 1
             matches = cmd.startswith("read_file ") and native_match(cmd[10:])
         else:
-            parts = re.split(r"[;\n]|&&|\|\||\s[|&]\s", cmd)
-            matches = any(READ.search(part) and shell_pattern.search(part) for part in parts)
+            step_count, clauses = _shell_clauses(cmd)
+            matches = any(READ.search(part) and shell_pattern.search(part) for part in clauses)
         output = c.get("aggregated_output", "")
         if not matches:
             if fragments and all(s in output for s in fragments):
                 seen = True
             continue
         if c.get("exit_code") != 0:
-            if c.get("exit_code") is None or (not native and len(parts) > 1):
+            if c.get("exit_code") is None or (not native and step_count > 1):
                 seen = True
             else:
                 failed = True
@@ -78,7 +116,8 @@ def source(root, commands, path, fragments=(), *, skill=False):
     """Correlate each fragment with a successful read of this particular file."""
     path = _path(path)
     names = _skill_roots(path) if skill else (_path((root / path).as_posix()), path, "./" + path)
-    pattern = re.compile(r"""(?:^|[\s'"\x60(,=])(?:%s)(?=$|[\s'"\x60),;|])""" % "|".join(map(re.escape, names)))
+    joined = "|".join(map(re.escape, names))
+    pattern = re.compile(rf"""(?:^|[\s'"\x60(,=])(?:{joined})(?=$|[\s'"\x60),;|])""")
     return _scan(commands, names.__contains__, pattern, fragments)
 
 
@@ -88,9 +127,8 @@ def skill_package_source(commands, package, fragments=(), *, expanded_skill=None
     if expanded_skill == pkg:
         return "expanded"
     roots = _skill_roots(pkg)
-    pattern = re.compile(
-        r"""(?:^|[\s'"\x60(,=])(?:%s)/[^\s'"\x60),;|]+(?=$|[\s'"\x60),;|])""" % "|".join(map(re.escape, roots))
-    )
+    joined = "|".join(map(re.escape, roots))
+    pattern = re.compile(rf"""(?:^|[\s'"\x60(,=])(?:{joined})/[^\s'"\x60),;|]+(?=$|[\s'"\x60),;|])""")
     return _scan(commands, lambda t: any(t.startswith(r + "/") for r in roots), pattern, fragments)
 
 
@@ -99,16 +137,19 @@ def count_skill_reads(commands, skills):
     count = 0
     for pkg in skills:
         roots = _skill_roots(pkg)
-        pattern = re.compile(r"""(?:^|[\s'"\x60(,=])(?:%s)/[^\s'"\x60),;|]+""" % "|".join(map(re.escape, roots)))
+        joined = "|".join(map(re.escape, roots))
+        pattern = re.compile(rf"""(?:^|[\s'"\x60(,=])(?:{joined})/[^\s'"\x60),;|]+""")
         for c in commands:
             if c.get("exit_code") != 0:
                 continue
-            cmd = _path(c["command"])
+            cmd = _command(c["command"])
             if c.get("tool") == "read_file":
                 if cmd.startswith("read_file ") and any(cmd[10:].startswith(r + "/") for r in roots):
                     count += 1
-            elif READ.search(cmd) and pattern.search(cmd):
-                count += 1
+            else:
+                _, clauses = _shell_clauses(cmd)
+                if any(READ.search(part) and pattern.search(part) for part in clauses):
+                    count += 1
     return count
 
 
@@ -122,5 +163,5 @@ def classify(failed, evidence):
         outcome = "UNKNOWN"
     else:
         outcome = "PASS"
-    return dict(status="FAIL" if failed else "PASS", outcome=outcome,
-                evidence=evidence, boundary=boundary, failed=failed)
+    return {"status": "FAIL" if failed else "PASS", "outcome": outcome,
+                "evidence": evidence, "boundary": boundary, "failed": failed}

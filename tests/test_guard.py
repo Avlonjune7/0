@@ -1,12 +1,14 @@
-"""Exercise standalone scripts/guard.py against real Git commits and ZIP archives."""
+"""Exercise standalone scripts/guard.py against real Git commits and tar/zip archives."""
 
+import io
 import os
-from pathlib import Path
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
+import tarfile
 import unittest
 import zipfile
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from scripts import guard
 
@@ -44,7 +46,7 @@ class GuardTest(unittest.TestCase):
 
     def invoke(self, *args, code: int = 0):
         proc = subprocess.run(
-            args, env=self.env, cwd=self.root, capture_output=True, encoding="utf-8", errors="replace"
+            args, env=self.env, cwd=self.root, capture_output=True, encoding="utf-8", errors="replace", check=False
         )
         self.assertEqual(proc.returncode, code, (args, proc.stdout, proc.stderr))
         return proc.stdout.strip()
@@ -76,7 +78,6 @@ class GuardTest(unittest.TestCase):
 
     def test_blocks_addition_modification_rename_and_allows_deletion_and_partial_commit(self):
         self.init_repo()
-        # Commit ssh.md before installing hook so we can test modification vs deletion.
         self.write("ssh.md", "initial")
         self.git("add", "ssh.md")
         self.git("commit", "-qm", "tracked-before-guard")
@@ -109,7 +110,7 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "PRIVATE.md")
         self.git("--literal-pathspecs", "commit", "--only", "-qm", "private-only", "--", "PRIVATE.md", code=1)
 
-    def test_alternate_git_index_and_zip_archive_checks(self):
+    def test_alternate_git_index_zip_and_tar_archive_checks(self):
         self.init_repo()
         self.env["GIT_INDEX_FILE"] = str(self.root.parent / "alt-index")
         self.git("read-tree", "HEAD")
@@ -118,17 +119,73 @@ class GuardTest(unittest.TestCase):
         self.invoke(sys.executable, "-I", "-B", str(GUARD_SCRIPT), "auto-commit", code=1)
         del self.env["GIT_INDEX_FILE"]
 
-        archive = self.root / "release.zip"
+        zip_path = self.root / "release.zip"
         for entry, expected_code in (
             ("bin/app", 0),
             (".env.example", 0),
             ("PRIVATE.md", 1),
             ("keys/id_rsa", 1),
             ("../escape.txt", 1),
+            ("CON.txt", 1),
         ):
-            with zipfile.ZipFile(archive, "w") as zf:
+            with zipfile.ZipFile(zip_path, "w") as zf:
                 zf.writestr(entry, b"payload")
-            self.invoke(sys.executable, "-I", "-B", str(GUARD_SCRIPT), "--archive", str(archive), code=expected_code)
+            self.invoke(sys.executable, "-I", "-B", str(GUARD_SCRIPT), "--archive", str(zip_path), code=expected_code)
+
+        tar_path = self.root / "release.tar.gz"
+
+        def build_tar(configure):
+            with tarfile.open(tar_path, "w:gz") as tf:
+                configure(tf)
+
+        def add_bytes(tf: tarfile.TarFile, name: str, data: bytes = b"elf"):
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            info.mode = 0o755
+            tf.addfile(info, io.BytesIO(data))
+
+        def ok_tar(tf: tarfile.TarFile):
+            root_dir = tarfile.TarInfo(".")
+            root_dir.type = tarfile.DIRTYPE
+            tf.addfile(root_dir)
+            add_bytes(tf, "./bin/app")
+            add_bytes(tf, ".env.example", b"PORT=8080\n")
+            sym = tarfile.TarInfo("bin/current")
+            sym.type = tarfile.SYMTYPE
+            sym.linkname = "app"
+            tf.addfile(sym)
+
+        build_tar(ok_tar)
+        self.invoke(sys.executable, "-I", "-B", str(GUARD_SCRIPT), "--archive", str(tar_path), code=0)
+
+        for bad_builder in (
+            lambda tf: add_bytes(tf, "etc/id_ed25519"),
+            lambda tf: add_bytes(tf, "../outside"),
+            lambda tf: (
+                add_bytes(tf, "bin/app"),
+                tf.addfile(self._tar_link("bin/escape", "../../etc/passwd")),
+            ),
+            lambda tf: (
+                add_bytes(tf, "bin/app"),
+                tf.addfile(self._tar_link("bin/leak", "../.env.production")),
+            ),
+            lambda tf: tf.addfile(self._tar_fifo("run/pipe")),
+        ):
+            build_tar(bad_builder)
+            self.invoke(sys.executable, "-I", "-B", str(GUARD_SCRIPT), "--archive", str(tar_path), code=1)
+
+    @staticmethod
+    def _tar_link(name: str, target: str) -> tarfile.TarInfo:
+        info = tarfile.TarInfo(name)
+        info.type = tarfile.SYMTYPE
+        info.linkname = target
+        return info
+
+    @staticmethod
+    def _tar_fifo(name: str) -> tarfile.TarInfo:
+        info = tarfile.TarInfo(name)
+        info.type = tarfile.FIFOTYPE
+        return info
 
 
 if __name__ == "__main__":

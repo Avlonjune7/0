@@ -1,8 +1,8 @@
 import json
-from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from pathlib import Path
 
 WORKSPACE = Path(__file__).resolve().parents[1]
 ZERO_UI = WORKSPACE / "skills" / "0-ui"
@@ -25,15 +25,18 @@ class ZeroUiSourceTest(unittest.TestCase):
             "Avlonjune7/ui-sdk-admin", r"D:\project\ui-sdk-admin", "--base ui-sdk",
             '@import "@ui-sdk/core/layer.css";', '@import "shadcn/tailwind.css";',
             "shadcn info --json", "config.base", "@ui-sdk/web", "data-agent-confirm",
-            "src/styles/theme.css", "pnpm knip", "DESIGN.md", "](assets/business-controls.yaml)",
+            "src/styles/theme.css", "pnpm knip", "pnpm check", "DESIGN.md", "](assets/business-controls.yaml)",
             "radix-ui", "@radix-ui/*", "@base-ui/*", "react-aria", "reka-ui",
             "cmdk", "sonner", "react-day-picker", "input-otp",
         ):
             self.assertIn(token, skill_text)
 
-        for doc in (yaml_text, readme_text, global_text, guide_text):
-            self.assertIn("ui-sdk-admin", doc)
-            self.assertIn("ui-sdk", doc)
+        self.assertIn("ui-sdk-admin", yaml_text)
+        self.assertIn("](skills/0-ui/SKILL.md)", readme_text)
+        for doc in (readme_text, guide_text):
+            self.assertNotIn("ui-sdk-admin", doc)
+        for leaked in ("0-ui", "0-audit", "ui-sdk-admin", "ui-sdk"):
+            self.assertNotIn(leaked, global_text)
         self.assertIn("| `DESIGN.md` |", guide_text)
         self.assertNotIn("designmd", skill_text)
         self.assertNotIn("designmd", guide_text)
@@ -61,7 +64,7 @@ class ZeroUiSourceTest(unittest.TestCase):
                 page.write_text("const page = <>\n" + "\n".join(controls) + "\n</>", encoding="utf-8")
                 result = subprocess.run(
                     ["ast-grep", "scan", "--rule", rule, "--json=compact", page],
-                    cwd=tmp, capture_output=True, encoding="utf-8", timeout=10,
+                    cwd=tmp, capture_output=True, encoding="utf-8", timeout=10, check=False,
                 )
                 self.assertEqual(result.returncode, status, result.stderr)
                 self.assertTrue(result.stdout, result.stderr)

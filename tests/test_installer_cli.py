@@ -1,9 +1,8 @@
 import io
+import unittest
 from contextlib import nullcontext, redirect_stderr, redirect_stdout
 from pathlib import Path
-import unittest
 from unittest.mock import Mock, patch
-
 
 CLI = Path(__file__).resolve().parents[1] / "skills/0-ops/assets/installer/manager.py"
 

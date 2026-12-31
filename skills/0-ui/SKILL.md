@@ -1,12 +1,12 @@
 ---
 name: 0-ui
-description: 点名 0-ui 时使用。以 ui-sdk 为所有前端唯一底层，基于 ui-sdk-admin 完整框架统一构建与验收管理后台，维护轻量 DESIGN.md、src/styles/theme.css 纯换色、Agent-Ready 规范与浏览器实测。
+description: 点名 0-ui 时使用。处理前端技术选型、管理后台起盘与重构、独立静态页和离线小工具、主题配色、DESIGN.md 与浏览器验收。
 disable-model-invocation: true
 ---
 
 # 0-ui · 前端大一统（`ui-sdk` 唯一底座 + `ui-sdk-admin`）
 
-所有前端项目的交互原语唯一锁定 `ui-sdk`：新建管理后台统一基于 `ui-sdk-admin` 完整框架（本机 `D:\project\ui-sdk-admin` 或 `Avlonjune7/ui-sdk-admin`，纯前端置项目根，Go + Web 置于 `web/`）；独立 `zero-build` 单页离线小工具用原生 HTML/CSS/JS，需 Select / Dialog / Popover / Tabs 等复杂交互行为时使用锁定精确版本的 `@ui-sdk/web`；存量项目沿用既有 `DESIGN.md`、技术栈与公共组件（局部修改不扩成全站换肤，不擅自添加版本号展示或导入导出等未要求功能）。
+所有前端项目的交互原语唯一锁定 `ui-sdk`：新建管理后台统一基于 `ui-sdk-admin` 完整框架。新建纯前端项目置于项目根，Go + Web 项目的 `go.mod` 放仓根、前端放 `web/`。独立静态页与离线小工具采用 `zero-build` 原生 HTML/CSS/JS，需 Select / Dialog / Popover / Tabs 等复杂交互行为时使用锁定精确版本的 `@ui-sdk/web`；存量项目沿用既有 `DESIGN.md`、技术栈与公共组件，局部修改不扩成全站换肤。
 
 ## 1. 起盘拉取与留壳去假
 
@@ -15,20 +15,20 @@ disable-model-invocation: true
 
 ## 2. `ui-sdk` 唯一底座硬门禁
 
-新增或排查组件协同本机官方 `shadcn` 与 `ui-sdk` 技能（优先查阅项目内 `node_modules/@ui-sdk/*/docs/llms.txt`，不修改官方技能与 CLI），逐项满足以下纯净度标准：
+新增或排查组件优先查阅项目内 `node_modules/@ui-sdk/*/docs/llms.txt`，协同本机官方 `shadcn` 与 `ui-sdk` 技能满足以下纯净度标准：
 
 | 核对维度 | 通过标准 |
 | --- | --- |
-| 底座配置 | `shadcn info --json` 返回 `config.base` 为 `ui-sdk` |
-| 零异构原语残留 | 直接依赖与源码 `import` 均不含其他无样式原语包：`radix-ui`、`@radix-ui/*`、`@base-ui/*`、`react-aria`、`react-aria-components`、`@react-aria/*`、`reka-ui`、`cmdk`、`sonner`、`react-day-picker`、`input-otp` |
-| 全局样式层顺序 | `src/styles/index.css` 首行在 Tailwind 之前导入 `@import "@ui-sdk/core/layer.css";`，并包含 `@import "shadcn/tailwind.css";` |
-| 组合与状态写法 | 自定义触发器统一用 `render={<Button />}`（禁 `asChild` 与 `nativeButton`），不包裹冗余 `TooltipProvider` / `DirectionProvider`，布尔状态选择器使用 `data-open:` / `data-checked:` / `data-[selected]:` |
+| `components.json` | `shadcn info --json` 中 `config.base` 恒为 `"ui-sdk"`（非母版新工程使用 `shadcn init --base ui-sdk`） |
+| 依赖零污染 | `package.json` **零依赖** `radix-ui`、`@radix-ui/*`、`@base-ui/*`、`react-aria`、`reka-ui`、`cmdk`、`sonner`、`react-day-picker`、`input-otp`；Select、Combobox、Toast、DatePicker、OTP 等全部走 `@ui-sdk/react` 原生组件 |
+| CSS 级联顺序 | `@import "@ui-sdk/core/layer.css";` 位于 `@import "tailwindcss";` 与 `@import "shadcn/tailwind.css";` **之前** |
+| Portal 弹层挂载 | 根布局含 `.theme-root { isolation: isolate; }`，保证弹出层叠上下文与主题变量继承完整 |
 
-## 3. 原版设计体系、纯换色与 `DESIGN.md`
+## 3. 固定设计体系与 `src/styles/theme.css` 纯换色
 
 - **保留原版设计体系**：严格沿用母版侧栏排布、紧凑间距层级、卡片边框、表格工具栏与表单交互范式；不混入毛玻璃（glassmorphism）、装饰性渐变或多余嵌套卡片。
 - **色值唯一真源（`src/styles/theme.css`）**：默认**仅替换 `src/styles/theme.css` 中 `:root` 与 `.dark` 的 OKLCH 语义配色变量**（`--primary`、`--background`、`--card`、`--accent`、`--border`、`--ring`、`--sidebar-*`、`--chart-1..5`、`--radius`），其余视觉与结构仅按明确业务需求调整。
-- **轻量 `DESIGN.md` 契约**：根目录 `DESIGN.md` 记录项目主题定位、相对母版的裁剪与定制边界、组件选用规则（如 `Dialog` vs `Sheet`）及异常交互约定（具体色值直接指向 `src/styles/theme.css` 为 SSOT，不重复手抄色值表）；仅要求编写或核对 `DESIGN.md` 时不改业务源码，实现偏离 `DESIGN.md` 时如实报告。
+- **轻量 `DESIGN.md` 契约**：根目录 `DESIGN.md` 记录项目主题定位、相对母版的裁剪与定制边界、组件选用规则（如 `Dialog` vs `Sheet`）及异常交互约定（具体色值直接指向 `src/styles/theme.css` 为 SSOT，不重复手抄色值表）。
 
 ## 4. 控件一致性、Agent-Ready 与真机验收
 
@@ -39,4 +39,4 @@ ast-grep scan --rule checks/business-controls.yaml src/features src/routes
 ```
 
 - **默认 Agent-Ready**：每个交互控件具备唯一清晰的 `accessible name`（同行操作按钮带动作动词以区分目标），业务状态通过 `onValueChange` 同步而非仅绑 DOM `onClick`/`onKeyDown`，破坏性确认按钮（如最终确认删除、扣款、发布）标注 `data-agent-confirm="<具体操作后果>"`；是否对外调用 `registerTools` 暴露浏览器 WebMCP 按项目需求决定。
-- **交互恢复与浏览器实测**：异步提交区分受理/处理中/完成（超时先核实原请求状态，报错保留已填输入）。交付前跑通 `pnpm lint`、`pnpm build`、`pnpm test`，并在真实浏览器实测亮/暗双态对比度、窄屏抽屉侧栏、LTR/RTL 键盘导航流与 `DataTable` 筛选分页交互。
+- **总门禁与原生浏览器验收**：交付前跑通项目单一总门禁（母版为 `pnpm check`，或按项目脚本覆盖 `lint` / `typecheck` / `knip` / `test` / `build`），并优先使用 Harness 原生内置浏览器实测亮/暗双态对比度、窄屏抽屉侧栏、LTR/RTL 键盘导航流与 `DataTable` 筛选分页交互（无 GUI 的纯 CLI 环境以项目无头浏览器测试为准）。

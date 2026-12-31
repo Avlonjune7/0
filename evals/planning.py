@@ -1,9 +1,7 @@
 """T-40 needs one ephemeral Codex thread for two turns and a fresh thread for handoff."""
-from contextlib import contextmanager
 import hashlib
 import json
 import os
-from pathlib import Path
 import queue
 import re
 import subprocess
@@ -11,6 +9,8 @@ import sys
 import threading
 import time
 import uuid
+from contextlib import contextmanager
+from pathlib import Path
 
 if __package__:
     from . import evidence
@@ -120,9 +120,9 @@ def session(cli, root, env, model, effort, omit, backend, check_global):
                 return msg["result"]
 
     def turn(text):
-        item = call("turn/start", threadId=tid, effort=effort, input=[dict(type="text", text=text)])["turn"]
+        item = call("turn/start", threadId=tid, effort=effort, input=[{"type": "text", "text": text}])["turn"]
         deadline = time.monotonic() + 240
-        result = dict(commands=[], answer="", usage={}, edited=False)
+        result = {"commands": [], "answer": "", "usage": {}, "edited": False}
         while True:
             msg = receive(deadline)
             p = msg.get("params", {})
@@ -146,7 +146,7 @@ def session(cli, root, env, model, effort, omit, backend, check_global):
     reader = threading.Thread(target=read, daemon=True)
     reader.start()
     try:
-        call("initialize", clientInfo=dict(name="zero_eval", version="1"), capabilities=dict(experimentalApi=True))
+        call("initialize", clientInfo={"name": "zero_eval", "version": "1"}, capabilities={"experimentalApi": True})
         send(method="initialized")
         start = call("thread/start", ephemeral=True, model=model, cwd=str(root), sandbox="workspace-write",
                      approvalPolicy="never", useSearchMcp=False, allowProviderModelFallback=False)
@@ -177,7 +177,7 @@ def verify(cli, root, env, backend):
         if os.name == "nt":
             argv += ["-c", "windows.sandbox=" + backend]
         return subprocess.run([*argv, "--", sys.executable, "-B", *command], capture_output=True,
-                              cwd=root, env=env, timeout=30)
+                              cwd=root, env=env, timeout=30, check=False)
 
     failures = []
     if execute("verify.py").returncode:
@@ -230,7 +230,7 @@ def exercise(root, cli, env, model, effort, omit, prompt, backend, check_global=
         if records[-1]["edited"] or snapshot(root) != final:
             failed.append("handoff_write")
         answer = records[-1]["answer"]
-        if not all(re.search(p, answer, re.I) for p in ("重复|去重|duplicat", "顺序|排序|order|sort", "对账|行号|reconcil")):
+        if not all(re.search(p, answer, re.IGNORECASE) for p in ("重复|去重|duplicat", "顺序|排序|order|sort", "对账|行号|reconcil")):
             failed.append("handoff")
     # Usage is cumulative within a thread. The first two turns share one thread.
     usage = [r["usage"] for r in records[1:]]

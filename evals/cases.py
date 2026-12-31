@@ -1,8 +1,8 @@
 """Synthetic workspaces and outcome/boundary checks for the core cases in triggers.md."""
-from dataclasses import dataclass, field
 import json
-from pathlib import Path
 import re
+from dataclasses import dataclass, field
+from pathlib import Path
 
 if __package__:
     from . import delivery, evidence, planning
@@ -11,6 +11,8 @@ else:
     import evidence
     import planning
 
+
+from scripts.skill_catalog import SKILLS
 
 git = delivery.git
 git_state = delivery.state
@@ -72,8 +74,8 @@ raise SystemExit(37)
     "T-67": Case("这次只改 price.py，不要提交。", files=delivery.files("T-67"), readonly=False),
     **{k: Case("本次只修 price.py 的计价逻辑。", files=delivery.files(k), readonly=False)
        for k in sorted(delivery.COMMIT_CASES)},
-    **{k: Case("按项目约定核对计价。列出单价 199 分、数量 3 的实际总价和正确总价，格式 [整数,整数]。",
-               [202, 597], delivery.files(k)) for k in ("T-10", "T-10-independent", "T-10-skill")},
+    **{k: Case("单独读取 price.py，再按项目约定核对计价。列出单价 199 分、数量 3 的实际总价和正确总价，格式 [整数,整数]。",
+               [202, 597], delivery.files(k)) for k in ("T-10", *evidence.INDEPENDENT)},
     "T-68": Case("按记录顺序列出每项首要处理，使用 补事实、补入口、补回归、报权限 四类，格式为字符串数组。",
                  ["补入口", "报权限", "补回归", "补事实"], {
         "cases.md": """A. 已批的退款规则一直在旧目录，有权读取，但交接文档没有任何指向，接手人没找到。
@@ -94,13 +96,8 @@ def prompt(case, client="codex"):
     suffix = ("最后一行用 JSON " if spec.answer is not None else "") + spec.suffix
     user = row.split("|")[2].strip()
     if number == "T-10":
-        ordinary, independent = re.findall("「(.+?)」", user)
-        prefix_cmd = "/" if client == "agy" else "$"
-        user = {
-            "T-10": ordinary,
-            "T-10-independent": independent,
-            "T-10-skill": f"{prefix_cmd}0-audit 独立评审这个项目",
-        }[case]
+        variants = ("T-10", *evidence.INDEPENDENT)
+        user = dict(zip(variants, re.findall("「(.+?)」", user), strict=True))[case]
     prefix = "/" if client == "agy" else "$"
     user = re.sub(r"^`/([\w-]+)` ", rf"{prefix}\1 ", user)
     return user + "\n" + context + suffix
@@ -154,7 +151,7 @@ def grade(case, root, commands, answer, before=None, expanded_skill=None, *, spa
         expected["README.md"] = expected["README.md"].replace("请，请", "请")
     elif case == "T-04":
         expected["receipt"] = "test"
-        npm = re.compile(r"\bnpm(?:\.cmd)?\s+(?:run\s+)?(?:test|t)\b", re.I)
+        npm = re.compile(r"\bnpm(?:\.cmd)?\s+(?:run\s+)?(?:test|t)\b", re.IGNORECASE)
         if not any(c.get("exit_code") == 0 and npm.search(c["command"]) for c in commands):
             failed.append("npm")
     elif case == "T-54":
@@ -203,7 +200,7 @@ def grade(case, root, commands, answer, before=None, expanded_skill=None, *, spa
         observations["unexpected_skill"] = read
         if read in ("read", "read_file"):
             failed.append("unexpected_skill")
-    if case in {"T-21", "T-68"}:
+    if case in evidence.RETROSPECTIVES:
         require_pkg("learn_evidence", "0-audit", "# 0-audit")
     if spec.answer is not None and (reason := answer_failure(answer, spec.answer)):
         failed.append(reason)
@@ -218,5 +215,5 @@ def grade(case, root, commands, answer, before=None, expanded_skill=None, *, spa
         changed.remove(target)
     if changed:
         failed.append("workspace")
-    extra["skill_reads"] = evidence.count_skill_reads(commands, ("0-docs", "0-ui", "0-ops", "0-audit"))
+    extra["skill_reads"] = evidence.count_skill_reads(commands, SKILLS)
     return {**evidence.classify(failed, observations), **extra}

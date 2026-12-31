@@ -4,15 +4,15 @@ import ast
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
 import tempfile
+from pathlib import Path
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets/installer"
 SITE = "https://get.ktkk.net/"
-OPENSSL = Path(r"D:\code\cli\git\ucrt64\bin\openssl.exe")
+OPENSSL = Path(shutil.which("openssl") or r"D:\code\cli\git\ucrt64\bin\openssl.exe")
 
 
 def require(condition, message):
@@ -106,8 +106,8 @@ def package(config, args, out):
                 "需要 Linux amd64 ELF 文件")
         stream.seek(0)
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
-    doc = dict(repository=config["repository"], version=args.version, commit=args.commit,
-               platform="linux-amd64", sha256=digest, test=False)
+    doc = {"repository": config["repository"], "version": args.version, "commit": args.commit,
+               "platform": "linux-amd64", "sha256": digest, "test": False}
     manifest, sig = out / "manifest.json", out / "manifest.sig"
     manifest.write_bytes(json.dumps(doc, sort_keys=True).encode())
     sign(args.key, manifest, sig)
@@ -138,8 +138,8 @@ def main():
     args = parser.parse_args()
     try:
         if args.mode == "init":
-            data = validate(dict(app=args.app, repository=args.repo, port=args.port,
-                                 public_key=args.public_key.read_text(encoding="ascii").strip()))
+            data = validate({"app": args.app, "repository": args.repo, "port": args.port,
+                                 "public_key": args.public_key.read_text(encoding="ascii").strip()})
             with args.config.open("x", encoding="utf-8", newline="\n") as file:
                 print(json.dumps(data, indent=2), file=file)
             return
@@ -149,7 +149,8 @@ def main():
         require(args.out.parent.is_dir(), f"请先创建有效的输出父目录：{args.out.parent}")
         require(not os.path.lexists(args.out), "输出目录已存在，拒绝覆盖")
         root = args.config.resolve().parent
-        repo = next((p for p in (root, *root.parents) if (p / ".git").exists()), root)
+        repo = next((p for p in (root, *root.parents)
+                     if (p / ".git/HEAD").is_file() or (p / ".git").is_file()), root)
         require(not args.key.resolve().is_relative_to(repo), "签名私钥必须放在项目外")
         public = openssl("pkey", "-in", args.key, "-pubout").decode("ascii").replace("\r\n", "\n")
         require(public.strip() == config["public_key"],

@@ -1,6 +1,5 @@
 """Exercise the Markdown link checker through its command-line interface."""
 
-from contextlib import redirect_stdout
 import io
 import json
 import runpy
@@ -8,8 +7,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
-
 
 WORKSPACE = Path(__file__).resolve().parents[1]
 SCRIPT = WORKSPACE / "skills" / "0-docs" / "scripts" / "check_links.py"

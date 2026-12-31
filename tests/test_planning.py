@@ -1,9 +1,9 @@
 """T-40 stage boundaries, delivered CLI and fresh-thread evidence. No live client calls."""
+import subprocess
+import unittest
 from contextlib import contextmanager
 from pathlib import Path
-import subprocess
 from tempfile import TemporaryDirectory
-import unittest
 from unittest.mock import patch
 
 from evals import cases, planning
@@ -32,9 +32,9 @@ class PlanningTests(unittest.TestCase):
                     (self.root / "export.py").write_text("# updated")
                 if handoff_write and n == 3:
                     (self.root / "notes").touch()
-                return dict(commands=[(0, check)] if n == 2 and check else [], edited=False,
-                            answer=answer if n == 3 else "收到",
-                            usage=dict(inputTokens=n * 100, cachedInputTokens=n, outputTokens=n * 2))
+                return {"commands": [(0, check)] if n == 2 and check else [], "edited": False,
+                            "answer": answer if n == 3 else "收到",
+                            "usage": {"inputTokens": n * 100, "cachedInputTokens": n, "outputTokens": n * 2}}
             yield turn
         with patch.object(planning, "session", session):
             return planning.exercise(self.root, "codex", {}, "test", "low", False, cases.prompt("T-40"), "mxc")

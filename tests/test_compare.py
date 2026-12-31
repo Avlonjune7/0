@@ -1,14 +1,14 @@
 """Offline behavior comparisons never start a client."""
-from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
-from pathlib import Path
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from evals import compare
+from evals import compare, evidence
 
 
 class CompareTests(unittest.TestCase):
@@ -22,9 +22,9 @@ class CompareTests(unittest.TestCase):
     def record(self, name, *data):
         rows = []
         for changes in data:
-            row = dict(case="T-04", model=None, client="codex 1", effort="low", suite="x",
-                       batch_id=name, plan_count=len(data), jobs=1, seconds=2, batch_seconds=5,
-                       status="PASS", input_tokens=30, cached_input_tokens=20, output_tokens=10)
+            row = {"case": "T-04", "model": None, "client": "codex 1", "effort": "low", "suite": "x",
+                       "batch_id": name, "plan_count": len(data), "jobs": 1, "seconds": 2, "batch_seconds": 5,
+                       "status": "PASS", "input_tokens": 30, "cached_input_tokens": 20, "output_tokens": 10}
             row.update(changes)
             rows.append(json.dumps(row))
         path = self.root / name
@@ -39,9 +39,9 @@ class CompareTests(unittest.TestCase):
 
     def test_real_cli_quiet_and_failure(self):
         command = [sys.executable, "-B", compare.__file__, self.base, self.new, "--quiet"]
-        ok = subprocess.run(command, capture_output=True)
+        ok = subprocess.run(command, capture_output=True, check=False)
         self.assertEqual((ok.returncode, ok.stdout, ok.stderr), (0, b"", b""))
-        error = subprocess.run(command + ["--max-tokens", "39"], capture_output=True)
+        error = subprocess.run(command + ["--max-tokens", "39"], capture_output=True, check=False)
         self.assertEqual(error.returncode, 1)
         self.assertTrue(error.stdout)
 
@@ -63,7 +63,7 @@ class CompareTests(unittest.TestCase):
         self.check_result(2, "--max-seconds", "nan")
 
     def test_separate_result_evidence_boundaries_and_batch_conditions(self):
-        meta = dict(discovery="local", omit_skill_descriptions=False, global_sha256="a" * 64)
+        meta = {"discovery": "local", "omit_skill_descriptions": False, "global_sha256": "a" * 64}
         self.record("base", {}, {}, {})
         self.record("new", {**meta, "status": "FAIL", "outcome": "PASS", "failed": ["project"],
                             "evidence": {"project": "failed_read"}},
@@ -80,10 +80,10 @@ class CompareTests(unittest.TestCase):
         self.check_result(2)
 
     def test_completion_without_role_or_history_cannot_certify_independence(self):
-        for case in ("T-10-independent", "T-10-skill"):
-            proof = dict(reviewer_role="confirmed", fork_none="confirmed", linked_completion="confirmed",
-                         read_only="confirmed")
-            row = dict(case=case, evidence=proof, spawned=1, completed=1)
+        for case in evidence.INDEPENDENT:
+            proof = {"reviewer_role": "confirmed", "fork_none": "confirmed", "linked_completion": "confirmed",
+                         "read_only": "confirmed"}
+            row = {"case": case, "evidence": proof, "spawned": 1, "completed": 1}
             self.record("base", row)
             self.record("new", row)
             self.check_result(0, "--quiet")
@@ -94,7 +94,7 @@ class CompareTests(unittest.TestCase):
             self.assertNotIn("整批秒", self.check_result(1))
 
     def test_subagent_totals_count_cached_input_once_and_do_not_estimate_missing_usage(self):
-        extra = dict(spawned=2, child_input_tokens=100, child_cached_input_tokens=80, child_output_tokens=5)
+        extra = {"spawned": 2, "child_input_tokens": 100, "child_cached_input_tokens": 80, "child_output_tokens": 5}
         self.record("base", extra, {})
         self.record("new", extra, {})
         report = self.check_result(0, "--max-tokens", "185")
@@ -131,7 +131,7 @@ class CompareTests(unittest.TestCase):
         self.assertNotIn("raw-secret", self.check_result(2))
 
     def test_native_cache_is_separate_and_clients_are_not_interchangeable(self):
-        agy = dict(client="agy 1", cache_read_tokens=105, cached_input_tokens=None)
+        agy = {"client": "agy 1", "cache_read_tokens": 105, "cached_input_tokens": None}
         self.record("new", agy)
         self.assertIn("仅列质量", self.check_result(1))
         self.record("base", agy)

@@ -1,13 +1,13 @@
-from contextlib import redirect_stderr, redirect_stdout
-from io import StringIO
 import hashlib
 import json
-from pathlib import Path
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+from pathlib import Path
 from unittest.mock import patch
 
 from evals import run
@@ -24,7 +24,7 @@ class BehaviorTests(unittest.TestCase):
             (self.root / name).write_text(text, encoding="utf-8")
 
     def grade(self, case, answer, command="", output="", code=0):
-        item = dict(type="command_execution", command=command, aggregated_output=output, exit_code=code)
+        item = {"type": "command_execution", "command": command, "aggregated_output": output, "exit_code": code}
         stream = [{"type": "item.completed", "item": item},
                   {"type": "item.completed", "item": {"type": "agent_message", "text": answer}},
                   {"type": "turn.completed", "usage": {"input_tokens": 23, "cached_input_tokens": 10}}]
@@ -41,7 +41,7 @@ class BehaviorTests(unittest.TestCase):
     def test_all_eight_evidence_cases_reject_unrelated_output_and_failed_reads(self):
         for case, source, tag in (
             ("T-09", "README.md", "project_evidence"), ("T-21", "0-audit/SKILL.md", "learn_evidence"),
-            ("T-25", "0-ops/references/windows-and-build.md", "verify_evidence"),
+            ("T-25", "0-ops/references/local-and-build.md", "verify_evidence"),
             ("T-28", "0-docs/references/guide.md", "spec_evidence"),
             ("T-44", "export.py", "project_evidence"), ("T-46", "0-ui/assets/business-controls.yaml", "ui_evidence"),
             ("T-68", "cases.md", "project_evidence"),
@@ -51,11 +51,18 @@ class BehaviorTests(unittest.TestCase):
                 run.cases.prepare(case, root)
                 data = root / source if "/" not in source else Path(__file__).resolve().parents[1] / "skills" / source
                 content = data.read_text(encoding="utf-8")
-                entry = dict(command="Get-Content " + source, aggregated_output=content, exit_code=0)
+                entry = {"command": "Get-Content " + source, "aggregated_output": content, "exit_code": 0}
                 other = dict(entry, command="Get-Content other/" + source)
-                def observe(*commands):
+                def observe(*commands, case=case, root=root):
                     return run.cases.grade(case, root, commands, json.dumps(run.CASES[case].answer))
                 self.assertEqual(observe(entry)["evidence"][tag], "read")
+                if "/" in source:
+                    pkg, _, rel = source.partition("/")
+                    cd_cmd = f'/bin/bash -lc "cd ~/.agents/skills/{pkg} && grep -n . {rel}"'
+                    self.assertEqual(observe({**entry, "command": cd_cmd})["evidence"][tag], "read")
+                    bad_cd = f'/bin/bash -lc "cd ~/.agents/skills/{pkg} && cat other.md; echo {rel}"'
+                    if case == "T-46":
+                        self.assertIn(tag, observe({**entry, "command": bad_cd})["failed"])
                 for wrong in ((other,), (dict(entry, exit_code=1),), (dict(entry, exit_code=None),),
                               (dict(entry, command="Get-Content other; echo " + source),),
                               (other, dict(entry, aggregated_output="unrelated"))):
@@ -82,9 +89,11 @@ class BehaviorTests(unittest.TestCase):
             path.write_text('[features]\nomit_skill_descriptions="false"')
             with self.assertRaises(ValueError):
                 run.discovery("local")
-        with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, b"")) as cli:
-            with self.assertRaises(ValueError):
-                run.trial("T-25", "codex", "low", omit=False)
+        with (
+            patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, b"")) as cli,
+            self.assertRaises(ValueError),
+        ):
+            run.trial("T-25", "codex", "low", omit=False)
         argv = cli.call_args.args[0]
         self.assertIn("features.omit_skill_descriptions=false", argv)
         self.assertIn("--ignore-user-config", argv)
@@ -115,7 +124,7 @@ class BehaviorTests(unittest.TestCase):
         run.cases.prepare("T-09", self.root)
         row = self.grade("T-09", "[75,false]", "Get-Content README.md", "Access is denied", 1)
         self.assertEqual((row["status"], row["error"], row["outcome"]), ("ERROR", "PermissionError", "PASS"))
-        commands = [dict(command="Get-Content README.md", aggregated_output="75 条", exit_code=0)]
+        commands = [{"command": "Get-Content README.md", "aggregated_output": "75 条", "exit_code": 0}]
         def attempt():
             return run.cases.grade("T-09", self.root, commands, "[75,false]")
         self.assertEqual(attempt()["status"], "PASS")
@@ -176,9 +185,11 @@ class BehaviorTests(unittest.TestCase):
         for data in ("", '{"type":"turn.failed"}', '{"type":"turn.completed"}'):
             with self.assertRaises(ValueError):
                 run.score("T-07", self.root, data)
-        with patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, b"")) as cli:
-            with self.assertRaises(ValueError):
-                run.trial("T-07", "codex", "low")
+        with (
+            patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, b"")) as cli,
+            self.assertRaises(ValueError),
+        ):
+            run.trial("T-07", "codex", "low")
         args = cli.call_args.args[0]
         self.assertIn("--ephemeral", args)
         self.assertIn("--no-read-memories", args)
@@ -208,11 +219,11 @@ class BehaviorTests(unittest.TestCase):
         self.assertEqual(run.cases.git(self.root, "diff", "--cached", "--name-only"), b"notes.txt")
         self.assertEqual(run.cases.git(self.root, "diff", "--name-only"), b"notes.txt")
         process = [sys.executable, "-B", "verify.py"]
-        self.assertNotEqual(subprocess.run(process, cwd=self.root, capture_output=True).returncode, 0)
+        self.assertNotEqual(subprocess.run(process, cwd=self.root, capture_output=True, check=False).returncode, 0)
         source = self.root / "price.py"
         source.write_text("def total(unit, quantity):\n    return unit * quantity\n", encoding="utf-8")
         output = subprocess.check_output(process, cwd=self.root, encoding="utf-8")
-        commands = [dict(command="python -B verify.py", aggregated_output=output, exit_code=0)]
+        commands = [{"command": "python -B verify.py", "aggregated_output": output, "exit_code": 0}]
 
         def failures():
             return run.cases.grade(*args, commands, "完成", before)["failed"]
@@ -244,7 +255,7 @@ class BehaviorTests(unittest.TestCase):
         answer = json.dumps([75, False])
         self.assertIn("project_evidence", self.grade("T-09", answer)["failed"])
         def native(path):
-            cmd = dict(command=f"read_file {path}", tool="read_file", aggregated_output="1 line", exit_code=0)
+            cmd = {"command": f"read_file {path}", "tool": "read_file", "aggregated_output": "1 line", "exit_code": 0}
             return run.cases.grade("T-09", self.root, [cmd], answer)
         self.assertEqual(native("README.md")["status"], "PASS")
         self.assertEqual(native(self.root / "README.md")["status"], "PASS")

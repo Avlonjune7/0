@@ -1,7 +1,7 @@
 interface:
   display_name: "0-audit 独立评审、优化与复盘"
-  short_description: "无历史独立 read-only 评审、全仓五维优化（支持只诊断）与 session 返工归因复盘"
-  default_prompt: "使用 $0-audit 按指定模式执行独立 read-only 评审、项目优化（或只诊断）或 session 复盘。"
+  short_description: "无历史独立 read-only 评审、全仓结构/性能/文档优化（支持只诊断）与 session 返工归因复盘"
+  default_prompt: "$0-audit"
 
 policy:
   allow_implicit_invocation: false

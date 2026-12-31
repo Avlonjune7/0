@@ -1,7 +1,7 @@
 """T-10 proof from one disposable Codex profile. Never search the user's session store."""
 import json
-from pathlib import Path
 import shutil
+from pathlib import Path
 
 if __package__:
     from . import evidence
@@ -137,7 +137,7 @@ def proof(profile, parent, children, prompt):
                    read_only=check([r["readonly"] for r in [root, *runs]]))
     if paths != root["tasks"].keys():
         return details, counts
-    roles, forks = zip(*root["tasks"].values())
+    roles, forks = zip(*root["tasks"].values(), strict=True)
     details["reviewer_role"] = check([*roles, *(r["agent_role"] for r in runs)], "reviewer")
     details["fork_none"] = check(forks, "none") if root["seen"] else "unknown"
     if any(r["seen"] for r in runs):

@@ -1,10 +1,8 @@
 """Run only selected behavior samples. Emit one redacted JSON line per attempt."""
 import argparse
-from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
@@ -12,6 +10,8 @@ import tempfile
 import time
 import tomllib
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 if __package__:
     from . import agy, cases, delivery, evidence, review
@@ -72,6 +72,10 @@ def score(case, root, stream, before=None, *, profile=None):
     evidence.validate_usage(usage)
     counters = {k: usage.get(k) for k in evidence.TOKENS}
     proof = None
+    if case in evidence.RETROSPECTIVES and profile is not None:
+        trace, _ = review.proof(profile, parent, set(), prompt(case))
+        if trace.get("review_skill") == "expanded":
+            counters["expanded_skill"] = "0-audit"
     if case in evidence.INDEPENDENT and profile is not None:
         proof, child_counts = review.proof(profile, parent, receivers, prompt(case))
         counters.update(child_counts)
@@ -88,7 +92,7 @@ def score(case, root, stream, before=None, *, profile=None):
                       review_proof=proof)
     if any(c.get("exit_code") not in (None, 0) and re.search(
             r"permission denied|access is denied|拒绝访问|operation not permitted",
-            c.get("aggregated_output", ""), re.I) for c in commands):
+            c.get("aggregated_output", ""), re.IGNORECASE) for c in commands):
         result["permission_denied"] = True
         if result["failed"]:
             result.update(status="ERROR", error="PermissionError")
@@ -165,7 +169,7 @@ def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=Fal
                                   capture_output=True, timeout=180, check=True)
             return score(case, root, proc.stdout, before, profile=profile)
 
-        if case in evidence.INDEPENDENT:
+        if case in (*evidence.INDEPENDENT, *evidence.RETROSPECTIVES):
             private = env.get("LOCALAPPDATA") if os.name == "nt" else None
             with tempfile.TemporaryDirectory(prefix="zero-review-", dir=private) as temp:
                 profile = Path(temp).resolve()
@@ -214,9 +218,9 @@ def main(argv=None):
         parser.error("无法确认客户端版本或技能发现配置")
     if not re.fullmatch(r"[\w .+-]{1,80}", version):
         parser.error("客户端版本格式异常")
-    batch = dict(batch_id=uuid.uuid4().hex, plan_count=len(args.cases), client=f"{args.client} {version}",
-                 jobs=args.jobs, model=args.model, effort=args.effort, discovery=args.discovery,
-                 omit_skill_descriptions=omit, global_sha256=instructions, windows_sandbox=backend)
+    batch = {"batch_id": uuid.uuid4().hex, "plan_count": len(args.cases), "client": f"{args.client} {version}",
+                 "jobs": args.jobs, "model": args.model, "effort": args.effort, "discovery": args.discovery,
+                 "omit_skill_descriptions": omit, "global_sha256": instructions, "windows_sandbox": backend}
     # Compare the same fixtures, prompts and grading code, independent of the tested skill version.
     signature = hashlib.sha256()
     for src in (__file__, cases.__file__, agy.__file__, evidence.__file__, delivery.__file__,
@@ -234,7 +238,7 @@ def main(argv=None):
             if args.expect_global and global_context(args.client, args.expect_global) != instructions:
                 raise ValueError("global instructions changed during the trial")
         except (OSError, subprocess.SubprocessError, ValueError, TypeError, KeyError) as exc:
-            result = dict(status="ERROR", error=type(exc).__name__)
+            result = {"status": "ERROR", "error": type(exc).__name__}
         return dict(case=case, suite=suite, seconds=round(time.perf_counter() - start, 3), **result)
 
     start = time.perf_counter()
