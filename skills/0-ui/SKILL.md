@@ -10,26 +10,34 @@ disable-model-invocation: true
 
 ## 1. 框架完整继承与业务按需裁剪/迁移
 
-新建项目完整复制母版后裁剪，存量后台重构完整替换框架层后按需迁入业务——**两者最终必须共享完全一致的母版框架底座**；严禁通过零散挑组件、手写仿制样式或重新拼装来替代母版框架，业务差异优先通过配置、组合与扩展实现：
+新建与迁移均须**完整继承框架层**，沿用母版技术栈与 lockfile，保持 `shadcn/ui` 的 `--base ui-sdk` 选型。严禁通过零散挑组件、手写仿制或重新拼装替代母版。业务差异优先用配置、组合与扩展实现。
 
-- **母版拉取与框架整套继承**：从本机 `~/project/ui-sdk-admin` 或浅克隆 `https://github.com/Avlonjune7/ui-sdk-admin.git` 获取母版（移除原 `.git`），沿用固定技术栈（`pnpm` + React 19 + Vite + TypeScript + Tailwind CSS v4 + `shadcn/ui` `--base ui-sdk` + TanStack Router / Query / Table + React Hook Form + Zod + Zustand）。通过程序原样批量复制完整继承框架层（`src/styles/`、`src/context/`、`src/components/{layout,ui,data-table}/`、全局 `CommandMenu` / `ConfigDrawer` / `NotificationBell` / `ConfirmDialog` / `<Can>`、`src/lib/` 请求与错误底座、`src/stores/auth-store.ts`、`src/hooks/`、`src/routes/__root.tsx`、`_authenticated/route.tsx` 及 `errors`），减少 AI 重新手写壳层的偏差与上下文消耗。
-- **业务按需迁移与去假验净**：新建项目直接清理不需要的示例模块（如 `apps`、`chats`、`tasks` 等演示页、假数据及演示账号）；存量后台迁移将真实业务页面、表单、API、权限、路由与数据模型按需接入新框架层。更新 `src/components/layout/data/sidebar-data.ts` 菜单后运行 `pnpm knip` 与 `pnpm build`（或 `pnpm check`）确认无死文件、无残留依赖与断链路由。
+**新建后台**：优先使用本机 `~/project/ui-sdk-admin`，缺失时将 `https://github.com/Avlonjune7/ui-sdk-admin.git` 克隆到临时目录。用 `git archive` 导出已验收的固定快照。`template` 为母版目录，`commit` 为已验收的完整 commit SHA，`target` 为待创建的前端目录。已有项目先导出到临时目录，禁止直接解包覆盖。
+
+```bash
+set -euo pipefail
+[[ "${commit:?}" == "$(git -C "${template:?}" rev-parse --verify --end-of-options "${commit}^{commit}")" ]]
+mkdir -- "$target"
+git -C "$template" archive "$commit" | tar -xf - -C "$target"
+```
+
+- **存量迁移**：批量迁入 `src/styles/`、`src/context/`、`src/components/{layout,ui,data-table}/`、全局控件、请求与错误处理、鉴权、hooks、根路由及受保护路由。按需接入真实业务页面、表单、API、权限、路由与数据模型。
+- **业务裁剪**：移除不需要的演示模块、假数据和示例账号，更新 `src/components/layout/data/sidebar-data.ts`。用 `pnpm knip` 和 `pnpm build`（或 `pnpm check`）排查死文件、残留依赖与断链路由。
 
 ## 2. `ui-sdk` 唯一底座硬门禁
 
-新增或排查组件优先查阅项目内 `node_modules/@ui-sdk/*/docs/llms.txt`，协同本机官方 `shadcn` 与 `ui-sdk` 技能满足以下纯净度标准：
+新增或排查组件，先从项目锁定版本的 `node_modules/@ui-sdk/*/docs/llms.txt` 查对应组件文档。组合、状态与事件写法遵循该版本 API，按需查阅官方 `shadcn` 与 `ui-sdk` 技能。
 
 | 核对维度 | 通过标准 |
 | --- | --- |
 | 底座配置 | `shadcn info --json` 返回 `config.base` 为 `ui-sdk` |
 | 零异构原语残留 | 直接依赖与源码 `import` 均不含其他无样式原语包：`radix-ui`、`@radix-ui/*`、`@base-ui/*`、`react-aria`、`react-aria-components`、`@react-aria/*`、`reka-ui`、`cmdk`、`sonner`、`react-day-picker`、`input-otp` |
-| 全局样式层顺序 | `src/styles/index.css` 首行在 Tailwind 之前导入 `@import "@ui-sdk/core/layer.css";`，并包含 `@import "shadcn/tailwind.css";` |
-| 组合与状态写法 | 自定义触发器统一用 `render={<Button />}`（禁 `asChild` 与 `nativeButton`），不包裹冗余 `TooltipProvider` / `DirectionProvider`，布尔状态选择器使用 `data-open:` / `data-checked:` / `data-[selected]:` |
+| 全局样式层顺序 | `src/styles/index.css` 首行保留 `@import '@ui-sdk/core/layer.css';`，置于 Tailwind 之前。沿用母版已内联的状态变体，验证控件展开、选中等状态样式 |
 
 ## 3. 原版设计体系、纯换色与 `DESIGN.md`
 
 - **保留原版设计体系**：严格沿用母版侧栏排布、紧凑间距层级、卡片边框、表格工具栏与表单交互范式；不混入毛玻璃（glassmorphism）、装饰性渐变或多余嵌套卡片。
-- **色值唯一真源（`src/styles/theme.css`）**：默认**仅替换 `src/styles/theme.css` 中 `:root` 与 `.dark` 的 OKLCH 语义配色变量**（`--primary`、`--background`、`--card`、`--accent`、`--border`、`--ring`、`--sidebar-*`、`--chart-1..5`、`--radius`），其余视觉与结构仅按明确业务需求调整。
+- **色值唯一真源（`src/styles/theme.css`）**：默认**仅替换 `src/styles/theme.css` 中 `:root` 与 `.dark` 的 OKLCH 语义配色变量**，其余视觉与结构仅按明确业务需求调整。
 - **轻量 `DESIGN.md` 契约**：根目录 `DESIGN.md` 记录项目主题定位、相对母版的裁剪与定制边界、组件选用规则（如 `Dialog` vs `Sheet`）及异常交互约定（具体色值直接指向 `src/styles/theme.css` 为 SSOT，不重复手抄色值表）。
 
 ## 4. 控件一致性、Agent-Ready 与真机验收
@@ -40,5 +48,5 @@ disable-model-invocation: true
 ast-grep scan --rule checks/business-controls.yaml src/features src/routes
 ```
 
-- **默认 Agent-Ready**：每个交互控件具备唯一清晰的 `accessible name`（同行操作按钮带动作动词以区分目标），业务状态通过 `onValueChange` 同步而非仅绑 DOM `onClick`/`onKeyDown`，破坏性确认按钮（如最终确认删除、扣款、发布）标注 `data-agent-confirm="<具体操作后果>"`；是否对外调用 `registerTools` 暴露浏览器 WebMCP 按项目需求决定。
+- **默认 Agent-Ready**：每个交互控件具备唯一清晰的 `accessible name`（同行操作按钮带动作动词以区分目标），业务状态通过组件提供的状态变更事件同步，破坏性确认按钮（如最终确认删除、扣款、发布）标注 `data-agent-confirm="<具体操作后果>"`；是否对外调用 `registerTools` 暴露浏览器 WebMCP 按项目需求决定。
 - **总门禁与原生浏览器验收**：交付前跑通项目单一总门禁（母版为 `pnpm check`，或按项目脚本覆盖 `lint` / `typecheck` / `knip` / `test` / `build`），并优先使用 Harness 原生内置浏览器实测亮/暗双态对比度、窄屏抽屉侧栏、LTR/RTL 键盘导航流与 `DataTable` 筛选分页交互（无 GUI 的纯 CLI 环境以项目无头浏览器测试为准）。

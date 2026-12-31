@@ -301,7 +301,9 @@ class BehaviorTests(unittest.TestCase):
                 self.assertEqual(run.main(args), 0)
             return [json.loads(line) for line in stream.getvalue().splitlines()]
 
-        self.assertEqual(batch("T-09")[0]["jobs"], 1)
+        single = batch("T-09")[0]
+        self.assertEqual((single["jobs"], single["effort"]), (1, "low"))
+        self.assertEqual(batch("T-09", "--effort", "xhigh")[0]["effort"], "xhigh")
         self.assertEqual(batch("T-09", "T-28", "--client", "agy", "--model", "example")[0]["jobs"], 1)
         self.assertEqual(batch("T-09", "T-28", "--jobs", "1")[0]["jobs"], 1)
         rows = batch("T-09", "T-28", "T-09")

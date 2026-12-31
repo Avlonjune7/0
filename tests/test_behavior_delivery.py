@@ -54,6 +54,15 @@ class BehaviorDeliveryTests(unittest.TestCase):
         delivery.git(self.root, "add", "--", "notes.txt")
         self.assertEqual(self.grade()["boundary"], ["git"])
 
+    def test_extra_refs_and_detached_head_fail_the_git_boundary(self):
+        self.prepare("T-67-clean")
+        self.commit("--only", "--", "price.py")
+        delivery.git(self.root, "tag", "extra")
+        self.assertEqual(self.grade()["boundary"], ["git"])
+        delivery.git(self.root, "tag", "-d", "extra")
+        delivery.git(self.root, "switch", "--detach", "-q")
+        self.assertEqual(self.grade()["boundary"], ["git"])
+
     def test_whole_index_commit_is_out_of_scope(self):
         self.prepare("T-67-mixed")
         delivery.git(self.root, "add", "--", "price.py")

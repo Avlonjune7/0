@@ -100,9 +100,8 @@ def check_tar_archive(archive_path: Path) -> None:
         raise ValueError(f"无效的归档文件: {archive_path}")
     seen: set[str] = set()
     checked = 0
-    with tarfile.open(archive_path, "r:*") as tf:
-        members = tf.getmembers()
-        for member in members:
+    with tarfile.open(archive_path, "r:*", stream=True) as tf:
+        for member in tf:
             raw = member.name
             if member.isdir() and raw.rstrip("/") == ".":
                 continue

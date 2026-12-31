@@ -73,6 +73,11 @@ class AuditAndSyncTest(unittest.TestCase):
     def test_live_repository_passes_skill_audit(self):
         self.assertEqual(audit_skills.audit(WORKSPACE / "skills", repository=True), [])
 
+    def hook_list(self):
+        return subprocess.check_output(
+            ["git", "hook", "list", "--show-scope", sync.HOOK_EVENT], cwd=self.home, env=self.env, text=True,
+        ).splitlines()
+
     def test_cross_skill_and_outside_package_links_are_strictly_rejected(self):
         skills = self.repo / "skills"
         self.assertEqual(audit_skills.audit(skills, repository=True), [])
@@ -157,13 +162,47 @@ class AuditAndSyncTest(unittest.TestCase):
         self.assertEqual(sync.plan_and_sync(home=self.home, repo=self.repo, check=True, env=self.env), (0, [], None))
 
         assert backup_id is not None
+        # Changes to unrelated Git settings after the backup must survive rollback.
+        subprocess.run(["git", "config", "set", "--global", "hook.personal.command", "echo personal"],
+                       env=self.env, check=True)
+        subprocess.run(["git", "config", "set", "--global", "hook.personal.event", sync.HOOK_EVENT],
+                       env=self.env, check=True)
+        self.assertIn("global\tdelivery-judge", self.hook_list())
         sync.rollback(backup_id, home=self.home)
+        self.assertEqual(self.hook_list(), ["global\tpersonal"])
+        self.assertFalse(guard_bin.exists())
         for name in skill_catalog.SKILLS:
             self.assertFalse((shared / name).exists())
         self.assertEqual(retired_role.read_bytes(), retired_bytes)
         self.assertIn(".codex/agents/explorer.toml", sync.load_state(self.home))
         self.assertTrue(personal_role.is_file())
         self.assertEqual((third_party / "SKILL.md").read_text(encoding="utf-8"), "official shadcn\n")
+
+    def test_hook_only_change_has_a_read_only_preview_and_rollback(self):
+        sync.plan_and_sync(home=self.home, repo=self.repo, env=self.env)
+        sync.sync_git_hook(self.home, remove=True, env=self.env)
+        _, changes, backup_id = sync.plan_and_sync(home=self.home, repo=self.repo, env=self.env)
+        self.assertIsNotNone(backup_id)
+        self.assertEqual(changes, ["~ git global hook.delivery-judge.* (install)"])
+        self.assertTrue(sync.rollback(backup_id, home=self.home, check=True))
+        self.assertEqual(self.hook_list(), ["global\tdelivery-judge"])
+        ledger = {**sync.load_state(self.home), "later": "a" * 64}
+        sync.save_state(self.home, ledger)
+        sync.rollback(backup_id, home=self.home)
+        self.assertEqual(sync.load_state(self.home), ledger)
+        self.assertEqual(sync.sync_git_hook(self.home, check=True, env=self.env), changes)
+        self.assertTrue((self.home / sync.GUARD_REL).exists())
+
+    def test_hook_drift_blocks_rollback_before_any_file_changes(self):
+        _, _, backup_id = sync.plan_and_sync(home=self.home, repo=self.repo, env=self.env)
+        subprocess.run(["git", "config", "set", "--global", "hook.delivery-judge.command", "echo local"],
+                       env=self.env, check=True)
+        for check in (True, False):
+            with self.assertRaises(sync.SyncError):
+                sync.rollback(backup_id, home=self.home, check=check)
+        self.assertTrue((self.home / sync.GUARD_REL).is_file())
+        self.assertTrue((self.home / ".agents/skills/0-docs/SKILL.md").is_file())
+        self.assertIn("echo local", (self.home / ".gitconfig").read_text())
 
     def test_unverified_local_edit_blocks_sync_and_enable_global_is_explicit(self):
         shared = self.home / ".agents/skills"
@@ -196,7 +235,7 @@ class AuditAndSyncTest(unittest.TestCase):
         xdg_cfg.parent.mkdir(parents=True)
         xdg_cfg.write_text("[init]\n\tdefaultBranch = main\n", encoding="utf-8")
 
-        code, _, _ = sync.plan_and_sync(home=self.home, repo=self.repo, check=False, env=xdg_env)
+        code, _, backup_id = sync.plan_and_sync(home=self.home, repo=self.repo, check=False, env=xdg_env)
         self.assertEqual(code, 0)
         self.assertFalse((self.home / ".gitconfig").exists())
         self.assertIn('hook "delivery-judge"', xdg_cfg.read_text(encoding="utf-8"))
@@ -205,6 +244,8 @@ class AuditAndSyncTest(unittest.TestCase):
         real_cfg = self.home / "real-gitconfig"
         xdg_cfg.replace(real_cfg)
         xdg_cfg.symlink_to(real_cfg)
+        with self.assertRaisesRegex(sync.SyncError, "拒绝写入链接形式的全局 Git 配置"):
+            sync.rollback(backup_id, home=self.home, check=True, env=xdg_env)
         with self.assertRaisesRegex(sync.SyncError, "拒绝写入链接形式的全局 Git 配置"):
             sync.sync_git_hook(self.home, remove=True, env=xdg_env)
 
@@ -241,12 +282,19 @@ class AuditAndSyncTest(unittest.TestCase):
         self.assertEqual(code_chk, 1)
         self.assertTrue(any(d.startswith("- legacy-marker ") for d in diffs_chk), diffs_chk)
 
-        code_apply, _, _ = sync.plan_and_sync(home=self.home, repo=self.repo, check=False, env=self.env)
+        code_apply, _, backup_id = sync.plan_and_sync(home=self.home, repo=self.repo, check=False, env=self.env)
         self.assertEqual(code_apply, 0)
         self.assertEqual(list(self.home.rglob(".*.sync.sha256")), [])
         self.assertTrue(os.access(guard_dst, os.X_OK))
         self.assertEqual(sync.plan_and_sync(home=self.home, repo=self.repo, check=True, env=self.env), (0, [], None))
         self.assertEqual(len(list(backups_root.iterdir())), sync.MAX_BACKUPS)
+
+        sync.rollback(backup_id, home=self.home, env=self.env)
+        self.assertFalse(os.access(guard_dst, os.X_OK))
+        command = subprocess.check_output(
+            ["git", "config", "get", "--global", "hook.delivery-judge.command"], env=self.env, text=True,
+        )
+        self.assertEqual(command.strip(), f'/usr/bin/python3 -I -B "{guard_dst.as_posix()}" auto-commit')
 
         # Tampered non-managed hook is still rejected.
         subprocess.run(

@@ -8,6 +8,7 @@ import unittest
 import zipfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from scripts import guard
 
@@ -168,6 +169,23 @@ class GuardTest(unittest.TestCase):
         ):
             build_tar(bad_builder)
             self.invoke(str(GUARD_SCRIPT), "--archive", str(tar_path), code=1)
+
+    def test_tar_stream_checks_late_duplicates_and_truncated_payloads(self):
+        path = self.home / "release.tar.xz"
+        with tarfile.open(path, "w:xz") as tf:
+            for name in ("bin/app", "bin/other", "bin/APP"):
+                tf.addfile(tarfile.TarInfo(name))
+        with patch.object(tarfile, "open", wraps=tarfile.open) as opened:
+            with self.assertRaisesRegex(ValueError, "大小写冲突"):
+                guard.check_archive(path)
+            self.assertTrue(opened.call_args.kwargs.get("stream"))
+
+        path = self.home / "truncated.tar"
+        entry = tarfile.TarInfo("bin/app")
+        entry.size = 65537
+        path.write_bytes(entry.tobuf() + bytes(entry.size - 1))
+        with self.assertRaises(tarfile.ReadError):
+            guard.check_archive(path)
 
     @staticmethod
     def _tar_link(name: str, target: str) -> tarfile.TarInfo:

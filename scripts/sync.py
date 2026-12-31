@@ -213,12 +213,14 @@ def _is_legacy_managed_hook(cmd: str, script_path: Path) -> bool:
 def _global_gitconfig_path(home: Path, env: dict[str, str] | None) -> Path:
     cfg_env = env or os.environ
     if explicit := cfg_env.get("GIT_CONFIG_GLOBAL"):
-        return Path(explicit)
-    dot = home / ".gitconfig"
-    if os.path.lexists(dot):
-        return dot
-    xdg = Path(cfg_env.get("XDG_CONFIG_HOME") or (home / ".config")) / "git/config"
-    return xdg if os.path.lexists(xdg) else dot
+        path = Path(explicit)
+    else:
+        dot = home / ".gitconfig"
+        xdg = Path(cfg_env.get("XDG_CONFIG_HOME") or (home / ".config")) / "git/config"
+        path = dot if os.path.lexists(dot) or not os.path.lexists(xdg) else xdg
+    if path.is_symlink():
+        raise SyncError(f"拒绝写入链接形式的全局 Git 配置: {path}")
+    return path.absolute()
 
 
 def _git_cmd(env: dict[str, str] | None, *args: str, optional: bool = False) -> str:
@@ -228,21 +230,23 @@ def _git_cmd(env: dict[str, str] | None, *args: str, optional: bool = False) -> 
     return proc.stdout
 
 
-def sync_git_hook(
-    home: Path,
-    *,
-    check: bool = False,
-    remove: bool = False,
-    env: dict[str, str] | None = None,
-) -> list[str]:
-    """Check, install, or remove the global Git 2.56+ prepare-commit-msg guard."""
+def _hook_env(home: Path, env: dict[str, str] | None) -> dict[str, str] | None:
+    """An explicit test home must never fall back to the caller's Git configuration."""
+    if env is not None or home == Path.home().resolve():
+        return env
+    isolated = dict(os.environ, HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"))
+    isolated.pop("GIT_CONFIG_GLOBAL", None)
+    return isolated
+
+
+def _read_hook(home: Path, env: dict[str, str] | None) -> str | None:
+    """Only accept a single managed command bound to the expected event."""
     ver = re.search(r"(\d+)\.(\d+)", _git_cmd(env, "--version"))
     if not ver or tuple(map(int, ver.groups())) < (2, 56):
         raise SyncError("Git 提交保护需要 Git 2.56+")
 
     guard_script = home / GUARD_REL
     target_cmd = hook_command(guard_script)
-    expected = {} if remove else {HOOK_PREFIX + "command": target_cmd, HOOK_PREFIX + "event": HOOK_EVENT}
 
     query = ["config", "get", "--global", "--null", "--all", "--show-names", "--regexp"]
     rows = [r for r in _git_cmd(env, *query, "--includes", r"^hook\.", optional=True).split("\0") if r]
@@ -275,34 +279,52 @@ def sync_git_hook(
     ):
         raise SyncError("hook.delivery-judge 已被手动改为非受管命令，拒绝覆盖")
 
-    diffs: list[str] = []
-    if current != expected:
-        diffs.append(f"~ git global {HOOK_PREFIX}* ({'remove' if remove else 'install'})")
+    return current.get(HOOK_PREFIX + "command")
 
-    if check or not diffs:
-        return diffs
 
-    if not remove and (
-        guard_script.is_symlink() or not guard_script.is_file() or not os.access(guard_script, os.X_OK)
-    ):
-        raise SyncError(f"缺少可执行守卫脚本，无法挂载 Git 钩子: {guard_script}")
-
+def _replace_hook(home: Path, env: dict[str, str] | None, before: str | None, after: str | None) -> None:
+    guard_script = home / GUARD_REL
+    if after is not None:
+        if after != hook_command(guard_script) and not _is_legacy_managed_hook(after, guard_script):
+            raise SyncError("拒绝写入非受管钩子命令")
+        if guard_script.is_symlink() or not guard_script.is_file() or not os.access(guard_script, os.X_OK):
+            raise SyncError(f"缺少可执行守卫脚本，无法挂载 Git 钩子: {guard_script}")
     global_cfg = _global_gitconfig_path(home, env)
-    if global_cfg.is_symlink():
-        raise SyncError(f"拒绝写入链接形式的全局 Git 配置: {global_cfg}")
+    if _read_hook(home, env) != before:
+        raise SyncError("受管 Git 钩子已变化，拒绝覆盖")
     saved_cfg = global_cfg.read_bytes() if global_cfg.exists() else None
     try:
-        if current:
+        if after is None:
             _git_cmd(env, "config", "remove-section", "--global", HOOK_PREFIX[:-1])
-        for k, v in expected.items():
-            _git_cmd(env, "config", "set", "--global", k, v)
+        else:
+            _git_cmd(env, "config", "set", "--global", HOOK_PREFIX + "command", after)
+            if before is None:
+                _git_cmd(env, "config", "set", "--global", HOOK_PREFIX + "event", HOOK_EVENT)
+        if _read_hook(home, env) != after:
+            raise SyncError("受管 Git 钩子回读不一致")
     except Exception:
         if saved_cfg is None:
             global_cfg.unlink(missing_ok=True)
         else:
             write_atomic(global_cfg, saved_cfg)
         raise
-    return diffs
+
+
+def sync_git_hook(
+    home: Path,
+    *,
+    check: bool = False,
+    remove: bool = False,
+    env: dict[str, str] | None = None,
+) -> list[str]:
+    env = _hook_env(home, env)
+    before = _read_hook(home, env)
+    after = None if remove else hook_command(home / GUARD_REL)
+    if before == after:
+        return []
+    if not check:
+        _replace_hook(home, env, before, after)
+    return [f"~ git global {HOOK_PREFIX}* ({'remove' if remove else 'install'})"]
 
 
 def encode_entry(kind: str, data, mode: int | None = None) -> dict:
@@ -384,6 +406,7 @@ def plan_and_sync(
     legacy_markers: list[Path] = []
     # Each action: (label, dst, old_kind, old_val, old_mode, new_kind, new_val, new_mode)
     actions: list[tuple[str, Path, str, object, int | None, str, object, int | None]] = []
+    hook = None
 
     def resolve_baseline(dst: Path) -> tuple[str, str | None]:
         key = dst.relative_to(home).as_posix()
@@ -520,7 +543,13 @@ def plan_and_sync(
             actions.append(("guard", guard_dst, "absent", None, None, "file", guard_src, 0o755))
         new_state[guard_key] = guard_stamp
 
-        diffs.extend(sync_git_hook(home, check=True, env=env))
+        env = _hook_env(home, env)
+        before = _read_hook(home, env)
+        after = hook_command(guard_dst)
+        if before != after:
+            # Never put the rest of the user's Git config in a persistent backup.
+            hook = {"config": str(_global_gitconfig_path(home, env)), "before": before, "after": after}
+            diffs.append(f"~ git global {HOOK_PREFIX}* (install)")
 
     for marker in legacy_markers:
         diffs.append(f"- legacy-marker {marker}")
@@ -533,7 +562,7 @@ def plan_and_sync(
         return 0, [], None
 
     backup_id: str | None = None
-    if actions:
+    if actions or hook:
         backup_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
         records = [
             {
@@ -549,6 +578,7 @@ def plan_and_sync(
             "before_state": old_state,
             "after_state": new_state,
             "entries": records,
+            "git_hook": hook,
         }
         manifest_bytes = (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
         write_atomic(backups_root / backup_id / "manifest.json", manifest_bytes, mode=0o600)
@@ -570,12 +600,13 @@ def plan_and_sync(
             if dst.read_bytes() != new_val:
                 raise SyncError(f"文件同步后回读不一致: {dst}")
 
-    save_state(home, new_state)
+    if new_state != old_state:
+        save_state(home, new_state)
     for marker in legacy_markers:
         marker.unlink(missing_ok=True)
 
-    if not skills_only:
-        sync_git_hook(home, check=False, env=env)
+    if hook:
+        _replace_hook(home, env, hook["before"], hook["after"])
     if backup_id:
         _prune_backups(backups_root)
 
@@ -587,15 +618,17 @@ def rollback(
     *,
     home: Path | None = None,
     check: bool = False,
+    env: dict[str, str] | None = None,
 ) -> list[str]:
-    """Restore files, skill directories, and state ledger from a backup manifest if untouched."""
+    """Restore managed files, Git hook, and ledger only after checking all targets."""
     home = (home or Path.home()).resolve()
     manifest_path = home / BACKUPS_REL / backup_id / "manifest.json"
     if manifest_path.is_symlink() or not manifest_path.is_file():
         raise SyncError(f"未找到有效的备份清单: {manifest_path}")
     doc = json.loads(manifest_path.read_text(encoding="utf-8"))
     entries = doc.get("entries", [])
-    if not entries:
+    hook = doc.get("git_hook")
+    if not entries and not hook:
         raise SyncError("备份清单为空")
 
     restorations = []
@@ -613,9 +646,20 @@ def rollback(
         summary.append(f"rollback {item['label']} -> {before_kind} ({dst})")
         restorations.append((dst, before_kind, before_val, before_mode))
 
+    if hook:
+        env = _hook_env(home, env)
+        if (hook["config"] != str(_global_gitconfig_path(home, env))
+                or hook["after"] != hook_command(home / GUARD_REL)
+                or _read_hook(home, env) != hook["after"]):
+            raise SyncError("全局 Git 配置路径或受管钩子已变化，拒绝回滚覆盖")
+        summary.append(f"rollback git global {HOOK_PREFIX}*")
+
     if check:
         return summary
 
+    if hook:
+        # Detach the hook before removing the script it points to.
+        _replace_hook(home, env, hook["after"], hook["before"])
     for dst, before_kind, before_val, before_mode in reversed(restorations):
         if before_kind == "absent" and os.path.lexists(dst):
             safe_replace_dir(None, dst) if dst.is_dir() else dst.unlink()
@@ -624,7 +668,7 @@ def rollback(
         elif before_kind == "file":
             write_atomic(dst, before_val, mode=before_mode)
 
-    if isinstance(doc.get("before_state"), dict):
+    if isinstance(doc.get("before_state"), dict) and doc["before_state"] != doc.get("after_state"):
         save_state(home, doc["before_state"])
     return summary
 

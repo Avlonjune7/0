@@ -179,7 +179,7 @@ def main(argv=None):
                       and (not r.get("spawned") or r.get("completed") != r["spawned"]
                            or independence_gaps(r["case"], r.get("evidence", {})))]
         if incomplete:
-            issues.append(f"{label}有 {len(incomplete)} 项独立性证据不完整，不比较效率")
+            issues.append(f"{label}有 {len(incomplete)} 项技能触发或独立性证据不完整，不比较效率")
     if not issues:
         before, after = metrics(base), metrics(new)
         for k, old in before.items():

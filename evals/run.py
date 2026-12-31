@@ -196,7 +196,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("cases", nargs="+", choices=CASES)
     parser.add_argument("--client", choices=("codex", "agy"), default="codex")
-    parser.add_argument("--effort", choices=("low", "medium", "high"), default="low")
+    parser.add_argument("--effort", default="low", help="推理档位，默认 low，由客户端按模型校验")
     parser.add_argument("--model", help="固定模型，Antigravity 必填")
     parser.add_argument("--jobs", type=int, help="最大并发会话数，Codex 多题默认 2，其余默认 1")
     parser.add_argument("--discovery", choices=("default", "local"), default="default",

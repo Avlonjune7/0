@@ -26,10 +26,13 @@ def validate_usage(usage, *, fields=TOKENS):
 
 
 def independence_gaps(case, proof):
-    """An answer and a spawn count cannot prove who completed an isolated review."""
+    """Require the isolated reviewer and, for explicit invocations, the requested skill."""
     if case not in INDEPENDENT:
         return []
-    return [key for key in REVIEW_PROOF if proof.get(key) != "confirmed"]
+    gaps = [key for key in REVIEW_PROOF if proof.get(key) != "confirmed"]
+    if case in ("T-10-skill", "T-10-named") and proof.get("review_skill") not in ("read", "read_file", "expanded"):
+        gaps.append("review_skill")
+    return gaps
 
 
 def _path(text):

@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import tempfile
 import unittest
@@ -23,7 +24,7 @@ class ZeroUiSourceTest(unittest.TestCase):
 
         for token in (
             "Avlonjune7/ui-sdk-admin", "~/project/ui-sdk-admin", "--base ui-sdk",
-            '@import "@ui-sdk/core/layer.css";', '@import "shadcn/tailwind.css";',
+            "@ui-sdk/core/layer.css", "Tailwind 之前", "内联", "node_modules/@ui-sdk/*/docs/llms.txt",
             "shadcn info --json", "config.base", "@ui-sdk/web", "data-agent-confirm",
             "src/styles/theme.css", "pnpm knip", "pnpm check", "DESIGN.md", "](assets/business-controls.yaml)",
             "完整继承框架层", "严禁通过零散挑组件",
@@ -32,6 +33,7 @@ class ZeroUiSourceTest(unittest.TestCase):
         ):
             self.assertIn(token, skill_text)
         self.assertNotIn(r"D:\project", skill_text)
+        self.assertNotIn("shadcn/tailwind.css", skill_text)
 
         self.assertIn("ui-sdk-admin", yaml_text)
         self.assertIn("](skills/0-ui/SKILL.md)", readme_text)
@@ -42,6 +44,45 @@ class ZeroUiSourceTest(unittest.TestCase):
         self.assertIn("| `DESIGN.md` |", guide_text)
         self.assertNotIn("designmd", skill_text)
         self.assertNotIn("designmd", guide_text)
+
+    def test_new_project_exports_only_verified_commit_to_fresh_directory(self):
+        guide = (ZERO_UI / "SKILL.md").read_text(encoding="utf-8")
+        snippets = (part.partition("\n```")[0] for part in guide.split("```bash\n")[1:])
+        command, = (snippet for snippet in snippets if " archive " in snippet)
+        root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="ui archive ")))
+        source, target = root / "source", root / "new project"
+        source.mkdir()
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", template=str(source), target=str(target))
+
+        def git(*args):
+            return subprocess.check_output(["git", "-c", "user.name=Test", "-c", "user.email=test@example.org", *args],
+                                           cwd=source, env=env, text=True, timeout=10).strip()
+
+        def export(commit):
+            return subprocess.run(["bash", "-c", command], cwd=root, env={**env, "commit": commit},
+                                  capture_output=True, check=False, timeout=10)
+
+        git("init", "-q")
+        (source / "app").write_text("verified")
+        git("add", "app")
+        git("commit", "-qm", "verified")
+        pinned = git("rev-parse", "HEAD")
+        (source / "app").write_text("later")
+        git("commit", "-qam", "later")
+        (source / "app").write_text("uncommitted")
+        (source / "private").touch()
+
+        for ref in ("HEAD", "", pinned[:8]):
+            self.assertNotEqual(export(ref).returncode, 0)
+            self.assertFalse(target.exists())
+        result = export(pinned)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(list(target.iterdir()), [target / "app"])
+        self.assertEqual((target / "app").read_text(), "verified")
+        (target / "app").write_text("existing")
+        self.assertNotEqual(export(pinned).returncode, 0)
+        self.assertEqual((target / "app").read_text(), "existing")
 
     def test_business_controls_in_tsx(self):
         rule = ZERO_UI / "assets/business-controls.yaml"
