@@ -1,18 +1,19 @@
 ---
 name: 0-audit
-description: 点名 0-audit 时使用。支持项目评审、全仓结构与性能优化、只读诊断及 session 返工复盘。
+description: 点名 0-audit 时使用。未指定模式时先弹出模式选择。
 disable-model-invocation: true
 ---
 
 # 0-audit
 
+- **模式选择**：用户已说明任务模式（点名本技能评审即独评，「只诊断」属项目优化）时直接执行。仅点名或只给范围时，先用 Harness 原生选择框（如 `request_user_input_async` 或 `request_user_input`）问一次「请选择模式」，按下表顺序提供三个选项。只有不支持原生选择时才用文字列出同样的选项。等待明确选择，跳过、关闭或未回复均不执行，不提前扫描项目或派生代理。
 - **范围定界**：指定目录、commit 或局部变更时只查该范围及直接调用链；未指定局部范围的 Git 项目从 `git rev-parse --show-toplevel` 覆盖当前分支全部 `tracked` 文件（含 `HEAD`、`index`、`working tree` 及删除/rename 两端，`untracked` 杂项仅点名时查；`.git` 损坏先报错，不当无 Git 目录扩扫）。非 Git 目录沿项目说明与 build 入口核查源码、测试与文档，排除第三方依赖与生成物。
 
-| 触发场景 | 读写边界 | 执行规程 |
+| 模式 | 读写边界 | 执行规程 |
 | --- | --- | --- |
-| **评审**（点名本技能评审即独评） | **全程 `read-only`** | 按「1. 独立评审」执行；同文件混合 `index` / `working tree` 变更或系统级强制 `sandbox` 查 [混合变更与只读隔离](references/git-isolation.md) |
-| **项目优化**（点名优化，或加「只诊断」） | 「只诊断」全程 `read-only`；直接委托优化时实施并验收 | 按「2. 全仓优化与诊断」治理构建堆积源、排查结构/性能/文档 SSOT 并同条件复测 |
-| **`session` 复盘**（复盘耗时或返工案例） | **默认 `read-only` 提案**；仅明确委托时落盘 | 按「3. `session` 复盘」做四分类归因与多变量效率核算 |
+| **独立评审** | **全程 `read-only`** | 按「1. 独立评审」执行；同文件混合 `index` / `working tree` 变更或系统级强制 `sandbox` 查 [混合变更与只读隔离](references/git-isolation.md) |
+| **项目优化** | 选择即实施并验收。明确「只诊断」时全程 `read-only` | 按「2. 全仓优化与诊断」治理构建堆积源、排查结构/性能/文档 SSOT 并同条件复测 |
+| **会话复盘** | **默认 `read-only` 提案**；仅明确委托时落盘 | 按「3. `session` 复盘」做四分类归因与多变量效率核算 |
 
 ## 1. 独立评审（无历史隔离 · `read-only`）
 
