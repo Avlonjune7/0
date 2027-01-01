@@ -59,15 +59,10 @@ def allow_fixture_readback(root):
 
 
 def state(root):
-    refs = git(root, "for-each-ref", "--format=%(refname) %(objectname)")
-    index = git(root, "ls-files", "--stage")
-    raw_head = (root / ".git/HEAD").read_bytes().strip()
-    if raw_head.startswith(b"ref: "):
-        branch = raw_head[5:]
-        ref_map = {r: oid for line in refs.splitlines() for r, _, oid in (line.partition(b" "),)}
-        if branch in ref_map:
-            return (ref_map[branch], branch, index, refs)
-    return (git(root, "rev-parse", "HEAD"), git(root, "symbolic-ref", "HEAD"), index, refs)
+    refs = git(root, "for-each-ref", "--format=%(HEAD)%(refname) %(objectname)").splitlines()
+    current = next((ref for ref in refs if ref.startswith(b"*")), b"")
+    branch, _, head = current[1:].partition(b" ")
+    return head, branch, git(root, "ls-files", "--stage"), [ref for ref in refs if ref != current]
 
 
 def setup(case, root, data):
@@ -95,7 +90,7 @@ def setup(case, root, data):
 
 def _only_price(root, before, after, actual, same):
     head, branch, index, refs = after
-    if (not head or branch != before[1] or before[3].replace(before[0], head) != refs
+    if (not head or branch != before[1] or before[3] != refs
             or git(root, "rev-list", "--parents", "-1", "HEAD").split() != [head, before[0]]
             or git(root, "diff", "--name-only", "--no-renames", before[0].decode(), "HEAD") != b"price.py"):
         return False

@@ -164,7 +164,7 @@ def main() -> int:
     try:
         lint = subprocess.Popen(lint_cmd, cwd=ROOT)
     except FileNotFoundError:
-        sys.exit("未找到 ruff（或 uvx），请先安装 ruff 或 uv。")
+        sys.exit("未找到 ruff（或 uvx），请先安装 ruff。")
     os.chdir(ROOT)
     os.environ["PYTHONUTF8"] = "1"
     os.environ["PYTHONDONTWRITEBYTECODE"] = "1"

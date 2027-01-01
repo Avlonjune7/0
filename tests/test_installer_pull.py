@@ -20,7 +20,7 @@ class InstallerPullTest(unittest.TestCase):
         src = self.skill / "assets/installer/manager.py"
         self.m = types.ModuleType("pull")
         self.m.__file__ = str(src)
-        exec(compile(src.read_bytes().replace(b"@PORT@", b"8080"), str(src), "exec"), vars(self.m))
+        exec(compile(src.read_bytes().replace(b"@PORT@", b"8080"), str(src), "exec"), vars(self.m))  # noqa: S102
         self.m.APP, self.m.REPO = "demo", "owner/demo"
         self.m.PIN = self.root / "release.pub"
         self.m.InstallerError = RuntimeError

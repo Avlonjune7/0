@@ -84,6 +84,13 @@ class CompareTests(unittest.TestCase):
             proof = {"reviewer_role": "confirmed", "fork_none": "confirmed", "linked_completion": "confirmed",
                          "read_only": "confirmed"}
             row = {"case": case, "evidence": proof, "spawned": 1, "completed": 1}
+            if case in ("T-10-skill", "T-10-named"):
+                self.record("base", row)
+                self.record("new", {**row, "evidence": {**proof, "review_skill": "missing"}})
+                report = self.check_result(1)
+                self.assertEqual(report.count("技能触发或独立性证据不完整"), 2)
+                self.assertNotIn("整批秒", report)
+                proof["review_skill"] = "expanded"
             self.record("base", row)
             self.record("new", row)
             self.check_result(0, "--quiet")

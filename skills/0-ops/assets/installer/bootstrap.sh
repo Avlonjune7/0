@@ -35,7 +35,7 @@ cat >release.pub <<'KEY'
 KEY
 for asset in @APP@-manager.py @APP@-manager.sig; do
     curl -q -fsS --proto '=https' --connect-timeout 10 --max-time 60 --retry 2 \
-        "https://get.ktkk.net/$asset" -o "$asset" || fail "下载 $asset 失败，请检查网络和安装入口。"
+        "@SITE@$asset" -o "$asset" || fail "下载 $asset 失败，请检查网络和安装入口。"
 done
 openssl pkeyutl -verify -pubin -inkey release.pub -rawin -in @APP@-manager.py \
     -sigfile @APP@-manager.sig >/dev/null || fail '管理器签名验证失败，请核对发布文件。'

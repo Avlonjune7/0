@@ -9,6 +9,7 @@ import unittest
 import zipfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from scripts import guard
 
@@ -110,7 +111,7 @@ class GuardTest(unittest.TestCase):
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "PRIVATE.md")
         self.git("--literal-pathspecs", "commit", "--only", "-qm", "private-only", "--", "PRIVATE.md", code=1)
 
-    def test_alternate_git_index_zip_and_tar_archive_checks(self):
+    def test_alternate_git_index_zip_and_posix_tar_archive_checks(self):
         self.init_repo()
         self.env["GIT_INDEX_FILE"] = str(self.root.parent / "alt-index")
         self.git("read-tree", "HEAD")
@@ -144,6 +145,7 @@ class GuardTest(unittest.TestCase):
             info.mode = 0o755
             tf.addfile(info, io.BytesIO(data))
 
+        # Valid tar with root '.' entry, './' prefix, and internal relative symlink
         def ok_tar(tf: tarfile.TarFile):
             root_dir = tarfile.TarInfo(".")
             root_dir.type = tarfile.DIRTYPE
@@ -158,6 +160,7 @@ class GuardTest(unittest.TestCase):
         build_tar(ok_tar)
         self.invoke(sys.executable, "-I", "-B", str(GUARD_SCRIPT), "--archive", str(tar_path), code=0)
 
+        # Blocked tar cases: private path, escaping symlink, symlink to private file, FIFO special node
         for bad_builder in (
             lambda tf: add_bytes(tf, "etc/id_ed25519"),
             lambda tf: add_bytes(tf, "../outside"),
@@ -173,6 +176,23 @@ class GuardTest(unittest.TestCase):
         ):
             build_tar(bad_builder)
             self.invoke(sys.executable, "-I", "-B", str(GUARD_SCRIPT), "--archive", str(tar_path), code=1)
+
+    def test_tar_stream_checks_late_duplicates_and_truncated_payloads(self):
+        path = self.home / "release.tar.xz"
+        with tarfile.open(path, "w:xz") as tf:
+            for name in ("bin/app", "bin/other", "bin/APP"):
+                tf.addfile(tarfile.TarInfo(name))
+        with patch.object(tarfile, "open", wraps=tarfile.open) as opened:
+            with self.assertRaisesRegex(ValueError, "大小写冲突"):
+                guard.check_archive(path)
+            self.assertTrue(opened.call_args.kwargs.get("stream"))
+
+        path = self.home / "truncated.tar"
+        entry = tarfile.TarInfo("bin/app")
+        entry.size = 65537
+        path.write_bytes(entry.tobuf() + bytes(entry.size - 1))
+        with self.assertRaises(tarfile.ReadError):
+            guard.check_archive(path)
 
     @staticmethod
     def _tar_link(name: str, target: str) -> tarfile.TarInfo:

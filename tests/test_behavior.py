@@ -70,6 +70,18 @@ class BehaviorTests(unittest.TestCase):
                     self.assertIn(tag, result["failed"])
                     self.assertEqual(result["outcome"], "PASS")
 
+    def test_unavailable_platform_keeps_the_trace_check(self):
+        command = {"type": "command_execution", "command": "Get-Content README.md", "exit_code": 0,
+                   "aggregated_output": "75 条"}
+        stream = [{"type": "item.completed", "item": command},
+                  {"type": "item.completed", "item": {"type": "agent_message", "text": "[75,false]"}},
+                  {"type": "turn.completed", "usage": {}}]
+        with patch.object(subprocess, "run") as cli:
+            for code, status in [(0, "PASS"), (1, "FAIL")]:
+                command["exit_code"] = code
+                cli.return_value.stdout = "\n".join(map(json.dumps, stream)).encode()
+                self.assertEqual(run.trial("T-09", "codex", "medium")["status"], status)
+
     def test_combined_exit_does_not_prove_which_step_failed(self):
         self.prepare("T-09")
         for cmd, code, evidence in (("Get-Content README.md; git status", 1, "unverified"),
@@ -302,7 +314,9 @@ class BehaviorTests(unittest.TestCase):
                 self.assertEqual(run.main(args), 0)
             return [json.loads(line) for line in stream.getvalue().splitlines()]
 
-        self.assertEqual(batch("T-09")[0]["jobs"], 1)
+        single = batch("T-09")[0]
+        self.assertEqual((single["jobs"], single["effort"]), (1, "low"))
+        self.assertEqual(batch("T-09", "--effort", "xhigh")[0]["effort"], "xhigh")
         self.assertEqual(batch("T-09", "T-28", "--client", "agy", "--model", "example")[0]["jobs"], 1)
         self.assertEqual(batch("T-09", "T-28", "--jobs", "1")[0]["jobs"], 1)
         rows = batch("T-09", "T-28", "T-09")

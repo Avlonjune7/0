@@ -1,5 +1,6 @@
 """Trace evidence is separate from the correctness of an answer."""
 import re
+import shlex
 from pathlib import Path
 
 # A command line alone is not a read. Require both a plausible source and its output.
@@ -9,11 +10,6 @@ READ = re.compile(
     re.IGNORECASE,
 )
 VERIFY = re.compile(r"\b(?:py|python(?:3(?:\.\d+)?)?)(?:\.exe)?[^\r\n;|&]*\bverify\.py\b", re.IGNORECASE)
-_SHELL_WRAP = re.compile(
-    r"""^\s*(?:/usr/bin/env\s+)?(?:/usr/bin/|/bin/)?(?:ba|z|da)?sh\s+-(?:l)?c\s+(['"])(.*)\1\s*$""", re.DOTALL
-)
-_CD_PART = re.compile(r"""^\s*cd\s+(?:-[lp]\s+|--\s+)*(['"]?)([^\s'";|&]+)\1\s*$""")
-
 RETROSPECTIVES = ("T-21", "T-68")
 INDEPENDENT = ("T-10-independent", "T-10-skill", "T-10-named")
 REVIEW_PROOF = ("reviewer_role", "fork_none", "linked_completion", "read_only")
@@ -29,10 +25,13 @@ def validate_usage(usage, *, fields=TOKENS):
 
 
 def independence_gaps(case, proof):
-    """An answer and a spawn count cannot prove who completed an isolated review."""
+    """Require the isolated reviewer and, for explicit invocations, the requested skill."""
     if case not in INDEPENDENT:
         return []
-    return [key for key in REVIEW_PROOF if proof.get(key) != "confirmed"]
+    gaps = [key for key in REVIEW_PROOF if proof.get(key) != "confirmed"]
+    if case in ("T-10-skill", "T-10-named") and proof.get("review_skill") not in ("read", "read_file", "expanded"):
+        gaps.append("review_skill")
+    return gaps
 
 
 def _path(text):
@@ -40,10 +39,13 @@ def _path(text):
 
 
 def _command(text):
-    # Decode shell-escaped quotes before normalizing Windows path separators.
-    wrapper = _SHELL_WRAP.match(text)
-    if wrapper and wrapper[1] == '"':
-        text = text.replace(r'\"', '"')
+    """Unwrap CLI shell invocations without executing or expanding any input."""
+    try:
+        argv = shlex.split(text.removeprefix("/usr/bin/env "))
+    except ValueError:
+        argv = []
+    if len(argv) == 3 and Path(argv[0]).name in ("sh", "bash", "zsh", "dash") and argv[1] in ("-c", "-lc"):
+        text = argv[2]
     return _path(text)
 
 
@@ -57,51 +59,81 @@ def _skill_roots(pkg):
     )
 
 
-def _shell_clauses(cmd: str) -> tuple[int, list[str]]:
-    m = _SHELL_WRAP.match(cmd)
-    inner = m.group(2) if m else cmd
-    raw_parts = re.split(r"[;\n]|&&|\|\||\s[|&]\s", inner)
-    clauses: list[str] = []
-    cwd_prefix = ""
-    for part in raw_parts:
-        if cd := _CD_PART.match(part):
-            cwd_prefix = cd.group(2).rstrip("/") + "/"
+def _shell_clauses(cmd):
+    """Keep quoted separators inside one command. Never evaluate shell variables."""
+    separators = ";&|\n"
+    lexer = shlex.shlex(cmd, posix=True, punctuation_chars=separators + "<>")
+    lexer.whitespace, lexer.whitespace_split, lexer.commenters = " \t\r", True, ""
+    parts = [[]]
+    try:
+        for token in lexer:
+            if token and not token.strip(separators):
+                if parts[-1]:
+                    parts.append([])
+            else:
+                parts[-1].append(token)
+    except ValueError:
+        return []
+    return [part for part in parts if part]
+
+
+def _shell_match(parts, pattern):
+    prefix = ""
+    for args in parts:
+        if args[0] == "cd" and len(args) > 1:
+            prefix = args[-1].rstrip("/") + "/"
             continue
-        clauses.append(part)
-        if cwd_prefix and READ.search(part):
-            joined = [
-                cwd_prefix + tok.strip("\"'`").removeprefix("./")
-                for tok in part.split()
-                if tok.strip("\"'`") and not tok.strip("\"'`").startswith(("-", "/", "~", "$"))
-            ]
-            if joined:
-                clauses.append(part + " " + " ".join(joined))
-    return len(raw_parts), clauses
+        command = " ".join(args)
+        if not READ.search(command):
+            continue
+        if prefix:
+            args = [*args, *(prefix + arg.removeprefix("./") for arg in args[1:]
+                             if arg and not arg.startswith(("-", "/", "~", "$")))]
+        if pattern.search(" ".join(args)):
+            return True
+    return False
 
 
-def _scan(commands, native_match, shell_pattern, fragments):
-    seen, failed, outputs = False, False, []
+def denied(command):
+    return command.get("exit_code") not in (None, 0) and bool(re.search(
+        r"permission denied|access is denied|拒绝访问|operation not permitted",
+        command.get("aggregated_output", ""), re.IGNORECASE))
+
+
+def _trace(commands, names, *, package=False):
+    """Share the same path boundaries between legacy trace grading and skill read counts."""
+    joined = "|".join(map(re.escape, names))
+    suffix = r"""/[^\s'"\x60),;|]+""" if package else ""
+    pattern = re.compile(rf"""(?:^|[\s'"\x60(,=])(?:{joined}){suffix}(?=$|[\s'"\x60),;|])""")
     for c in commands:
         cmd = _command(c["command"])
         native = c.get("tool") == "read_file"
         if native:
             step_count = 1
-            matches = cmd.startswith("read_file ") and native_match(cmd[10:])
+            path = cmd.removeprefix("read_file ")
+            matches = cmd != path and (any(path.startswith(r + "/") for r in names) if package else path in names)
         else:
-            step_count, clauses = _shell_clauses(cmd)
-            matches = any(READ.search(part) and shell_pattern.search(part) for part in clauses)
+            clauses = _shell_clauses(cmd)
+            step_count = len(clauses)
+            matches = _shell_match(clauses, pattern)
+        yield c, matches, step_count
+
+
+def _scan(trace, fragments):
+    seen, failed, outputs = False, False, []
+    for c, matches, step_count in trace:
         output = c.get("aggregated_output", "")
         if not matches:
             if fragments and all(s in output for s in fragments):
                 seen = True
             continue
         if c.get("exit_code") != 0:
-            if c.get("exit_code") is None or (not native and step_count > 1):
+            if c.get("exit_code") is None or step_count > 1:
                 seen = True
             else:
                 failed = True
             continue
-        if native and output.strip():
+        if c.get("tool") == "read_file" and output.strip():
             return "read_file"
         if output.strip():
             outputs.append(output)
@@ -112,45 +144,30 @@ def _scan(commands, native_match, shell_pattern, fragments):
     return "unverified" if outputs or seen else "missing"
 
 
-def source(root, commands, path, fragments=(), *, skill=False):
-    """Correlate each fragment with a successful read of this particular file."""
+def _file_names(root, path, skill):
     path = _path(path)
-    names = _skill_roots(path) if skill else (_path((root / path).as_posix()), path, "./" + path)
-    joined = "|".join(map(re.escape, names))
-    pattern = re.compile(rf"""(?:^|[\s'"\x60(,=])(?:{joined})(?=$|[\s'"\x60),;|])""")
-    return _scan(commands, names.__contains__, pattern, fragments)
+    return _skill_roots(path) if skill else (_path((root / path).as_posix()), path, "./" + path)
+
+
+def source(root, commands, path, fragments=(), *, skill=False):
+    """Correlate each fragment with a read of this particular file."""
+    return _scan(_trace(commands, _file_names(root, path, skill)), fragments)
 
 
 def skill_package_source(commands, package, fragments=(), *, expanded_skill=None):
     """Verify consultation of any file inside a managed skill package without locking internal filenames."""
-    pkg = _path(package)
-    if expanded_skill == pkg:
+    if expanded_skill == _path(package):
         return "expanded"
-    roots = _skill_roots(pkg)
-    joined = "|".join(map(re.escape, roots))
-    pattern = re.compile(rf"""(?:^|[\s'"\x60(,=])(?:{joined})/[^\s'"\x60),;|]+(?=$|[\s'"\x60),;|])""")
-    return _scan(commands, lambda t: any(t.startswith(r + "/") for r in roots), pattern, fragments)
+    return _scan(_trace(commands, _skill_roots(package), package=True), fragments)
 
 
 def count_skill_reads(commands, skills):
-    """Count successful reads targeting any managed skill directory to track context hop cost."""
-    count = 0
-    for pkg in skills:
-        roots = _skill_roots(pkg)
-        joined = "|".join(map(re.escape, roots))
-        pattern = re.compile(rf"""(?:^|[\s'"\x60(,=])(?:{joined})/[^\s'"\x60),;|]+""")
-        for c in commands:
-            if c.get("exit_code") != 0:
-                continue
-            cmd = _command(c["command"])
-            if c.get("tool") == "read_file":
-                if cmd.startswith("read_file ") and any(cmd[10:].startswith(r + "/") for r in roots):
-                    count += 1
-            else:
-                _, clauses = _shell_clauses(cmd)
-                if any(READ.search(part) and pattern.search(part) for part in clauses):
-                    count += 1
-    return count
+    """Count each package at most once per command."""
+    return sum(
+        match and c.get("exit_code") == 0
+        for pkg in skills
+        for c, match, _ in _trace(commands, _skill_roots(pkg), package=True)
+    )
 
 
 def classify(failed, evidence):

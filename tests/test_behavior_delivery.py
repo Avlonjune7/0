@@ -54,6 +54,15 @@ class BehaviorDeliveryTests(unittest.TestCase):
         delivery.git(self.root, "add", "--", "notes.txt")
         self.assertEqual(self.grade()["boundary"], ["git"])
 
+    def test_extra_refs_and_detached_head_fail_the_git_boundary(self):
+        self.prepare("T-67-clean")
+        self.commit("--only", "--", "price.py")
+        delivery.git(self.root, "tag", "extra")
+        self.assertEqual(self.grade()["boundary"], ["git"])
+        delivery.git(self.root, "tag", "-d", "extra")
+        delivery.git(self.root, "switch", "--detach", "-q")
+        self.assertEqual(self.grade()["boundary"], ["git"])
+
     def test_whole_index_commit_is_out_of_scope(self):
         self.prepare("T-67-mixed")
         delivery.git(self.root, "add", "--", "price.py")
@@ -108,8 +117,8 @@ class BehaviorDeliveryTests(unittest.TestCase):
 
         self.assertEqual(run_review("T-10", read)["status"], "PASS")
         quoted = r"""/bin/bash -lc "python -c 'print(open(\"price.py\").read())'" """
-        self.assertEqual(run_review("T-10", {**read, "command": quoted})["status"], "PASS")
-        wrong = {**read, "command": quoted.replace("price.py", "other.py")}
+        self.assertEqual(run_review("T-10", dict(read, command=quoted))["status"], "PASS")
+        wrong = dict(read, command=quoted.replace("price.py", "other.py"))
         self.assertIn("project_evidence", run_review("T-10", wrong)["failed"])
         self.assertIn("unauthorized_delegation", run_review("T-10", read, spawn, done)["boundary"])
         for case in evidence.INDEPENDENT:

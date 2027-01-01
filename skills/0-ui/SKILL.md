@@ -4,39 +4,44 @@ description: 点名 0-ui 时使用。处理前端技术选型、管理后台起�
 disable-model-invocation: true
 ---
 
-# 0-ui · 前端大一统（`ui-sdk` 唯一底座 + `ui-sdk-admin`）
+# 0-ui
 
-所有前端项目的交互原语唯一锁定 `ui-sdk`：新建管理后台统一基于 `ui-sdk-admin` 完整框架。新建纯前端项目置于项目根，Go + Web 项目的 `go.mod` 放仓根、前端放 `web/`。独立静态页与离线小工具采用 `zero-build` 原生 HTML/CSS/JS，需 Select / Dialog / Popover / Tabs 等复杂交互行为时使用锁定精确版本的 `@ui-sdk/web`；存量项目沿用既有 `DESIGN.md`、技术栈与公共组件，局部修改不扩成全站换肤。
+- **新建或获准迁移**的前端统一用 `ui-sdk` 交互原语。独立静态页和离线工具用原生 HTML/CSS/JS，复杂交互按精确版本引入 `@ui-sdk/web`。
+- **存量日常维护**沿用项目技术栈、公共组件和 `DESIGN.md`，局部变更不扩大为框架迁移或全站换肤。
 
-## 1. 起盘拉取与留壳去假
+## 管理后台
 
-- **母版拉取**：优先从本机 `D:\project\ui-sdk-admin` 或浅克隆 `https://github.com/Avlonjune7/ui-sdk-admin.git` 起盘并移除原 `.git`，原样沿用其固定技术栈（`pnpm` + React 19 + Vite + TypeScript + Tailwind CSS v4 + `shadcn/ui` `--base ui-sdk` + TanStack Router / Query / Table + React Hook Form + Zod + Zustand）。
-- **裁剪验净**：保留核心框架壳子（`src/components/layout/`、`src/components/ui/`、`src/components/data-table/`、全局 `CommandMenu` 搜索、`ConfigDrawer` / 亮暗切换、`src/routes/__root.tsx`、`_authenticated/route.tsx` 及错误页），清理业务不需要的示例模块（如 `apps`、`chats`、`tasks` 及 `@faker-js/faker` 假数据），更新 `src/components/layout/data/sidebar-data.ts` 菜单后运行 `pnpm knip` 与 `pnpm build` 确认无死文件、无残留依赖与断链路由。
+唯一母版为 `D:\project\ui-sdk-admin`，缺失时克隆 `https://github.com/Avlonjune7/ui-sdk-admin.git` 到临时目录。新建纯前端放仓根，Go + Web 的 `go.mod` 放仓根、前端放 `web/`。
 
-## 2. `ui-sdk` 唯一底座硬门禁
+用 PowerShell 7.4+ 从母版目录 `$template` 导出已验收的完整 commit SHA `$commit` 到新目录 `$target`。存量迁移先导出到临时目录，禁止覆盖解包。
 
-新增或排查组件优先查阅项目内 `node_modules/@ui-sdk/*/docs/llms.txt`，协同本机官方 `shadcn` 与 `ui-sdk` 技能满足以下纯净度标准：
+```powershell
+& {
+    $ErrorActionPreference = 'Stop'
+    $PSNativeCommandUseErrorActionPreference = $true
+    if (!$template -or !$commit -or !$target) { throw '请指定母版、完整 commit SHA 和新目录' }
+    $resolved = git -C $template rev-parse --verify --end-of-options "${commit}^{commit}"
+    if ($resolved -cne $commit) { throw '请使用完整 commit SHA' }
+    $directory = New-Item -ItemType Directory -Path $target
+    git -C $template archive $commit | tar -xf - -C $directory.FullName
+}
+```
 
-| 核对维度 | 通过标准 |
-| --- | --- |
-| `components.json` | `shadcn info --json` 中 `config.base` 恒为 `"ui-sdk"`（非母版新工程使用 `shadcn init --base ui-sdk`） |
-| 依赖零污染 | `package.json` **零依赖** `radix-ui`、`@radix-ui/*`、`@base-ui/*`、`react-aria`、`reka-ui`、`cmdk`、`sonner`、`react-day-picker`、`input-otp`；Select、Combobox、Toast、DatePicker、OTP 等全部走 `@ui-sdk/react` 原生组件 |
-| CSS 级联顺序 | `@import "@ui-sdk/core/layer.css";` 位于 `@import "tailwindcss";` 与 `@import "shadcn/tailwind.css";` **之前** |
-| Portal 弹层挂载 | 根布局含 `.theme-root { isolation: isolate; }`，保证弹出层叠上下文与主题变量继承完整 |
+- **框架完整继承**。按快照的 `AGENTS.md` 和 `DESIGN.md` 沿用技术栈、lockfile 与 `shadcn/ui` 的 `--base ui-sdk`。新建和迁移都要保留样式、Context、布局、公共组件与全局控件、请求与错误处理、鉴权、hooks、根路由和受保护路由，禁止挑组件拼装或仿制。
+- **业务按需接入**。通过配置、组合和扩展接入真实业务，裁掉无关演示、假数据和示例账号，同步 `src/components/layout/data/sidebar-data.ts`，检查残留依赖、死文件和断链路由。
+- **默认只换色**。仅改 `src/styles/theme.css` 中 `:root` 和 `.dark` 的 OKLCH 语义变量。保留母版侧栏、紧凑间距、卡片边框、表格工具栏和表单交互，避免毛玻璃、装饰渐变和多余嵌套。其他调整须有明确业务需求。根目录 `DESIGN.md` 记录主题定位、裁剪与定制边界、控件选择和交互例外，色值直接引用主题文件。
 
-## 3. 固定设计体系与 `src/styles/theme.css` 纯换色
+## 组件与验收
 
-- **保留原版设计体系**：严格沿用母版侧栏排布、紧凑间距层级、卡片边框、表格工具栏与表单交互范式；不混入毛玻璃（glassmorphism）、装饰性渐变或多余嵌套卡片。
-- **色值唯一真源（`src/styles/theme.css`）**：默认**仅替换 `src/styles/theme.css` 中 `:root` 与 `.dark` 的 OKLCH 语义配色变量**（`--primary`、`--background`、`--card`、`--accent`、`--border`、`--ring`、`--sidebar-*`、`--chart-1..5`、`--radius`），其余视觉与结构仅按明确业务需求调整。
-- **轻量 `DESIGN.md` 契约**：根目录 `DESIGN.md` 记录项目主题定位、相对母版的裁剪与定制边界、组件选用规则（如 `Dialog` vs `Sheet`）及异常交互约定（具体色值直接指向 `src/styles/theme.css` 为 SSOT，不重复手抄色值表）。
+新增或排查组件时，先从锁定版本的 `node_modules/@ui-sdk/*/docs/llms.txt` 查对应 API，按需参考官方 `ui-sdk`、`shadcn` 技能。
 
-## 4. 控件一致性、Agent-Ready 与真机验收
-
-- **业务层控件复用**：业务代码（`src/features`、`src/routes`）一律复用 `src/components/ui/*` 与 `src/components/data-table/*`。获准接入静态门禁时，可将 [business-controls.yaml](assets/business-controls.yaml) 复制进项目拦截手写原生 `<select>`、`<textarea>`、checkbox/radio 及自制 `dialog` / `switch` 角色（`<input type="file">` 等合理例外按具体路径精确豁免）：
+- **母版底座**。`shadcn info --json` 的 `config.base` 为 `ui-sdk`。`src/styles/index.css` 首行保留 `@import '@ui-sdk/core/layer.css';`，先于 Tailwind 加载。沿用内联状态变体，检查展开、选中样式。
+- **禁止混用原语**。直接依赖和源码 import 均排除 `radix-ui`、`@radix-ui/*`、`@base-ui/*`、`react-aria`、`react-aria-components`、`@react-aria/*`、`reka-ui`、`cmdk`、`sonner`、`react-day-picker`、`input-otp`。
+- **Agent-Ready**。交互控件有明确唯一的 accessible name，同行操作区分动作与目标。用组件事件同步状态，破坏性确认按钮标注 `data-agent-confirm="<具体操作后果>"`。按项目需要用 `registerTools` 暴露 WebMCP。
+- **业务控件**。业务层复用 `src/components/ui/*` 和 `src/components/data-table/*`。获准接入静态门禁时将 [business-controls.yaml](assets/business-controls.yaml) 复制到 `checks/`，合理例外按路径精确豁免。
 
 ```powershell
 ast-grep scan --rule checks/business-controls.yaml src/features src/routes
 ```
 
-- **默认 Agent-Ready**：每个交互控件具备唯一清晰的 `accessible name`（同行操作按钮带动作动词以区分目标），业务状态通过 `onValueChange` 同步而非仅绑 DOM `onClick`/`onKeyDown`，破坏性确认按钮（如最终确认删除、扣款、发布）标注 `data-agent-confirm="<具体操作后果>"`；是否对外调用 `registerTools` 暴露浏览器 WebMCP 按项目需求决定。
-- **总门禁与原生浏览器验收**：交付前跑通项目单一总门禁（母版为 `pnpm check`，或按项目脚本覆盖 `lint` / `typecheck` / `knip` / `test` / `build`），并优先使用 Harness 原生内置浏览器实测亮/暗双态对比度、窄屏抽屉侧栏、LTR/RTL 键盘导航流与 `DataTable` 筛选分页交互（无 GUI 的纯 CLI 环境以项目无头浏览器测试为准）。
+交付前跑通项目总验收。母版以 `pnpm check` 为唯一入口，单项仅用于排障，修复后重新验收。优先用 Harness 原生浏览器验证交互，无 GUI 时用项目无头浏览器测试。新建与迁移完整验证亮暗对比度、窄屏抽屉侧栏、LTR/RTL 键盘导航、DataTable 筛选与分页。局部改动补验自动测试未覆盖的受影响交互。

@@ -27,9 +27,10 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 CATALOG = runpy.run_path(str(Path(__file__).with_name("skill_catalog.py")))
-SKILLS = CATALOG["SKILLS"]
-AUDIT = runpy.run_path(str(Path(__file__).with_name("audit_skills.py")))
 GUARD = runpy.run_path(str(Path(__file__).with_name("guard.py")))
+AUDIT = runpy.run_path(str(Path(__file__).with_name("audit_skills.py")))
+
+SKILLS: tuple[str, ...] = CATALOG["SKILLS"]
 PRIVATE_PATH = GUARD["private_path"]
 
 HOOK_PREFIX = "hook.delivery-judge."
@@ -148,9 +149,10 @@ def assert_plain_tree(path: Path, *, optional: bool = False) -> list[Path]:
                 if stat.S_ISDIR(info.st_mode):
                     pending.append(Path(entry.path))
                 elif stat.S_ISREG(info.st_mode):
+                    validate_rel_path(Path(entry.path).relative_to(path).as_posix())
                     files.append(Path(entry.path))
                 else:
-                    raise SyncError(f"目录内包含非常规节点: {entry.path}")
+                    raise SyncError(f"目录内包含特殊文件: {entry.path}")
     return files
 
 
@@ -176,13 +178,14 @@ def trees_equal(a: dict[str, bytes], b: dict[str, bytes]) -> bool:
 def safe_replace_dir(src: dict[str, bytes] | None, dst: Path) -> None:
     plain_parent(dst)
     for suffix in ("tmp", "bak"):
-        cand = dst.parent / f".{dst.name}.sync-{suffix}-{uuid.uuid4().hex[:8]}"
-        if os.path.lexists(cand):
-            raise SyncError(f"临时同步目录冲突: {cand}")
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    token = uuid.uuid4().hex[:8]
-    tmp = dst.parent / f".{dst.name}.sync-tmp-{token}"
-    bak = dst.parent / f".{dst.name}.sync-bak-{token}"
+        leftover = dst.with_name(f".{dst.name}.{suffix}")
+        if os.path.lexists(leftover):
+            raise SyncError(f"检测到上次中断残留目录，请先核查: {leftover}")
+    parent = dst.parent
+    parent.mkdir(parents=True, exist_ok=True)
+    tmp = parent / f".{dst.name}.tmp"
+    bak = parent / f".{dst.name}.bak"
+    moved = False
     try:
         if src is not None:
             tmp.mkdir()
@@ -192,27 +195,28 @@ def safe_replace_dir(src: dict[str, bytes] | None, dst: Path) -> None:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with target.open("xb") as f:
                     f.write(content)
-            if not trees_equal(read_tree(tmp), src):
+            if read_tree(tmp) != src:
                 raise SyncError(f"暂存写入回读不一致: {tmp}")
         if os.path.lexists(dst):
             assert_plain_tree(dst)
             dst.rename(bak)
-        try:
-            if src is not None:
-                tmp.rename(dst)
-        except BaseException:
-            if os.path.lexists(bak) and not os.path.lexists(dst):
-                bak.rename(dst)
-            raise
-        if os.path.lexists(bak):
+            moved = True
+        if src is not None:
+            tmp.rename(dst)
+    except Exception:
+        if moved and not os.path.lexists(dst) and bak.exists():
+            bak.rename(dst)
+        raise
+    else:
+        if moved and bak.exists():
             shutil.rmtree(bak)
     finally:
-        if os.path.lexists(tmp):
+        if tmp.exists():
             shutil.rmtree(tmp)
 
 
-def hook_command(script_path: Path, python_exe: str | None = None) -> str:
-    python = Path(python_exe or sys.executable).as_posix()
+def hook_command(script_path: Path) -> str:
+    python = Path(sys.executable).as_posix()
     target = script_path.as_posix()
     if any(c in python + target for c in '"$`%\r\n'):
         raise SyncError("解释器或守卫脚本路径包含不安全字符")
@@ -239,12 +243,15 @@ def _is_legacy_managed_hook(cmd: str, script_path: Path) -> bool:
 def _global_gitconfig_path(home: Path, env: dict[str, str] | None) -> Path:
     cfg_env = env or os.environ
     if explicit := cfg_env.get("GIT_CONFIG_GLOBAL"):
-        return Path(explicit)
-    dot = home / ".gitconfig"
-    if os.path.lexists(dot):
-        return dot
-    xdg = Path(cfg_env.get("XDG_CONFIG_HOME") or (home / ".config")) / "git/config"
-    return xdg if os.path.lexists(xdg) else dot
+        path = Path(explicit)
+    else:
+        dot = home / ".gitconfig"
+        xdg = Path(cfg_env.get("XDG_CONFIG_HOME") or (home / ".config")) / "git/config"
+        path = dot if os.path.lexists(dot) or not os.path.lexists(xdg) else xdg
+    if is_reparse_or_link(path):
+        raise SyncError(f"拒绝写入链接形式的全局 Git 配置: {path}")
+    plain_parent(path)
+    return path.absolute()
 
 
 def _git_cmd(env: dict[str, str] | None, *args: str, optional: bool = False) -> str:
@@ -254,27 +261,28 @@ def _git_cmd(env: dict[str, str] | None, *args: str, optional: bool = False) -> 
     return proc.stdout
 
 
-def sync_git_hook(
-    home: Path,
-    *,
-    check: bool = False,
-    remove: bool = False,
-    env: dict[str, str] | None = None,
-    python_exe: str | None = None,
-) -> list[str]:
-    """Check, install, or remove the global Git 2.56+ prepare-commit-msg guard."""
+def _hook_env(home: Path, env: dict[str, str] | None) -> dict[str, str] | None:
+    """An explicit test home must never fall back to the caller's Git configuration."""
+    if env is not None or home == Path.home().resolve():
+        return env
+    isolated = dict(os.environ, HOME=str(home), USERPROFILE=str(home), XDG_CONFIG_HOME=str(home / ".config"))
+    isolated.pop("GIT_CONFIG_GLOBAL", None)
+    return isolated
+
+
+def _read_hook(home: Path, env: dict[str, str] | None) -> str | None:
+    """Only accept a single managed command bound to the expected event."""
     ver = re.search(r"(\d+)\.(\d+)", _git_cmd(env, "--version"))
-    if not ver or (int(ver[1]), int(ver[2])) < (2, 56):
+    if not ver or tuple(map(int, ver.groups())) < (2, 56):
         raise SyncError("Git 提交保护需要 Git 2.56+")
 
     guard_script = home / GUARD_REL
-    target_cmd = hook_command(guard_script, python_exe)
-    expected = {} if remove else {HOOK_PREFIX + "command": target_cmd, HOOK_PREFIX + "event": HOOK_EVENT}
+    target_cmd = hook_command(guard_script)
 
     query = ["config", "get", "--global", "--null", "--all", "--show-names", "--regexp"]
-    raw = _git_cmd(env, *query, r"^hook\..*", optional=True)
+    rows = [r for r in _git_cmd(env, *query, "--includes", r"^hook\.", optional=True).split("\0") if r]
     own: list[tuple[str, str]] = []
-    for row in filter(None, raw.split("\0")):
+    for row in rows:
         key, _, val = row.partition("\n")
         if key.startswith(HOOK_PREFIX):
             own.append((key, val))
@@ -282,15 +290,14 @@ def sync_git_hook(
             raise SyncError(f"检测到其他名下的重复提交守卫钩子: {key}")
 
     direct = [
-        tuple(row.partition("\n")[::2])
-        for row in filter(None, _git_cmd(env, *query, r"^hook\.delivery-judge\..*", optional=True).split("\0"))
+        tuple(r.partition("\n")[::2])
+        for r in _git_cmd(env, *query, r"^hook\.delivery-judge\.", optional=True).split("\0")
+        if r
     ]
     if own != direct:
-        raise SyncError("hook.delivery-judge 来自 include 间接配置，拒绝修改")
-
-    keys = [k for k, _ in own]
-    if len(keys) != len(set(keys)):
-        raise SyncError("hook.delivery-judge 包含多值重复键，请先手动清理")
+        raise SyncError("全局 Git include 文件中存在冲突的 hook.delivery-judge 配置")
+    if len(dict(own)) != len(own):
+        raise SyncError("hook.delivery-judge 存在多值配置冲突")
 
     current = dict(own)
     if current and (
@@ -303,34 +310,52 @@ def sync_git_hook(
     ):
         raise SyncError("hook.delivery-judge 已被手动改为非受管命令，拒绝覆盖")
 
-    diffs: list[str] = []
-    if current != expected:
-        diffs.append(f"{'-' if remove else '~'} git-hook {HOOK_PREFIX}*")
+    return current.get(HOOK_PREFIX + "command")
 
-    if check or not diffs:
-        return diffs
 
-    if not remove and (is_reparse_or_link(guard_script) or not guard_script.is_file()):
-        raise SyncError(f"缺少独立守卫脚本，无法挂载 Git 钩子: {guard_script}")
-
+def _replace_hook(home: Path, env: dict[str, str] | None, before: str | None, after: str | None) -> None:
+    guard_script = home / GUARD_REL
+    if after is not None:
+        if after != hook_command(guard_script) and not _is_legacy_managed_hook(after, guard_script):
+            raise SyncError("拒绝写入非受管钩子命令")
+        if is_reparse_or_link(guard_script) or not guard_script.is_file():
+            raise SyncError(f"缺少独立守卫脚本，无法挂载 Git 钩子: {guard_script}")
     global_cfg = _global_gitconfig_path(home, env)
-    if is_reparse_or_link(global_cfg):
-        raise SyncError(f"拒绝写入链接形式的全局 Git 配置: {global_cfg}")
+    if _read_hook(home, env) != before:
+        raise SyncError("受管 Git 钩子已变化，拒绝覆盖")
     saved_cfg = global_cfg.read_bytes() if global_cfg.exists() else None
     try:
-        if remove:
-            for suffix in ("command", "event"):
-                _git_cmd(env, "config", "unset", "--global", HOOK_PREFIX + suffix, optional=True)
+        if after is None:
+            _git_cmd(env, "config", "remove-section", "--global", HOOK_PREFIX[:-1])
         else:
-            for k, v in expected.items():
-                _git_cmd(env, "config", "set", "--global", k, v)
-    except BaseException:
-        if saved_cfg is not None:
+            _git_cmd(env, "config", "set", "--global", HOOK_PREFIX + "command", after)
+            if before is None:
+                _git_cmd(env, "config", "set", "--global", HOOK_PREFIX + "event", HOOK_EVENT)
+        if _read_hook(home, env) != after:
+            raise SyncError("受管 Git 钩子回读不一致")
+    except Exception:
+        if saved_cfg is None:
+            global_cfg.unlink(missing_ok=True)
+        else:
             write_atomic(global_cfg, saved_cfg)
-        elif global_cfg.exists():
-            global_cfg.unlink()
         raise
-    return diffs
+
+
+def sync_git_hook(
+    home: Path,
+    *,
+    check: bool = False,
+    remove: bool = False,
+    env: dict[str, str] | None = None,
+) -> list[str]:
+    env = _hook_env(home, env)
+    before = _read_hook(home, env)
+    after = None if remove else hook_command(home / GUARD_REL)
+    if before == after:
+        return []
+    if not check:
+        _replace_hook(home, env, before, after)
+    return [f"~ git global {HOOK_PREFIX}* ({'remove' if remove else 'install'})"]
 
 
 def encode_entry(kind: str, data) -> dict:
@@ -368,17 +393,16 @@ def _prune_backups(backups_root: Path, keep: int = MAX_BACKUPS) -> None:
 def plan_and_sync(
     *,
     home: Path | None = None,
-    repo: Path | None = None,
+    repo: Path = REPO_ROOT,
     check: bool = False,
     enable_global: bool = False,
     skills_only: bool = False,
     run_verify: bool = True,
     env: dict[str, str] | None = None,
-    python_exe: str | None = None,
 ) -> tuple[int, list[str], str | None]:
     """Check or apply synchronization from `repo` into `home`."""
     home = (home or Path.home()).resolve()
-    repo = (repo or REPO_ROOT).resolve()
+    repo = repo.resolve()
     shared_skills = home / ".agents/skills"
     codex_dir = home / ".codex"
     agy_dir = home / ".gemini/config"
@@ -391,9 +415,7 @@ def plan_and_sync(
             raise SyncError("仓库技能审计未通过:\n  " + "\n  ".join(audit_errors))
 
     if not check and run_verify:
-        proc = subprocess.run(
-            [python_exe or sys.executable, "-B", str(repo / "scripts/verify.py")], cwd=repo, check=False
-        )
+        proc = subprocess.run([sys.executable, "-B", str(repo / "scripts/verify.py")], cwd=repo, check=False)
         if proc.returncode:
             raise SyncError(f"总验收 verify.py 未通过（退出码 {proc.returncode}），已中止同步")
 
@@ -412,6 +434,7 @@ def plan_and_sync(
     legacy_markers: list[Path] = []
     # Each action: (label, dst, old_kind, old_val, new_kind, new_val)
     actions: list[tuple[str, Path, str, object, str, object]] = []
+    hook = None
 
     def resolve_baseline(dst: Path) -> tuple[str, str | None]:
         key = dst.relative_to(home).as_posix()
@@ -446,7 +469,7 @@ def plan_and_sync(
 
     if not skills_only:
         # 2. Codex subagent roles (retire previously managed roles removed from repo/agents)
-        role_sources = {p.name: p for p in sorted((repo / "agents").glob("*.toml")) if p.is_file()}
+        role_sources = {p.name: p for p in sorted((repo / "agents").glob("*.toml"))}
         for name, role_src in role_sources.items():
             src_bytes = role_src.read_bytes()
             src_stamp = digest(src_bytes)
@@ -542,7 +565,13 @@ def plan_and_sync(
             actions.append(("guard", guard_dst, "absent", None, "file", guard_src))
         new_state[guard_key] = guard_stamp
 
-        diffs.extend(sync_git_hook(home, check=True, env=env, python_exe=python_exe))
+        env = _hook_env(home, env)
+        before = _read_hook(home, env)
+        after = hook_command(guard_dst)
+        if before != after:
+            # Never put the rest of the user's Git config in a persistent backup.
+            hook = {"config": str(_global_gitconfig_path(home, env)), "before": before, "after": after}
+            diffs.append(f"~ git global {HOOK_PREFIX}* (install)")
 
     for marker in legacy_markers:
         diffs.append(f"- legacy-marker {marker}")
@@ -555,7 +584,7 @@ def plan_and_sync(
         return 0, [], None
 
     backup_id: str | None = None
-    if actions:
+    if actions or hook:
         backup_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
         records = [
             {
@@ -571,6 +600,7 @@ def plan_and_sync(
             "before_state": old_state,
             "after_state": new_state,
             "entries": records,
+            "git_hook": hook,
         }
         manifest_bytes = (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
         write_atomic(backups_root / backup_id / "manifest.json", manifest_bytes)
@@ -584,7 +614,7 @@ def plan_and_sync(
         elif new_kind == "dir":
             assert isinstance(new_val, dict)
             safe_replace_dir(new_val, dst)
-            if not trees_equal(read_tree(dst), new_val):
+            if read_tree(dst) != new_val:
                 raise SyncError(f"目录同步后回读不一致: {dst}")
         elif new_kind == "file":
             assert isinstance(new_val, bytes)
@@ -592,12 +622,13 @@ def plan_and_sync(
             if dst.read_bytes() != new_val:
                 raise SyncError(f"文件同步后回读不一致: {dst}")
 
-    save_state(home, new_state)
+    if new_state != old_state:
+        save_state(home, new_state)
     for marker in legacy_markers:
         marker.unlink(missing_ok=True)
 
-    if not skills_only:
-        sync_git_hook(home, check=False, env=env, python_exe=python_exe)
+    if hook:
+        _replace_hook(home, env, hook["before"], hook["after"])
     if backup_id:
         _prune_backups(backups_root)
 
@@ -609,15 +640,17 @@ def rollback(
     *,
     home: Path | None = None,
     check: bool = False,
+    env: dict[str, str] | None = None,
 ) -> list[str]:
-    """Restore files, skill directories, and state ledger from a backup manifest if untouched."""
+    """Restore managed files, Git hook, and ledger only after checking all targets."""
     home = (home or Path.home()).resolve()
     manifest_path = home / BACKUPS_REL / backup_id / "manifest.json"
     if is_reparse_or_link(manifest_path) or not manifest_path.is_file():
         raise SyncError(f"未找到有效的备份清单: {manifest_path}")
     doc = json.loads(manifest_path.read_text(encoding="utf-8"))
     entries = doc.get("entries", [])
-    if not entries:
+    hook = doc.get("git_hook")
+    if not entries and not hook:
         raise SyncError("备份清单为空")
 
     restorations = []
@@ -635,9 +668,20 @@ def rollback(
         summary.append(f"rollback {item['label']} -> {before_kind} ({dst})")
         restorations.append((dst, before_kind, before_val))
 
+    if hook:
+        env = _hook_env(home, env)
+        if (hook["config"] != str(_global_gitconfig_path(home, env))
+                or hook["after"] != hook_command(home / GUARD_REL)
+                or _read_hook(home, env) != hook["after"]):
+            raise SyncError("全局 Git 配置路径或受管钩子已变化，拒绝回滚覆盖")
+        summary.append(f"rollback git global {HOOK_PREFIX}*")
+
     if check:
         return summary
 
+    if hook:
+        # Detach the hook before removing the script it points to.
+        _replace_hook(home, env, hook["after"], hook["before"])
     for dst, before_kind, before_val in reversed(restorations):
         if before_kind == "absent" and os.path.lexists(dst):
             safe_replace_dir(None, dst) if dst.is_dir() else dst.unlink()
@@ -646,7 +690,7 @@ def rollback(
         elif before_kind == "file":
             write_atomic(dst, before_val)
 
-    if isinstance(doc.get("before_state"), dict):
+    if isinstance(doc.get("before_state"), dict) and doc["before_state"] != doc.get("after_state"):
         save_state(home, doc["before_state"])
     return summary
 

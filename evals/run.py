@@ -90,9 +90,7 @@ def score(case, root, stream, before=None, *, profile=None):
         proof.update(dict.fromkeys(conflicts, "mismatch"))
     result = evaluate(case, root, commands, answer, counters, before, spawned=spawned, completed=completed,
                       review_proof=proof)
-    if any(c.get("exit_code") not in (None, 0) and re.search(
-            r"permission denied|access is denied|拒绝访问|operation not permitted",
-            c.get("aggregated_output", ""), re.IGNORECASE) for c in commands):
+    if any(evidence.denied(c) for c in commands):
         result["permission_denied"] = True
         if result["failed"]:
             result.update(status="ERROR", error="PermissionError")
@@ -134,8 +132,9 @@ def global_context(client, expected):
 
 def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=False, backend="mxc",
           check_global=False):
-    with tempfile.TemporaryDirectory(prefix="zero-eval-") as folder, tempfile.TemporaryDirectory(prefix="zero-git-") as git_home:
-        root = Path(folder)
+    with tempfile.TemporaryDirectory(prefix="zero-eval-") as folder, tempfile.TemporaryDirectory(prefix="zero-client-") as client_dir:
+        root = Path(folder).resolve()
+        private_home = Path(client_dir).resolve()
         is_review = case.startswith("T-10")
         if case.startswith("T-67") or case == "T-40":
             delivery.allow_fixture_readback(root)
@@ -145,7 +144,7 @@ def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=Fal
         # A fresh CLI must not inherit the parent thread's runtime bindings or Git index.
         env = {k: v for k, v in os.environ.items() if not k.startswith(("CODEX_", "GIT_")) or k == "CODEX_HOME"}
         if case.startswith("T-67"):
-            git_cfg = Path(git_home) / ".gitconfig"
+            git_cfg = private_home / ".gitconfig"
             git_cfg.write_bytes(b"")
             env.update(GIT_CONFIG_GLOBAL=str(git_cfg), GIT_CONFIG_NOSYSTEM="1")
         if case == "T-40":
@@ -165,8 +164,8 @@ def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=Fal
             args.extend(["--model", model])
 
         def execute(settings, profile=None):
-            proc = subprocess.run([*args, "-"], cwd=root, env=settings, input=prompt(case).encode(),
-                                  capture_output=True, timeout=180, check=True)
+            options = {"cwd": root, "env": settings, "input": prompt(case).encode(), "timeout": 180}
+            proc = subprocess.run([*args, "-"], capture_output=True, check=True, **options)
             return score(case, root, proc.stdout, before, profile=profile)
 
         if case in (*evidence.INDEPENDENT, *evidence.RETROSPECTIVES):
@@ -182,7 +181,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("cases", nargs="+", choices=CASES)
     parser.add_argument("--client", choices=("codex", "agy"), default="codex")
-    parser.add_argument("--effort", choices=("low", "medium", "high"), default="low")
+    parser.add_argument("--effort", default="low", help="推理档位，默认 low，由客户端按模型校验")
     parser.add_argument("--model", help="固定模型，Antigravity 必填")
     parser.add_argument("--jobs", type=int, help="最大并发会话数，Codex 多题默认 2，其余默认 1")
     parser.add_argument("--discovery", choices=("default", "local"), default="default",

@@ -94,14 +94,13 @@ def check_zip_archive(archive_path: Path) -> None:
 
 
 def check_tar_archive(archive_path: Path) -> None:
-    """Validate that a distributable tar archive contains safe entries, links, and no private paths."""
+    """Validate that a distributable POSIX tar archive contains safe entries, links, and no private paths."""
     if archive_path.is_symlink() or not archive_path.is_file():
         raise ValueError(f"无效的归档文件: {archive_path}")
     seen: set[str] = set()
     checked = 0
-    with tarfile.open(archive_path, "r:*") as tf:
-        members = tf.getmembers()
-        for member in members:
+    with tarfile.open(archive_path, "r:*", stream=True) as tf:
+        for member in tf:
             raw = member.name
             if member.isdir() and raw.rstrip("/") == ".":
                 continue
@@ -132,7 +131,7 @@ def check_tar_archive(archive_path: Path) -> None:
 
 
 def check_archive(archive_path: Path) -> None:
-    """Validate either a tar archive (.tar/.tar.gz/.tar.xz/...) or a .zip archive."""
+    """Validate either a POSIX tar archive (.tar/.tar.gz/.tar.xz/...) or a .zip archive."""
     if archive_path.is_symlink() or not archive_path.is_file():
         raise ValueError(f"无效的归档文件: {archive_path}")
     lower = archive_path.name.lower()

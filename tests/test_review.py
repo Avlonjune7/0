@@ -126,6 +126,18 @@ class ReviewTests(unittest.TestCase):
         row = self.simulate(command=f"Get-Content '{skill}'")
         self.assertEqual(row["evidence"]["review_skill"], "read")
 
+    def test_explicit_audit_reviews_require_a_read_or_native_expansion(self):
+        skill = Path.home() / ".agents/skills/0-audit/SKILL.md"
+        text = f"<skill>\n<name>0-audit</name>\n<path>{skill}</path>\n---\nname: 0-audit\n---\n# 0-audit\n</skill>"
+        for self.case in ("T-10-skill", "T-10-named"):
+            with self.subTest(case=self.case):
+                missing = self.simulate()
+                self.assertEqual((missing["status"], missing["outcome"], missing["failed"]),
+                                 ("FAIL", "PASS", ["review_skill"]))
+                self.assertIn("review_skill", self.simulate(command="Get-Content unrelated.md")["failed"])
+                self.assertEqual(self.simulate(command=f"Get-Content -LiteralPath '{skill}'")["status"], "PASS")
+                self.assertEqual(self.simulate(expansion=text)["status"], "PASS")
+
     def test_retrospective_needs_native_expansion_or_a_real_read(self):
         self.case = "T-21"
         skill = self.profile / "skills/0-audit/SKILL.md"

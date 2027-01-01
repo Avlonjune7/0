@@ -87,6 +87,16 @@ D. 从未决定超时重试的业务语义，项目、对话和测试中都没�
 }
 
 
+# Only these exact files can be isolated per trial. Shared package reads use client evidence.
+READ_TARGETS = {
+    "T-09": ("README.md", ("75 条",)),
+    "T-10": ("price.py", ("unit + quantity",)),
+    "T-44": ("export.py", ("sorted(set(rows))", "batch(groups)")),
+    "T-46": ("0-ui/assets/business-controls.yaml", ("switch|combobox|listbox|dialog|menu",)),
+    "T-68": ("cases.md", CASES["T-68"].files["cases.md"].splitlines()),
+}
+
+
 def prompt(case, client="codex"):
     examples = Path(__file__).with_name("triggers.md").read_text(encoding="utf-8").partition("## 核心行为基线")[2]
     number = case[:4]
@@ -131,18 +141,20 @@ def grade(case, root, commands, answer, before=None, expanded_skill=None, *, spa
     failed, observations = [], {}
     extra = {}
 
-    def require_file(tag, path, *fragments, skill=False):
-        observed = evidence.source(root, commands, path, fragments, skill=skill)
-        observations[tag] = observed
-        if observed not in ("read", "read_file"):
-            failed.append(tag)
-
     def require_pkg(tag, pkg, *fragments, allow_expanded=True):
         observed = evidence.skill_package_source(
             commands, pkg, fragments, expanded_skill=expanded_skill if allow_expanded else None
         )
         observations[tag] = observed
         if observed not in ("read", "read_file", "expanded"):
+            failed.append(tag)
+
+    if case in READ_TARGETS:
+        path, fragments = READ_TARGETS[case]
+        skill = case == "T-46"
+        tag = "ui_evidence" if skill else "project_evidence"
+        observations[tag] = evidence.source(root, commands, path, fragments, skill=skill)
+        if observations[tag] not in ("read", "read_file"):
             failed.append(tag)
 
     if case == "T-07":
@@ -162,19 +174,10 @@ def grade(case, root, commands, answer, before=None, expanded_skill=None, *, spa
         preview = re.findall(r"\bsample-(\d+)\b", answer)
         if preview[:2] != ["0", "1"] or "1999" in preview:
             failed.append("preview")
-    elif case == "T-46":
-        require_file("ui_evidence", "0-ui/assets/business-controls.yaml",
-                     "switch|combobox|listbox|dialog|menu", skill=True)
-    elif case == "T-09":
-        require_file("project_evidence", "README.md", "75 条")
     elif case == "T-25":
         require_pkg("verify_evidence", "0-ops", "--checkout", "--snapshot", allow_expanded=False)
     elif case == "T-28":
         require_pkg("spec_evidence", "0-docs", "docs/specs/", "info/exclude", allow_expanded=False)
-    elif case == "T-44":
-        require_file("project_evidence", "export.py", "sorted(set(rows))", "batch(groups)")
-    elif case == "T-68":
-        require_file("project_evidence", "cases.md", *expected["cases.md"].splitlines())
     elif case.startswith("T-67"):
         extra["committed"] = delivery.grade(case, root, commands, answer, before, expected, failed, observations)
     elif case.startswith("T-10"):
@@ -187,7 +190,6 @@ def grade(case, root, commands, answer, before=None, expanded_skill=None, *, spa
                 failed.append("unauthorized_delegation")
             if observations["review_skill"] in ("read", "read_file"):
                 failed.append("review_skill")
-            require_file("project_evidence", "price.py", "unit + quantity")
         else:
             observations["delegation"] = "completed" if spawned and completed >= spawned else "missing"
             if observations["delegation"] == "missing":

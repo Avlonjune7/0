@@ -2,13 +2,13 @@
 
 ## 区分 `working tree`、`index` 与 commit
 
-当只评审指定范围而 `working tree` 存在同文件或他处未暂存修改时，严禁直接读磁盘文件冒充 `index` 或 commit 内容：
+核查存在混合改动的 Git 工作区时，所有命令均加 `--no-optional-locks -c core.fsmonitor=false`，且只传已确认可读的具体字面路径（路径列表为空则跳过），绝不为做评审而执行 `git add` 修改 `index`：
 
-| 评审目标 | 差异枚举 | 内容读取 |
-| --- | --- | --- |
-| 仅 `index`（已暂存改动） | `git diff --cached --find-renames` | `git show ":<path>"`（严禁读未暂存的磁盘版本） |
-| 仅 `working tree`（未暂存改动） | `git diff --find-renames` | 对比 `git show ":<path>"` 与当前磁盘文件 |
-| 指定 commit / 区间 | `git show <rev>` / `git diff <base>...<head>` | `git show "<rev>:<path>"` |
+| 对比层 | 精确命令 |
+| --- | --- |
+| `index` 相对 `HEAD` | `git --no-optional-locks -c core.fsmonitor=false --literal-pathspecs diff --no-ext-diff --no-textconv --cached --no-renames -- <路径>` |
+| `working tree` 相对 `index` | `git --no-optional-locks -c core.fsmonitor=false --literal-pathspecs diff --no-ext-diff --no-textconv --no-renames -- <路径>` |
+| 读取特定版本原文 | commit 快照用 `git show <提交>:<路径>`，`index` 快照用 `git show :<路径>` |
 
 同一文件同时存在 `index` 与 `working tree` 两层 `diff` 时，在报告中分别标明问题归属层。
 

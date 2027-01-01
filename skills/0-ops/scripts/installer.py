@@ -1,4 +1,4 @@
-"""Generate and check get.ktkk.net entries. Never publish or execute downloaded files."""
+"""Generate and check public installer entries. Never publish or execute downloaded files."""
 import argparse
 import ast
 import hashlib
@@ -47,7 +47,8 @@ def render(config):
                .replace("@PORT@", str(config["port"])).encode())
     compile(manager, app + "-manager.py", "exec")
     script = (ASSETS / "bootstrap.sh").read_text(encoding="utf-8")
-    return script.replace("@APP@", app).replace("@PUBLIC_KEY@", config["public_key"]).encode(), manager
+    entry = script.replace("@APP@", app).replace("@SITE@", SITE).replace("@PUBLIC_KEY@", config["public_key"])
+    return entry.encode(), manager
 
 
 def sign(key, file, signature):
@@ -133,7 +134,7 @@ def main():
     private.add_argument("--commit", required=True)
     verify = modes.add_parser("verify", help="只读核对入口")
     verify.add_argument("--directory", required=True, type=Path)
-    verify.add_argument("--online", action="store_true", help="逐文件回读 get.ktkk.net")
+    verify.add_argument("--online", action="store_true", help=f"逐文件回读 {SITE}")
     verify.add_argument("--existing", action="store_true", help="使用已审查的兼容入口作为比对基准")
     args = parser.parse_args()
     try:
