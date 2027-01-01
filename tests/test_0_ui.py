@@ -42,8 +42,8 @@ class ZeroUiSourceTest(unittest.TestCase):
             "Avlonjune7/ui-sdk-admin", "~/project/ui-sdk-admin", "--base ui-sdk",
             "@ui-sdk/core/layer.css", "node_modules/@ui-sdk/*/docs/llms.txt",
             "shadcn info --json", "config.base", "@ui-sdk/web", "data-agent-confirm",
-            "src/styles/theme.css", ":root", ".dark", "OKLCH", "pnpm check", "AGENTS.md", "DESIGN.md",
-            "lockfile", "src/components/ui/", "src/components/data-table/", "完整 SHA", "验收依据", "隔离副本",
+            "src/styles/theme.css", "语义变量", "圆角", "字体", "间距", "pnpm check", "AGENTS.md", "DESIGN.md",
+            "lockfile", "已有布局", "公共组件及其变体", "完整 SHA", "验收依据", "隔离副本",
             "radix-ui", "@radix-ui/*", "@base-ui/*", "react-aria", "react-aria-components", "@react-aria/*", "reka-ui",
             "cmdk", "sonner", "react-day-picker", "input-otp",
         ):

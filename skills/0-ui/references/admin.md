@@ -15,13 +15,13 @@ git -C "$template" archive "$commit" | tar -xf - -C "$target"
 
 - **框架完整继承**。按快照的 `AGENTS.md` 和 `DESIGN.md` 沿用技术栈、lockfile 与 `shadcn/ui` 的 `--base ui-sdk`。新建和迁移都要保留样式、Context、布局、公共组件与全局控件、请求与错误处理、鉴权、hooks、根路由和受保护路由，禁止挑组件拼装或仿制。
 - **业务按需接入**。通过配置、组合和扩展接入真实业务，裁掉无关演示、假数据和示例账号，同步 `src/components/layout/data/sidebar-data.ts`，检查残留依赖、死文件和断链路由。
-- **默认只换色**。仅改 `src/styles/theme.css` 中 `:root` 和 `.dark` 的 OKLCH 语义变量。保留母版侧栏、紧凑间距、卡片边框、表格工具栏和表单交互，避免毛玻璃、装饰渐变和多余嵌套。其他调整须有明确业务需求。
+- **主题定制**。默认完整继承母版视觉。有明确需求时，在 `src/styles/theme.css` 集中调整配色、圆角、字体、间距等语义变量。
 - **交接**。在目标项目根 `DESIGN.md` 记录母版来源、完整 SHA、验收依据、主题定位、裁剪与定制边界、控件选择和交互例外，色值直接引用主题文件。
 
 ## 组件与验收
 
 - **母版底座**。`shadcn info --json` 的 `config.base` 为 `ui-sdk`。`src/styles/index.css` 首行保留 `@import '@ui-sdk/core/layer.css';`，先于 Tailwind 加载。沿用内联状态变体，检查展开、选中样式。
-- **业务控件**。业务层复用 `src/components/ui/*` 和 `src/components/data-table/*`。获准接入静态门禁时将 [business-controls.yaml](../assets/business-controls.yaml) 复制到 `checks/`，合理例外按路径精确豁免。
+- **业务控件**。业务页面优先组合已有布局、公共组件及其变体。共用样式在主题中统一定义，避免逐页重复编写。通用能力封装在公共组件中。获准接入静态门禁时将 [business-controls.yaml](../assets/business-controls.yaml) 复制到 `checks/`，合理例外按路径精确豁免。
 
 ```bash
 ast-grep scan --rule checks/business-controls.yaml src/features src/routes
