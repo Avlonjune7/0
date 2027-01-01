@@ -79,11 +79,14 @@ def read(path):
                 raise ValueError("技能发现模式无效")
             if row.get("omit_skill_descriptions") is not None and type(row["omit_skill_descriptions"]) is not bool:
                 raise ValueError("技能简介开关无效")
-            if row.get("global_sha256") is not None and (not isinstance(row["global_sha256"], str)
-                                                        or not re.fullmatch("[0-9a-f]{64}", row["global_sha256"])):
-                raise ValueError("指引摘要无效")
+            if "recorded_at" in row and (type(row["recorded_at"]) is not int or row["recorded_at"] <= 0):
+                raise ValueError("批次时间无效")
+            for key in ("global_sha256", "profile_sha256"):
+                if row.get(key) is not None and (not isinstance(row[key], str)
+                                                 or not re.fullmatch("[0-9a-f]{64}", row[key])):
+                    raise ValueError("指引摘要无效")
             if rows and any(row.get(k, ...) != rows[0].get(k, ...) for k in (
-                    *SETTINGS, "global_sha256", "batch_seconds", "plan_count", "batch_id")):
+                    *SETTINGS, "global_sha256", "profile_sha256", "recorded_at", "batch_seconds", "plan_count", "batch_id")):
                 raise ValueError("单文件混入不同批次")
             failed = row.get("failed", [])
             if not isinstance(failed, list) or not all(isinstance(f, str) for f in failed):

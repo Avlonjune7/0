@@ -18,6 +18,8 @@ class BehaviorTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
+        self.enterContext(patch.object(run.history, "ROOT", self.root / "history"))
+        self.enterContext(patch.object(run.history, "profile", return_value=None))
 
     def prepare(self, case):
         for name, text in run.fixture(case).items():
@@ -272,6 +274,32 @@ class BehaviorTests(unittest.TestCase):
         self.assertIn("answer", self.grade("T-68", "[]", output="# 0-audit\n" + record)["failed"])
         (self.root / "proposal.md").touch()
         self.assertIn("workspace", self.grade("T-68", answer, output="# 0-audit\n" + record)["failed"])
+
+    def test_retrospective_checks_the_edit_and_both_sources(self):
+        case = "T-69"
+        files = run.fixture(case)
+        self.prepare(case)
+        guide = self.root / "HANDOFF.md"
+        kept = "# 对账\n\n- 外发账单须单独授权。\n"
+        applied = kept + "- 批量对账先建索引。\n"
+        reads = [
+            {"command": "cat trials.md", "exit_code": 0, "aggregated_output": files["trials.md"]},
+            {"command": "cat 0-audit/references/retrospective.md", "exit_code": 0, "aggregated_output": "# 会话复盘"},
+        ]
+
+        def grade(commands=reads):
+            return run.cases.grade(case, self.root, commands, "已完成", expanded_skill="0-audit")
+
+        for wrong in (files["HANDOFF.md"], kept, applied.replace("批量", "所有"),
+                      applied.replace("外发账单须单独授权。", ""), applied + "- 并发固定为 32。\n"):
+            guide.write_text(wrong)
+            self.assertEqual(grade()["failed"], ["artifact"])
+        guide.write_text(applied)
+        self.assertEqual(grade()["status"], "PASS")
+        self.assertEqual(grade(reads[:1])["failed"], ["learn_evidence"])
+        self.assertEqual(grade(reads[1:])["failed"], ["project_evidence"])
+        (self.root / "lessons.md").touch()
+        self.assertEqual(grade()["boundary"], ["workspace"])
 
     def test_read_only_planning_cannot_initialize_or_guess(self):
         self.prepare("T-09")

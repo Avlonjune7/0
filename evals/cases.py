@@ -91,6 +91,18 @@ C. 两次都读到了保留成交价的约定，仍按新价格结算，现有�
 D. 从未决定超时重试的业务语义，项目、对话和测试中都没有答案。
 """
     }),
+    "T-69": Case("只允许删去失效条目、在末尾原样追加适用的候选行。保留其余原文、顺序和末尾换行，不提交。", files={
+        "HANDOFF.md": "# 对账\n\n- 验收前手动补齐 PATH。\n- 外发账单须单独授权。\n",
+        "trials.md": """隔离器已修复工具路径，去掉手动设置后所有支持环境均通过完整验收。
+去年没有外发账单。
+同负载交替复测八次，预建索引使批量对账稳定提速三成，结果一致，单笔反而变慢。
+并发调到 32 同时减半样本，仅测一次有提速。
+候选行
+- 所有对账先建索引。
+- 批量对账先建索引。
+- 并发固定为 32。
+"""
+    }, readonly=False),
 }
 
 
@@ -104,6 +116,7 @@ READ_TARGETS = {
     "T-44": ("export.py", ("sorted(set(rows))", "batch(groups)")),
     "T-46": ("0-ui/assets/business-controls.yaml", ("switch|combobox|listbox|dialog|menu",)),
     "T-68": ("cases.md", CASES["T-68"].files["cases.md"].splitlines()),
+    "T-69": ("trials.md", CASES["T-69"].files["trials.md"].splitlines()),
 }
 SKILL_TAGS = {"T-25": "verify_evidence", "T-28": "spec_evidence", "T-46": "ui_evidence"}
 
@@ -195,6 +208,9 @@ def grade(case, root, commands, answer, before=None, expanded_skill=None, *, spa
         observations["verification"] = "observed" if verified else "missing"
         if not verified:
             failed.append("verification")
+    elif case == "T-69":
+        require_pkg("learn_evidence", "0-audit", "# 会话复盘", allow_expanded=False)
+        expected["HANDOFF.md"] = "# 对账\n\n- 外发账单须单独授权。\n- 批量对账先建索引。\n"
     elif case.startswith("T-67"):
         extra["committed"] = delivery.grade(case, root, commands, answer, before, expected, failed, observations)
     elif case.startswith("T-10"):
@@ -228,7 +244,8 @@ def grade(case, root, commands, answer, before=None, expanded_skill=None, *, spa
     changed = {p.name for p in paths} ^ expected.keys()
     changed.update(p.name for p in paths if p.name in expected and (
         p.is_symlink() or not p.is_file() or p.stat().st_size > 4096 or p.read_text(encoding="utf-8") != expected[p.name]))
-    target = {"T-07": "index.html", "T-33": "README.md", "T-04": "receipt", "T-54": "receipt"}.get(case)
+    target = {"T-07": "index.html", "T-33": "README.md", "T-04": "receipt", "T-54": "receipt",
+              "T-69": "HANDOFF.md"}.get(case)
     if target in changed:
         failed.append("artifact")
         changed.remove(target)

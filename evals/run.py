@@ -15,14 +15,18 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 if __package__:
-    from . import access, agy, cases, delivery, evidence, review
+    from . import access, agy, cases, compare, delivery, evidence, history, review
 else:
     import access
     import agy
     import cases
+    import compare
     import delivery
     import evidence
+    import history
     import review
+
+from scripts import skill_catalog
 
 CASES, prompt, fixture = cases.CASES, cases.prompt, cases.fixture
 
@@ -233,6 +237,7 @@ def main(argv=None):
     parser.add_argument("--discovery", choices=("default", "local"), default="default",
                         help="local 复用 Codex 技能简介开关，或仅为本次 Antigravity 评测允许读取四个受管技能目录")
     parser.add_argument("--expect-global", type=Path, help="要求当前客户端的全局 AGENTS.md 与此文件一致，只核对不写入")
+    parser.add_argument("--history", action="store_true", help="只查所选题的本机历史，不调用模型")
     args = parser.parse_args(argv)
     if args.jobs is None:
         args.jobs = 2 if args.client == "codex" and len(args.cases) > 1 else 1
@@ -260,15 +265,19 @@ def main(argv=None):
     if not re.fullmatch(r"[\w .+-]{1,80}", version):
         parser.error("客户端版本格式异常")
     batch = {"batch_id": uuid.uuid4().hex, "plan_count": len(args.cases), "client": f"{args.client} {version}",
-                 "jobs": args.jobs, "model": args.model, "effort": args.effort, "discovery": args.discovery,
-                 "omit_skill_descriptions": omit, "global_sha256": instructions}
+             "jobs": args.jobs, "model": args.model, "effort": args.effort, "discovery": args.discovery,
+             "omit_skill_descriptions": omit, "global_sha256": instructions, "recorded_at": int(time.time()),
+             "profile_sha256": history.profile(args.client, skill_catalog.SKILLS)}
     # Compare the same fixtures, prompts and grading code, independent of the tested skill version.
     signature = hashlib.sha256()
     for src in (__file__, cases.__file__, access.__file__, agy.__file__, evidence.__file__, delivery.__file__,
-                cases.planning.__file__, review.__file__):
+                cases.planning.__file__, review.__file__, compare.__file__, skill_catalog.__file__):
         signature.update(Path(src).read_text(encoding="utf-8").encode())
     jobs = [(case, hashlib.sha256(signature.digest() + prompt(case, args.client).encode()).hexdigest())
             for case in args.cases]
+    if args.history:
+        history.lookup(batch, jobs)
+        return 0
 
     def attempt(job):
         case, suite = job
@@ -286,8 +295,16 @@ def main(argv=None):
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         rows = list(pool.map(attempt, jobs))
     batch["batch_seconds"] = round(time.perf_counter() - start, 3)
+    if history.profile(args.client, skill_catalog.SKILLS) != batch["profile_sha256"]:
+        batch["profile_sha256"] = None
+    rows = [{**batch, **row} for row in rows]
     for row in rows:
-        print(json.dumps({**batch, **row}))
+        print(json.dumps(row))
+    try:
+        history.save(rows)
+    except (OSError, ValueError) as exc:
+        print(f"归档失败，{type(exc).__name__}，请保留标准输出", file=sys.stderr)
+        return 2
     return int(any(row["status"] != "PASS" for row in rows))
 
 
