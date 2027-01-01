@@ -20,12 +20,6 @@
 
 ## Context Engineering 与交付标准
 
-只写改变决策的规则，写清条件、动作、例外和验收标准。
-
-- **信息架构**　章节标题下用一句话说明总体原则，再用加粗分类列出规则。仅复杂规则展开到第四层，用编号子项和加粗关键词说明具体动作。
-  1. **Inverted Pyramid**　结论与关键约束前置。
-  2. **Pyramid Principle**　总则统领细则，同类归组。
-  3. **Progressive Disclosure**　常驻层保持最小，复杂流程与参考资料按需加载。
-- **术语**　优先用无歧义的英文缩写或惯用术语，必要时用中文说明动作。
-- **验收**　改动后全核运行 [`python -B scripts/verify.py`](scripts/verify.py)，产物放系统临时目录，禁写 bytecode。prompt 变更按[核心行为基线](evals/triggers.md#核心行为基线)核验。
-- **发布**　「发布」「发版本」「更新 GitHub」默认验收通过后 commit、push 到 `main` 并[同步本机已启用范围](README.md#安装与同步)。仅改本地、不同步、打 tag 或发 Release 须明示。
+- 只写改变决策的规则，写清条件、动作、例外和验收标准。优先用无歧义的英文缩写或惯用术语，必要时用中文说明动作。
+- 改动后全核运行 [`python -B scripts/verify.py`](scripts/verify.py)，产物放系统临时目录，禁写 bytecode。prompt 变更按[核心行为基线](evals/triggers.md#核心行为基线)核验。
+- 「发布」「发版本」「更新 GitHub」默认验收通过后 commit、push 到 `main` 并[同步本机已启用范围](README.md#安装与同步)。仅改本地、不同步、打 tag 或发 Release 须明示。
