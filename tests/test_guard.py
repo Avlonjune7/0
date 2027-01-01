@@ -2,6 +2,7 @@
 
 import io
 import os
+import stat
 import subprocess
 import tarfile
 import unittest
@@ -104,6 +105,25 @@ class GuardTest(unittest.TestCase):
         self.git("--literal-pathspecs", "commit", "--only", "-qm", "public-only", "--", "README.md")
         self.assertEqual(self.git("diff", "--cached", "--name-only"), "PRIVATE.md")
         self.git("--literal-pathspecs", "commit", "--only", "-qm", "private-only", "--", "PRIVATE.md", code=1)
+
+    def test_zip_link_targets_are_relative_to_the_containing_directory(self):
+        self.root.mkdir()
+        archive = self.root / "links.zip"
+        for target, reason in (("app", None), ("../lib/app", None), ("../../other", "越出根目录"),
+                               ("/etc/config", "非相对路径"), ("../.env", "私有资料"),
+                               ("", "非相对路径"), ("app\0x", "非相对路径"), ("a" * 65537, "过长")):
+            with self.subTest(target=target[:24]):
+                with zipfile.ZipFile(archive, "w") as zf:
+                    link = zipfile.ZipInfo("bin/current")
+                    link.create_system = 3
+                    link.external_attr = (stat.S_IFLNK | 0o777) << 16
+                    zf.writestr(link, target)
+                if reason:
+                    with self.assertRaisesRegex(ValueError, reason):
+                        guard.check_archive(archive)
+                else:
+                    guard.check_archive(archive)
+                self.invoke(str(GUARD_SCRIPT), "--archive", str(archive), code=int(bool(reason)))
 
     def test_alternate_git_index_zip_and_posix_tar_archive_checks(self):
         self.init_repo()

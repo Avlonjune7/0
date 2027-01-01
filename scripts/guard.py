@@ -8,6 +8,7 @@ Depends only on Git and the Python standard library so it can run directly as a
 import os
 import posixpath
 import re
+import stat
 import subprocess
 import sys
 import tarfile
@@ -78,6 +79,17 @@ def _validate_archive_entry(name: str, *, is_dir: bool, seen: set[str]) -> str:
     return norm
 
 
+def _validate_link(name: str, link: str, *, hard: bool = False) -> None:
+    if not link or "\0" in link or "\\" in link or ":" in link or link.startswith("/"):
+        raise ValueError(f"归档链接包含非相对路径: {name}")
+    base = "" if hard else posixpath.dirname(name)
+    target = posixpath.normpath(posixpath.join(base, link))
+    if target == ".." or target.startswith("../"):
+        raise ValueError(f"归档链接越出根目录: {name}")
+    if private_path(target):
+        raise ValueError(f"归档链接指向私有资料路径: {name}")
+
+
 def check_zip_archive(archive_path: Path) -> None:
     """Validate that a distributable ZIP contains safe relative paths and no private entries."""
     if archive_path.is_symlink() or not archive_path.is_file():
@@ -88,7 +100,12 @@ def check_zip_archive(archive_path: Path) -> None:
         if not infos:
             raise ValueError(f"归档为空: {archive_path}")
         for info in infos:
-            _validate_archive_entry(info.filename, is_dir=info.is_dir(), seen=seen)
+            name = _validate_archive_entry(info.filename, is_dir=info.is_dir(), seen=seen)
+            if stat.S_ISLNK(info.external_attr >> 16):
+                # UNIX ZIP symlinks store the target in the member payload.
+                if info.file_size > 65536:
+                    raise ValueError(f"归档链接过长: {name}")
+                _validate_link(name, os.fsdecode(zf.read(info)))
         bad = zf.testzip()
         if bad is not None:
             raise ValueError(f"归档损坏条目: {bad}")
@@ -111,16 +128,7 @@ def check_tar_archive(archive_path: Path) -> None:
             norm = _validate_archive_entry(clean, is_dir=member.isdir(), seen=seen)
             checked += 1
             if member.issym() or member.islnk():
-                link = member.linkname
-                if not link or "\\" in link or ":" in link or link.startswith("/"):
-                    raise ValueError(f"归档链接包含非相对路径: {raw} -> {link}")
-                rel_link = link.removeprefix("./")
-                base = "" if member.islnk() else posixpath.dirname(norm)
-                target = posixpath.normpath(posixpath.join(base, rel_link) if base else rel_link)
-                if target == ".." or target.startswith("../"):
-                    raise ValueError(f"归档链接越出根目录: {raw} -> {link}")
-                if target != "." and private_path(target):
-                    raise ValueError(f"归档链接指向私有资料路径: {raw} -> {link}")
+                _validate_link(norm, member.linkname, hard=member.islnk())
             elif member.isfile():
                 stream = tf.extractfile(member)
                 if stream is not None:

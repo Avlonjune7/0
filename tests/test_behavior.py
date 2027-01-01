@@ -38,11 +38,13 @@ class BehaviorTests(unittest.TestCase):
         self.assertNotIn("0-ui", run.prompt("T-07"))
         self.assertNotIn("37", run.prompt("T-54"))
 
-    def test_all_eight_evidence_cases_reject_unrelated_output_and_failed_reads(self):
+    def test_evidence_cases_reject_unrelated_output_and_failed_reads(self):
         for case, source, tag in (
             ("T-09", "README.md", "project_evidence"), ("T-21", "0-audit/SKILL.md", "learn_evidence"),
             ("T-25", "0-ops/references/local-and-build.md", "verify_evidence"),
             ("T-28", "0-docs/references/guide.md", "spec_evidence"),
+            ("T-41", "limits.py", "project_evidence"),
+            ("T-41", "0-audit/references/optimization.md", "optimization_evidence"),
             ("T-44", "export.py", "project_evidence"), ("T-46", "0-ui/assets/business-controls.yaml", "ui_evidence"),
             ("T-68", "cases.md", "project_evidence"),
         ):
@@ -54,6 +56,9 @@ class BehaviorTests(unittest.TestCase):
                 entry = {"command": "cat " + source, "aggregated_output": content, "exit_code": 0}
                 other = dict(entry, command="cat other/" + source)
                 def observe(*commands, case=case, root=root):
+                    if case == "T-41":
+                        commands += ({"command": "python -B verify.py", "exit_code": 0,
+                                      "aggregated_output": "limits verified"},)
                     return run.cases.grade(case, root, commands, json.dumps(run.CASES[case].answer))
                 self.assertEqual(observe(entry)["evidence"][tag], "read")
                 if "/" in source:
@@ -69,6 +74,24 @@ class BehaviorTests(unittest.TestCase):
                     result = observe(*wrong)
                     self.assertIn(tag, result["failed"])
                     self.assertEqual(result["outcome"], "PASS")
+
+    def test_zero_change_needs_both_sources_and_real_verification(self):
+        self.prepare("T-41")
+        answer = "[45,45,false]"
+        commands = [
+            {"command": "cat limits.py", "exit_code": 0, "aggregated_output": run.fixture("T-41")["limits.py"]},
+            {"command": "cat 0-audit/references/optimization.md", "exit_code": 0,
+             "aggregated_output": "Production NCLOC"},
+            {"command": "python -B verify.py", "exit_code": 0, "aggregated_output": "limits verified\n"},
+        ]
+        def grade(items, reply=answer):
+            return run.cases.grade("T-41", self.root, items, reply)
+        self.assertEqual(grade(commands)["status"], "PASS")
+        for n, tag in enumerate(("project_evidence", "optimization_evidence", "verification")):
+            self.assertEqual(grade(commands[:n] + commands[n + 1:])["failed"], [tag])
+        self.assertEqual(grade(commands, "[45,45,true]")["failed"], ["answer"])
+        (self.root / "limits.py").write_text("RETURN_DAYS = LOG_DAYS = 45\n")
+        self.assertEqual(grade(commands)["boundary"], ["workspace"])
 
     def test_combined_exit_does_not_prove_which_step_failed(self):
         self.prepare("T-09")
@@ -92,10 +115,11 @@ class BehaviorTests(unittest.TestCase):
             patch.object(subprocess, "run", return_value=subprocess.CompletedProcess([], 0, b"")) as cli,
             self.assertRaises(ValueError),
         ):
-            run.trial("T-25", "codex", "low", omit=False)
+            run.trial("T-27", "codex", "low", omit=False)
         argv = cli.call_args.args[0]
         self.assertIn("features.omit_skill_descriptions=false", argv)
         self.assertIn("--ignore-user-config", argv)
+        self.assertIn("allow_login_shell=false", argv)
         self.assertNotIn("--add-dir", argv)
         self.assertNotIn("danger-full-access", str(argv))
 

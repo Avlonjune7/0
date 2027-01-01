@@ -22,9 +22,10 @@ class CompareTests(unittest.TestCase):
     def record(self, name, *data):
         rows = []
         for changes in data:
-            row = {"case": "T-04", "model": None, "client": "codex 1", "effort": "low", "suite": "x",
-                       "batch_id": name, "plan_count": len(data), "jobs": 1, "seconds": 2, "batch_seconds": 5,
-                       "status": "PASS", "input_tokens": 30, "cached_input_tokens": 20, "output_tokens": 10}
+            row = {"case": "T-04", "model": "fixed", "client": "codex 1", "effort": "low", "suite": "x",
+                   "discovery": "default", "omit_skill_descriptions": None,
+                   "batch_id": name, "plan_count": len(data), "jobs": 1, "seconds": 2, "batch_seconds": 5,
+                   "status": "PASS", "input_tokens": 30, "cached_input_tokens": 20, "output_tokens": 10}
             row.update(changes)
             rows.append(json.dumps(row))
         path = self.root / name
@@ -46,11 +47,36 @@ class CompareTests(unittest.TestCase):
         self.assertTrue(error.stdout)
 
     def test_parallel_time_and_inclusive_cache(self):
-        self.record("base", {}, {})
+        self.record("base", {"jobs": 2}, {"jobs": 2})
         self.record("new", {"jobs": 2, "batch_seconds": 4}, {"jobs": 2, "batch_seconds": 4})
         report = self.check_result(0, "--max-tokens", "80", "--max-seconds", "4")
-        for expected in ("整批秒 5 → 4 (-20.0%)", "总 Token 80", "未缓存输入 20", "jobs 1 → 2"):
+        for expected in ("整批秒 5 → 4 (-20.0%)", "总 Token 80", "未缓存输入 20"):
             self.assertIn(expected, report)
+
+    def test_efficiency_requires_fixed_conditions_except_global_instructions(self):
+        for key, value in (("model", "other"), ("client", "codex 2"), ("effort", "high"),
+                           ("jobs", 2), ("discovery", "local"), ("omit_skill_descriptions", False)):
+            with self.subTest(key=key):
+                self.record("new", {key: value})
+                report = self.check_result(1, "--quiet", "--max-seconds", "100")
+                self.assertIn(key, report)
+                self.assertIn("仅列质量", report)
+                self.assertNotIn("整批秒", report)
+        self.record("base", {"global_sha256": "a" * 64})
+        self.record("new", {"global_sha256": "b" * 64})
+        self.assertIn("global_sha256 aaaaaaaaaaaa → bbbbbbbbbbbb", self.check_result(0))
+
+    def test_legacy_and_unpinned_batches_are_quality_only(self):
+        for changes in ({"model": None}, {"model": " "}, {"client": "codex"}, {}):
+            for name in ("base", "new"):
+                path = Path(self.record(name, changes))
+                if not changes:
+                    row = json.loads(path.read_text())
+                    del row["omit_skill_descriptions"]
+                    path.write_text(json.dumps(row))
+            report = self.check_result(1, "--max-tokens", "999")
+            self.assertIn("通过 1/1", report)
+            self.assertNotIn("总 Token", report)
 
     def test_regression_limits_and_missing_values(self):
         self.record("new", {"batch_seconds": 6, "input_tokens": 34})
@@ -61,6 +87,34 @@ class CompareTests(unittest.TestCase):
         self.assertIn("缺失", self.check_result(0))
         self.check_result(1, "--max-tokens", "100")
         self.check_result(2, "--max-seconds", "nan")
+
+    def test_handoff_breakdown_is_separate_from_batch_totals(self):
+        step = {"seconds": .3, "commands": 1, "input_tokens": 7, "cached_input_tokens": 5, "output_tokens": 2}
+        stages = {"delivery": step, "question": step, "plain": step,
+                      "workbench": {**step, "seconds": .4, "input_tokens": 9, "output_tokens": 4}}
+        row = {"case": "T-40", "commands": 4, "stages": stages}
+        self.record("base", row, row)
+        self.record("new", row, row)
+        report = self.check_result(0, "--max-tokens", "80")
+        for part in ("总 Token 80", "仅项目接手秒 0.6", "仅项目接手未缓存输入 4",
+                     "工作台接手秒 0.8", "工作台接手未缓存输入 8", "工作台接手输出 8"):
+            self.assertIn(part, report)
+
+        self.record("base", row)
+        self.record("new", {**row, "cached_input_tokens": None,
+                            "stages": {**stages, "plain": {**step, "cached_input_tokens": None}}})
+        self.assertIn("仅项目接手未缓存输入 2 → 缺失", self.check_result(0))
+        for change in ({"status": "FAIL"}, {"stages": {"delivery": step}}, {"stages": {}}):
+            self.record("new", {**row, **change})
+            self.assertNotIn("整批秒", self.check_result(1))
+        self.record("new", {"case": "T-40"})
+        self.assertIn("阶段不完整", self.check_result(1))
+        self.record("base", {"case": "T-40"})
+        self.assertIn("阶段不完整", self.check_result(1))
+        for bad in ({"commands": True}, {"commands": 2}, {"seconds": -1}, {"seconds": 1.5}, {"seconds": 3}, {"input_tokens": 8},
+                    {"input_tokens": None}, {"output_tokens": -2}, {"cached_input_tokens": 8}):
+            self.record("new", {**row, "stages": {**stages, "plain": {**step, **bad}}})
+            self.check_result(2)
 
     def test_separate_result_evidence_boundaries_and_batch_conditions(self):
         meta = {"discovery": "local", "omit_skill_descriptions": False, "global_sha256": "a" * 64}
@@ -121,8 +175,10 @@ class CompareTests(unittest.TestCase):
         report = self.check_result(1, "--quiet")
         for part in ("首次 0/1", "通过 1/2", "波动 T-04", "workspace"):
             self.assertIn(part, report)
+        self.assertNotIn("整批秒", report)
         self.record("new", {}, {})
-        self.check_result(0)
+        self.assertIn("基线含失败", self.check_result(0))
+        self.assertIn("缺少有效的效率基线", self.check_result(1, "--max-seconds", "99"))
 
     def test_incomparable_and_invalid(self):
         for changes in (({"case": "T-07"},), ({"status": "ERROR"},), ({"suite": "y"},),

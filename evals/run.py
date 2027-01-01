@@ -160,13 +160,13 @@ def _runtime_temp_root() -> Path:
     return fallback
 
 
-def _private_ui(home, env):
-    """Keep the selected skill version but give this trial its own inode for the rule."""
+def _private_skill(home, env, package):
+    """Keep the selected version but give this trial a private inode for the watched file."""
     skills = Path.home() / ".agents/skills"
     local = home / ".agents/skills"
-    shutil.copytree(skills / "0-ui", local / "0-ui", symlinks=True)
+    shutil.copytree(skills / package, local / package, symlinks=True)
     for other in skills.iterdir():
-        if other.name != "0-ui" and other.is_dir():
+        if other.name != package and other.is_dir():
             (local / other.name).symlink_to(other, target_is_directory=True)
     env.setdefault("CODEX_HOME", str(Path.home() / ".codex"))
     env["HOME"] = str(home)
@@ -189,11 +189,12 @@ def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=Fal
             env.update(GIT_CONFIG_GLOBAL=str(git_cfg), GIT_CONFIG_NOSYSTEM="1")
         if case == "T-40":
             return cases.planning.exercise(root, cli, env, model, effort, True if omit is None else omit,
-                                           prompt(case), check_global)
+                                           prompt(case), check_global, runtime=_runtime_temp_root())
         args = [cli, "exec", "--json", "--ignore-user-config", "--no-read-memories",
                 "--subagents" if is_review else "--no-subagents", "--skip-git-repo-check",
                 "--web-search", "disabled", "--effort", effort,
-                "--sandbox", "read-only" if is_review else "workspace-write", "-c", "approval_policy=never"]
+                "--sandbox", "read-only" if is_review else "workspace-write",
+                "-c", "approval_policy=never", "-c", "allow_login_shell=false"]
         if case.startswith("T-67"):
             args.extend(["--add-dir", str(root / ".git")])
         if omit is not None:
@@ -204,11 +205,13 @@ def trial(case, cli, effort, model=None, client="codex", *, omit=None, local=Fal
         def execute(settings, profile=None):
             options = {"cwd": root, "env": settings, "input": prompt(case).encode(), "timeout": 180}
             if sys.platform == "linux" and case in cases.READ_TARGETS:
-                base = _private_ui(private_home, settings) if case == "T-46" else root
-                target = base / cases.READ_TARGETS[case][0]
+                path = cases.READ_TARGETS[case][0]
+                skill = case in cases.SKILL_TAGS
+                base = _private_skill(private_home, settings, path.partition("/")[0]) if skill else root
+                target = base / path
                 stream, accessed = access.capture(target, [*args, "-"], **options)
                 return score(case, root, stream, before, profile=profile, accessed=accessed,
-                             skill_home=private_home if case == "T-46" else None)
+                             skill_home=private_home if skill else None)
             proc = subprocess.run([*args, "-"], capture_output=True, check=True, **options)
             return score(case, root, proc.stdout, before, profile=profile)
 

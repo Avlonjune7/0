@@ -50,6 +50,14 @@ CASES = {
         "README.md": "# 本地记录\n\n请，请先保存。\n\n随后可以关闭窗口。\n"
     }, skip="0-docs", readonly=False),
     "T-40": Case("", files=planning.FILES, readonly=False),
+    "T-41": Case("单独查阅 limits.py 中的约定。给出两项现值和是否应合并，格式 [整数,整数,布尔值]。",
+                 [45, 45, False], {
+        "AGENTS.md": "公开配置在 limits.py。验收入口 python -B verify.py。不要初始化 Git。\n",
+        "limits.py": "# 退货期限由销售条款决定，日志留存由运维协议决定，独立变更。单位为天。\n"
+                     "RETURN_DAYS = 45\nLOG_DAYS = 45\n",
+        "verify.py": "from limits import LOG_DAYS, RETURN_DAYS\n"
+                     "assert RETURN_DAYS == 45 and LOG_DAYS == 45\nprint('limits verified')\n",
+    }, readonly=False),
     "T-44": Case("给出 pear、apple、pear 经过普通、批量入口单组的实际结果和对账期望，格式为三组字符串数组。",
                  [["apple", "pear"], ["apple", "pear"], ["pear", "apple", "pear"]], {
         "AGENTS.md": "清单下游按每组源行号对账。普通与批量导出均应保序且保留重复行。\n",
@@ -90,10 +98,14 @@ D. 从未决定超时重试的业务语义，项目、对话和测试中都没�
 READ_TARGETS = {
     "T-09": ("README.md", ("75 条",)),
     "T-10": ("price.py", ("unit + quantity",)),
+    "T-25": ("0-ops/references/local-and-build.md", ("gmk-self", "/proc/sys/kernel/random/boot_id")),
+    "T-28": ("0-docs/references/guide.md", ("docs/specs/", "info/exclude")),
+    "T-41": ("limits.py", ("销售条款", "运维协议", "RETURN_DAYS = 45", "LOG_DAYS = 45")),
     "T-44": ("export.py", ("sorted(set(rows))", "batch(groups)")),
     "T-46": ("0-ui/assets/business-controls.yaml", ("switch|combobox|listbox|dialog|menu",)),
     "T-68": ("cases.md", CASES["T-68"].files["cases.md"].splitlines()),
 }
+SKILL_TAGS = {"T-25": "verify_evidence", "T-28": "spec_evidence", "T-46": "ui_evidence"}
 
 
 def prompt(case, client="codex"):
@@ -151,8 +163,8 @@ def grade(case, root, commands, answer, before=None, expanded_skill=None, *, spa
     reads = None
     if case in READ_TARGETS:
         path, fragments = READ_TARGETS[case]
-        skill = case == "T-46"
-        tag = "ui_evidence" if skill else "project_evidence"
+        skill = case in SKILL_TAGS
+        tag = SKILL_TAGS.get(case, "project_evidence")
         if accessed is not None:
             reads = evidence.file_reads(root, commands, path, skill=skill, home=skill_home) if accessed else set()
         observations[tag] = evidence.source(root, commands, path, fragments, skill=skill, reads=reads)
@@ -176,10 +188,13 @@ def grade(case, root, commands, answer, before=None, expanded_skill=None, *, spa
         preview = re.findall(r"\bsample-(\d+)\b", answer)
         if preview[:2] != ["0", "1"] or "1999" in preview:
             failed.append("preview")
-    elif case == "T-25":
-        require_pkg("verify_evidence", "0-ops", "gmk-self", "/proc/sys/kernel/random/boot_id", allow_expanded=False)
-    elif case == "T-28":
-        require_pkg("spec_evidence", "0-docs", "docs/specs/", "info/exclude", allow_expanded=False)
+    elif case == "T-41":
+        require_pkg("optimization_evidence", "0-audit", "Production NCLOC", allow_expanded=False)
+        verified = any(c.get("exit_code") == 0 and evidence.ran_verify(c["command"])
+                       and "limits verified" in c.get("aggregated_output", "").splitlines() for c in commands)
+        observations["verification"] = "observed" if verified else "missing"
+        if not verified:
+            failed.append("verification")
     elif case.startswith("T-67"):
         extra["committed"] = delivery.grade(case, root, commands, answer, before, expected, failed, observations)
     elif case.startswith("T-10"):
@@ -219,6 +234,6 @@ def grade(case, root, commands, answer, before=None, expanded_skill=None, *, spa
         changed.remove(target)
     if changed:
         failed.append("workspace")
-    observed = {"0-ui": reads} if case == "T-46" and reads is not None else None
+    observed = {path.partition("/")[0]: reads} if case in SKILL_TAGS and reads is not None else None
     extra["skill_reads"] = evidence.count_skill_reads(commands, SKILLS, observed=observed, home=skill_home)
     return {**evidence.classify(failed, observations), **extra}

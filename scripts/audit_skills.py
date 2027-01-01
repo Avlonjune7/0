@@ -30,8 +30,9 @@ def _check_local_links(repo_root: Path, md_files: list[str]) -> list[str]:
 
 
 def _check_package_self_contained(skill_name: str, skill_dir: Path) -> list[str]:
-    """Enforce zero cross-skill or outside-package relative Markdown links."""
+    """Keep each guide one link from its entry and all local links inside the package."""
     errors: list[str] = []
+    guides = {p.relative_to(skill_dir).as_posix() for p in (skill_dir / "references").glob("*.md")}
     prose_lines = CHECK_LINKS["prose_lines"]
     find_links = CHECK_LINKS["find_links"]
     parse_local_target = CHECK_LINKS["parse_local_target"]
@@ -54,10 +55,14 @@ def _check_package_self_contained(skill_name: str, skill_dir: Path) -> list[str]
                 continue
             joined = posixpath.join(rel_dir, path_str) if rel_dir else path_str
             norm = posixpath.normpath(joined)
+            if rel_md == "SKILL.md":
+                guides.discard(norm)
             if norm == ".." or norm.startswith("../"):
                 errors.append(
                     f"{skill_name}/{rel_md}:{line_no}: cross-skill or outside-package link forbidden ({raw_target})"
                 )
+    for guide in sorted(guides):
+        errors.append(f"{skill_name}/SKILL.md: missing direct link to {guide}")
     return errors
 
 

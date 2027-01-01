@@ -73,6 +73,22 @@ class AuditAndSyncTest(unittest.TestCase):
     def test_live_repository_passes_skill_audit(self):
         self.assertEqual(audit_skills.audit(WORKSPACE / "skills", repository=True), [])
 
+    def test_guide_requires_a_direct_link_from_its_own_entry(self):
+        skills = self.repo / "skills"
+        package = skills / "0-ops"
+        (package / "references/extra.md").write_text("# 附录\n")
+        with (package / "references/guide.md").open("a") as guide:
+            guide.write("[间接引用](extra.md)\n")
+        entry = package / "SKILL.md"
+        link = "[按需查阅](./references/extra.md#附录)"
+        with entry.open("a") as stream:
+            stream.write(f"`{link}`\n")
+        self.assertEqual(audit_skills.audit(skills, repository=True),
+                         ["0-ops/SKILL.md: missing direct link to references/extra.md"])
+        with entry.open("a") as stream:
+            stream.write(link + "\n")
+        self.assertEqual(audit_skills.audit(skills, repository=True), [])
+
     def hook_list(self):
         return subprocess.check_output(
             ["git", "hook", "list", "--show-scope", sync.HOOK_EVENT], cwd=self.home, env=self.env, text=True,

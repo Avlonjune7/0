@@ -8,10 +8,11 @@ from pathlib import Path
 
 WORKSPACE = Path(__file__).resolve().parents[1]
 ZERO_UI = WORKSPACE / "skills" / "0-ui"
+ADMIN = ZERO_UI / "references/admin.md"
 
 
 def bash_example(marker):
-    guide = (ZERO_UI / "SKILL.md").read_text(encoding="utf-8")
+    guide = ADMIN.read_text(encoding="utf-8")
     snippets = (part.partition("\n```")[0] for part in guide.split("```bash\n")[1:])
     command, = (snippet for snippet in snippets if marker in snippet)
     return command
@@ -19,12 +20,19 @@ def bash_example(marker):
 
 class ZeroUiSourceTest(unittest.TestCase):
     def test_0_ui_is_lean_package_without_legacy_blueprints(self):
-        for retired in ("brands", "styles", "layouts", "references", "catalog.md", "assets/design-template.md"):
+        for retired in ("brands", "styles", "layouts", "catalog.md", "assets/design-template.md"):
             self.assertFalse((ZERO_UI / retired).exists(), f"unexpected legacy asset: {retired}")
+        self.assertTrue(ADMIN.is_file())
         self.assertTrue((ZERO_UI / "assets/business-controls.yaml").is_file())
 
     def test_ui_sdk_sole_base_and_admin_unification_contract(self):
-        skill_text = (ZERO_UI / "SKILL.md").read_text(encoding="utf-8")
+        entry = (ZERO_UI / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("](references/admin.md)", entry)
+        self.assertIn("存量维护", entry)
+        self.assertIn("原生 HTML/CSS/JS", entry)
+        admin = ADMIN.read_text(encoding="utf-8")
+        self.assertIn("](../assets/business-controls.yaml)", admin)
+        skill_text = entry + admin
         yaml_text = (ZERO_UI / "agents/openai.yaml").read_text(encoding="utf-8")
         readme_text = (WORKSPACE / "README.md").read_text(encoding="utf-8")
         global_text = (WORKSPACE / "global/AGENTS.md").read_text(encoding="utf-8")
@@ -35,7 +43,7 @@ class ZeroUiSourceTest(unittest.TestCase):
             "@ui-sdk/core/layer.css", "node_modules/@ui-sdk/*/docs/llms.txt",
             "shadcn info --json", "config.base", "@ui-sdk/web", "data-agent-confirm",
             "src/styles/theme.css", ":root", ".dark", "OKLCH", "pnpm check", "AGENTS.md", "DESIGN.md",
-            "lockfile", "src/components/ui/", "src/components/data-table/", "](assets/business-controls.yaml)",
+            "lockfile", "src/components/ui/", "src/components/data-table/", "完整 SHA", "验收依据", "隔离副本",
             "radix-ui", "@radix-ui/*", "@base-ui/*", "react-aria", "react-aria-components", "@react-aria/*", "reka-ui",
             "cmdk", "sonner", "react-day-picker", "input-otp",
         ):

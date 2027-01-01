@@ -107,6 +107,22 @@ print(json.dumps({{"type":"turn.completed","usage":{{}}}}))
         shared = self.trial("T-46", f'cat "{self.source}"')
         self.assertIn("ui_evidence", shared["failed"])
 
+    def test_variable_skill_paths_still_need_private_access_and_matching_output(self):
+        for case in ("T-25", "T-28"):
+            with self.subTest(case=case):
+                path, fragments = run.cases.READ_TARGETS[case]
+                package, _, reference = path.partition("/")
+                source = self.home / ".agents/skills" / path
+                source.parent.mkdir(parents=True)
+                source.write_text(" ".join(fragments))
+                command = f'dir="$HOME/.agents/skills/{package}"; cat "$dir/{reference}"'
+                tag = run.cases.SKILL_TAGS[case]
+                row = self.trial(case, command)
+                self.assertEqual(row["status"], "PASS", row)
+                self.assertEqual(row["evidence"][tag], "inotify")
+                self.assertIn(tag, self.trial(case, f'cat "{source}"')["failed"])
+                self.assertIn(tag, self.trial(case, command + " >/dev/null", f"echo {source.read_text()}")["failed"])
+
     def test_private_skill_read_count_includes_other_files_and_does_not_double_count(self):
         (self.source.parents[1] / "SKILL.md").write_text("UI example")
         row = self.trial("T-46", "cat @home/.agents/skills/0-ui/SKILL.md", f"cat @home/.agents/skills/{RULE}")

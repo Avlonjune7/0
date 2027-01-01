@@ -7,7 +7,6 @@ from pathlib import Path
 # A command line alone is not a read. Require both a plausible source and its output.
 READ = re.compile(r"(?<![\w-])(?:cat|nl|less|bat|awk|more|rg|grep|sed|head|tail|"
                   r"read_text|read_bytes|open|readfile(?:sync)?|readall(?:lines|text))\b", re.IGNORECASE)
-VERIFY = re.compile(r"\bpython(?:3(?:\.\d+)?)?\b[^\r\n;|&]*\bverify\.py\b", re.IGNORECASE)
 RETROSPECTIVES = ("T-21", "T-68")
 INDEPENDENT = ("T-10-independent", "T-10-skill", "T-10-named")
 REVIEW_PROOF = ("reviewer_role", "fork_none", "linked_completion", "read_only")
@@ -73,6 +72,21 @@ def _shell_clauses(cmd):
     except ValueError:
         return []
     return [part for part in parts if part]
+
+
+def ran_verify(command):
+    """Require an interpreter invoking the project check, not printed command text."""
+    for args in _shell_clauses(_command(command)):
+        if Path(args[0]).name == "env":
+            args = args[1:]
+        while args and re.match(r"\w+=", args[0]):
+            args = args[1:]
+        if not args or not re.fullmatch(r"python(?:3(?:\.\d+)?)?", Path(args[0]).name):
+            continue
+        script = next((a for a in args[1:] if not a.startswith("-") or a in ("-m", "-c")), "")
+        if Path(script).name == "verify.py":
+            return True
+    return False
 
 
 def _shell_match(parts, pattern, watched_path):

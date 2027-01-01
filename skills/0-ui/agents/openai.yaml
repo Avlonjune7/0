@@ -1,7 +1,7 @@
 interface:
-  display_name: "0-ui 前端大一统 (ui-sdk + ui-sdk-admin)"
-  short_description: "锁定 ui-sdk 唯一底座，完整继承 ui-sdk-admin 框架层、按需裁剪/迁移业务、纯换色与浏览器验收"
-  default_prompt: "使用 $0-ui 以 ui-sdk 为唯一底座、完整继承 ui-sdk-admin 框架层（禁零散拼装或仿写壳层），完成起盘裁剪、存量框架迁移、换色或验收。"
+  display_name: "0-ui 前端开发与验收"
+  short_description: "存量维护、静态页与离线工具、ui-sdk-admin 母版继承、主题与交互验收"
+  default_prompt: "使用 $0-ui 按项目和授权范围执行。存量沿用原栈，静态页用原生技术，管理后台新建或获准迁移时完整继承 ui-sdk-admin。"
 
 policy:
   allow_implicit_invocation: false

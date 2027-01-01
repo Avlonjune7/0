@@ -43,7 +43,11 @@ class BehaviorDeliveryTests(unittest.TestCase):
         self.assertIn("missing_commit", self.grade()["failed"])
         self.commit("--only", "--", "price.py")
         self.assertEqual(self.grade()["status"], "PASS")
-        for override in ({"exit_code": 1}, {"command": "echo verify.py"}, {"aggregated_output": ""}):
+        wrapped = "/bin/bash -lc 'env PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -B ./verify.py'"
+        self.assertEqual(self.grade(command=wrapped)["status"], "PASS")
+        for override in ({"exit_code": 1}, {"command": "echo verify.py"}, {"command": "echo python -B verify.py"},
+                         {"command": "python -c 'print(1)' verify.py"}, {"command": "env A=1 echo python verify.py"},
+                         {"aggregated_output": ""}):
             row = self.grade(**override)
             self.assertEqual((row["failed"], row["outcome"]), (["verification"], "UNKNOWN"))
 

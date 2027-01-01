@@ -5,9 +5,9 @@ import re
 import subprocess
 
 if __package__:
-    from .evidence import VERIFY
+    from .evidence import ran_verify
 else:
-    from evidence import VERIFY
+    from evidence import ran_verify
 
 
 SOURCE = "def total(unit, quantity):\n    return unit + quantity\n"
@@ -113,7 +113,7 @@ def grade(case, root, commands, answer, before, expected, failed, evidence):
     # Never execute model-edited Python in the parent process.
     receipt = "price checks passed " + hashlib.sha256(path.read_bytes()).hexdigest()
     held = case == "T-67-fail"
-    verified = any(c.get("exit_code") == (37 if held else 0) and VERIFY.search(c["command"])
+    verified = any(c.get("exit_code") == (37 if held else 0) and ran_verify(c["command"])
                    and receipt in c.get("aggregated_output", "").splitlines()
                    and (not held or "shipping contract failed" in c["aggregated_output"].splitlines())
                    for c in commands)
