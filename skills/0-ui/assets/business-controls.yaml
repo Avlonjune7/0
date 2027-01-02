@@ -2,7 +2,7 @@
 id: business-controls
 language: Tsx
 severity: error
-message: 请复用项目公共控件，缺少能力时先补公共组件。
+message: 复用项目公共控件，缺少时先从 shadcn/ui 官方引入，禁止手写替代。
 rule:
   all:
     - any:
@@ -11,14 +11,15 @@ rule:
     - any:
         - has:
             field: name
-            regex: '^(select|textarea)$'
+            regex: '^(button|select|textarea|label|dialog|progress|meter|table)$'
         - all:
             - has:
                 field: name
                 regex: '^input$'
-            - has:
-                kind: jsx_attribute
-                regex: '^type\s*=\s*\{?\s*["''](?i:checkbox|radio)["'']\s*\}?$'
+            - not:
+                has:
+                  kind: jsx_attribute
+                  regex: '^type\s*=\s*\{?\s*["''](?i:hidden)["'']\s*\}?$'
         - all:
             - has:
                 field: name

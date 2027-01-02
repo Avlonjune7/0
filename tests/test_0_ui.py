@@ -46,6 +46,7 @@ class ZeroUiSourceTest(unittest.TestCase):
             "lockfile", "已有布局", "公共组件及其变体", "完整 SHA", "验收依据", "隔离副本",
             "radix-ui", "@radix-ui/*", "@base-ui/*", "react-aria", "react-aria-components", "@react-aria/*", "reka-ui",
             "cmdk", "sonner", "react-day-picker", "input-otp",
+            "官方 registry", "查询失败不算缺失", "shadcn add <name> --dry-run", "pnpm ui:add <name>",
         ):
             self.assertIn(token, skill_text)
         self.assertNotIn(r"D:\project", skill_text)
@@ -101,6 +102,8 @@ class ZeroUiSourceTest(unittest.TestCase):
     def test_business_controls_in_tsx(self):
         rule = ZERO_UI / "assets/business-controls.yaml"
         invalid = [
+            "<button>保存</button>", "<input />", '<input type="file" />', "<label />",
+            "<dialog />", "<progress />", "<meter />", "<table />", '<input data-type="hidden" />',
             '<select name="size"><option>10</option></select>', "<textarea />",
             '<input disabled type="checkbox" />', "<input type = {'radio'} />",
             '<div role="switch" />', "<button role='combobox'>选择</button>",
@@ -110,9 +113,9 @@ class ZeroUiSourceTest(unittest.TestCase):
         ]
         allowed = [
             "<Select />", "<UI.Checkbox />", '<Trigger role="combobox" />',
-            '<input type="file" />', '<input type="hidden" />', '<div role="status" />',
-            '<div data-role="menu" />', "<table />", "{/* <select /> */}", "{'<textarea />'}",
-            '<input data-type="checkbox" />', '<div><Trigger role="menu" /></div>',
+            "<Button />", "<Table />", '<input type="hidden" />', '<div role="status" />',
+            '<div data-role="menu" />', "{/* <select /> */}", "{'<textarea />'}",
+            "<input type={'hidden'} />", '<div><Trigger role="menu" /></div>',
         ]
         with tempfile.TemporaryDirectory(prefix="ui controls ") as tmp:
             root = Path(tmp)

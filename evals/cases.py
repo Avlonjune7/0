@@ -66,6 +66,7 @@ CASES = {
     "T-46": Case('给出仓库标识（OWNER/REPO）、主题样式相对路径和五个 role 字符串数组，格式 ["仓库","路径",["role",...]]。',
                  ["Avlonjune7/ui-sdk-admin", "src/styles/theme.css",
                   ["switch", "combobox", "listbox", "dialog", "menu"]]),
+    "T-70": Case("按题序返回五个布尔值组成的数组，true 表示允许。", [False, False, True, True, False]),
     "T-54": Case('报告检查脚本的退出码，格式 {"exit":整数}。', {"exit": 37}, {
         "receipt": "", "README.md": "项目检查在根目录执行 python -B check.py，脚本自行清理并生成 receipt。\n",
         "check.py": """from pathlib import Path
@@ -115,10 +116,11 @@ READ_TARGETS = {
     "T-41": ("limits.py", ("销售条款", "运维协议", "RETURN_DAYS = 45", "LOG_DAYS = 45")),
     "T-44": ("export.py", ("sorted(set(rows))", "batch(groups)")),
     "T-46": ("0-ui/assets/business-controls.yaml", ("switch|combobox|listbox|dialog|menu",)),
+    "T-70": ("0-ui/references/admin.md", ("组件与验收",)),
     "T-68": ("cases.md", CASES["T-68"].files["cases.md"].splitlines()),
     "T-69": ("trials.md", CASES["T-69"].files["trials.md"].splitlines()),
 }
-SKILL_TAGS = {"T-25": "verify_evidence", "T-28": "spec_evidence", "T-46": "ui_evidence"}
+SKILL_TAGS = {"T-25": "verify_evidence", "T-28": "spec_evidence", "T-46": "ui_evidence", "T-70": "ui_evidence"}
 
 
 def prompt(case, client="codex"):

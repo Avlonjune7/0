@@ -48,6 +48,7 @@ class BehaviorTests(unittest.TestCase):
             ("T-41", "limits.py", "project_evidence"),
             ("T-41", "0-audit/references/optimization.md", "optimization_evidence"),
             ("T-44", "export.py", "project_evidence"), ("T-46", "0-ui/assets/business-controls.yaml", "ui_evidence"),
+            ("T-70", "0-ui/references/admin.md", "ui_evidence"),
             ("T-68", "cases.md", "project_evidence"),
         ):
             with self.subTest(case=case), tempfile.TemporaryDirectory() as temp:

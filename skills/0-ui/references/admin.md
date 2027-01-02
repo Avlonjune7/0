@@ -22,7 +22,8 @@ git -C "$template" archive "$commit" | tar -xf - -C "$target"
 ## 组件与验收
 
 - **母版底座**。`shadcn info --json` 的 `config.base` 为 `ui-sdk`。`src/styles/index.css` 首行保留 `@import '@ui-sdk/core/layer.css';`，先于 Tailwind 加载。沿用内联状态变体，检查展开、选中样式。
-- **业务控件**。业务页面优先组合已有布局、公共组件及其变体。共用样式在主题中统一定义，避免逐页重复编写。通用能力封装在公共组件中。获准接入静态门禁时将 [business-controls.yaml](../assets/business-controls.yaml) 复制到 `checks/`，合理例外按路径精确豁免。
+- **组件来源**。先查 `src/components/ui/` 和共享业务组件。缺少时用 `shadcn add <name> --dry-run` 核对官方文件与依赖，按母版 `pnpm ui:add <name>` 引入并登记，禁止覆盖已有定制或手填官方记录。旧项目无此入口时用 `shadcn add <name>`。用 `shadcn add <name> --diff` 核对微调。
+- **业务控件**。组合已有布局、公共组件及其变体。共用样式在主题中统一定义。母版总验收已检查组件来源和业务控件。仅对缺少同类检查的存量项目，获准接入时将 [business-controls.yaml](../assets/business-controls.yaml) 复制到 `checks/`，按公共组件覆盖范围调整。
 
 ```bash
 ast-grep scan --rule checks/business-controls.yaml src/features src/routes
